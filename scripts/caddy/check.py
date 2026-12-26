@@ -142,6 +142,9 @@ def check(base: str) -> int:
     # Größengrenzen
     for path, size, want in (("/api/v1/admin/plugins", 11_900_000, 200), ("/api/v1/admin/plugins", 12_100_000, 413),
                              ("/api/v1/admin/plugins/a/settings", 5_100_000, 413), ("/api/v1/me", 5_100_000, 413),
+                             ("/api/v1/plugins/a/files/belege?name=x", 20_900_000, 200),
+                             ("/api/v1/plugins/a/files/belege?name=x", 26_300_000, 413),
+                             ("/api/v1/plugins/a/records/belege", 5_100_000, 413),
                              ("/mcp", 900_000, 200), ("/mcp", 1_100_000, 413)):
         try:
             status = ask(base, path, "POST", body=b"x" * size)[0]

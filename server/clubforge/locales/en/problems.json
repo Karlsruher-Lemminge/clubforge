@@ -608,5 +608,16 @@
   "Unter der Adresse für Updates liegt ein anderes Plugin": "There is a different plugin at the update address",
   "Dieses Plugin nennt keine Adresse für Updates": "This plugin doesn't name an update address",
   "Ohne Identität kann kein Assistent im Namen einer Person lesen": "Without identity no assistant can read on behalf of a person",
-  "Dieses Feld gibt es in der Sammlung nicht": "The collection doesn't have this field"
+  "Dieses Feld gibt es in der Sammlung nicht": "The collection doesn't have this field",
+  "Diese Sammlung nimmt keine Dateien an": "This collection does not accept files",
+  "Der Platz für Dateien in diesem Plugin ist aufgebraucht": "This plugin has no storage left for files",
+  "Eine Datei gibt es nicht mehr, oder jemand anders hat sie hochgeladen": "A file no longer exists, or someone else uploaded it",
+  "files gehört genau zu Feldern mit format: file": "files belongs exactly to fields with format: file",
+  "Dateien gibt es nur in Sammlungen ohne sync": "Files are only available in collections without sync",
+  "Dateien zeigt nur eine Seite des Plugins": "Only a page of the plugin can show files",
+  "Dateien nimmt nur eine Seite des Plugins an": "Only a page of the plugin can accept files",
+  "Der Datensatz nennt zu viele Dateien": "The record names too many files",
+  "Bilder": "Images",
+  "PDF": "PDF",
+  "Office-Dateien": "Office files"
 }

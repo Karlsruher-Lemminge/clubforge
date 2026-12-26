@@ -63,7 +63,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `plugin_forbidden` | 403 | `forbidden` | „Dieses Plugin ist für dich nicht freigegeben“ |
 | `rules_not_accepted` | 403 | `rejected` mit `details.problem` | „Bitte bestätige zuerst die Verhaltensregeln“ |
 | `collection_not_found` | 404 | `not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
-| `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“ |
+| `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“, „Datei nicht gefunden“ |
 | `notice_not_found` | 404 | `not_found` | „Diese Vorlage gibt es im Plugin nicht“ |
 | `page_not_found` | 404 | `unavailable` | „Diese Seite gibt es im Plugin nicht“ |
 | `plugin_not_found` | 404 | `unavailable` | „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
@@ -75,16 +75,25 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
 | `version_conflict` | 409 | `conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | `code_expired` | 410 | `rejected` mit `details.problem` | „Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte öffne die Seite noch einmal aus der App“ |
+| `too_large` | 413 | `rejected` mit `details.problem` | „Hier sind Dateien bis … MB erlaubt“, „Bilder dürfen höchstens 10 MB groß sein“, „Dateien dürfen höchstens 20 MB groß sein“ |
+| `unsupported_type` | 415 | `rejected` mit `details.problem` | „Hier gehen nur: …“, „HEIC-Bilder werden nicht angenommen, bitte als JPEG hochladen“, „Erlaubt sind Bilder, PDF, Office-Dateien, ZIP und GPX“ |
 | `blocked_word` | 422 | `rejected` mit `details.problem` | „Der Text enthält ein Wort, das hier nicht erlaubt ist“ |
 | `empty_role` | 422 | `rejected` mit `details.problem` | „Diese Rolle hat gerade niemand“ |
 | `invalid_cursor` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gilt hier nicht“ |
+| `invalid_file` | 422 | `rejected` mit `details.problem` | „Die Datei ist leer“, „Das Bild lässt sich nicht lesen“ |
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“ |
 | `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
 | `invalid_target` | 422 | `rejected` mit `details.problem` | „Ein Ziel braucht eine Vorlage mit page“ |
+| `no_files` | 422 | `rejected` mit `details.problem` | „Diese Sammlung nimmt keine Dateien an“ |
 | `quota_exceeded` | 422 | `quota_exceeded` | [Grenze](grenzwerte.md) des Plugins, der Person, des Besitzers oder der Seiten ohne Zustimmung |
+| `unknown_file` | 422 | `rejected` mit `details.problem` | „Eine Datei gibt es nicht mehr, oder jemand anders hat sie hochgeladen“ |
 | `unknown_person` | 422 | `rejected` mit `details.problem` | „Eine genannte Person gibt es nicht“ |
 | `notify_limit` | 429 | `rate_limited` | – |
+| `upload_quota` | 429 | `rejected` mit `details.problem` | „Zu viele abgelehnte Uploads, bitte später noch einmal versuchen“ |
+| `storage_error` | 502 | `offline` | „Die Datei konnte nicht gespeichert werden“ |
+| `attachments_off` | 503 | `unavailable` | „Anhänge sind auf diesem Server nicht eingerichtet“ |
+| `upload_busy` | 503 | `offline` | „Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen“ |
 <!-- Ende erzeugt -->
 
 Nicht aufgeführt sind allgemeine Störungen: ohne Verbindung und bei Status 502 bis 504 kommt `offline`, bei 429 `rate_limited`.
@@ -110,7 +119,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 403 | `namespace_taken` | „Dieser Namespace gehört einem anderen Dienstkonto oder Plugin“ |
 | 403 | `plugin_account` | „Plugins bekommen Änderungen als Webhook, nicht als Liste“ |
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
-| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“ |
+| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“, „Datei nicht gefunden“ |
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
 | 409 | `event_past` | „Der Termin ist schon vorbei und lässt sich nicht mehr ändern“ |
 | 409 | `limit_reached` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
@@ -132,6 +141,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“ |
 | 422 | `single_event` | „Der Termin gehört zu keiner Serie, bitte den Termin selbst ändern“ |
 | 422 | `too_many_records` | „Höchstens … Zeilen je Namespace und Besitzer“ |
+| 422 | `unknown_file` | „Eine Datei gibt es nicht mehr, oder jemand anders hat sie hochgeladen“ |
 | 422 | `unknown_person` | „Eine genannte Person gibt es nicht“ |
 | 422 | `use_records` | „Für eine Sammlung gibt es /plugin/records“ |
 | 429 | `bulk_change` | „Zu viele Absagen, Verschiebungen oder Löschungen in einer Stunde. Weiter geht es erst, wenn ein Vereins-Admin das freigibt“ |

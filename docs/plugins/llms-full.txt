@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 300.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 320.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -1013,6 +1013,7 @@ Jedes Feld, jede Methode und jede Grenze zum Nachschlagen: [Referenz](referenz/R
 |---|---|
 | [Umfrage mit Auswertung für ausgewählte Rollen](rezepte/umfrage-auswertung.md) | nein |
 | [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md) | nein |
+| [Belege mit Foto einreichen](rezepte/belege-mit-foto.md) | nein |
 | [Buchen mit Belegung](rezepte/buchen-mit-belegung.md) | nein |
 | [Namen anzeigen](rezepte/namen-anzeigen.md) | nein |
 | [Abstimmung „Mitglied des Jahres“](rezepte/abstimmung.md) | nein |
@@ -1293,6 +1294,206 @@ if __name__ == "__main__":
 - Antworte binnen 15 Sekunden mit einem Status 2xx. Sonst versucht clubforge es bis zu sechsmal wieder und schaltet die Ereignisse
   nach 20 Fehlversuchen in Folge ab. Dauert deine Arbeit länger, erledige sie nach der Antwort.
 - Bei Beschränkung auf Gruppen darf der Dienst nur an deren Terminen etwas anzeigen, sonst antwortet clubforge mit `invalid_owner`.
+
+---
+
+Datei: docs/plugins/rezepte/belege-mit-foto.md
+
+# Belege mit Foto einreichen
+
+**Ergebnis:** Mitglieder reichen einen Beleg ein, als Foto vom Handy oder als PDF. Sie sehen ihre eigenen, die Rolle „Kasse“ sieht alle
+und öffnet sie.
+
+**Grundlage:** [Vorlage `web-app`](../../plugins/vorlagen/web-app). Kopiere den Ordner und ersetze drei Dateien. Der Verein braucht einen
+[Objektspeicher](../betrieb/anhaenge.md).
+
+Datei `clubforge-plugin.json`:
+
+```json clubforge-plugin.json
+{
+  "manifest": 1,
+  "id": "belege",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.6",
+  "name": { "de": "Belege" },
+  "description": { "de": "Belege als Foto oder PDF einreichen. Die Kasse sieht alle, jede Person ihre eigenen." },
+  "publisher": { "name": "Beispielverein" },
+  "roles": [
+    { "id": "kasse", "label": { "de": "Kasse" } }
+  ],
+  "pages": [
+    { "id": "start", "title": { "de": "Belege" }, "kind": "app", "path": "index.html" }
+  ],
+  "collections": {
+    "belege": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["zweck", "datei"],
+        "properties": {
+          "zweck": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "datei": { "type": "string", "format": "file" }
+        }
+      },
+      "owner": "club",
+      "read": ["author", "role:kasse"],
+      "write": ["author"],
+      "files": { "types": ["image", "pdf"], "max_mb": 10 }
+    }
+  }
+}
+```
+
+Datei `index.html`:
+
+```html index.html
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Belege</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main>
+      <p id="fehler" role="alert"></p>
+      <button id="anfangen">Belege öffnen</button>
+      <form id="formular" hidden>
+        <label>Wofür <input name="zweck" required maxlength="100"></label>
+        <label>Foto oder PDF <input name="datei" type="file" accept="image/jpeg,image/png,application/pdf" required></label>
+        <button id="senden">Einreichen</button>
+      </form>
+      <ul id="liste"></ul>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
+```
+
+Datei `app.js`:
+
+```js app.js
+import { connect } from './clubforge-plugin.js';
+import { useTheme } from './farben.js';
+
+const $ = (id) => document.getElementById(id);
+const REASONS = {
+  too_large: 'Die Datei ist zu groß. Erlaubt sind 10 MB.',
+  unsupported_type: 'Diese Art Datei geht hier nicht, nur Fotos und PDFs.',
+  upload_quota: 'Du hast gerade sehr viel hochgeladen. Versuche es später noch einmal.',
+  quota_exceeded: 'Der Platz für Belege ist voll. Bitte sag der Kasse Bescheid.',
+  consent_denied: 'Ohne deine Zustimmung geht es nicht: Die Kasse muss wissen, von wem ein Beleg ist.',
+  unavailable: 'Dieser Verein hat keinen Speicher für Dateien eingerichtet.',
+};
+let bridge;
+let previews = []; // Bilder, die noch geladen werden
+
+async function run(action) {
+  $('fehler').textContent = '';
+  try {
+    await action();
+  } catch (e) {
+    const reason = e.details?.problem ?? e.code ?? e.message;
+    $('fehler').textContent = REASONS[reason] ?? `Das hat nicht geklappt (${reason}).`;
+  }
+}
+
+/** Adresse für den Inhalt; wer sie benutzt, gibt sie danach wieder frei */
+async function address(record, variant) {
+  const { data, mime } = await bridge.call('files.read', { collection: 'belege', record: record.id, id: record.files[0].id, variant });
+  return URL.createObjectURL(new Blob([data], { type: mime }));
+}
+
+async function save(record) {
+  const [file] = record.files;
+  // Bilder speichert clubforge als WebP, der Name kommt noch vom Original
+  const name = file.kind === 'image' ? `${file.name.replace(/\.[^.]+$/, '')}.webp` : file.name;
+  const link = Object.assign(document.createElement('a'), { href: await address(record, 'full'), download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+function row(record) {
+  const li = document.createElement('li');
+  const [file] = record.files;
+  if (file.kind === 'image') {
+    const image = Object.assign(document.createElement('img'), { alt: `Beleg: ${record.data.zweck}`, width: 96 });
+    image.onload = () => URL.revokeObjectURL(image.src);
+    li.append(image, ' ');
+    previews.push([record, image]);
+  }
+  const button = (text, action) => {
+    const b = Object.assign(document.createElement('button'), { textContent: text, type: 'button', className: 'leise' });
+    b.onclick = () => run(action);
+    li.append(b);
+  };
+  li.append(`${record.data.zweck} `);
+  button('Speichern', () => save(record));
+  if (record.mine) button('Löschen', async () => {
+    await bridge.call('records.delete', { collection: 'belege', id: record.id });
+    await load();
+  });
+  return li;
+}
+
+async function load() {
+  const { records } = await bridge.call('records.list', { collection: 'belege', limit: 50 });
+  previews = [];
+  $('liste').replaceChildren(...records.map(row));
+  // eins nach dem anderen: Die Brücke nimmt nur wenige Aufrufe zugleich an
+  const mine = previews;
+  run(async () => {
+    for (const [record, image] of mine) {
+      if (mine !== previews) return; // inzwischen neu geladen
+      image.src = await address(record, 'preview');
+    }
+  });
+}
+
+$('formular').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const { zweck, datei } = Object.fromEntries(new FormData(e.target));
+  run(async () => {
+    $('senden').disabled = true;
+    try {
+      const { id } = await bridge.call('files.upload', { collection: 'belege', name: datei.name, data: await datei.arrayBuffer() });
+      await bridge.call('records.put', { collection: 'belege', owner: { type: 'club' }, data: { zweck, datei: id } });
+      e.target.reset();
+      await load();
+    } finally {
+      $('senden').disabled = false;
+    }
+  });
+});
+
+$('anfangen').onclick = () => run(async () => {
+  await bridge.call('identity.token', {}); // fragt nach der Zustimmung
+  await load();
+  $('anfangen').hidden = true;
+  $('formular').hidden = false;
+});
+
+run(async () => {
+  bridge = await connect();
+  await useTheme(bridge);
+});
+```
+
+## So hängt es zusammen
+
+- Hochladen und Speichern sind zwei Schritte. Bricht die Verbindung dazwischen ab, verschwindet die Datei nach 24 Stunden von selbst.
+- Wer den Beleg liest, liest auch die Datei, sonst niemand. Dafür musst du nichts tun.
+- Geprüft wird der Inhalt, nicht die Endung. `accept` im Formular ist nur eine Hilfe beim Auswählen.
+- Mit genau diesem `accept` bieten Handys auch die Kamera an, und iPhones wandeln ihre HEIC-Fotos beim Auswählen in JPEG um. HEIC selbst
+  nimmt clubforge nicht an.
+- Ein Foto wird kleiner und verliert Aufnahmeort und Kameradaten. Ein PDF bleibt, wie es ist.
+- Mehrere Dateien an einem Beleg: Mach aus `datei` eine Liste, `{ "type": "array", "maxItems": 5, "items": { "type": "string", "format": "file" } }`.
+- Bei der Freigabe **Im ganzen Verein** wählen, denn die Einträge hängen am Verein (`"owner": "club"`).
+
+Alles Weitere: [Dateien](referenz/sammlungen.md#dateien).
 
 ---
 
@@ -3005,6 +3206,8 @@ abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
 | [`records.get`](#recordsget) | – | nein | nein |
 | [`records.put`](#recordsput) | – | nein | nein |
 | [`records.delete`](#recordsdelete) | – | nein | nein |
+| [`files.upload`](#filesupload) | – | nein | nein |
+| [`files.read`](#filesread) | – | nein | nein |
 | [`events.list`](#eventslist) | `events:read` | nein | nein |
 | [`members.search`](#memberssearch) | `members:read` | nein | nein |
 | [`notify.send`](#notifysend) | – | nein | nein |
@@ -3141,6 +3344,14 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `records[].version` | ja | Ganzzahl, 1 bis 2^31 − 1 | Zählt bei jeder Änderung hoch |
 | `records[].created_at` | ja | Zeitpunkt mit Zeitzone | Angelegt |
 | `records[].updated_at` | ja | Zeitpunkt mit Zeitzone | Zuletzt geändert |
+| `records[].files` | nein | Liste, höchstens 20 | Dateien, die der Datensatz nennt; nur bei Sammlungen mit `files` |
+| `records[].files[].id` | ja | UUID | Steht so im Feld mit `format: file` |
+| `records[].files[].name` | ja | Text, höchstens 200 Zeichen | Name beim Hochladen |
+| `records[].files[].kind` | ja | `image` \| `file` | `image`: Bild, mit kleiner Fassung (`preview`). `file`: alles andere |
+| `records[].files[].mime` | ja | Text, höchstens 100 Zeichen | Typ nach dem Bereinigen; Bilder immer `image/webp` |
+| `records[].files[].size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
+| `records[].files[].width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
+| `records[].files[].height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
 | `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
 
 Besondere Fehler: `consent_required` beim Filter `mine`, bei `{ type: 'member' }` ohne `id` und bei Sammlungen, die die Person nur als sie selbst liest; `not_found` (Sammlung unbekannt).
@@ -3182,6 +3393,14 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `version` | ja | Ganzzahl, 1 bis 2^31 − 1 | Zählt bei jeder Änderung hoch |
 | `created_at` | ja | Zeitpunkt mit Zeitzone | Angelegt |
 | `updated_at` | ja | Zeitpunkt mit Zeitzone | Zuletzt geändert |
+| `files` | nein | Liste, höchstens 20 | Dateien, die der Datensatz nennt; nur bei Sammlungen mit `files` |
+| `files[].id` | ja | UUID | Steht so im Feld mit `format: file` |
+| `files[].name` | ja | Text, höchstens 200 Zeichen | Name beim Hochladen |
+| `files[].kind` | ja | `image` \| `file` | `image`: Bild, mit kleiner Fassung (`preview`). `file`: alles andere |
+| `files[].mime` | ja | Text, höchstens 100 Zeichen | Typ nach dem Bereinigen; Bilder immer `image/webp` |
+| `files[].size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
+| `files[].width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
+| `files[].height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
 
 Besondere Fehler: `not_found` (gibt es nicht, oder die Person darf ihn nicht lesen), `consent_required` wie bei `records.list`.
 
@@ -3253,6 +3472,7 @@ Besondere Fehler:
 | `quota_exceeded` | [Speichergrenze](referenz/grenzwerte.md) erreicht |
 | `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): mit demselben `key` wiederholen |
 | `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
+| `rejected`, `unknown_file` | eine [Datei](referenz/sammlungen.md#dateien) ist abgelaufen, hängt an einem anderen Datensatz oder jemand anders hat sie hochgeladen. Gespeichert ist nichts |
 | `rejected`, `limit_reached` | eine [Grenze](referenz/sammlungen.md#wenn-nichts-mehr-frei-ist) der Sammlung ist erreicht; `details.limit` nennt sie |
 | `rejected`, `record_id_taken` | bei einer Wiederholung ohne Zustimmung oder ohne Leserecht: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
 | `rejected`, `record_key_used` | [`key`](#anlegen-ohne-doppel) schon mit anderem Inhalt benutzt oder der Datensatz ist gelöscht |
@@ -3290,6 +3510,88 @@ Besondere Fehler: `not_found`, `forbidden`, `conflict`.
 ```js
 await bridge.call('records.delete', { collection: 'antworten', id: '01990000-0000-7000-8000-000000000001' });
 ```
+
+## `files.upload`
+
+Lädt eine Datei hoch, für ein Feld mit [`format: file`](referenz/sammlungen.md#dateien). Sie gehört erst zu einem Datensatz, wenn `records.put` ihre `id` speichert; sonst verschwindet sie nach 24 Stunden.
+
+Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `collection` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | Name der Sammlung |
+| `name` | ja | Text, 1 bis 200 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Name der Datei, wie ihn andere sehen |
+| `data` | ja | `ArrayBuffer`, höchstens 20 MB | Inhalt |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | UUID | ID |
+| `name` | ja | Text, höchstens 200 Zeichen | Name |
+| `kind` | ja | `image` \| `file` | `image`: Bild, mit kleiner Fassung (`preview`). `file`: alles andere |
+| `mime` | ja | Text, höchstens 100 Zeichen | Typ nach dem Bereinigen; Bilder immer `image/webp` |
+| `size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
+| `width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
+| `height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
+
+`data` ist der Inhalt als `ArrayBuffer`, nicht als `File`, `Blob` oder Text. Der Aufruf hat fünf Minuten Zeit statt der üblichen Frist.
+
+```js
+const [file] = document.querySelector('input[type=file]').files;
+await bridge.call('identity.token', {}); // fragt nach der Zustimmung, falls sie fehlt
+const { id } = await bridge.call('files.upload', { collection: 'belege', name: file.name, data: await file.arrayBuffer() });
+await bridge.call('records.put', { collection: 'belege', owner: { type: 'club' }, data: { zweck: 'Bälle', dateien: [id] } });
+```
+
+Besondere Fehler:
+
+| Code | Bedeutung |
+|---|---|
+| `consent_required` | die Person hat nicht zugestimmt |
+| `forbidden` | sie darf in dieser Sammlung nichts schreiben |
+| `quota_exceeded` | der [Platz](referenz/grenzwerte.md#dateien-an-datensätzen) des Plugins oder der Person darin ist voll |
+| `unavailable` | der Verein hat keinen Objektspeicher |
+| `invalid_params` | kein `ArrayBuffer`, leer oder über 20 MB |
+| `rejected`, `unsupported_type` | diese Art nimmt die Sammlung nicht an; es zählt der Inhalt, nicht die Endung |
+| `rejected`, `too_large` | größer als `files.max_mb`, Bilder größer als 10 MB |
+| `rejected`, `no_files` | die Sammlung hat kein `files` |
+| `rejected`, `upload_quota` | die Person hat gerade zu viel hochgeladen, über alle Plugins und Chats: später noch einmal |
+
+## `files.read`
+
+Holt den Inhalt einer Datei, die ein Datensatz nennt.
+
+Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `collection` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | Name der Sammlung |
+| `record` | ja | UUID | Datensatz, der die Datei nennt |
+| `id` | ja | UUID | `id` der Datei |
+| `variant` | nein | `full` \| `preview` | `preview`: kleine Fassung, nur bei Bildern. Vorgabe `full` |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `data` | ja | `ArrayBuffer`, höchstens 20 MB | Inhalt |
+| `mime` | ja | Text, höchstens 100 Zeichen | Typ, für `new Blob([data], { type: mime })` |
+
+```js
+const { data, mime } = await bridge.call('files.read', { collection: 'belege', record: r.id, id: r.files[0].id, variant: 'preview' });
+const url = URL.createObjectURL(new Blob([data], { type: mime }));
+image.src = url;
+image.onload = () => URL.revokeObjectURL(url);
+```
+
+`preview` gibt es nur bei `kind: 'image'`. Ein PDF zeigst du nicht im Rahmen an, sondern bietest es zum Speichern an, siehe [Dateien herunterladen](konzepte.md#abschottung).
+
+Besondere Fehler: `not_found`: den Datensatz gibt es nicht, die Person darf ihn nicht lesen, oder er nennt die Datei nicht.
 
 ## `events.list`
 
@@ -3593,6 +3895,7 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | GET | `/plugin/records/{collection}/{id}` | Ein Datensatz (`plugin` in `read`) | – |
 | PUT | `/plugin/records/{collection}/{id}` | Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`) | – |
 | DELETE | `/plugin/records/{collection}/{id}` | Datensatz löschen (`plugin` in `write`) | `version` |
+| GET | `/plugin/records/{collection}/{id}/files/{file_id}` | Datei an einem Datensatz (`plugin` in `read`) | `variant` |
 | GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
 | GET | `/groups/{rudel_id}/members` | Mitglieder einer nicht privaten Gruppe, dazu groups:read (`members:read`) | – |
 | GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text) | `limit`, `cursor` |
@@ -3666,6 +3969,7 @@ Zum Lesen muss `plugin` in `read` stehen, zum Schreiben in `write`.
 | `GET /plugin/records/antworten?limit=200` | neueste zuerst; mit `cursor=<next_cursor>` weiter |
 | `GET /plugin/records/antworten?owner_type=occurrence&owner_id=…` | nur an einem Besitzer |
 | `GET /plugin/records/antworten/{id}` | einer |
+| `GET /plugin/records/antworten/{id}/files/{file_id}` | Inhalt einer [Datei](#dateien) |
 | `PUT /plugin/records/antworten/{id}` | anlegen oder ersetzen |
 | `DELETE /plugin/records/antworten/{id}?version=3` | löschen; `version` ist freiwillig |
 
@@ -3687,6 +3991,12 @@ Zum **Anlegen** erzeugst du die `id` selbst als UUIDv7 und gibst `owner` mit. Wi
 Eine Kennung nimmt clubforge nur an, solange der Dienst die Person kennen darf: weil sie zugestimmt oder ihm über einen Knopf oder ein Formular der App selbst etwas geschickt hat. Sonst kommt `422`, wie bei einer erfundenen Kennung.
 
 Sammlungen mit `sync: true` liest der Dienst absichtlich nicht: Sie sind [nur für die Mitglieder](referenz/sammlungen.md#sync), die den Besitzer sehen. Eigene Datensätze darin kann er ersetzen und löschen. Soll er lesen, nimm `sync: false`. Was der Dienst schreibt, löst keinen Webhook aus.
+
+### Dateien
+
+Nimmt die Sammlung [Dateien](referenz/sammlungen.md#dateien) an, nennt jeder Datensatz sie in `files` mit `id`, Name, Typ und Größe. Den Inhalt liefert `GET /plugin/records/belege/{id}/files/{file_id}` als rohe Bytes, bei Bildern mit `?variant=preview` auch klein.
+
+Hochladen kann der Dienst nichts, denn jede Datei gehört der Person, die sie hochgeladen hat. Beim Ersetzen eines Datensatzes lässt du die `id`s in `data` stehen; fehlt eine, löscht clubforge die Datei. Eine neue `id` ergibt `422 unknown_file`.
 
 ## Eigene Termine
 
@@ -3916,7 +4226,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `plugin_forbidden` | 403 | `forbidden` | „Dieses Plugin ist für dich nicht freigegeben“ |
 | `rules_not_accepted` | 403 | `rejected` mit `details.problem` | „Bitte bestätige zuerst die Verhaltensregeln“ |
 | `collection_not_found` | 404 | `not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
-| `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“ |
+| `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“, „Datei nicht gefunden“ |
 | `notice_not_found` | 404 | `not_found` | „Diese Vorlage gibt es im Plugin nicht“ |
 | `page_not_found` | 404 | `unavailable` | „Diese Seite gibt es im Plugin nicht“ |
 | `plugin_not_found` | 404 | `unavailable` | „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
@@ -3928,16 +4238,25 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
 | `version_conflict` | 409 | `conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | `code_expired` | 410 | `rejected` mit `details.problem` | „Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte öffne die Seite noch einmal aus der App“ |
+| `too_large` | 413 | `rejected` mit `details.problem` | „Hier sind Dateien bis … MB erlaubt“, „Bilder dürfen höchstens 10 MB groß sein“, „Dateien dürfen höchstens 20 MB groß sein“ |
+| `unsupported_type` | 415 | `rejected` mit `details.problem` | „Hier gehen nur: …“, „HEIC-Bilder werden nicht angenommen, bitte als JPEG hochladen“, „Erlaubt sind Bilder, PDF, Office-Dateien, ZIP und GPX“ |
 | `blocked_word` | 422 | `rejected` mit `details.problem` | „Der Text enthält ein Wort, das hier nicht erlaubt ist“ |
 | `empty_role` | 422 | `rejected` mit `details.problem` | „Diese Rolle hat gerade niemand“ |
 | `invalid_cursor` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gilt hier nicht“ |
+| `invalid_file` | 422 | `rejected` mit `details.problem` | „Die Datei ist leer“, „Das Bild lässt sich nicht lesen“ |
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“ |
 | `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
 | `invalid_target` | 422 | `rejected` mit `details.problem` | „Ein Ziel braucht eine Vorlage mit page“ |
+| `no_files` | 422 | `rejected` mit `details.problem` | „Diese Sammlung nimmt keine Dateien an“ |
 | `quota_exceeded` | 422 | `quota_exceeded` | [Grenze](referenz/grenzwerte.md) des Plugins, der Person, des Besitzers oder der Seiten ohne Zustimmung |
+| `unknown_file` | 422 | `rejected` mit `details.problem` | „Eine Datei gibt es nicht mehr, oder jemand anders hat sie hochgeladen“ |
 | `unknown_person` | 422 | `rejected` mit `details.problem` | „Eine genannte Person gibt es nicht“ |
 | `notify_limit` | 429 | `rate_limited` | – |
+| `upload_quota` | 429 | `rejected` mit `details.problem` | „Zu viele abgelehnte Uploads, bitte später noch einmal versuchen“ |
+| `storage_error` | 502 | `offline` | „Die Datei konnte nicht gespeichert werden“ |
+| `attachments_off` | 503 | `unavailable` | „Anhänge sind auf diesem Server nicht eingerichtet“ |
+| `upload_busy` | 503 | `offline` | „Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen“ |
 
 Nicht aufgeführt sind allgemeine Störungen: ohne Verbindung und bei Status 502 bis 504 kommt `offline`, bei 429 `rate_limited`.
 
@@ -3961,7 +4280,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 403 | `namespace_taken` | „Dieser Namespace gehört einem anderen Dienstkonto oder Plugin“ |
 | 403 | `plugin_account` | „Plugins bekommen Änderungen als Webhook, nicht als Liste“ |
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
-| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“ |
+| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“, „Datei nicht gefunden“ |
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
 | 409 | `event_past` | „Der Termin ist schon vorbei und lässt sich nicht mehr ändern“ |
 | 409 | `limit_reached` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
@@ -3983,6 +4302,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“ |
 | 422 | `single_event` | „Der Termin gehört zu keiner Serie, bitte den Termin selbst ändern“ |
 | 422 | `too_many_records` | „Höchstens … Zeilen je Namespace und Besitzer“ |
+| 422 | `unknown_file` | „Eine Datei gibt es nicht mehr, oder jemand anders hat sie hochgeladen“ |
 | 422 | `unknown_person` | „Eine genannte Person gibt es nicht“ |
 | 422 | `use_records` | „Für eine Sammlung gibt es /plugin/records“ |
 | 429 | `bulk_change` | „Zu viele Absagen, Verschiebungen oder Löschungen in einer Stunde. Weiter geht es erst, wenn ein Vereins-Admin das freigibt“ |
@@ -4101,6 +4421,16 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Datensätze je Person | 500 |
 | Daten je Person | 25 MB |
 | Alle Seiten ohne Zustimmung zusammen | 25.000 Datensätze, 50 MB |
+
+### Dateien an Datensätzen
+
+| Was | Grenze |
+| --- | --- |
+| Eine Datei | 20 MB, Bilder 10 MB; das Manifest kann weniger verlangen (`max_mb`) |
+| Dateien je Datensatz | 20 |
+| Dateien je Plugin | 5 GB |
+| Dateien je Person in einem Plugin | 1250 MB |
+| Hochgeladen, aber noch an keinem Datensatz | 1 Tag |
 
 ### Datensätze mit `sync: true` und Karten (`/ext`), gemeinsam
 
@@ -4290,6 +4620,7 @@ Schlüssel ist der Name der Sammlung, nach demselben Muster wie `id`. Mehr dazu 
 | `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer anlegt, ändert und löscht |
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
 | `limits` | nein | Liste aus [Limit](referenz/sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
+| `files` | nein | [Files](referenz/sammlungen.md#dateien) | genau dann, wenn ein Feld `format: file` hat; nur online |
 
 ## Seiten
 
@@ -4649,6 +4980,7 @@ Seiten greifen über die [Brücke](referenz/bruecke.md#recordslist) zu, der Dien
 | `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer anlegt, ändert und löscht |
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
 | `limits` | nein | Liste aus [Limit](referenz/sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
+| `files` | nein | [Files](referenz/sammlungen.md#dateien) | genau dann, wenn ein Feld `format: file` hat; nur online |
 
 ## Besitzer
 
@@ -4832,6 +5164,65 @@ Wer den Platz hat, steht nicht in der Antwort. **Dass** er vergeben ist, erfähr
 - **Mit `sync: true`** gelten Grenzen auch, aber erst, wenn der Eintrag beim Server ankommt. Wer offline speichert, erfährt also später, dass nichts mehr frei war. Für knappe Plätze nimm `sync: false`.
 - **Ältere clubforge** kennen `limits` nicht und lehnen das Manifest ab. Setze `min_clubforge` passend.
 
+## Dateien
+
+Fotos, PDFs und Office-Dateien gehören zu einem Datensatz: ein Beleg zur Abrechnung, ein Bild zum Gerät. Zwei Angaben im Manifest genügen, ein Feld mit `"format": "file"` und `files` an der Sammlung:
+
+```json
+"collections": {
+  "belege": {
+    "schema": {
+      "type": "object",
+      "required": ["zweck", "dateien"],
+      "properties": {
+        "zweck": { "type": "string", "maxLength": 200 },
+        "dateien": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": { "type": "string", "format": "file" }
+        }
+      }
+    },
+    "owner": "club",
+    "read": ["author", "role:kasse"],
+    "write": ["author"],
+    "files": { "types": ["image", "pdf"], "max_mb": 10 }
+  }
+}
+```
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `max_mb` | nein, sonst `10` | Ganzzahl, 1 bis 20 | Größte Datei in MB; Bilder höchstens 10 |
+| `types` | nein, sonst `["image", "pdf"]` | Liste aus `image` \| `pdf` \| `office`, 1 bis 3 | Was die Sammlung annimmt, erkannt am Inhalt der Datei |
+
+`files: {}` nimmt die Vorgaben. In der Seite sind es drei Schritte, vollständig im Rezept [Belege mit Foto](rezepte/belege-mit-foto.md):
+
+1. [`files.upload`](referenz/bruecke.md#filesupload) lädt die Datei hoch und liefert ihre `id`.
+2. [`records.put`](referenz/bruecke.md#recordsput) speichert die `id` im Feld. Erst damit hängt die Datei am Datensatz.
+3. [`files.read`](referenz/bruecke.md#filesread) holt den Inhalt. Name, Typ und Größe stehen schon in `files` am Datensatz.
+
+**Wer sie sieht:** genau, wer den Datensatz liest. Eigene Rechte haben Dateien nicht, und es gibt keinen Link, den man weitergeben könnte.
+
+**Was mit ihnen passiert:**
+
+- Bilder speichert clubforge neu als WebP, höchstens 2048 Pixel, ohne Aufnahmeort und Kameradaten. Das Original bleibt nicht erhalten; für `max_mb` zählt die neue Fassung. PDFs und Office-Dateien bleiben, wie sie sind, **mit** ihren Angaben zu Autor und Programm.
+- Eine Datei, die kein Datensatz nennt, verschwindet 24 Stunden nach dem Hochladen.
+- Streichst du ihre `id` beim Ändern aus `data` oder löschst den Datensatz, ist die Datei weg.
+- Anhängen kann eine Datei nur, wer sie hochgeladen hat, und nur an einen Datensatz. Wer einen fremden Datensatz ändern darf, lässt vorhandene `id`s stehen oder streicht sie.
+
+**Was du wissen musst:**
+
+- Hochladen braucht die Zustimmung der Person; rufe vorher `identity.token` auf. Bei `identity: none` gibt es keine Dateien.
+- Der [Dienst](referenz/dienst.md#dateien) liest Dateien, hochladen kann er keine.
+- Nur mit `sync: false`. Blöcke (`ui.form`, `ui.table`) zeigen Dateien nicht.
+- Der Verein braucht einen [Objektspeicher](../betrieb/anhaenge.md). Ohne ihn kommt `unavailable`; sag das der Person, statt den Knopf still scheitern zu lassen.
+- Anhänge in Chat und Terminen kann man melden, Dateien an Datensätzen nicht. Lesen viele mit, sorge selbst dafür, dass eine Rolle Einträge löschen kann.
+- Beim [Export](betrieb.md#daten-sichern-und-einlesen) stehen nur die `id`s in der Datei. Einlesen lassen sich Datensätze mit Dateien nur, solange diese noch daran hängen.
+- Videos, GPX-Strecken und ZIP-Archive nimmt clubforge hier nicht an. Weitere [Grenzen](referenz/grenzwerte.md#dateien-an-datensätzen).
+- Ältere clubforge kennen `files` nicht und lehnen das Manifest ab. Setze `min_clubforge` auf `0.8.6`.
+
 ## Was Sammlungen nicht können
 
 - **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Startdaten liest ein Vereins-Admin als [Datei](betrieb.md#daten-sichern-und-einlesen) ein. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
@@ -4855,7 +5246,7 @@ Eine Teilmenge von JSON-Schema. Die oberste Ebene ist ein Objekt.
 - `type` darf eine Liste aus einem Typ und `"null"` sein, etwa `["string", "null"]`. Ein `enum` ohne `type` meint Texte.
 - Felder, die nicht in `properties` stehen, sind immer verboten, auch ohne `additionalProperties`. Erlaubt ist dort nur `false`.
 - Texte und Listen haben auch ohne `maxLength` und `maxItems` eine [Obergrenze](referenz/grenzwerte.md#schema-einer-sammlung).
-- `format` kennt `date` (`2026-10-15`), `date-time` (mit Zeitzone), `uuid` und `uri` (nur `https`).
+- `format` kennt `date` (`2026-10-15`), `date-time` (mit Zeitzone), `uuid`, `uri` (nur `https`) und `file` ([Datei](#dateien)).
 - `$ref`, `pattern`, `anyOf`, `oneOf`, `allOf`, `default` und alles Übrige lehnt der Prüfer ab.
 - Feldnamen haben 1 bis 60 Zeichen und enthalten kein `/`.
 
@@ -5569,6 +5960,7 @@ Unter **Ich › Plugins** sieht jede Person, was sie freigegeben hat, und kann
 |---|---|---|
 | Alles widerrufen | Einträge bleiben, das Plugin sieht keine Kennung mehr dazu | Hinweis `ConsentRevoked`, er muss löschen |
 | Austritt | 30 Tage später mit der Anonymisierung: Einträge von der Person und zu ihr | Hinweis `MemberAnonymized`, er muss löschen |
+| Datei gestrichen oder ihr Eintrag gelöscht | die Datei sofort, aus dem Objektspeicher binnen einer Stunde | je nach Plugin |
 | Termin oder Gruppe gelöscht | Einträge, die daran hängen | je nach Plugin |
 | Plugin entfernt | alles sofort | Hinweis `PluginUninstalled`, er muss löschen |
 
@@ -5578,7 +5970,7 @@ Ist der Dienst nicht erreichbar, versucht es clubforge rund sieben Tage. Danach 
 
 ## Auskunft
 
-Der Datenexport in clubforge enthält auch Plugins: `plugin_daten.json` mit den eigenen Einträgen, `plugins.json` mit Kennungen, Rollen, Freigaben und Zustimmungen. Was ein Dienst selbst gespeichert hat, ist nicht dabei. Dafür
+Der Datenexport in clubforge enthält auch Plugins: `plugin_daten.json` mit den eigenen Einträgen, `dateien.json` mit einer Liste der hochgeladenen Dateien, `plugins.json` mit Kennungen, Rollen, Freigaben und Zustimmungen. Was ein Dienst selbst gespeichert hat, ist nicht dabei. Dafür
 fragst du dessen Betreiber und nennst die Kennung aus `plugins.json`.
 
 ---

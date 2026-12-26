@@ -31,7 +31,7 @@ export type Json = null | boolean | number | string | Json[] | {
     [key: string]: Json;
 };
 export interface JsonSchema {
-    type?: 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean';
+    type?: 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean' | 'binary';
     description?: string;
     nullable?: boolean;
     enum?: readonly string[];
@@ -44,6 +44,8 @@ export interface JsonSchema {
     maxItems?: number;
     properties?: Record<string, JsonSchema>;
     required?: string[];
+    /** Nur bei `binary` */
+    maxBytes?: number;
 }
 /** Schema mit dem Typ, den es beschreibt (`_type` gibt es nur für den Compiler) */
 export interface Schema<T> {
@@ -66,6 +68,8 @@ declare const s: {
     oneOf: <const T extends string>(values: readonly T[]) => Schema<T>;
     nullable: <T>(inner: Schema<T>) => Schema<T | null>;
     array: <T>(items: Schema<T>, maxItems: number) => Schema<T[]>;
+    /** Inhalt einer Datei als `ArrayBuffer`; geht nur als eigener Parameter, nie in einem Objekt darin */
+    binary: (maxBytes: number) => Schema<ArrayBuffer>;
     /** Beliebiges JSON-Objekt; Form und Größe prüft der Server gegen das Schema der Sammlung bzw. den Command */
     data: () => Schema<{
         [key: string]: Json;
@@ -78,7 +82,8 @@ export declare const isPlainObject: (v: unknown) => v is Record<string, unknown>
 declare const MAX_DEPTH = 16;
 declare const MAX_NODES = 20000;
 declare const MAX_CHARS = 256000;
-/** Reines JSON innerhalb der Grenzen? Sonst der Grund. */
+/** Reines JSON innerhalb der Grenzen? Sonst der Grund. Ein `ArrayBuffer` darf nur direkt in einem Feld der obersten Ebene
+ * stehen: Tiefer sähe ihn `schemaProblem` bei freiem JSON nicht, und als JSON verschwände er still. */
 export declare function plainProblem(value: unknown): string | null;
 /** Wert gegen das Schema prüfen; null oder „Pfad: Grund“. `strict` lehnt unbekannte Felder ab (Anfragen). Antworten
  * dürfen mehr enthalten, weil Version 1 nur ergänzt wird. */
@@ -131,6 +136,16 @@ export declare class BridgeError extends Error {
 /** Steuer- und Richtungszeichen, Umbrüche und Unsichtbares, für eine Zeichenklasse: Was die App anzeigt, sähe sonst aus
  * wie von ihr selbst. Gleich `_HIDDEN` in server/clubforge/plugins/manifest.py; am Ende die Tag-Zeichen als Ersatzpaare. */
 export declare const HIDDEN: string;
+/** Datei an einem Datensatz. Bilder kommen neu kodiert als WebP zurück, ohne Aufnahmeort */
+declare const file: Schema<{
+    id: string;
+    name: string;
+    kind: "image" | "file";
+    mime: string;
+    size: number;
+    width: number | null;
+    height: number | null;
+} & Partial<{}>>;
 declare const record: Schema<{
     id: string;
     collection: string;
@@ -147,7 +162,17 @@ declare const record: Schema<{
     version: number;
     created_at: string;
     updated_at: string;
-} & Partial<{}>>;
+} & Partial<{
+    files: ({
+        id: string;
+        name: string;
+        kind: "image" | "file";
+        mime: string;
+        size: number;
+        width: number | null;
+        height: number | null;
+    } & Partial<{}>)[];
+}>>;
 /** Ohne Identität liefert der Host nur `plugin`, `locale`, `theme` und `settings`; die sind für alle gleich. */
 declare const context: Schema<{
     plugin: {
@@ -196,7 +221,12 @@ export interface Method<P, R> {
     anonymous: boolean;
     /** Öffnet einen Dialog der App: höchstens einer zugleich, der Client wartet ohne Frist */
     interactive: boolean;
+    /** Überträgt Dateien: Der Client wartet `SLOW_MS` statt der üblichen Frist */
+    slow: boolean;
 }
+/** Größte Datei; Bilder nimmt der Server nur bis 10 MB */
+export declare const MAX_FILE_BYTES: number;
+export declare const SLOW_MS = 300000;
 /** Pfad in der App: kein leerer Teil (`//host`), keiner mit Punkt am Anfang (`/.//host`), nichts unter `/plugins` und
  * `/api`, auch nicht groß geschrieben. Dieselbe Regel gilt für `url` bei `POST /notify`. */
 export declare const APP_PATH = "^/(?![Pp][Ll][Uu][Gg][Ii][Nn][Ss](?:[/?]|$)|[Aa][Pp][Ii](?:[/?]|$))(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\\?[A-Za-z0-9_=&.-]*)?$";
@@ -273,7 +303,17 @@ export declare const METHODS: {
             version: number;
             created_at: string;
             updated_at: string;
-        } & Partial<{}>)[];
+        } & Partial<{
+            files: ({
+                id: string;
+                name: string;
+                kind: "image" | "file";
+                mime: string;
+                size: number;
+                width: number | null;
+                height: number | null;
+            } & Partial<{}>)[];
+        }>)[];
         next_cursor: string | null;
     } & Partial<{}>>;
     'records.get': Method<{
@@ -295,7 +335,17 @@ export declare const METHODS: {
         version: number;
         created_at: string;
         updated_at: string;
-    } & Partial<{}>>;
+    } & Partial<{
+        files: ({
+            id: string;
+            name: string;
+            kind: "image" | "file";
+            mime: string;
+            size: number;
+            width: number | null;
+            height: number | null;
+        } & Partial<{}>)[];
+    }>>;
     'records.put': Method<{
         collection: string;
         owner: {
@@ -326,13 +376,46 @@ export declare const METHODS: {
         version: number;
         created_at: string;
         updated_at: string;
-    } & Partial<{}>>;
+    } & Partial<{
+        files: ({
+            id: string;
+            name: string;
+            kind: "image" | "file";
+            mime: string;
+            size: number;
+            width: number | null;
+            height: number | null;
+        } & Partial<{}>)[];
+    }>>;
     'records.delete': Method<{
         collection: string;
         id: string;
     } & Partial<{
         version: number;
     }>, {} & Partial<{}>>;
+    'files.upload': Method<{
+        collection: string;
+        name: string;
+        data: ArrayBuffer;
+    } & Partial<{}>, {
+        id: string;
+        name: string;
+        kind: "image" | "file";
+        mime: string;
+        size: number;
+        width: number | null;
+        height: number | null;
+    } & Partial<{}>>;
+    'files.read': Method<{
+        collection: string;
+        record: string;
+        id: string;
+    } & Partial<{
+        variant: "full" | "preview";
+    }>, {
+        data: ArrayBuffer;
+        mime: string;
+    } & Partial<{}>>;
     'events.list': Method<{
         from: string;
         to: string;
@@ -478,6 +561,7 @@ export type Params<M extends MethodName> = Infer<(typeof METHODS)[M]['params']>;
 export type Result<M extends MethodName> = Infer<(typeof METHODS)[M]['result']>;
 export type Context = Infer<typeof context>;
 export type PluginRecord = Infer<typeof record>;
+export type PluginFile = Infer<typeof file>;
 /** Ereignisse vom Host, ohne Antwort */
 export declare const EVENTS: {
     'context.changed': Schema<{

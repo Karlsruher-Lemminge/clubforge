@@ -34,7 +34,7 @@ from ..ids import uuid7
 from ..outbox import emit
 from . import registry
 from .manifest import Collection, FormBlock
-from .record_schema import ONLINE_BYTES, SYNC_BYTES, Issue, free_texts, validate
+from .record_schema import ONLINE_BYTES, SYNC_BYTES, Issue, file_ids, free_texts, validate
 from .registry import Plugin
 from .session import CurrentPluginUser, PluginUser, plugin_tx
 
@@ -46,6 +46,7 @@ MAX_PER_PERSON = 500
 # Über Seiten ohne Zustimmung gibt es keine Grenze je Person, sie wäre eine Markierung. Alle zusammen dürfen dort
 # höchstens diesen Teil des Plugins füllen
 PAGES_SHARE = 2
+MAX_FILES = 20  # je Datensatz
 PERSON_SHARE = 4  # Bytes je Mitglied, Dienstliches ausgenommen: höchstens dieser Teil des Plugins
 OwnerType = Literal["club", "rudel", "event", "occurrence", "member"]
 Ids = Literal["member", "subject"]
@@ -290,6 +291,8 @@ def _check(conn: Connection, who: Who, collection: str, c: Collection, data: dic
     issues = validate(c.schema_, data, SYNC_BYTES if c.sync else ONLINE_BYTES)
     if issues:
         raise _invalid(issues)
+    if c.files is not None and len(file_ids(c.schema_, data)) > MAX_FILES:
+        raise _invalid([Issue("", "Der Datensatz nennt zu viele Dateien")])
     raw = _dump(data)
     bytes_ = len(raw.encode())
     if c.sync:
@@ -549,6 +552,8 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
             if getattr(e.orig, "sqlstate", None) != "42501":  # RLS: seit der Prüfung oben weggefallen
                 raise
             raise _refused(conn, who, collection, owner) from None
+        if c.files is not None:
+            _attach(conn, who, c, id, data)
     _emit(conn, who, "ExtensionSubmitted", c, collection, id, from_form)
     now = conn.execute(text("SELECT now()")).scalar_one()
     return Record(id, collection, owner, who.member_id, data, 1, now, now, from_form), True
@@ -586,10 +591,17 @@ def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *
                              {"d": body, "b": size, "f": form, "i": id_, "v": old.version}).scalar()
         if named is None:
             raise _stale()
+        _attach(conn, who, c, id_, data)  # auch ohne `files`: Eine neue Fassung hat das Feld vielleicht gestrichen
     # über eine Seite ohne Zustimmung angelegt (`unnamed`): Auch das Formular sagt nicht nachträglich, wer das war
     _emit(conn, who, "ExtensionSubmitted", c, collection, id_, named if form else from_form)
     return replace(old, data=data, version=old.version + 1, from_form=named,
                    updated_at=conn.execute(text("SELECT now()")).scalar_one())
+
+
+def _attach(conn: Connection, who: Who, c: Collection, id_: UUID, data: dict) -> None:
+    from .files import attach  # importiert dieses Modul
+
+    attach(conn, who, id_, file_ids(c.schema_, data))
 
 
 def delete(conn: Connection, who: Who, collection: str, id_: UUID, *, version: int | None = None) -> None:
@@ -668,6 +680,8 @@ def outgoing(conn: Connection, who: Who, records: list[Record], ids: Ids) -> lis
     Zustimmung erfährt sie auch nicht, was „meins“ ist."""
     unnamed = _unnamed_page(conn, who)
     synced = {n for n, c in who.plugin.manifest.collections.items() if c.sync}
+    with_files = {n for n, c in who.plugin.manifest.collections.items() if c.files is not None}
+    files = _files(conn, [r.id for r in records if r.collection in with_files])
     out = []
     for r in records:
         own = r.author == who.member_id
@@ -676,11 +690,18 @@ def outgoing(conn: Connection, who: Who, records: list[Record], ids: Ids) -> lis
         out.append({"id": str(r.id), "collection": r.collection,
                     "owner": {"type": r.owner.type} | ({} if r.owner.type == "club" else {"id": str(r.owner.id)}),
                     "author": author and str(author), "mine": None if unnamed else own, "data": r.data,
-                    "version": r.version, "created_at": _iso(r.created_at), "updated_at": _iso(r.updated_at)})
+                    "version": r.version, "created_at": _iso(r.created_at), "updated_at": _iso(r.updated_at)}
+                   | ({"files": files.get(r.id, [])} if r.collection in with_files else {}))
     if ids == "member":
         return out
     return hide_members(conn, who.plugin.id, out,
                         [r.author if r.from_form and who.member_id is None else None for r in records])
+
+
+def _files(conn: Connection, ids: list[UUID]) -> dict[UUID, list[dict]]:
+    from .files import of_records  # importiert dieses Modul
+
+    return of_records(conn, ids) if ids else {}
 
 
 def _iso(t: datetime) -> str:

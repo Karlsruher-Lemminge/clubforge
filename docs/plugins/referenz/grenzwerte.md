@@ -42,6 +42,16 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Daten je Person | 25 MB |
 | Alle Seiten ohne Zustimmung zusammen | 25.000 Datensätze, 50 MB |
 
+### Dateien an Datensätzen
+
+| Was | Grenze |
+| --- | --- |
+| Eine Datei | 20 MB, Bilder 10 MB; das Manifest kann weniger verlangen (`max_mb`) |
+| Dateien je Datensatz | 20 |
+| Dateien je Plugin | 5 GB |
+| Dateien je Person in einem Plugin | 1250 MB |
+| Hochgeladen, aber noch an keinem Datensatz | 1 Tag |
+
 ### Datensätze mit `sync: true` und Karten (`/ext`), gemeinsam
 
 | Was | Grenze |

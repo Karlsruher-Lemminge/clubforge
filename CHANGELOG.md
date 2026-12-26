@@ -6,6 +6,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Dateien in Plugins:** Seiten eines Plugins nehmen Fotos, PDFs und Office-Dateien an, etwa Belege zur Abrechnung. Lesen kann sie genau,
+  wer den Eintrag liest; Bilder verlieren Aufnahmeort und Kameradaten ([docs/plugins](docs/plugins/referenz/sammlungen.md#dateien)).
+
 ## [0.8.5] - 2026-12-26
 
 ### Neu

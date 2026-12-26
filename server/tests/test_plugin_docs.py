@@ -61,7 +61,7 @@ def recipe(name: str) -> dict[str, str]:
 RECIPES = {p.stem: recipe(p.stem) for p in sorted((DOCS / "rezepte").glob("*.md")) if p.stem != "README"}
 # Vorlage, deren Dateien das Rezept ersetzt; `None`: nur das Manifest wird hochgeladen
 BASE = {"umfrage-auswertung": "formular", "nur-fuer-rollen": "formular", "liste-bearbeiten": "web-app",
-        "abstimmung": "web-app", "buchen-mit-belegung": "web-app",
+        "abstimmung": "web-app", "buchen-mit-belegung": "web-app", "belege-mit-foto": "web-app",
         "namen-anzeigen": "web-app", "termine-anzeigen": "web-app", "daten-loeschen": "web-app",
         "kummerkasten": "dienst/paket", "karte-startseite": None, "auf-zusagen-reagieren": None,
         "benachrichtigung-senden": None, "update-neue-rechte": None, "schema-aendern": None}

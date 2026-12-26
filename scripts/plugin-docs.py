@@ -63,6 +63,8 @@ MANIFEST = {
     "Collection.owner": "Woran jeder Datensatz hängt",
     "Collection.read": "Wer liest",
     "Collection.write": "Wer anlegt, ändert und löscht",
+    "Files.max_mb": "Größte Datei in MB; Bilder höchstens 10",
+    "Files.types": "Was die Sammlung annimmt, erkannt am Inhalt der Datei",
     "Limit.id": "Name der Regel; die Seite bekommt ihn mit `limit_reached`",
     "Limit.within": "`owner`: je Besitzer, etwa je Termin. `collection`: über die ganze Sammlung",
     "Limit.by": "Je gleichem Wert dieser Pflichtfelder wird für sich gezählt",
@@ -139,6 +141,21 @@ BRIDGE = {
     "version": "Zählt bei jeder Änderung hoch",
     "created_at": "Angelegt",
     "updated_at": "Zuletzt geändert",
+    "files": "Dateien, die der Datensatz nennt; nur bei Sammlungen mit `files`",
+    "files.id": "Steht so im Feld mit `format: file`",
+    "files.name": "Name beim Hochladen",
+    "kind": "`image`: Bild, mit kleiner Fassung (`preview`). `file`: alles andere",
+    "mime": "Typ nach dem Bereinigen; Bilder immer `image/webp`",
+    "size": "Bytes nach dem Bereinigen",
+    "width": "Breite in Pixeln, nur bei Bildern",
+    "height": "Höhe in Pixeln, nur bei Bildern",
+    "files.upload:name": "Name der Datei, wie ihn andere sehen",
+    "files.upload:data": "Inhalt",
+    "files.read:record": "Datensatz, der die Datei nennt",
+    "files.read:id": "`id` der Datei",
+    "files.read:variant": "`preview`: kleine Fassung, nur bei Bildern. Vorgabe `full`",
+    "files.read=data": "Inhalt",
+    "files.read=mime": "Typ, für `new Blob([data], { type: mime })`",
     "records.get:id": "Datensatz",
     "records.delete:id": "Datensatz",
     "records.put:id": "Vorhandener Datensatz; ohne `id` entsteht ein neuer",
@@ -175,7 +192,7 @@ BRIDGE = {
     "name": "Name",
     "ui.toast:text": "Text in einer Zeile",
     "ui.toast:kind": "Art; Vorgabe `info`",
-    "height": "Höhe in Pixeln",
+    "ui.resize:height": "Höhe in Pixeln",
     "path": "Pfad in der App, etwa `/kalender`; nicht unter `/plugins` und `/api`",
     "url": "Vollständige Adresse mit `https`",
 }
@@ -235,6 +252,7 @@ AT = {
     "FormField": BLOCKS + "formfield",
     "Column": BLOCKS + "column",
     "CardLink": BLOCKS + "cardlink",
+    "Files": "sammlungen.md#dateien",
     "Limit": "sammlungen.md#grenzen",
     "LimitSetting": "sammlungen.md#einstellung-als-grenze",
     "LimitRecord": "sammlungen.md#zahl-aus-einem-datensatz",
@@ -255,6 +273,8 @@ PATTERNS = {  # Anfang des Musters → wie es heißt
 
 def kind(s: dict, defs: dict) -> str:
     """Typ und Grenzen in Worten"""
+    if s.get("type") == "binary":
+        return f"`ArrayBuffer`, höchstens {s['maxBytes'] >> 20} MB"
     if "$ref" in s:
         name = s["$ref"].rsplit("/", 1)[1]
         if name in ("Text", "LongText", "Name"):
@@ -334,7 +354,7 @@ class Blocks:
             else:
                 key = f"{model}.{f}"
                 text = MANIFEST.get(key) or p.get("description") or note(MANIFEST, key, f)
-            must = "ja" if f in s["required"] else "nein"
+            must = "ja" if f in s.get("required", []) else "nein"
             if must == "nein" and p.get("default") not in (None, [], {}):
                 must = f"nein, sonst `{json.dumps(p['default'])}`"
             rows.append([f"`{f}`", must, self._kind(p), text])

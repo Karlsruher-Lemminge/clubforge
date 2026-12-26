@@ -122,7 +122,11 @@ const BRIDGE_JS = `
     title: 'Beispiel',
     plugin: { id: new URLSearchParams(location.search).get('id') ?? 'voll', version: '1.0.0', identity: 'required', scopes: [] },
     context: { plugin: { id: 'voll', version: '1.0.0' }, locale: 'de', theme: { dark: false, colors: farben }, page: 'start' },
-    handlers: { 'ui.toast': async (p) => (window.aufrufe.push(p.text), {}) },
+    handlers: {
+      'ui.toast': async (p) => (window.aufrufe.push(p.text), {}),
+      'files.upload': async (p) => ((window.datei = p.data), { id: '01900000-0000-7000-8000-000000000001', name: p.name, kind: 'file', mime: 'application/pdf', size: p.data.byteLength, width: null, height: null }),
+      'files.read': async () => ({ data: window.datei, mime: 'application/pdf' }),
+    },
     onClose: (r) => { window.zu = r; },
   });`;
 /** Dialog über dem Rahmen mit dem Schutz der App (packages/plugin-host/src/guard.ts); fragen kann nur das Plugin */
@@ -156,6 +160,13 @@ const PLUGIN_JS = `
   const c = await b.call('context.get', {});
   await b.call('ui.toast', { text: 'Hallo ' + c.locale });
   const abgelehnt = await b.call('events.list', { from: '2026-01-01T00:00:00Z', to: '2026-02-01T00:00:00Z' }).catch((e) => e.code);
+  const gross = new Uint8Array(20 * 1024 * 1024).fill(7);
+  gross[gross.length - 1] = 9;
+  const f = await b.call('files.upload', { collection: 'belege', name: 'x.pdf', data: await new Blob([gross]).arrayBuffer() });
+  const zurueck = new Uint8Array((await b.call('files.read', { collection: 'belege', record: f.id, id: f.id })).data);
+  const versteckt = await b.call('records.put', { collection: 'belege', owner: { type: 'club' }, data: { x: new ArrayBuffer(8) } }).catch((e) => e.code);
+  const zuGross = await b.call('files.upload', { collection: 'belege', name: 'x.pdf', data: new ArrayBuffer(20 * 1024 * 1024 + 1) }).catch((e) => e.code);
+  document.body.dataset.datei = JSON.stringify([f.size, zurueck.length, zurueck[0], zurueck.at(-1), versteckt, zuGross]);
   const a = Object.assign(document.createElement('a'), { download: 'x.pdf', href: URL.createObjectURL(new Blob(['x'])) });
   document.body.append(a);
   a.click();

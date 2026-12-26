@@ -38,7 +38,7 @@ import threading
 import time
 import warnings
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -375,8 +375,11 @@ def _quota(conn: Connection, member: UUID, size: int, video: bool = False) -> No
         SELECT count(*) FILTER (WHERE open AND NOT video), coalesce(sum(size) FILTER (WHERE open AND NOT video), 0),
                count(*) FILTER (WHERE open AND video), coalesce(sum(size), 0)
         FROM (SELECT f.kind = 'video' AS video, f.size + coalesce(f.original_size, 0) AS size,
-                             f.created_at > now() - :w AND f.purge_after IS NULL
-                             AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id) AS open
+                             f.created_at > now() - :w AND CASE WHEN f.purpose = 'plugin'
+                               THEN EXISTS (SELECT 1 FROM plugin_record_file x
+                                            WHERE x.id = f.id AND x.record_id IS NULL)
+                               ELSE f.purge_after IS NULL
+                                 AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id) END AS open
               FROM file f WHERE f.uploaded_by = :m AND f.purpose <> 'link_preview') x"""),
         {"m": member, "w": QUOTA_WINDOW}).one()
     if (videos >= QUOTA_VIDEOS) if video else (n >= QUOTA_FILES or recent + size > QUOTA_BYTES):
@@ -444,35 +447,50 @@ def _discard(file_id: UUID, variants) -> None:
             log.warning("Datei %s nach abgelehntem Upload nicht gelöscht: %s", file_id, e)
 
 
-@router.post("/files", status_code=201)
-async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
-                 purpose: Literal["attachment", "avatar"] = "attachment", original: bool = False) -> dict:
-    """Datei hochladen (nur online). Antwort: Metadaten für `attachment.add` und den Hinweis auf Zeitstempel. Mit
-    `original` bleibt bei Bildern die volle Auflösung zum Herunterladen; `original_size` sagt, ob es geklappt hat."""
+async def receive(request: Request, member: UUID, name: str, purpose: str, original: bool = False,
+                  accept: Callable[[dict], None] = lambda _: None) -> dict:
+    """Hochgeladenes lesen, prüfen und bereinigen (`process`), mit den Bremsen je Person. `accept` lehnt mit einem
+    `Problem` ab, was hier nicht passt; auch das zählt als abgelehnter Upload."""
     _need_s3()
-    if _failed_recent(p.member_id) >= FAILED_MAX:
+    if _failed_recent(member) >= FAILED_MAX:
         raise Problem(429, "upload_quota", "Zu viele abgelehnte Uploads, bitte später noch einmal versuchen")
     data = await _read_body(request)
-    await run_in_threadpool(_check_quota, p.member_id, len(data))
+    await run_in_threadpool(_check_quota, member, len(data))
     try:
         info = await _process_limited(data, name, purpose, original)
+        accept(info)
     except Problem as e:
         if e.status in (413, 415, 422):
-            _note_failed(p.member_id)
+            _note_failed(member)
         raise
+    return info
+
+
+async def store(info: dict, insert: Callable[[UUID], None]) -> UUID:
+    """Nach S3 legen und eintragen; lehnt `insert` ab, geht die Datei wieder."""
     file_id = uuid7()
     try:
         await run_in_threadpool(_store, file_id, info["variants"])
     except StorageError as e:
         log.error("Upload nach S3 fehlgeschlagen: %s", e)
         raise Problem(502, "storage_error", "Die Datei konnte nicht gespeichert werden") from None
-    size = len(info["variants"]["512" if purpose == "avatar" else "full"][0])
-    route = info["route"]
     try:
-        await run_in_threadpool(_insert_file, p.member_id, file_id, purpose, size, info)
+        await run_in_threadpool(insert, file_id)
     except Problem:
         await run_in_threadpool(_discard, file_id, info["variants"])
         raise
+    return file_id
+
+
+@router.post("/files", status_code=201)
+async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
+                 purpose: Literal["attachment", "avatar"] = "attachment", original: bool = False) -> dict:
+    """Datei hochladen (nur online). Antwort: Metadaten für `attachment.add` und den Hinweis auf Zeitstempel. Mit
+    `original` bleibt bei Bildern die volle Auflösung zum Herunterladen; `original_size` sagt, ob es geklappt hat."""
+    info = await receive(request, p.member_id, name, purpose, original)
+    size = len(info["variants"]["512" if purpose == "avatar" else "full"][0])
+    route = info["route"]
+    file_id = await store(info, lambda i: _insert_file(p.member_id, i, purpose, size, info))
     summary = None
     if route:
         summary = {k: route.get(k) for k in ("status", "name", "distance_m", "ascent_m", "descent_m", "is_loop",
@@ -497,22 +515,29 @@ def discard(file_id: UUID, p: CurrentPrincipal) -> dict:
 
 
 def _insert_file(member: UUID, file_id: UUID, purpose: str, size: int, info: dict) -> None:
-    """Kontingent unter Sperre je Person prüfen und eintragen: gleichzeitige Uploads überholen es nicht."""
-    route = info["route"]
     with tx(member) as conn:
-        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('file_upload'), hashtext(:m))"), {"m": str(member)})
-        _quota(conn, member, size + (info.get("original_size") or 0), info["kind"] == "video")
-        conn.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, width, height,
-                                               key_base, variants, route, preview_status, original_mime,
-                                               original_size, video_status)
-                             VALUES (:id, :by, :k, :pu, :m, :s, :n, :w, :h, :kb, CAST(:v AS jsonb),
-                                     CAST(:r AS jsonb), :ps, :om, :os, :vs)"""),
-                     {"id": file_id, "by": member, "k": info["kind"], "pu": purpose, "m": info["mime"],
-                      "ps": info.get("preview_status"), "om": info.get("original_mime"),
-                      "os": info.get("original_size"), "vs": info.get("video_status"),
-                      "s": size, "n": info["name"], "w": info["width"], "h": info["height"],
-                      "kb": object_key(file_id, "").rstrip("/"), "v": _json(sorted(info["variants"])),
-                      "r": _json({**route, "had_timestamps": info["had_timestamps"]}) if route else None})
+        insert_file(conn, member, file_id, purpose, size, info)
+
+
+def insert_file(conn: Connection, member: UUID, file_id: UUID, purpose: str, size: int, info: dict,
+                keep: timedelta | None = None) -> None:
+    """Kontingent unter Sperre je Person prüfen und eintragen: gleichzeitige Uploads überholen es nicht. `keep`: danach
+    löscht der Worker die Datei, wenn sie bis dahin nirgends hängt."""
+    route = info["route"]
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('file_upload'), hashtext(:m))"), {"m": str(member)})
+    _quota(conn, member, size + (info.get("original_size") or 0), info["kind"] == "video")
+    conn.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, width, height,
+                                           key_base, variants, route, preview_status, original_mime,
+                                           original_size, video_status, purge_after)
+                         VALUES (:id, :by, :k, :pu, :m, :s, :n, :w, :h, :kb, CAST(:v AS jsonb),
+                                 CAST(:r AS jsonb), :ps, :om, :os, :vs,
+                                 now() + CAST(:keep AS interval))"""),
+                 {"id": file_id, "by": member, "keep": keep, "k": info["kind"], "pu": purpose, "m": info["mime"],
+                  "ps": info.get("preview_status"), "om": info.get("original_mime"),
+                  "os": info.get("original_size"), "vs": info.get("video_status"),
+                  "s": size, "n": info["name"], "w": info["width"], "h": info["height"],
+                  "kb": object_key(file_id, "").rstrip("/"), "v": _json(sorted(info["variants"])),
+                  "r": _json({**route, "had_timestamps": info["had_timestamps"]}) if route else None})
 
 
 def _json(v) -> str | None:
@@ -715,8 +740,10 @@ def attachment_add(conn: Connection, actor: UUID, cmd: AttachmentAdd) -> dict:
         if existing.file_id != cmd.file_id or existing.created_by != actor:
             raise Problem(409, "conflict", "ID bereits vergeben")
         return {"id": str(cmd.id), "duplicate": True}
-    f = conn.execute(text("SELECT * FROM file WHERE id = :f AND purge_after IS NULL AND purpose <> 'link_preview'"),
-                     {"f": cmd.file_id}).one_or_none()  # RLS: nur eigene Uploads
+    # RLS: nur eigene Uploads. Die Dateien der Plugins gehören zu ihrem Datensatz und gehen mit ihm
+    f = conn.execute(text("""SELECT * FROM file
+                             WHERE id = :f AND purge_after IS NULL AND purpose IN ('attachment', 'avatar')"""),
+                     {"f": cmd.file_id}).one_or_none()
     if f is None:
         raise Problem(404, "not_found", "Datei nicht gefunden (hochgeladen von jemand anderem oder abgelaufen)")
     if conn.execute(text("SELECT 1 FROM attachment WHERE file_id = :f"), {"f": f.id}).first():
@@ -863,7 +890,8 @@ HANDLERS: dict = {
 
 def purge_files(now: datetime | None = None, batch: int = 200, only: list[UUID] | None = None) -> int:
     """Dateien entfernter Anhänge (ab `purge_after`) und nie angehängte Uploads (nach 7 Tagen) aus S3 und der
-    Datenbank löschen. Bilder der Linkvorschau hängen an keinem Anhang und gehen nur über `purge_after`. Ohne S3 nichts
+    Datenbank löschen. Bilder der Linkvorschau und Dateien der Plugins hängen an keinem Anhang und gehen nur über
+    `purge_after`. Ohne S3 nichts
     zu tun. Scheitert eine Datei, bleibt sie für den nächsten Lauf, die anderen gehen. `only` beschränkt auf bestimmte
     Dateien (Tests)."""
     if not enabled():
@@ -875,7 +903,7 @@ def purge_files(now: datetime | None = None, batch: int = 200, only: list[UUID] 
                                     WHERE NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)
                                       AND (f.purge_after <= :now
                                            OR (f.purge_after IS NULL AND f.created_at <= :orphan
-                                               AND f.purpose <> 'link_preview'))
+                                               AND f.purpose NOT IN ('link_preview', 'plugin')))
                                       AND (CAST(:only AS uuid[]) IS NULL OR f.id = ANY(:only))
                                     ORDER BY f.created_at LIMIT :n FOR UPDATE SKIP LOCKED"""),
                             {"now": now, "orphan": now - ORPHAN_AFTER, "n": batch, "only": only}).all()

@@ -272,6 +272,8 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     # Datensätze der Plugins von ihr und an ihr (0054).
     conn.execute(text("DELETE FROM plugin_record WHERE author_id = :m OR (owner_type = 'member' AND owner_id = :m)"),
                  {"m": member_id})
+    # hochgeladene Dateien ohne Datensatz (0078); an Einträgen anderer bleiben sie, wie deren Text
+    conn.execute(text("DELETE FROM plugin_record_file WHERE uploaded_by = :m AND record_id IS NULL"), {"m": member_id})
     # Erweiterungsdaten an der Person (Integrationen, 0026) und von ihr (0054): weich löschen wie `ext.delete`, damit
     # Geräte und Integrationen es mitbekommen; der Inhalt geht sofort, die Zeile nach 30 Tagen
     # (`integrations.housekeeping`)
@@ -624,8 +626,10 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                                         **m)
     files["dateien.json"] = _rows(conn, """
         SELECT f.id, f.kind, f.purpose, f.mime, f.size, f.original_size, f.name, f.created_at, f.purge_after,
-               a.owner_type AS angehaengt_an, a.owner_id AS angehaengt_an_id
+               CASE WHEN x.record_id IS NULL THEN a.owner_type ELSE 'plugin_record' END AS angehaengt_an,
+               coalesce(a.owner_id, x.record_id) AS angehaengt_an_id, p.slug AS plugin
         FROM file f LEFT JOIN attachment a ON a.file_id = f.id
+        LEFT JOIN plugin_record_file x ON x.id = f.id LEFT JOIN plugin p ON p.id = x.plugin_id
         WHERE f.uploaded_by = :member_id ORDER BY f.created_at""", **m)
     # auch, was andere oder der Dienst über sie angelegt haben; wer das war, steht nicht dabei.
     # `im_amt` und `ohne_zustimmung` deshalb nur an eigenen Zeilen: An fremden verriete es die Rolle anderer

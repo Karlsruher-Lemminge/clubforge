@@ -74,6 +74,8 @@
   "plugin_person_bytes": "Your entries in this plugin take up too much space; the limit is {kb} KB per person. Shorten or delete entries you no longer need.",
   "plugin_person_quota": "You already have {max} entries in this plugin, which is the limit per person. Delete entries you no longer need (some still count for 30 days afterwards).",
   "plugin_person_quota_role": "You already have {max} entries in this plugin, which is the limit per person. Delete entries you no longer need (some still count for 30 days afterwards) or ask a club admin for a role in the plugin.",
+  "plugin_file_types": "Only these are allowed here: {types}",
+  "plugin_file_size": "Files here may be at most {mb} MB",
   "plugin_owner_quota": "At most {max} records in the same place",
   "plugin_sync_fixed": "These collections are already on members' devices and cannot be switched to sync: false: {names}. Please add a new collection instead",
   "personal_right": "This needs the “{right}” permission. Either this access does not have it, or the club has not granted it to you. Please contact the club admins.",

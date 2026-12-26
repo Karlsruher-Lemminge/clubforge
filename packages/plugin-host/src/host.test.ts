@@ -3,9 +3,13 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACT_COMMANDS, BridgeError, HIDDEN, METHODS, connect, type Bridge, type Context, type MethodName, type Params, type Response, type Result } from '@clubforge/plugin-sdk';
-import fixtures from '../../plugin-sdk/fixtures/bridge.v1.json';
+import examples from '../../plugin-sdk/fixtures/bridge.v1.json';
 import { pluginHandlers } from './handlers.ts';
 import { FRAME_ATTRIBUTES, MAX_CALLS, MAX_IN_FLIGHT, openPlugin, type Handlers, type HostOptions } from './host.ts';
+
+/** `{"$bytes": "Text"}` steht in den Beispielen für einen ArrayBuffer, den JSON nicht kennt */
+const bytes = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v?.$bytes === 'string' ? new TextEncoder().encode(v.$bytes).buffer : v]));
+const fixtures = { ...examples, calls: examples.calls.map((c) => ({ method: c.method, params: bytes(c.params), result: bytes(c.result) })) };
 
 type Listener = (e: unknown) => void;
 class FakeWindow {
@@ -349,6 +353,8 @@ describe('Prüfung', () => {
   });
 });
 
+const noFiles = { upload: async () => ({}), download: async () => ({ data: new ArrayBuffer(1), mime: 'image/webp' }) };
+
 describe('Token mit den Handlern der App', () => {
   it('drei Aufrufe zugleich: ein Dialog, drei gleiche Tokens; solange er offen ist, kein zweiter', async () => {
     let agreed = false;
@@ -366,6 +372,7 @@ describe('Token mit den Handlern der App', () => {
         }
         return {};
       },
+      ...noFiles,
     };
     const handlers = pluginHandlers('beispiel', 'required', api, { person: 'person-a', consent, openExternal, ownHosts: [], gone: () => {}, toast: vi.fn(), resize: vi.fn(), navigate: vi.fn() });
     const b = await setup({ handlers }).connect();
@@ -387,7 +394,7 @@ describe('Datensätze von Personen ohne Zustimmung', () => {
     const at = '2026-12-22T10:00:00.000Z';
     const row = { id, collection: 'belege', owner: { type: 'member', id: null }, author: null, mine: null, data: { person: null }, version: 1, created_at: at, updated_at: at };
     const send = vi.fn(async () => ({ ...row, version: 2 }));
-    const api = { get: async (path: string) => (path.includes(id) ? row : { records: [row], next_cursor: null }), send };
+    const api = { get: async (path: string) => (path.includes(id) ? row : { records: [row], next_cursor: null }), send, ...noFiles };
     const ui = { person: 'person-a', consent: async () => null, openExternal: async () => false, ownHosts: [], gone: () => {}, toast: vi.fn(), resize: vi.fn(), navigate: vi.fn() };
     const b = await setup({ handlers: pluginHandlers('beispiel', 'required', api, ui) }).connect();
     expect((await b.call('records.list', { collection: 'belege' })).records).toEqual([row]);

@@ -6,7 +6,7 @@
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 export interface JsonSchema {
-  type?: 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean';
+  type?: 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean' | 'binary';
   description?: string;
   nullable?: boolean;
   enum?: readonly string[];
@@ -19,6 +19,8 @@ export interface JsonSchema {
   maxItems?: number;
   properties?: Record<string, JsonSchema>;
   required?: string[];
+  /** Nur bei `binary` */
+  maxBytes?: number;
 }
 
 /** Schema mit dem Typ, den es beschreibt (`_type` gibt es nur für den Compiler) */
@@ -41,6 +43,8 @@ export const s = {
   oneOf: <const T extends string>(values: readonly T[]): Schema<T> => ({ json: { type: 'string', enum: values } }),
   nullable: <T>(inner: Schema<T>): Schema<T | null> => ({ json: { ...inner.json, nullable: true } }),
   array: <T>(items: Schema<T>, maxItems: number): Schema<T[]> => ({ json: { type: 'array', items: items.json, maxItems } }),
+  /** Inhalt einer Datei als `ArrayBuffer`; geht nur als eigener Parameter, nie in einem Objekt darin */
+  binary: (maxBytes: number): Schema<ArrayBuffer> => ({ json: { type: 'binary', maxBytes } }),
   /** Beliebiges JSON-Objekt; Form und Größe prüft der Server gegen das Schema der Sammlung bzw. den Command */
   data: (): Schema<{ [key: string]: Json }> => ({ json: { type: 'object' } }),
   object: <R extends Shape, O extends Shape = Record<never, never>>(required: R, optional?: O): Schema<Infers<R> & Partial<Infers<O>>> => ({
@@ -65,7 +69,8 @@ export const MAX_DEPTH = 16;
 export const MAX_NODES = 20_000;
 export const MAX_CHARS = 256_000;
 
-/** Reines JSON innerhalb der Grenzen? Sonst der Grund. */
+/** Reines JSON innerhalb der Grenzen? Sonst der Grund. Ein `ArrayBuffer` darf nur direkt in einem Feld der obersten Ebene
+ * stehen: Tiefer sähe ihn `schemaProblem` bei freiem JSON nicht, und als JSON verschwände er still. */
 export function plainProblem(value: unknown): string | null {
   let nodes = 0;
   let chars = 0;
@@ -82,6 +87,7 @@ export function plainProblem(value: unknown): string | null {
       }
       return null;
     }
+    if (depth === 1 && v instanceof ArrayBuffer) return null;
     if (!isPlainObject(v)) return 'kein reines JSON';
     for (const key of Object.keys(v)) {
       if (key === '__proto__') return 'unzulässiger Name';
@@ -112,6 +118,9 @@ export function schemaProblem(schema: JsonSchema, value: unknown, strict: boolea
       if (typeof value !== 'number' || !Number.isFinite(value) || (schema.type === 'integer' && !Number.isInteger(value))) return fail('keine Zahl');
       if (value < (schema.minimum ?? -Infinity) || value > (schema.maximum ?? Infinity)) return fail('Bereich');
       return null;
+    case 'binary':
+      if (!(value instanceof ArrayBuffer)) return fail('kein ArrayBuffer');
+      return value.byteLength === 0 || value.byteLength > (schema.maxBytes ?? 0) ? fail('Länge') : null;
     case 'boolean':
       return typeof value === 'boolean' ? null : fail('kein Ja/Nein');
     case 'array': {

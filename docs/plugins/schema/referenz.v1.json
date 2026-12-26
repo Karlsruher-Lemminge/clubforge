@@ -396,7 +396,8 @@
     "date",
     "date-time",
     "uuid",
-    "uri"
+    "uri",
+    "file"
   ],
   "limits": {
     "Paket und Manifest": [
@@ -487,6 +488,28 @@
       [
         "Alle Seiten ohne Zustimmung zusammen",
         "25.000 Datensätze, 50 MB"
+      ]
+    ],
+    "Dateien an Datensätzen": [
+      [
+        "Eine Datei",
+        "20 MB, Bilder 10 MB; das Manifest kann weniger verlangen (`max_mb`)"
+      ],
+      [
+        "Dateien je Datensatz",
+        "20"
+      ],
+      [
+        "Dateien je Plugin",
+        "5 GB"
+      ],
+      [
+        "Dateien je Person in einem Plugin",
+        "1250 MB"
+      ],
+      [
+        "Hochgeladen, aber noch an keinem Datensatz",
+        "1 Tag"
       ]
     ],
     "Datensätze mit `sync: true` und Karten (`/ext`), gemeinsam": [
@@ -686,7 +709,8 @@
         "status": 404,
         "code": "not_found",
         "texts": [
-          "Datensatz nicht gefunden"
+          "Datensatz nicht gefunden",
+          "Datei nicht gefunden"
         ]
       },
       {
@@ -767,6 +791,24 @@
         ]
       },
       {
+        "status": 413,
+        "code": "too_large",
+        "texts": [
+          "Hier sind Dateien bis … MB erlaubt",
+          "Bilder dürfen höchstens 10 MB groß sein",
+          "Dateien dürfen höchstens 20 MB groß sein"
+        ]
+      },
+      {
+        "status": 415,
+        "code": "unsupported_type",
+        "texts": [
+          "Hier gehen nur: …",
+          "HEIC-Bilder werden nicht angenommen, bitte als JPEG hochladen",
+          "Erlaubt sind Bilder, PDF, Office-Dateien, ZIP und GPX"
+        ]
+      },
+      {
         "status": 422,
         "code": "blocked_word",
         "texts": [
@@ -785,6 +827,14 @@
         "code": "invalid_cursor",
         "texts": [
           "Diese Fortsetzung gilt hier nicht"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_file",
+        "texts": [
+          "Die Datei ist leer",
+          "Das Bild lässt sich nicht lesen"
         ]
       },
       {
@@ -820,6 +870,13 @@
       },
       {
         "status": 422,
+        "code": "no_files",
+        "texts": [
+          "Diese Sammlung nimmt keine Dateien an"
+        ]
+      },
+      {
+        "status": 422,
         "code": "quota_exceeded",
         "texts": [
           "Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit",
@@ -828,7 +885,15 @@
           "Über Seiten dieses Plugins geht ohne Zustimmung gerade nichts Neues mehr. Stimme zu, dass das Plugin dich kennt, oder benutze ein Formular in der App.",
           "Deine Einträge in diesem Plugin belegen zu viel Platz, mehr als … KB gehen je Person nicht. Kürze oder lösche Einträge, die du nicht mehr brauchst.",
           "Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit), oder bitte einen Vereins-Admin um eine Rolle im Plugin.",
-          "Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit)."
+          "Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit).",
+          "Der Platz für Dateien in diesem Plugin ist aufgebraucht"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "unknown_file",
+        "texts": [
+          "Eine Datei gibt es nicht mehr, oder jemand anders hat sie hochgeladen"
         ]
       },
       {
@@ -842,6 +907,34 @@
         "status": 429,
         "code": "notify_limit",
         "texts": []
+      },
+      {
+        "status": 429,
+        "code": "upload_quota",
+        "texts": [
+          "Zu viele abgelehnte Uploads, bitte später noch einmal versuchen"
+        ]
+      },
+      {
+        "status": 502,
+        "code": "storage_error",
+        "texts": [
+          "Die Datei konnte nicht gespeichert werden"
+        ]
+      },
+      {
+        "status": 503,
+        "code": "attachments_off",
+        "texts": [
+          "Anhänge sind auf diesem Server nicht eingerichtet"
+        ]
+      },
+      {
+        "status": 503,
+        "code": "upload_busy",
+        "texts": [
+          "Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen"
+        ]
       }
     ],
     "dienst": [
@@ -926,7 +1019,8 @@
           "Integrationen sind nicht eingeschaltet",
           "Termin nicht gefunden",
           "Gruppe nicht gefunden",
-          "Datensatz nicht gefunden"
+          "Datensatz nicht gefunden",
+          "Datei nicht gefunden"
         ]
       },
       {
@@ -1086,6 +1180,13 @@
         "code": "too_many_records",
         "texts": [
           "Höchstens … Zeilen je Namespace und Besitzer"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "unknown_file",
+        "texts": [
+          "Eine Datei gibt es nicht mehr, oder jemand anders hat sie hochgeladen"
         ]
       },
       {
@@ -1533,6 +1634,17 @@
       "query": [
         {
           "name": "version",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/plugin/records/{collection}/{id}/files/{file_id}",
+      "summary": "Datei an einem Datensatz (`plugin` in `read`)",
+      "query": [
+        {
+          "name": "variant",
           "required": false
         }
       ]

@@ -95,6 +95,7 @@ Unter **Ich › Plugins** sieht jede Person, was sie freigegeben hat, und kann
 |---|---|---|
 | Alles widerrufen | Einträge bleiben, das Plugin sieht keine Kennung mehr dazu | Hinweis `ConsentRevoked`, er muss löschen |
 | Austritt | 30 Tage später mit der Anonymisierung: Einträge von der Person und zu ihr | Hinweis `MemberAnonymized`, er muss löschen |
+| Datei gestrichen oder ihr Eintrag gelöscht | die Datei sofort, aus dem Objektspeicher binnen einer Stunde | je nach Plugin |
 | Termin oder Gruppe gelöscht | Einträge, die daran hängen | je nach Plugin |
 | Plugin entfernt | alles sofort | Hinweis `PluginUninstalled`, er muss löschen |
 
@@ -104,5 +105,5 @@ Ist der Dienst nicht erreichbar, versucht es clubforge rund sieben Tage. Danach 
 
 ## Auskunft
 
-Der Datenexport in clubforge enthält auch Plugins: `plugin_daten.json` mit den eigenen Einträgen, `plugins.json` mit Kennungen, Rollen, Freigaben und Zustimmungen. Was ein Dienst selbst gespeichert hat, ist nicht dabei. Dafür
+Der Datenexport in clubforge enthält auch Plugins: `plugin_daten.json` mit den eigenen Einträgen, `dateien.json` mit einer Liste der hochgeladenen Dateien, `plugins.json` mit Kennungen, Rollen, Freigaben und Zustimmungen. Was ein Dienst selbst gespeichert hat, ist nicht dabei. Dafür
 fragst du dessen Betreiber und nennst die Kennung aus `plugins.json`.

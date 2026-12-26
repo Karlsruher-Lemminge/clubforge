@@ -4,6 +4,7 @@ import {
   BridgeError,
   ERROR_CODES,
   METHODS,
+  SLOW_MS,
   type ErrorCode,
   type EventName,
   type Hello,
@@ -124,7 +125,7 @@ function bridge(port: MessagePort, version: number, callTimeoutMs: number): Brid
           : setTimeout(() => {
               waiting.delete(id);
               reject(new BridgeError('timeout'));
-            }, callTimeoutMs);
+            }, METHODS[method]?.slow ? Math.max(callTimeoutMs, SLOW_MS) : callTimeoutMs);
         waiting.set(id, { resolve, reject, timer });
         try {
           port.postMessage({ v: 1, id, method, params });

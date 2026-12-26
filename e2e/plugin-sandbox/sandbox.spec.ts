@@ -228,6 +228,8 @@ for (const seite of ['bruecke', 'einzeln']) {
     const frame = page.frameLocator('iframe');
     await expect(frame.locator('#ergebnis')).toHaveText('{"seite":"start","abgelehnt":"missing_scope"}');
     expect(await page.evaluate('window.aufrufe')).toEqual(['Hallo de']);
+    // Dateien gehen als Bytes durch die Brücke, bis 20 MB und nur als eigener Parameter
+    await expect(frame.locator('body')).toHaveAttribute('data-datei', JSON.stringify([20971520, 20971520, 7, 9, 'invalid_message', 'invalid_params']));
     // Der Download davor zählt nicht als zweites Laden
     expect(await page.evaluate('window.zu')).toBeNull();
     await frame.locator('#weg').click();

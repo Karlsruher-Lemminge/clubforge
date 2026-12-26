@@ -60,6 +60,7 @@ from .personal.principal import RateLimited as PersonalRateLimited
 from .plugins import admin as plugin_admin
 from .plugins import api as plugin_api
 from .plugins import bridge as plugin_bridge
+from .plugins import files as plugin_files
 from .plugins import handoff as plugin_handoff
 from .plugins import records as plugin_records
 from .plugins import serve as plugin_serve
@@ -170,6 +171,7 @@ app.include_router(plugin_admin.router)
 app.include_router(plugin_transfer.router)
 app.include_router(plugin_api.router)
 app.include_router(plugin_records.router)
+app.include_router(plugin_files.router)
 # Integrations-API: eigene Anwendung mit eigener OpenAPI-Beschreibung (/api/v1/integration/openapi.json)
 app.mount("/api/v1/integration", service_events.api)  # mit den Endpunkten aus service_events
 app.include_router(participants.router)

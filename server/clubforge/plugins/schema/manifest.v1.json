@@ -265,6 +265,18 @@
           "maxItems": 10,
           "title": "Limits",
           "type": "array"
+        },
+        "files": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Files"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "genau dann, wenn ein Feld `format: file` hat; nur online"
         }
       },
       "required": [
@@ -329,6 +341,41 @@
         "url"
       ],
       "title": "ExternalPage",
+      "type": "object"
+    },
+    "Files": {
+      "additionalProperties": false,
+      "description": "Dateien in Feldern mit `format: file`",
+      "properties": {
+        "max_mb": {
+          "default": 10,
+          "description": "Größe je Datei; Bilder nimmt clubforge nur bis 10 MB",
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Max Mb",
+          "type": "integer"
+        },
+        "types": {
+          "default": [
+            "image",
+            "pdf"
+          ],
+          "description": "was sich hochladen lässt",
+          "items": {
+            "enum": [
+              "image",
+              "pdf",
+              "office"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Types",
+          "type": "array"
+        }
+      },
+      "title": "Files",
       "type": "object"
     },
     "FormBlock": {

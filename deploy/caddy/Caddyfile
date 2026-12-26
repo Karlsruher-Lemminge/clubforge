@@ -46,7 +46,7 @@ https://:{$APP_PORT} {
 	handle @kodiert {
 		respond 400
 	}
-	# Uploads (Anhänge bis 20 MB) über /api/v1/files, sonst kleine JSON-Anfragen; der Server prüft zusätzlich selbst
+	# Uploads (Anhänge und Dateien der Plugins bis 20 MB), sonst kleine JSON-Anfragen; der Server prüft zusätzlich selbst
 	# Videos: die Quelle vom Handy, die Grenze je Verein prüft die API (videos.max_bytes)
 	@videos path /api/v1/files/videos
 	handle @videos {
@@ -55,7 +55,7 @@ https://:{$APP_PORT} {
 		}
 		reverse_proxy api:8000
 	}
-	@uploads path /api/v1/files /api/v1/files/*
+	@uploads path /api/v1/files /api/v1/files/* /api/v1/plugins/*/files/*
 	handle @uploads {
 		request_body {
 			max_size 25MB

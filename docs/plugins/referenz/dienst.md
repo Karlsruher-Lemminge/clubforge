@@ -35,6 +35,7 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | GET | `/plugin/records/{collection}/{id}` | Ein Datensatz (`plugin` in `read`) | – |
 | PUT | `/plugin/records/{collection}/{id}` | Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`) | – |
 | DELETE | `/plugin/records/{collection}/{id}` | Datensatz löschen (`plugin` in `write`) | `version` |
+| GET | `/plugin/records/{collection}/{id}/files/{file_id}` | Datei an einem Datensatz (`plugin` in `read`) | `variant` |
 | GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
 | GET | `/groups/{rudel_id}/members` | Mitglieder einer nicht privaten Gruppe, dazu groups:read (`members:read`) | – |
 | GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text) | `limit`, `cursor` |
@@ -109,6 +110,7 @@ Zum Lesen muss `plugin` in `read` stehen, zum Schreiben in `write`.
 | `GET /plugin/records/antworten?limit=200` | neueste zuerst; mit `cursor=<next_cursor>` weiter |
 | `GET /plugin/records/antworten?owner_type=occurrence&owner_id=…` | nur an einem Besitzer |
 | `GET /plugin/records/antworten/{id}` | einer |
+| `GET /plugin/records/antworten/{id}/files/{file_id}` | Inhalt einer [Datei](#dateien) |
 | `PUT /plugin/records/antworten/{id}` | anlegen oder ersetzen |
 | `DELETE /plugin/records/antworten/{id}?version=3` | löschen; `version` ist freiwillig |
 
@@ -130,6 +132,12 @@ Zum **Anlegen** erzeugst du die `id` selbst als UUIDv7 und gibst `owner` mit. Wi
 Eine Kennung nimmt clubforge nur an, solange der Dienst die Person kennen darf: weil sie zugestimmt oder ihm über einen Knopf oder ein Formular der App selbst etwas geschickt hat. Sonst kommt `422`, wie bei einer erfundenen Kennung.
 
 Sammlungen mit `sync: true` liest der Dienst absichtlich nicht: Sie sind [nur für die Mitglieder](sammlungen.md#sync), die den Besitzer sehen. Eigene Datensätze darin kann er ersetzen und löschen. Soll er lesen, nimm `sync: false`. Was der Dienst schreibt, löst keinen Webhook aus.
+
+### Dateien
+
+Nimmt die Sammlung [Dateien](sammlungen.md#dateien) an, nennt jeder Datensatz sie in `files` mit `id`, Name, Typ und Größe. Den Inhalt liefert `GET /plugin/records/belege/{id}/files/{file_id}` als rohe Bytes, bei Bildern mit `?variant=preview` auch klein.
+
+Hochladen kann der Dienst nichts, denn jede Datei gehört der Person, die sie hochgeladen hat. Beim Ersetzen eines Datensatzes lässt du die `id`s in `data` stehen; fehlt eine, löscht clubforge die Datei. Eine neue `id` ergibt `422 unknown_file`.
 
 ## Eigene Termine
 

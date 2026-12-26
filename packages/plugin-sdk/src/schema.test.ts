@@ -53,13 +53,26 @@ describe('schemaProblem', () => {
   });
 });
 
+/** `{"$bytes": "Text"}` steht in den Beispielen für einen ArrayBuffer, den JSON nicht kennt */
+const bytes = (o: object) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v?.$bytes === 'string' ? new TextEncoder().encode(v.$bytes).buffer : v]));
+
+describe('Dateien', () => {
+  const { json } = s.object({ data: s.binary(4) });
+  it('ein ArrayBuffer geht nur als eigener Parameter und nur bis zur Grenze', () => {
+    expect(schemaProblem(json, { data: new ArrayBuffer(4) }, true)).toBeNull();
+    for (const data of [new ArrayBuffer(0), new ArrayBuffer(5), new Uint8Array(3), 'abcd', {}, null]) expect(schemaProblem(json, { data }, true)).not.toBeNull();
+    expect(plainProblem({ data: new ArrayBuffer(4) })).toBeNull();
+    for (const v of [new ArrayBuffer(4), { data: { x: new ArrayBuffer(4) } }, { data: [new ArrayBuffer(4)] }, { data: new Uint8Array(4) }]) expect(plainProblem(v)).toBe('kein reines JSON');
+  });
+});
+
 describe('Protokoll', () => {
   it('jede Methode hat ein eingefrorenes Beispiel, und alle passen noch', () => {
     expect([...new Set(fixtures.calls.map((c) => c.method))].sort()).toEqual(Object.keys(METHODS).sort());
     for (const c of fixtures.calls) {
       const m = METHODS[c.method as MethodName];
-      expect(schemaProblem(m.params.json, c.params, true), c.method).toBeNull();
-      expect(schemaProblem(m.result.json, c.result, false), c.method).toBeNull();
+      expect(schemaProblem(m.params.json, bytes(c.params), true), c.method).toBeNull();
+      expect(schemaProblem(m.result.json, bytes(c.result), false), c.method).toBeNull();
     }
   });
   it('Statistik kennt Monat, Quartal und Jahr', () => {

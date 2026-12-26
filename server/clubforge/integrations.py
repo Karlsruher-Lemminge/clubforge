@@ -62,6 +62,7 @@ from .errors import INVALID, Problem, issues, problem_handler, readable, say, sa
 from .ids import stable, uuid7
 from .outbox import emit
 from .plugins import consent, notices, records, registry
+from .plugins import files as plugin_files
 from .plugins.bridge import make_cursor, parse_cursor
 from .plugins.manifest import Id
 from .plugins.notices import Limited as NotifyLimited
@@ -739,6 +740,15 @@ def service_records(collection: CollectionId, i: CurrentIntegration, owner_type:
 def service_record(collection: CollectionId, id_: RecordId, i: CurrentIntegration) -> dict:
     with _service(i) as (conn, who):
         return records.outgoing(conn, who, [records.get(conn, who, collection, id_)], "subject")[0]
+
+
+@api.get("/plugin/records/{collection}/{id_}/files/{file_id}",
+         summary="Datei an einem Datensatz (`plugin` in `read`)", response_class=Response)
+def service_file(collection: CollectionId, id_: RecordId, file_id: RecordId, i: CurrentIntegration,
+                 variant: plugin_files.Variant = "full") -> Response:
+    with _service(i) as (conn, who):
+        found = plugin_files.content(conn, who, collection, id_, file_id, variant)
+    return plugin_files.answer(*found)
 
 
 @api.put("/plugin/records/{collection}/{id_}",

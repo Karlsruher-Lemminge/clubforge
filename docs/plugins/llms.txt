@@ -25,6 +25,7 @@ Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten
 - [Rezepte](rezepte/README.md): Kurze Lösungen für häufige Aufgaben.
 - [Abstimmung „Mitglied des Jahres“](rezepte/abstimmung.md): Jede Person hat genau eine Stimme und kann sie ändern.
 - [Der Dienst reagiert auf Zusagen](rezepte/auf-zusagen-reagieren.md): Sagt jemand zu oder ab, steht kurz danach im Termin, wie viele Plätze noch frei sind.
+- [Belege mit Foto einreichen](rezepte/belege-mit-foto.md): Mitglieder reichen einen Beleg ein, als Foto vom Handy oder als PDF.
 - [Benachrichtigung senden](rezepte/benachrichtigung-senden.md): Mitglieder bekommen eine Mitteilung unter der Glocke und als Push, mit dem Namen des Plugins als Absender.
 - [Buchen mit Belegung](rezepte/buchen-mit-belegung.md): Mitglieder buchen für einen Tag ein Vereinszelt.
 - [Daten bei Widerruf und Austritt löschen](rezepte/daten-loeschen.md): Wer dem Plugin nicht mehr vertraut oder den Verein verlässt, hinterlässt keine Daten.

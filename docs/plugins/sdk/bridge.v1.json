@@ -392,6 +392,64 @@
                   "maxLength": 35,
                   "minLength": 20,
                   "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "maxLength": 36,
+                        "minLength": 36,
+                        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "minLength": 0
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "image",
+                          "file"
+                        ]
+                      },
+                      "mime": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 0
+                      },
+                      "size": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      },
+                      "width": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000,
+                        "nullable": true
+                      },
+                      "height": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000,
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "kind",
+                      "mime",
+                      "size",
+                      "width",
+                      "height"
+                    ]
+                  },
+                  "maxItems": 20
                 }
               },
               "required": [
@@ -519,6 +577,64 @@
             "maxLength": 35,
             "minLength": 20,
             "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 0
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "file"
+                  ]
+                },
+                "mime": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 0
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000,
+                  "nullable": true
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "mime",
+                "size",
+                "width",
+                "height"
+              ]
+            },
+            "maxItems": 20
           }
         },
         "required": [
@@ -672,6 +788,64 @@
             "maxLength": 35,
             "minLength": 20,
             "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 0
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "file"
+                  ]
+                },
+                "mime": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 0
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000,
+                  "nullable": true
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "mime",
+                "size",
+                "width",
+                "height"
+              ]
+            },
+            "maxItems": 20
           }
         },
         "required": [
@@ -724,6 +898,155 @@
         "type": "object",
         "properties": {},
         "required": []
+      }
+    },
+    {
+      "name": "files.upload",
+      "identities": [
+        "required"
+      ],
+      "scope": null,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "collection": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB\\uDB40-\\uDB43]*$"
+          },
+          "data": {
+            "type": "binary",
+            "maxBytes": 20971520
+          }
+        },
+        "required": [
+          "collection",
+          "name",
+          "data"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "file"
+            ]
+          },
+          "mime": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "nullable": true
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "mime",
+          "size",
+          "width",
+          "height"
+        ]
+      }
+    },
+    {
+      "name": "files.read",
+      "identities": [
+        "required"
+      ],
+      "scope": null,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "collection": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "record": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "full",
+              "preview"
+            ]
+          }
+        },
+        "required": [
+          "collection",
+          "record",
+          "id"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "binary",
+            "maxBytes": 20971520
+          },
+          "mime": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "data",
+          "mime"
+        ]
       }
     },
     {
@@ -1754,6 +2077,16 @@
       "code": "rejected"
     },
     {
+      "status": 413,
+      "problem": "too_large",
+      "code": "rejected"
+    },
+    {
+      "status": 415,
+      "problem": "unsupported_type",
+      "code": "rejected"
+    },
+    {
       "status": 422,
       "problem": "blocked_word",
       "code": "rejected"
@@ -1766,6 +2099,11 @@
     {
       "status": 422,
       "problem": "invalid_cursor",
+      "code": "rejected"
+    },
+    {
+      "status": 422,
+      "problem": "invalid_file",
       "code": "rejected"
     },
     {
@@ -1790,8 +2128,18 @@
     },
     {
       "status": 422,
+      "problem": "no_files",
+      "code": "rejected"
+    },
+    {
+      "status": 422,
       "problem": "quota_exceeded",
       "code": "quota_exceeded"
+    },
+    {
+      "status": 422,
+      "problem": "unknown_file",
+      "code": "rejected"
     },
     {
       "status": 422,
@@ -1802,6 +2150,26 @@
       "status": 429,
       "problem": "notify_limit",
       "code": "rate_limited"
+    },
+    {
+      "status": 429,
+      "problem": "upload_quota",
+      "code": "rejected"
+    },
+    {
+      "status": 502,
+      "problem": "storage_error",
+      "code": "offline"
+    },
+    {
+      "status": 503,
+      "problem": "attachments_off",
+      "code": "unavailable"
+    },
+    {
+      "status": 503,
+      "problem": "upload_busy",
+      "code": "offline"
     }
   ],
   "limits": {

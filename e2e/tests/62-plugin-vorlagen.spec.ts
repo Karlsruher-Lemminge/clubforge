@@ -376,6 +376,51 @@ test('Rezept Liste mit Bearbeiten: gleichzeitige Änderung fällt auf', async ({
   await ada.page.context().close();
 });
 
+test('Rezept Belege: Foto und PDF einreichen, die Kasse öffnet sie', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const { slug } = await install(ada.page, recipe('belege-mit-foto', 'web-app'), { role: ['Kasse', 'Tom'] });
+  // ein echtes Bild: Der Server liest und kodiert es neu
+  const photo = Buffer.from(await ada.page.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 60, height: 40 });
+    c.getContext('2d')!.fillRect(0, 0, 60, 40);
+    const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'));
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  }));
+  const mia = await open(browser, 'mia', `${slug}/start`);
+  await mia.frame.getByRole('button', { name: 'Belege öffnen' }).click({ timeout: 60_000 });
+  await agree(mia.page);
+  const send = async (zweck: string, file: { name: string; mimeType: string; buffer: Buffer }) => {
+    await mia.frame.getByLabel('Wofür').fill(zweck);
+    await mia.frame.getByLabel('Foto oder PDF').setInputFiles(file);
+    await mia.frame.getByRole('button', { name: 'Einreichen' }).click();
+  };
+  await send('Falsch', { name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('kein PDF') });
+  await expect(mia.frame.getByRole('alert')).toContainText('nur Fotos und PDFs');
+  await send('Bälle', { name: 'quittung.png', mimeType: 'image/png', buffer: photo });
+  const shown = (f: FrameLocator) => f.getByRole('img', { name: 'Beleg: Bälle' });
+  await expect.poll(() => shown(mia.frame).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(60);
+  await expectLayout(mia.page);
+
+  const tom = await open(browser, 'tom', `${slug}/start`);
+  await tom.frame.getByRole('button', { name: 'Belege öffnen' }).click({ timeout: 60_000 });
+  await agree(tom.page);
+  await expect.poll(() => shown(tom.frame).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(60);
+  const download = tom.page.waitForEvent('download');
+  await tom.frame.getByRole('button', { name: 'Speichern' }).click();
+  expect((await download).suggestedFilename()).toBe('quittung.webp');
+  await expect(tom.frame.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
+
+  const ole = await open(browser, 'ole', `${slug}/start`);
+  await ole.frame.getByRole('button', { name: 'Belege öffnen' }).click({ timeout: 60_000 });
+  await agree(ole.page);
+  await expect(ole.frame.getByLabel('Wofür')).toBeVisible();
+  await expect(ole.frame.getByText('Bälle')).toHaveCount(0);
+  await mia.frame.getByRole('button', { name: 'Löschen' }).click();
+  await expect(mia.frame.getByText('Bälle')).toHaveCount(0);
+  for (const s of [mia, tom, ole]) await s.close();
+  await ada.page.context().close();
+});
+
 test('Rezept Abstimmung: eine Stimme je Person', async ({ browser }) => {
   const ada = await openApp(browser, 'ada');
   const { slug, card } = await install(ada.page, recipe('abstimmung', 'web-app'), { role: ['Wahlleitung', 'Tom'] });
