@@ -39,6 +39,7 @@ from .store import MAX_TTL, Device, Endpoint, Store, Target
 log = logging.getLogger("clubforge.pushgw")
 
 MAX_PAYLOAD = 4096
+MAX_BODY = 16 * 1024  # jede Anfrage, vor dem Lesen des JSON
 # Apple und Google nehmen 4096 Byte JSON an, base64 macht den Inhalt um ein Drittel größer. Reicht für 2,8 kB Klartext
 MAX_MOBILE_PAYLOAD = 2900
 DEFAULT_APP_IDS = "org.clubforge.app"
@@ -176,6 +177,37 @@ class EndpointIn(BaseModel):
     vapid_key: str = Field(max_length=100)
 
 
+class BodyLimit:
+    """Liest den Inhalt einer Anfrage ganz, aber höchstens `limit` Bytes; darüber 413. Alles hier ist klein, und ohne
+    Grenze füllte eine einzige große Anfrage den Speicher des gemeinsamen Dienstes."""
+
+    def __init__(self, app, limit: int) -> None:
+        self.app, self.limit = app, limit
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        body, more = b"", True
+        while more:
+            msg = await receive()
+            if msg["type"] == "http.disconnect":
+                return None
+            body += msg.get("body", b"")
+            more = msg.get("more_body", False)
+            if len(body) > self.limit:
+                return await problem(413, "payload_too_large")(scope, receive, send)
+        given = False
+
+        async def replay():
+            nonlocal given
+            if given:
+                return await receive()
+            given = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        return await self.app(scope, replay, send)
+
+
 def create_app(public_url: str | None = None, db_path: str | None = None, blocked_keys: frozenset[str] | None = None,
                clock: Callable[[], float] = time.time, *, apns: Provider | None = None, fcm: Provider | None = None,
                app_ids: frozenset[str] | None = None, relay_timeout: float = TIMEOUT) -> FastAPI:
@@ -222,6 +254,7 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
         store.close()
 
     app = FastAPI(title="clubforge push gateway", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.add_middleware(BodyLimit, limit=MAX_BODY)
     app.state.store, app.state.hub, app.state.relay = store, hub, relay
 
     def device_of(authorization: str | None) -> str | None:

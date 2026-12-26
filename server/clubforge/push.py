@@ -16,11 +16,14 @@ import hashlib
 import json
 import logging
 import re
+import time
+from functools import lru_cache
+from types import SimpleNamespace
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-import requests
+import httpx
 from cryptography.hazmat.primitives import serialization
 from fastapi import APIRouter, Header
 from py_vapid import Vapid02
@@ -28,7 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pywebpush import WebPushException, webpush
 from sqlalchemy import text
 
-from . import keys
+from . import keys, netguard
 from .auth import CurrentPrincipal
 from .config import push_extra_hosts, settings
 from .db import tx
@@ -41,6 +44,10 @@ log = logging.getLogger("clubforge.push")
 # Push-Dienste der Browser (Chrome/Edge/Android, Firefox, Safari/iOS, Windows)
 ALLOWED_HOSTS = ("fcm.googleapis.com", "android.googleapis.com")
 ALLOWED_SUFFIXES = (".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com")
+
+HOST = re.compile(r"[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})*")
+TOTAL_S = 20.0  # Gesamtfrist einer Zustellung samt Antwort
+MAX_ANSWER = 4096  # von der Antwort zählt nur der Status
 
 PushOutcome = Literal["ok", "gone", "rejected", "retry"]
 
@@ -73,7 +80,9 @@ def endpoint_allowed(url: str, extra: frozenset[str] | None = None, gateway: str
         port = u.port
     except ValueError:
         return False
-    if u.username or u.password or not host or u.fragment:
+    # Der Host streng nach Zeichen: `https://ziel.example\\.push.apple.com` endet für `urlsplit` richtig, beim Verbinden
+    # gälte aber `ziel.example`
+    if u.username or u.password or not HOST.fullmatch(host) or u.fragment or re.search(r"[\\\s\x00-\x1f\x7f]", url):
         return False
     extra = push_extra_hosts() if extra is None else extra
     if f"{host}:{port}" in extra:  # nur Tests: eigener Empfänger, auch http
@@ -164,22 +173,33 @@ def unsubscribe(sub_id: UUID, p: CurrentPrincipal) -> dict:
 # ---------------------------------------------------------------- Versand
 
 
-class _NoRedirectSession(requests.Session):
-    """Ein Push-Dienst antwortet nie mit einer Weiterleitung; folgen würde die Allowlist umgehen."""
+class _Sender:
+    """Was `webpush` von einer `requests`-Sitzung braucht, über `netguard`: verbindet nur zu öffentlichen Adressen,
+    folgt keiner Weiterleitung und hält eine Gesamtfrist. Ein Ziel, das seine Antwort tröpfeln oder nie enden lässt,
+    hielte sonst den einzigen Faden für Push und Mail fest."""
 
-    def request(self, method, url, **kwargs):  # type: ignore[override]
-        kwargs["allow_redirects"] = False
-        return super().request(method, url, **kwargs)
+    def __init__(self, extra: frozenset[str]) -> None:
+        self.http = netguard.client("clubforge-push/1", httpx.Timeout(10), extra)
+
+    def post(self, url: str, data: bytes, headers: dict, timeout: float) -> SimpleNamespace:
+        netguard.deadline.at = time.monotonic() + TOTAL_S
+        try:
+            with self.http.stream("POST", url, content=data, headers={k: str(v) for k, v in headers.items()},
+                                  timeout=timeout) as r:
+                body = b""
+                for part in r.iter_raw(1024):
+                    body += part
+                    if len(body) >= MAX_ANSWER:
+                        break
+                return SimpleNamespace(status_code=r.status_code, reason=r.reason_phrase, headers=r.headers,
+                                       text=body[:MAX_ANSWER].decode("utf-8", "replace"))
+        finally:
+            netguard.deadline.at = None
 
 
-_session: requests.Session | None = None
-
-
-def _http() -> requests.Session:
-    global _session
-    if _session is None:
-        _session = _NoRedirectSession()
-    return _session
+@lru_cache(maxsize=4)  # `extra` wechselt nur in Tests
+def _sender(extra: frozenset[str]) -> _Sender:
+    return _Sender(extra)
 
 
 def topic_for(auth: str, tag: str) -> str:
@@ -209,11 +229,14 @@ def send_push(sub, payload: dict, *, topic: str | None = None, urgency: str = "n
     if topic:
         headers["Topic"] = topic
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    extra = push_extra_hosts() if extra_hosts is None else extra_hosts
+    if gateway := gateway_host():  # trägt der Betreiber ein, darf im eigenen Netz stehen
+        extra |= {f"{gateway}:443"}
     try:
         webpush({"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}}, data=data,
                 vapid_private_key=signer or vapid_signer(),
                 vapid_claims={"sub": settings.vapid_subject or f"https://{settings.host}"}, ttl=ttl, headers=headers,
-                timeout=10, requests_session=_http())
+                timeout=10, requests_session=_sender(extra))
     except WebPushException as e:
         code = e.response.status_code if e.response is not None else None
         if code is None:
@@ -223,6 +246,6 @@ def send_push(sub, payload: dict, *, topic: str | None = None, urgency: str = "n
         if code is not None and 400 <= code < 500 and code != 429:
             return "rejected", f"HTTP {code}"
         return "retry", f"HTTP {code}"
-    except (requests.RequestException, OSError) as e:
+    except (httpx.HTTPError, netguard.Blocked, OSError) as e:
         return "retry", re.sub(r"\s+", " ", f"{type(e).__name__}: {e}")[:200]
     return "ok", ""

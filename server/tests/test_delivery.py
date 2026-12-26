@@ -9,12 +9,15 @@ Empfänger im Test, der wie ein Push-Dienst annimmt; die Nachricht wird mit den 
 # ruff: noqa: F811  (importierte Fixtures aus test_chats werden als Parameter genutzt)
 
 import base64
+import contextlib
+import itertools
 import json
 import os
 import threading
 import time
 from datetime import UTC, date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid4
 
@@ -61,6 +64,12 @@ class Receiver:
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):  # noqa: N802
+                if self.path.startswith("/tropf"):  # hält jede einzelne Frist ein, wird aber nie fertig
+                    with contextlib.suppress(OSError):
+                        for b in itertools.chain(b"HTTP/1.1 201 ", itertools.repeat(65)):
+                            self.wfile.write(bytes([b]))
+                            time.sleep(0.05)
+                    return
                 body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
                 outer.got.append((self.path, {k.lower(): v for k, v in self.headers.items()}, body))
                 self.send_response(int(self.path.split("/")[2]))
@@ -187,7 +196,10 @@ def test_endpoint_allowlist():
            "https://x.fcm.googleapis.com/x", "https://user:pw@fcm.googleapis.com/x", "https://fcm.googleapis.com:8443/x",
            "https://evil-push.apple.com/x", "https://push.apple.com/x", "ftp://fcm.googleapis.com/x", "", "fcm",
            "https://fcm.googleapis.com/x#frag", "https://" + "a" * 1000 + ".push.apple.com/x",
-           "https://docker.internal/x", "https://api:8000/x", "https://postgres/x"]
+           "https://docker.internal/x", "https://api:8000/x", "https://postgres/x",
+           # Backslash: endet hier noch richtig, verbunden würde mit dem Namen davor
+           "https://ziel.example\\.push.apple.com/x", "https://127.0.0.1\\.notify.windows.com/x",
+           "https://web.push.apple.com/a\\b", "https://web.push.apple.com/a b", "https://ziel_.push.apple.com/x"]
     for u in ok:
         assert push.endpoint_allowed(u, frozenset()), u
     for u in bad:
@@ -197,6 +209,18 @@ def test_endpoint_allowlist():
     assert push.endpoint_allowed("http://127.0.0.1:9999/s/201/x", extra)
     assert not push.endpoint_allowed("http://127.0.0.1:9998/x", extra)
     assert not push.endpoint_allowed("http://127.0.0.1/x", extra)
+
+
+def test_a_dripping_push_service_does_not_hold_the_delivery(receiver, monkeypatch):
+    """Der Faden für Push und Mail ist einer für alle: Die Antwort hat eine Gesamtfrist."""
+    monkeypatch.setattr(push, "TOTAL_S", 1.0)
+    ec_key = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    sub = SimpleNamespace(endpoint=f"http://127.0.0.1:{receiver.port}/tropf",
+                          auth=base64.urlsafe_b64encode(b"a" * 16).decode(),
+                          p256dh=base64.urlsafe_b64encode(ec_key).decode())
+    began = time.monotonic()
+    assert push.send_push(sub, {"title": "x"})[0] == "retry" and time.monotonic() - began < 5
 
 
 def test_device_names():

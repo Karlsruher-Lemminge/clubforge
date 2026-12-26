@@ -112,7 +112,7 @@ def resolve(host: str, port: int, timeout: float | None, pool: ThreadPoolExecuto
     except TimeoutError:
         future.cancel()
         raise httpcore.ConnectTimeout(f"{host}: Namensauflösung zu langsam") from None
-    except OSError as e:
+    except (OSError, UnicodeError) as e:  # UnicodeError: leere oder zu lange Teile im Namen
         raise httpcore.ConnectError(f"{host}: {e}") from None
 
 

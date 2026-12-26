@@ -407,6 +407,57 @@ def test_gpx_line_is_simplified_and_point_limit():
     assert over.code == "route_too_large"
 
 
+def test_gpx_work_is_bounded(monkeypatch):
+    """Punkte, von denen immer nur der nächste abgespalten wird: höchstens `limit` Teilungen, nicht n je Durchlauf."""
+    n, calls = 2000, 0
+    hypot = gpx.math.hypot
+
+    def counted(*a):
+        nonlocal calls
+        calls += 1
+        return hypot(*a)
+
+    monkeypatch.setattr(gpx.math, "hypot", counted)
+    pts = [gpx.Point(90 * (1 - i / n) * (-1) ** i, 179 * i / n, None) for i in range(n)]
+    assert len(gpx._simplify(pts, 100)) == 100 and calls <= 200
+    monkeypatch.setattr(gpx, "MAX_TAGS", 1000)
+    monkeypatch.setattr(gpx, "DefusedXMLParser", None)  # wird gar nicht erst gelesen
+    with pytest.raises(gpx.GpxTooLarge):
+        gpx.parse(b"<gpx>" + b"<a/>" * 1000 + b"</gpx>")
+
+
+def test_jpeg_with_endless_scans_is_rejected():
+    """Tausende winzige Durchgänge über ein großes Bild rechnen minutenlang."""
+    b = io.BytesIO()
+    Image.new("RGB", (400, 300), "red").save(b, "JPEG", progressive=True)
+    raw = b.getvalue()
+    assert files.process(raw, "a.jpg", "attachment")
+    last = raw[raw.rindex(b"\xff\xda"):-2]
+    assert expect(files.process, 422, raw[:-2] + last * 200 + b"\xff\xd9", "a.jpg", "attachment").code == "invalid_file"
+
+
+def test_bytes_after_the_picture_are_no_scans():
+    """Handys hängen kurze Videos an; die Bytes eines Durchgangs kommen darin zufällig vor."""
+    b = io.BytesIO()
+    Image.new("RGB", (40, 30), "red").save(b, "JPEG")
+    assert not files.endless_scans(b.getvalue() + b"\xff\xda\x00\x02" * 500)
+    assert files.endless_scans(b"\xff\xd8" + b"\xff\xfe\x00\x02" * 6000)
+
+
+def test_gpx_is_read_without_a_tree():
+    """Namen, Höhe und Zeit zählen nur als direkte Kinder, Punkte in jeder Tiefe unter Abschnitt oder Route."""
+    g = gpx.parse(b"""<gpx xmlns="urn:x"><wpt lat="1" lon="1"><name>Punkt</name></wpt>
+        <metadata><name> </name></metadata>
+        <trk><name>Runde &amp; <b>x</b>y</name><trkpt lat="9" lon="9"/><trkseg>
+        <trkpt lat="49" lon="8"><ele>100</ele><extensions><ele>7</ele></extensions></trkpt>
+        <trkpt lat="999" lon="8"/><g><trkpt lat="49.1" lon="8"><ele>nan</ele><time>t</time></trkpt></g></trkseg></trk>
+        <rte><name>zweiter</name><rtept lat="1" lon="2"/><extensions><rtept lat="3" lon="4"/></extensions>
+        </rte></gpx>""")
+    assert g.name == "Runde &" and g.had_timestamps
+    assert [[(p.lat, p.lon, p.ele) for p in s] for s in g.segments] == [
+        [(49, 8, 100), (49.1, 8, None)], [(1, 2, None), (3, 4, None)]]
+
+
 def test_gpx_with_dtd_or_entities_is_rejected():
     laughs = (b'<?xml version="1.0"?><!DOCTYPE gpx [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;">]>'
               b"<gpx><trk><name>&b;</name></trk></gpx>")

@@ -71,6 +71,7 @@ MAX_FILE = 20 * 1024 * 1024  # F-CHAT-03 AK7, F-EVT-10 AK1
 MAX_IMAGE = 10 * 1024 * 1024
 GB = 1024 * 1024 * 1024
 MAX_PIXELS = 25_000_000  # Schutz vor Dekompressionsbomben, geprüft an der Größe im Kopf vor dem Dekodieren
+MAX_SCANS = 100  # Durchgänge eines JPEG; üblich sind bis 10, Hunderttausende rechnen minutenlang
 FULL_PX, PREVIEW_PX, AVATAR_PX = 2048, 512, (512, 128)
 URL_TTL = 300  # SPEC.md § 8.7: 5 Minuten
 # Der Player holt Ausschnitte nach, auch nach einer Pause oder beim Springen. So lange spielt ein ausgestellter Link
@@ -105,6 +106,7 @@ OFFICE = {
     ".odp": "application/vnd.oasis.opendocument.presentation",
 }
 OLE = {".doc": "application/msword", ".xls": "application/vnd.ms-excel", ".ppt": "application/vnd.ms-powerpoint"}
+MAX_SEGMENTS = 5_000
 JPEG = ("JPEG", "MPO")  # MPO: JPEG mit mehreren Bildern (manche Handykameras), es zählt das erste
 IMAGE_FORMATS = {*JPEG, "PNG", "WEBP", "GIF"}
 ORIENTATION = 0x0112  # EXIF
@@ -161,6 +163,24 @@ def _webp(im: Image.Image, box: int) -> bytes:
     return out.getvalue()
 
 
+_MARKER = re.compile(rb"\xff[^\x00\x01\xd0-\xd7\xff]")
+
+
+def endless_scans(data: bytes) -> bool:
+    """Mehr Durchgänge (oder Abschnitte) als jedes echte JPEG hat? Gezählt wird bis zum Ende des ersten Bildes, denn
+    Handys hängen Vorschauen und kurze Videos an, in denen dieselben Bytes zufällig vorkommen."""
+    pos, scans = 2, 0
+    for _ in range(MAX_SEGMENTS):
+        m = _MARKER.search(data, pos)
+        if m is None or m[0] == b"\xff\xd9":
+            return False
+        scans += m[0] == b"\xff\xda"
+        if scans > MAX_SCANS:
+            return True
+        pos = m.end() + int.from_bytes(data[m.end():m.end() + 2], "big")
+    return True
+
+
 def _read_image(data: bytes, small: bool = True) -> Image.Image | None:
     """Prüft Format und Maß am Kopf und dekodiert, mit `small` nur so groß wie für `full` nötig."""
     too_large = Problem(422, "image_too_large",
@@ -172,6 +192,8 @@ def _read_image(data: bytes, small: bool = True) -> Image.Image | None:
             return None
         if im.width * im.height > MAX_PIXELS:  # vor dem Dekodieren
             raise too_large
+        if im.format in JPEG and endless_scans(data):
+            raise Problem(422, "invalid_file", "Das Bild ist beschädigt")
         if small and im.format in JPEG:
             im.draft("RGB", (FULL_PX, FULL_PX))  # verkleinert dekodieren, wo JPEG es kann
         im.load()

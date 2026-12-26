@@ -21,7 +21,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
-from . import access, authz, svg
+from . import access, authz, files, svg
 from .auth import CurrentPrincipal, end_login_tickets
 from .auth_providers import keeps_login, login_ways, unlink_own
 from .club_config import audit
@@ -619,6 +619,8 @@ def reencode(data: bytes, ctype: str) -> bytes:
             raise bad
         if im.width * im.height > MAX_ASSET_PIXELS:
             raise Problem(413, "too_large", "Das Bild ist zu groß")
+        if fmt == "JPEG" and files.endless_scans(data):
+            raise bad
         sizes = sorted(im.info.get("sizes") or {im.size}) if fmt == "ICO" else None
         im.load()
     except (Image.DecompressionBombError, Image.DecompressionBombWarning):

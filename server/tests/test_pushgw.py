@@ -301,3 +301,11 @@ def test_delivery_job_reaches_desktop_app(gw, owner, member):
         assert go(did) == 1
         got = d.decrypt(recv(ws))
     assert got["title"] == "Neue Nachricht" and got["body"] == "Hallo" and got["url"] == f"{MARK}/{did}"
+
+
+@pytest.mark.parametrize("content", [b'{"platform":"linux","x":"' + b"a" * 65536 + b'"}', None])
+def test_large_bodies_are_refused_before_parsing(gw, content):
+    """Der Dienst gehört allen Vereinen: Niemand darf seinen Speicher füllen, auch nicht ohne Content-Length."""
+    r = gw.http.post("/v1/devices", content=content or (b" " * 4096 for _ in range(5)),
+                     headers={"Content-Type": "application/json"})
+    assert r.status_code == 413 and r.json()["code"] == "payload_too_large"

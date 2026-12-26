@@ -7,20 +7,23 @@
 - Bereinigt (AK5): gespeichert wird eine neu geschriebene Datei nur mit Name, Koordinaten und Höhe. Zeitstempel,
   Herzfrequenz, Trittfrequenz, Leistung (`extensions`), Autor und Gerät (`metadata`) und Wegpunkte fallen weg.
 - Auswertung (AK2): Distanz, Anstieg/Abstieg mit 5-m-Schwelle gegen GPS-Rauschen, min./max. Höhe, Start/Ziel,
-  Begrenzungsrechteck, Rundkurs (< 200 m), Linie ≤ 1.000 Punkte (Douglas-Peucker, iterativ: 100.000 Punkte sprengen
-  sonst den Stack) und Höhenprofil ≤ 500 Punkte. „Start und Ziel ausblenden“ schneidet je 300 m ab.
+  Begrenzungsrechteck, Rundkurs (< 200 m), Linie ≤ 1.000 Punkte (Douglas-Peucker ohne Rekursion: 100.000 Punkte
+  sprengen sonst den Stack) und Höhenprofil ≤ 500 Punkte. „Start und Ziel ausblenden“ schneidet je 300 m ab.
 """
 
+import heapq
 import math
 from dataclasses import dataclass
-from xml.etree.ElementTree import Element
 from xml.sax.saxutils import escape, quoteattr
 
 from defusedxml import DefusedXmlException
-from defusedxml.ElementTree import ParseError, fromstring
+from defusedxml.ElementTree import DefusedXMLParser, ParseError
 
 MAX_POINTS = 100_000  # AK6
+MAX_TAGS = 24 * MAX_POINTS  # je Punkt bis zu 12 Elemente (Höhe, Zeit, Puls, …), öffnend und schließend
+MAX_ATTRS = 6 * MAX_POINTS
 LINE_POINTS = 1_000
+MIN_DEVIATION = 1e-6  # Grad, rund 10 cm
 PROFILE_POINTS = 500
 ELE_THRESHOLD = 5.0
 LOOP_M = 200.0
@@ -69,65 +72,101 @@ def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def _child_text(el: Element, name: str) -> str | None:
-    for c in el:
-        if _local(c.tag) == name and c.text and c.text.strip():
-            return c.text.strip()
-    return None
+class _Reader:
+    """Liest während des Parsens mit statt danach aus einem Baum: Der bräuchte das Fünfzigfache der Datei an Speicher.
+    Gemerkt wird je offenem Element nur der Name, dazu der Text vor dem ersten Kind, wo er zählt."""
 
+    def __init__(self) -> None:
+        self.name: str | None = None
+        self.segments: list[list[Point]] = []
+        self.stamps = False
+        self.count = 0
+        self.path: list[str] = []
+        self.open: list[tuple[int, float, float, list]] = []  # offene Punkte: Tiefe, Breite, Länge, [Höhe, Zeit]
+        self.within: tuple[int, str] | None = None  # Tiefe von `trkseg` oder `rte` und Name seiner Punkte
+        self.points: list[Point] = []
+        self.text: list[str] | None = None
 
-def parse(data: bytes) -> Gpx:
-    try:
-        root = fromstring(data, forbid_dtd=True, forbid_entities=True, forbid_external=True)
-    except DefusedXmlException as e:
-        raise GpxUnsafe(str(e)) from None
-    except (ParseError, ValueError) as e:
-        raise GpxInvalid(f"kein gültiges XML: {e}") from None
-    if _local(root.tag) != "gpx":
-        raise GpxInvalid("keine GPX-Datei")
-    name, segments, stamps, count = None, [], False, 0
+    def start(self, tag: str, attrib: dict[str, str]) -> None:
+        tag, path = _local(tag), self.path
+        if not path and tag != "gpx":
+            raise GpxInvalid("keine GPX-Datei")
+        self._take()  # Text zählt nur bis zum ersten Kind
+        path.append(tag)
+        depth = len(path)
+        if self.within is None:
+            if depth == 2 and tag == "rte":
+                self.within = (2, "rtept")
+            elif depth == 3 and tag == "trkseg" and path[1] == "trk":
+                self.within = (3, "trkpt")
+        elif tag == self.within[1]:
+            self._point(depth, attrib)
+        if tag == "name" and depth == 3 and self.name is None and path[1] in ("metadata", "trk", "rte") \
+                or tag in ("ele", "time") and self.open and self.open[-1][0] == depth - 1:
+            self.text = []
 
-    def points(parent: Element, tag: str) -> list[Point]:
-        nonlocal stamps, count
-        out = []
-        for p in parent.iter():  # iter() kennt keinen Namensraum-Platzhalter
-            if _local(p.tag) != tag:
-                continue
-            try:
-                lat, lon = float(p.get("lat", "")), float(p.get("lon", ""))
-            except ValueError:
-                continue
-            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-                continue
-            ele = _child_text(p, "ele")
+    def _point(self, depth: int, attrib: dict[str, str]) -> None:
+        try:
+            lat, lon = float(attrib.get("lat", "")), float(attrib.get("lon", ""))
+        except ValueError:
+            return
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            return
+        self.count += 1
+        if self.count > MAX_POINTS:
+            raise GpxTooLarge(f"mehr als {MAX_POINTS} Punkte")
+        self.open.append((depth, lat, lon, [None, None]))
+
+    def data(self, text: str) -> None:
+        if self.text is not None:
+            self.text.append(text)
+
+    def _take(self) -> None:
+        if self.text is not None and (value := "".join(self.text).strip()):
+            if self.path[-1] == "name":
+                self.name = value[:120]
+            else:
+                found = self.open[-1][3]
+                i = ("ele", "time").index(self.path[-1])
+                found[i] = found[i] or value
+        self.text = None
+
+    def end(self, _tag: str) -> None:
+        self._take()
+        depth = len(self.path)
+        self.path.pop()
+        if self.open and self.open[-1][0] == depth:
+            _, lat, lon, (ele, time) = self.open.pop()
             try:
                 e = float(ele) if ele is not None else None
             except ValueError:
                 e = None
-            stamps = stamps or _child_text(p, "time") is not None
-            out.append(Point(lat, lon, e if e is not None and math.isfinite(e) else None))
-            count += 1
-            if count > MAX_POINTS:
-                raise GpxTooLarge(f"mehr als {MAX_POINTS} Punkte")
-        return out
+            self.stamps = self.stamps or time is not None
+            self.points.append(Point(lat, lon, e if e is not None and math.isfinite(e) else None))
+        elif self.within is not None and self.within[0] == depth:
+            if self.points:
+                self.segments.append(self.points)
+            self.within, self.points = None, []
 
-    for top in root:
-        kind = _local(top.tag)
-        if kind == "metadata":
-            name = name or _child_text(top, "name")
-        elif kind == "trk":
-            name = name or _child_text(top, "name")
-            for seg in top:
-                if _local(seg.tag) == "trkseg" and (pts := points(seg, "trkpt")):
-                    segments.append(pts)
-        elif kind == "rte":
-            name = name or _child_text(top, "name")
-            if pts := points(top, "rtept"):
-                segments.append(pts)
-    name = name[:120] if name else None
-    if sum(len(s) for s in segments) < 2:
-        raise GpxEmpty("keine Strecke mit mindestens zwei Punkten", name)
-    return Gpx(name, segments, stamps)
+    def close(self) -> None:
+        return None
+
+
+def parse(data: bytes) -> Gpx:
+    if data.count(b"<") > MAX_TAGS or data.count(b"=") > MAX_ATTRS:  # vor dem Lesen, begrenzt die Rechenzeit
+        raise GpxTooLarge("zu viele Elemente")
+    r = _Reader()
+    try:
+        parser = DefusedXMLParser(target=r, forbid_dtd=True, forbid_entities=True, forbid_external=True)
+        parser.feed(data)
+        parser.close()
+    except DefusedXmlException as e:
+        raise GpxUnsafe(str(e)) from None
+    except (ParseError, ValueError, LookupError) as e:
+        raise GpxInvalid(f"kein gültiges XML: {e}") from None
+    if sum(len(s) for s in r.segments) < 2:
+        raise GpxEmpty("keine Strecke mit mindestens zwei Punkten", r.name)
+    return Gpx(r.name, r.segments, r.stamps)
 
 
 def _dist(a: Point, b: Point) -> float:
@@ -156,40 +195,39 @@ def trim(segments: list[list[Point]], meters: float = TRIM_M) -> list[list[Point
 
 
 def _simplify(pts: list[Point], limit: int) -> list[Point]:
-    """Douglas-Peucker (iterativ) mit wachsender Toleranz, bis höchstens `limit` Punkte bleiben."""
+    """Douglas-Peucker, der wichtigste Punkt zuerst: Es bleiben die `limit` Punkte mit der größten Abweichung. Höchstens
+    `limit` Teilungen begrenzen die Arbeit auch bei Strecken, die immer nur einen Punkt abspalten (quadratisch)."""
     if len(pts) <= limit:
         return pts
-    if len(pts) > 20 * limit:  # vorher ausdünnen: Douglas-Peucker ist im ungünstigen Fall quadratisch
+    if len(pts) > 20 * limit:  # vorher ausdünnen, jede Teilung geht über alle Punkte
         step = math.ceil(len(pts) / (20 * limit))
         pts = pts[::step] + ([pts[-1]] if (len(pts) - 1) % step else [])
     lat0 = math.radians(sum(p.lat for p in pts) / len(pts))
     xy = [(p.lon * math.cos(lat0), p.lat) for p in pts]
 
-    def run(eps: float) -> list[int]:
-        keep = {0, len(xy) - 1}
-        stack = [(0, len(xy) - 1)]
-        while stack:
-            a, b = stack.pop()
-            (ax, ay), (bx, by) = xy[a], xy[b]
-            dx, dy = bx - ax, by - ay
-            norm = math.hypot(dx, dy)
-            best, idx = 0.0, -1
-            for i in range(a + 1, b):
-                px, py = xy[i]
-                d = (abs(dy * px - dx * py + bx * ay - by * ax) / norm) if norm else math.hypot(px - ax, py - ay)
-                if d > best:
-                    best, idx = d, i
-            if idx >= 0 and best > eps:
-                keep.add(idx)
-                stack += [(a, idx), (idx, b)]
-        return sorted(keep)
+    def farthest(a: int, b: int) -> tuple[float, int, int, int]:
+        (ax, ay), (bx, by) = xy[a], xy[b]
+        dx, dy = bx - ax, by - ay
+        norm = math.hypot(dx, dy)
+        best, idx = 0.0, -1
+        for i in range(a + 1, b):
+            px, py = xy[i]
+            d = (abs(dy * px - dx * py + bx * ay - by * ax) / norm) if norm else math.hypot(px - ax, py - ay)
+            if d > best:
+                best, idx = d, i
+        return -best, idx, a, b
 
-    eps = 1e-6
-    while True:
-        idx = run(eps)
-        if len(idx) <= limit:
-            return [pts[i] for i in idx]
-        eps *= 2
+    keep = {0, len(xy) - 1}
+    heap = [farthest(0, len(xy) - 1)]
+    while heap and len(keep) < limit:
+        dist, idx, a, b = heapq.heappop(heap)
+        if -dist <= MIN_DEVIATION:
+            break
+        keep.add(idx)
+        for part in ((a, idx), (idx, b)):
+            if part[1] - part[0] > 1:
+                heapq.heappush(heap, farthest(*part))
+    return [pts[i] for i in sorted(keep)]
 
 
 def evaluate(segments: list[list[Point]]) -> dict:
