@@ -158,7 +158,7 @@ Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App. Die Apps für iOS, Andro
 
 ### BlocksPage
 
-Noch nicht verfügbar.
+Formulare, Tabellen und feste Karten untereinander, in allen Apps und auch offline. Eine Tabelle zeigt hier alles, was die Person lesen darf. Ein Formular, dessen Sammlung an einer Gruppe oder einem Termin hängt, erscheint nur mit [`?ziel=<ID>`](bruecke.md).
 
 <!-- erzeugt: manifest BlocksPage -->
 | Feld | Pflicht | Wert | Bedeutung |
@@ -185,7 +185,7 @@ Genau eines von `page` und `block`. Welche Stelle wo erscheint und was `visible_
 
 ## Blöcke
 
-`ui.card` und `ui.section` zeigt die App als feste Karten, `ui.form` und `ui.table` noch nicht. Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](stellen-und-bloecke.md#blöcke-im-manifest).
+Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](stellen-und-bloecke.md#blöcke-im-manifest).
 
 ## Option
 

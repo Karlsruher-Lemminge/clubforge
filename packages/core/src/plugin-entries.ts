@@ -9,6 +9,7 @@ import type { AbstractPowerSyncDatabase } from '@powersync/common';
 
 import { extHttpsUrl, PLUGINS_OFF, storeAnswer } from './extensions';
 import { translate } from './i18n';
+import { parsePluginBlock, type PluginBlock, type PluginCollection, type PluginOwner } from './plugin-blocks';
 import type { ManifestText, PluginManifest } from './plugins-admin';
 
 /** Schlüssel der gemerkten Antwort in `server_answer` */
@@ -29,10 +30,14 @@ export interface PluginEntry {
   /** Führt zu den Einsendungen aus öffentlichen Formularen, `page` ist dann leer */
   submissions?: true;
 }
+/** Stellen für Blöcke; `event.aside` und `event.form` zeigt die App wie `event.section` */
+export const BLOCK_SLOTS = ['home.card', 'event.section', 'event.aside', 'event.form', 'group.section', 'profile.section'] as const;
+export type BlockSlot = (typeof BLOCK_SLOTS)[number];
 export interface PluginCard {
   slug: string;
   name: ManifestText;
-  slot: 'home.card' | 'event.section';
+  /** `page`: auf einer Seite aus Blöcken */
+  slot: BlockSlot | 'page';
   block: string;
   title: ManifestText;
   text: ManifestText | null;
@@ -42,9 +47,20 @@ export interface PluginCard {
   /** Ohne Identität geht kein Termin mit: Schon seine ID grenzte ein, wer da schreibt */
   anonymous: boolean;
 }
+/** Formulare, Tabellen und Seiten aus Blöcken eines Plugins, mit den Sammlungen, die die Person lesen oder schreiben darf */
+export interface PluginBlocks {
+  slug: string;
+  name: ManifestText;
+  groupIds: string[] | null;
+  collections: Record<string, PluginCollection>;
+  blocks: PluginBlock[];
+  slots: { slot: BlockSlot; block: string }[];
+  pages: { id: string; title: ManifestText; blocks: string[]; cards: PluginCard[] }[];
+}
 export interface PluginEntries {
   entries: PluginEntry[];
   cards: PluginCard[];
+  plugins: PluginBlocks[];
 }
 
 const SUBMISSIONS: ManifestText = { de: translate('de', 'plugins.submissions.title'), en: translate('en', 'plugins.submissions.title') };
@@ -60,7 +76,7 @@ const icon = (v: unknown): PluginIcon | null => PLUGIN_ICONS.find((x) => x === v
 
 /** Antwort von `GET /plugins` → was App und Menü zeigen. Jede Seite steht einmal im Menü, auch wenn mehrere Stellen sie nennen. */
 export function pluginEntries(answer: unknown): PluginEntries {
-  const out: PluginEntries = { entries: [], cards: [] };
+  const out: PluginEntries = { entries: [], cards: [], plugins: [] };
   for (const p of list(answer)) {
     const slug = id(p.slug);
     const name = text(p.name);
@@ -68,9 +84,27 @@ export function pluginEntries(answer: unknown): PluginEntries {
     const pages = new Map<string, { title: ManifestText; url: string | null }>();
     for (const x of list(p.pages)) {
       const [page, title, url] = [id(x.id), text(x.title), extHttpsUrl(x.url)];
-      if (page && title && (x.kind === 'app' || (x.kind === 'link' && url))) pages.set(page, { title, url: x.kind === 'link' ? url : null });
+      if (page && title && (x.kind === 'app' || x.kind === 'blocks' || (x.kind === 'link' && url))) pages.set(page, { title, url: x.kind === 'link' ? url : null });
     }
     if (typeof p.submissions === 'number' && p.submissions > 0) out.entries.push({ slug, name, page: '', title: SUBMISSIONS, icon: 'mail', url: null, submissions: true });
+    const groupIds = Array.isArray(p.group_ids) ? p.group_ids.filter((g) => typeof g === 'string') : null;
+    const card = (block: unknown, slot: PluginCard['slot']): PluginCard | null => {
+      const b = list(p.blocks).find((x) => x.id === block && (x.type === 'ui.card' || x.type === 'ui.section'));
+      const title = text(b?.title);
+      if (!b || !title) return null;
+      const l = isObj(b.link) ? b.link : null;
+      const label = text(l?.label);
+      const to = id(l?.page);
+      const at = to ? pages.get(to) : undefined;
+      const url = at?.url ?? extHttpsUrl(l?.url);
+      return {
+        slug, name, slot, block: String(b.id), title, text: text(b.text),
+        link: label && (at || url) ? { label, page: url ? null : to, url } : null,
+        groupIds, anonymous: p.identity === 'none',
+      };
+    };
+    const own = pluginBlocks(p, slug, name, groupIds, (b) => card(b, 'page'));
+    if (own) out.plugins.push(own);
     const placed = new Set<string>();
     for (const s of list(p.slots)) {
       const page = id(s.page);
@@ -79,30 +113,48 @@ export function pluginEntries(answer: unknown): PluginEntries {
         placed.add(page);
         out.entries.push({ slug, name, page, ...known, icon: icon(s.icon) });
       }
-      if (s.slot !== 'home.card' && s.slot !== 'event.section') continue;
-      const b = list(p.blocks).find((x) => x.id === s.block && (x.type === 'ui.card' || x.type === 'ui.section'));
-      const title = text(b?.title);
-      if (!b || !title) continue;
-      const l = isObj(b.link) ? b.link : null;
-      const label = text(l?.label);
-      const to = id(l?.page);
-      const at = to ? pages.get(to) : undefined;
-      const url = at?.url ?? extHttpsUrl(l?.url);
-      out.cards.push({
-        slug, name, slot: s.slot, block: String(b.id), title, text: text(b.text),
-        link: label && (at || url) ? { label, page: url ? null : to, url } : null,
-        groupIds: Array.isArray(p.group_ids) ? p.group_ids.filter((g) => typeof g === 'string') : null,
-        anonymous: p.identity === 'none',
-      });
+      const slot = BLOCK_SLOTS.find((x) => x === s.slot);
+      const fixed = slot && card(s.block, slot);
+      if (fixed) out.cards.push(fixed);
     }
   }
   return out;
 }
 
+function pluginBlocks(p: Record<string, unknown>, slug: string, name: ManifestText, groupIds: string[] | null, card: (block: string) => PluginCard | null): PluginBlocks | null {
+  // Ohne Identität erfährt das Plugin nie, wer es benutzt; ein Formular der App nennt die Person
+  if (p.identity === 'none') return null;
+  const collections = (isObj(p.collections) ? p.collections : {}) as Record<string, PluginCollection>;
+  const blocks = list(p.blocks).flatMap((b) => parsePluginBlock(b, collections) ?? []);
+  const slots = list(p.slots).flatMap((s) => {
+    const slot = BLOCK_SLOTS.find((x) => x === s.slot);
+    return slot && blocks.some((b) => b.id === s.block) ? [{ slot, block: String(s.block) }] : [];
+  });
+  const pages = list(p.pages).flatMap((x) => {
+    const [page, title] = [id(x.id), text(x.title)];
+    if (x.kind !== 'blocks' || !page || !title || !Array.isArray(x.blocks)) return [];
+    const ids = x.blocks.filter((b): b is string => typeof b === 'string');
+    return [{ id: page, title, blocks: ids, cards: ids.flatMap((b) => card(b) ?? []) }];
+  });
+  if (!slots.length && !pages.length) return null;
+  const used = Object.fromEntries(Object.entries(collections).filter(([c]) => blocks.some((b) => b.collection === c)));
+  return { slug, name, groupIds, collections: used, blocks, slots, pages };
+}
+
+/**
+ * Woran die Datensätze eines Blocks an dieser Stelle hängen; `null`: passt nicht zusammen. Auf einer Seite (`{}`) gibt es
+ * Verein und mich selbst immer, Gruppe und Termin nur mit `target`.
+ */
+export function blockOwner(c: PluginCollection, at: { me: string; rudel?: string; event?: string; occurrence?: string; target?: string }): PluginOwner | null {
+  if (c.owner === 'club') return { type: 'club', id: null };
+  const id = c.owner === 'member' ? at.me : (at[c.owner] ?? at.target);
+  return id ? { type: c.owner, id } : null;
+}
+
 /** Setzt das Manifest etwas an Stellen, die die App zeigt? Nur dann gibt es in der Verwaltung etwas auszublenden. */
 export function hasPluginEntries(m: PluginManifest): boolean {
-  const { entries, cards } = pluginEntries([{ slug: m.id, name: m.name, pages: m.pages, blocks: m.blocks, slots: m.slots }]);
-  return entries.length + cards.length > 0;
+  const { entries, cards, plugins } = pluginEntries([{ slug: m.id, name: m.name, identity: m.identity, collections: m.collections, pages: m.pages, blocks: m.blocks, slots: m.slots }]);
+  return entries.length + cards.length + plugins.flatMap((p) => p.slots).length > 0;
 }
 
 /** Auszug merken; eine unverständliche Antwort lässt den letzten Stand stehen. */
@@ -125,9 +177,11 @@ export function readPluginEntries(rows: readonly { id: string; body: string | nu
   const kept = parse(rows.find((r) => r.id === PLUGINS_ANSWER)?.body);
   const off = parse(rows.find((r) => r.id === PLUGINS_OFF)?.body);
   const on = (x: { slug: string }) => !Array.isArray(off) || !off.includes(x.slug);
-  if (!isObj(kept)) return { entries: [], cards: [] };
+  if (!isObj(kept)) return { entries: [], cards: [], plugins: [] };
   return {
     entries: (list(kept.entries) as unknown as PluginEntry[]).filter(on),
     cards: (list(kept.cards) as unknown as PluginCard[]).filter(on),
+    // fehlt in Auszügen von vor 0.8.7
+    plugins: (list(kept.plugins) as unknown as PluginBlocks[]).filter(on),
   };
 }

@@ -34,7 +34,7 @@ import { type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { useGroupTone } from '../../src/group-tones';
-import { useAllTerms } from '../../src/club-config';
+import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import {
   type GrantRow,
@@ -56,6 +56,7 @@ import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Avatar, Badge, Button, Chip, ConfirmButton, EmptyState, Group, KEYBOARD_SCROLL, ListRow, Loading, NavyHeader, readableOn, SwitchFace, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
+import { GroupPlugins } from '../../src/ui/extensions';
 import { ImageApprovals } from '../../src/ui/image-approvals';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { RudelForm } from '../../src/ui/rudel-form';
@@ -484,6 +485,7 @@ function PreviewSetting({ rudel }: { rudel: RudelRow }) {
 }
 
 function InfoTab({ rudel, member, canManage, isClubAdmin }: { rudel: RudelRow; member: boolean; canManage: boolean; isClubAdmin: boolean }) {
+  const integrations = useModule('integrations');
   const db = usePowerSync();
   const me = useMe();
   const t = useTheme();
@@ -562,6 +564,8 @@ function InfoTab({ rudel, member, canManage, isClubAdmin }: { rudel: RudelRow; m
           <Text style={{ fontSize: FS.sm, lineHeight: 19, color: t.muted }}>{tr('rudel.alwaysAll', { compound: g.compound })}</Text>
         </View>
       ) : null}
+
+      {integrations ? <GroupPlugins rudelId={rudel.id} /> : null}
 
       {canManage || canArchive ? (
         <View testID="rudel-manage" style={{ gap: 16 }}>

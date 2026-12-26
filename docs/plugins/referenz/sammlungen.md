@@ -320,8 +320,8 @@ Eine Teilmenge von JSON-Schema. Die oberste Ebene ist ein Objekt.
 - `$ref`, `pattern`, `anyOf`, `oneOf`, `allOf`, `default` und alles Übrige lehnt der Prüfer ab.
 - Feldnamen haben 1 bis 60 Zeichen und enthalten kein `/`.
 
-**Personen speichern:** Damit clubforge eine Kennung als Person erkennt, muss das Feld auf oberster Ebene liegen, `"type": "string", "format": "uuid"` haben und in einem Block `ui.form` der Sammlung mit `"kind": "member"` stehen. Der Block wird noch nicht
-angezeigt, sagt clubforge aber, welches Feld Personen nennt. Er muss auch alle Pflichtfelder der Sammlung enthalten. Nur mit ihm prüft clubforge, ob es die Person gibt, und zeigt sie nach einem Widerruf nicht mehr. Ohne ihn bleibt die
+**Personen speichern:** Damit clubforge eine Kennung als Person erkennt, muss das Feld auf oberster Ebene liegen, `"type": "string", "format": "uuid"` haben und in einem Block `ui.form` der Sammlung mit `"kind": "member"` stehen. Du musst den Block
+nirgends anzeigen; er sagt clubforge schon so, welches Feld Personen nennt. Er muss auch alle Pflichtfelder der Sammlung enthalten. Nur mit ihm prüft clubforge, ob es die Person gibt, und zeigt sie nach einem Widerruf nicht mehr. Ohne ihn bleibt die
 Kennung ein gewöhnlicher Text.
 
 **Ändern:** Ein neues Schema gilt ab dem nächsten Schreiben; vorhandene Datensätze bleiben, wie sie sind. Siehe [Sammlungsschema ändern](../rezepte/schema-aendern.md).

@@ -23,7 +23,7 @@ import { useMe, useSession } from '../src/session';
 import { LogoImage } from '../src/ui/brand';
 import { openLink } from '../src/ui/club-links';
 import { ClubSwitcher } from '../src/ui/club-switcher';
-import { MenuItems, useMenuItems } from '../src/ui/extensions';
+import { MenuItems, ProfilePlugins, useMenuItems } from '../src/ui/extensions';
 import { FAMILY, FS } from '../src/ui/fonts';
 import {
   AppWindow,
@@ -350,6 +350,7 @@ export default function Profile() {
 
         <FromClub />
         {integrations ? <MenuItems items={menu.items} /> : null}
+        {integrations ? <ProfilePlugins /> : null}
 
         {/* F-CHAT-08 AK10: Verhaltensregeln und Kontakt jederzeit erreichbar; eigene Meldungen mit Stand (AK7) */}
         <MenuSection title={tr('profile.helpSection')}>

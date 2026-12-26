@@ -9,7 +9,7 @@ import { crc32 } from 'node:zlib';
 
 import { type Browser, expect, type FrameLocator, type Locator, type Page, test, webkit } from '@playwright/test';
 
-import { expectLayout, openApp, type Persona } from './helpers';
+import { expectLayout, fixtureId, openApp, openOccurrence, type Persona, viaClub } from './helpers';
 
 type Files = Record<string, string>;
 const MANIFEST = 'clubforge-plugin.json';
@@ -746,4 +746,62 @@ test('Seiten aus Bausteinen zeigt die App noch nicht, feste Karten schon', async
   await ada.page.goto('/verein');
   await expect(ada.page.getByTestId(`ext-card-${slug}-karte`)).toContainText('Hallo aus dem Manifest', { timeout: 60_000 });
   await ada.page.context().close();
+});
+
+/** Formular und Liste nur aus dem Manifest: am Termin, offline, auf einer Seite aus Blöcken und im Profil */
+test('Rezept „Formular ohne Programmieren“: eintragen, auch ohne Netz, andere sehen es', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const ada = await openApp(browser, 'ada');
+  const files = recipe('formular-ohne-code');
+  // Dazu ein vertrauliches Formular am Profil: nur mit Verbindung, nie in der Warteschlange
+  const doc = JSON.parse(files[MANIFEST]);
+  const label = { de: 'Größe' };
+  doc.collections.groesse = { owner: 'member', read: ['author'], write: ['author'], schema: { type: 'object', required: ['groesse'], properties: { groesse: { type: 'string', maxLength: 5 } } } };
+  doc.blocks.push({ id: 'trikot', type: 'ui.form', title: { de: 'Trikotgröße' }, collection: 'groesse', fields: [{ field: 'groesse', label, kind: 'text' }] });
+  doc.blocks.push({ id: 'trikots', type: 'ui.table', title: { de: 'Meine Größen' }, collection: 'groesse', columns: [{ field: 'groesse', label }] });
+  doc.slots.push({ slot: 'profile.section', block: 'trikot' }, { slot: 'profile.section', block: 'trikots' });
+  const { slug } = await install(ada.page, { [MANIFEST]: JSON.stringify(doc) });
+  await ada.page.context().close();
+
+  const mia = await openApp(browser, 'mia', undefined, true);
+  const id = await fixtureId(mia.page, 'E2E Latenz');
+  await openOccurrence(mia.page, id);
+  const form = mia.page.getByTestId('plugin-form-eintragen');
+  const list = mia.page.getByTestId('plugin-table-liste');
+  await expect(form).toBeVisible({ timeout: 60_000 });
+  await form.getByRole('button', { name: 'Eintragen' }).click(); // Pflichtfelder fehlen
+  await expect(form.getByTestId('plugin-form-eintragen-was-error')).toBeVisible();
+  await form.getByLabel(/^Was\?/).fill('Apfelkuchen');
+  await form.getByLabel(/^Portionen/).fill('12');
+  await expectLayout(mia.page, 'Formular am Termin');
+  await form.getByRole('button', { name: 'Eintragen' }).click();
+  await expect(form.getByTestId('plugin-form-eintragen-done')).toBeVisible();
+  await expect(list).toContainText('Apfelkuchen');
+
+  await mia.setOffline!(true);
+  await form.getByTestId('plugin-form-eintragen-again').click();
+  await form.getByLabel(/^Was\?/).fill('Limonade');
+  await form.getByLabel(/^Portionen/).fill('6');
+  await form.getByRole('button', { name: 'Eintragen' }).click();
+  await expect(list).toContainText('Limonade');
+  // Die Seite aus Blöcken öffnet auch ohne Netz
+  await viaClub(mia.page, `ext-menu-${slug}-alle`);
+  await expect(mia.page.getByTestId('plugin-blocks').getByTestId('plugin-table-liste')).toContainText('Limonade', { timeout: 60_000 });
+  await mia.setOffline!(false);
+
+  const ole = await openApp(browser, 'ole');
+  await openOccurrence(ole.page, id);
+  await expect(ole.page.getByTestId('plugin-table-liste')).toContainText('Limonade', { timeout: 60_000 });
+  await expect(ole.page.getByTestId('plugin-table-liste')).toContainText('Apfelkuchen');
+  await ole.page.context().close();
+
+  // Vertrauliches Formular im eigenen Profil
+  await mia.page.goto('/profil');
+  const size = mia.page.getByTestId('plugin-form-trikot');
+  await size.getByLabel(/^Größe/).fill('M');
+  await size.getByTestId('plugin-form-trikot-submit').click();
+  await expect(size.getByTestId('plugin-form-trikot-done')).toBeVisible({ timeout: 30_000 });
+  await expect(mia.page.getByTestId('plugin-table-trikots')).toContainText('M');
+  await expectLayout(mia.page, 'Formular im Profil');
+  await mia.page.context().close();
 });

@@ -136,7 +136,7 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
       <OccurrenceMaps occurrenceId={o.id} eventId={o.event_id} canEdit={canEdit} place={place} />
       <About o={o} />
       <EventChat o={o} />
-      {modules.integrations ? <ExtSections occurrenceId={o.id} /> : null}
+      {modules.integrations ? <ExtSections occurrenceId={o.id} eventId={o.event_id} /> : null}
     </>
   );
   const extras = (

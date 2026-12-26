@@ -79,7 +79,7 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 
 | Falsch | Richtig |
 |---|---|
-| Formular über `blocks` und `slots` bauen | Formular als eigene Seite; die App zeigt `ui.form` und `ui.table` noch nicht |
+| Für ein einfaches Formular eine eigene Seite bauen | `ui.form` und `ui.table` im Manifest (`min_clubforge` ab `0.8.7`): laufen in allen Apps, auch offline |
 | Seite ohne Weg dorthin | `"slots": [{ "slot": "nav.more", "page": "start" }]` ergibt einen Menüeintrag |
 | Feste Karte an `group.section` oder `profile.section` | nur `home.card` und `event.section` werden angezeigt |
 | `records.put` mit `owner: { type: 'member', id: null }` beim Anlegen | `owner: { type: 'member' }` |

@@ -51,21 +51,17 @@ Was davon in welcher App ankommt:
 | Karten und Menüeinträge des Dienstes (`PUT /ext`: `ui.card`, `ui.section`, `ui.menu`) | ja | ja | ja | ja |
 | Seite `kind: app` | ja | ja | ja, Knopf zum Browser | ja, Knopf zum Browser |
 | Seite `kind: link` | ja | ja, als Knopf | ja, als Knopf | ja, als Knopf |
-| Seite `kind: blocks` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
+| Seite `kind: blocks` | ja | ja | ja | ja |
 | Seite `kind: external_app` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
 | `slots`: `nav.sidebar`, `nav.more`, `admin.page` | ja | ja | ja | ja |
-| `slots`: `home.card`, `event.section` mit fester Karte (`ui.card`, `ui.section`) | ja | ja | ja | ja |
-| `slots`: `event.aside`, `event.form`, `group.section`, `profile.section` | ja | nein | nein | nein |
-| Blöcke `ui.form`, `ui.table` im Manifest | ja | nein | nein | nein |
+| `slots`: `home.card`, `event.section`, `event.aside`, `event.form`, `group.section`, `profile.section` | ja | ja | ja | ja |
+| Blöcke im Manifest: feste Karte, `ui.form`, `ui.table` | ja | ja | ja | ja |
 
-„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Eine Wirkung haben auch die übrigen Stellen und `ui.form`:
-[`visible_to`](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken) sperrt Seiten, und ein Formular sagt, welche Felder
-[Personen](referenz/sammlungen.md#schema) nennen.
+„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Formulare und
+Tabellen aus dem Manifest gibt es ab clubforge 0.8.7: [Rezept ohne Programmieren](rezepte/formular-ohne-code.md).
 
 - **Seiten direkt in den Apps für iOS, Android und Desktop:** Dort öffnet ein Knopf die Seite im [Browser des Geräts](#am-handy).
-- **Einträge in Gruppen, im Profil, neben dem Termin und im Terminformular** (`group.section`, `profile.section`, `event.aside`, `event.form`).
-- **Formulare und Tabellen aus dem Manifest** (`ui.form`, `ui.table`) und Seiten mit `kind: blocks` oder
-  `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
+- **Seiten mit `kind: external_app`.**
 - **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
 - **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich) und
   [öffentlichen Formularen](referenz/oeffentlich.md).

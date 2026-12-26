@@ -6,7 +6,7 @@
  * Dazu, was ein Plugin im Manifest an Stellen setzt (`slots`): Seiten als Einträge, feste Karten mit einem Link auf eine
  * Seite. Sie kommen aus der gemerkten Antwort von `GET /plugins` (`plugins-off.ts`).
  */
-import { type ExtBlock, extAction, extBlocks, extCardsNow, extMenus, type ExtRecordRow, type Locale, manifestText, markdownToPlain, type PluginCard, type PluginEntry, type PluginIcon, pluginPagePath, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS, Q_PLUGIN_ENTRIES, Q_PLUGIN_OWNER, readPluginEntries } from '@clubforge/core';
+import { type BlockSlot, blockOwner, type ExtBlock, extAction, extBlocks, extCardsNow, extMenus, type ExtRecordRow, type Locale, manifestText, markdownToPlain, type PluginBlocks, type PluginCard, type PluginEntry, type PluginIcon, pluginPagePath, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS, Q_PLUGIN_ENTRIES, Q_PLUGIN_OWNER, readPluginEntries } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -14,6 +14,7 @@ import { Linking, Pressable, View } from 'react-native';
 
 import { useCalm } from '../display';
 import { useI18n } from '../i18n';
+import { PluginForm, PluginTable } from '../plugin-data';
 import { usePluginsOff } from '../plugins-off';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
@@ -36,7 +37,7 @@ const ICONS: Record<PluginIcon, IconType> = {
   list: ListIcon, mail: Mail, map: MapPin, message: MessageCircle, receipt: Receipt, settings: Settings, shield: Shield, users: Users, wrench: Wrench,
 };
 
-function usePluginEntries() {
+export function usePluginEntries() {
   const { data, isLoading } = useQuery<{ id: string; body: string | null }>(Q_PLUGIN_ENTRIES);
   return useMemo(() => ({ ...readPluginEntries(data), isLoading }), [data, isLoading]);
 }
@@ -205,12 +206,11 @@ export function ExtCards({ limit, title, now }: { limit?: number; title?: string
 }
 
 /** Abschnitte eines Termins (am Vorkommen oder an der Serie). */
-export function ExtSections({ occurrenceId }: { occurrenceId: string }) {
+export function ExtSections({ occurrenceId, eventId }: { occurrenceId: string; eventId: string }) {
   usePluginsOff();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_SECTIONS, [occurrenceId]);
   const sections = useMemo(() => extBlocks(data, 'ui.section'), [data]);
-  const fixed = usePluginEntries().cards.filter((c) => c.slot === 'event.section');
-  if (!sections.length && !fixed.length) return null;
+  const fixed = usePluginEntries().cards.filter((c) => EVENT_SLOTS.includes(c.slot));
   return (
     <>
       {sections.length ? (
@@ -221,25 +221,97 @@ export function ExtSections({ occurrenceId }: { occurrenceId: string }) {
         </Section>
       ) : null}
       {fixed.map((c) => (
-        <FixedSection key={`${c.slug}-${c.block}`} c={c} occurrenceId={occurrenceId} />
+        <FixedSection key={`${c.slug}-${c.block}`} c={c} type="occurrence" id={occurrenceId} />
       ))}
+      <SlotBlocks slots={EVENT_SLOTS} at={{ occurrence: occurrenceId, event: eventId }} />
     </>
   );
 }
 
-/** Feste Karte am Termin: nie an einem privaten, und nur, wo der Admin das Plugin freigegeben hat (`Q_PLUGIN_OWNER`) */
-function FixedSection({ c, occurrenceId }: { c: PluginCard; occurrenceId: string }) {
+const EVENT_SLOTS: string[] = ['event.section', 'event.aside', 'event.form'] satisfies BlockSlot[];
+
+/** Karten, Formulare und Tabellen der Plugins an einer Gruppe (`group.section`) */
+export function GroupPlugins({ rudelId }: { rudelId: string }) {
+  usePluginsOff();
+  const fixed = usePluginEntries().cards.filter((c) => c.slot === 'group.section');
+  return (
+    <>
+      {fixed.map((c) => (
+        <FixedSection key={`${c.slug}-${c.block}`} c={c} type="rudel" id={rudelId} />
+      ))}
+      <SlotBlocks slots={['group.section']} at={{ rudel: rudelId }} />
+    </>
+  );
+}
+
+/** Dasselbe im eigenen Profil (`profile.section`); bei anderen steht dort nie etwas */
+export function ProfilePlugins() {
+  const { locale } = useI18n();
+  usePluginsOff();
+  const fixed = usePluginEntries().cards.filter((c) => c.slot === 'profile.section');
+  return (
+    <>
+      {fixed.map((c) => (
+        <Block key={`${c.slug}-${c.block}`} b={fixedCard(c, locale)} testID={`ext-section-${c.slug}-${c.block}`} />
+      ))}
+      <SlotBlocks slots={['profile.section']} at={{}} />
+    </>
+  );
+}
+
+type Place = Omit<Parameters<typeof blockOwner>[1], 'me'>;
+
+/** Ein Formular oder eine Tabelle; `null`, wo es keinen passenden Besitzer gibt. Auf einer Seite zeigt eine Tabelle ohne Ziel alles. */
+function PluginBlockAt({ p, block, at, page }: { p: PluginBlocks; block: string; at: Place; page?: boolean }) {
+  const me = useMe();
+  const b = p.blocks.find((x) => x.id === block);
+  const collection = b && p.collections[b.collection];
+  const owner = collection ? blockOwner(collection, { ...at, me }) : null;
+  if (!b || !collection) return null;
+  const props = { plugin: p.slug, collection, groupIds: p.groupIds };
+  if (b.type === 'ui.form') return owner && <PluginForm {...props} owner={owner} block={b} name={p.name} />;
+  const all = page && !at.target;
+  return owner || all ? <PluginTable {...props} owner={all ? undefined : owner!} block={b} blocks={p.blocks} /> : null;
+}
+
+function SlotBlocks({ slots, at }: { slots: string[]; at: Place }) {
+  const { plugins } = usePluginEntries();
+  return (
+    <>
+      {plugins.flatMap((p) => p.slots.filter((s) => slots.includes(s.slot)).map((s) => <PluginBlockAt key={`${p.slug}-${s.slot}-${s.block}`} p={p} block={s.block} at={at} />))}
+    </>
+  );
+}
+
+/** Seite aus Blöcken (`kind: blocks`), aus der gemerkten Antwort und deshalb auch offline; `target` wie `?ziel=` */
+export function PluginBlocksPage({ p, page, target }: { p: PluginBlocks; page: PluginBlocks['pages'][number]; target?: string }) {
+  const { locale } = useI18n();
+  return (
+    <>
+      {page.blocks.map((id) => {
+        const c = page.cards.find((x) => x.block === id);
+        return c ? <Block key={id} b={fixedCard(c, locale)} testID={`ext-section-${p.slug}-${id}`} /> : <PluginBlockAt key={id} p={p} block={id} at={target ? { target } : {}} page />;
+      })}
+    </>
+  );
+}
+
+/** Feste Karte am Termin oder an der Gruppe: nie an etwas Privatem, und nur, wo der Admin das Plugin freigegeben hat (`Q_PLUGIN_OWNER`) */
+function FixedSection({ c, type, id }: { c: PluginCard; type: 'occurrence' | 'rudel'; id: string }) {
   const me = useMe();
   const { locale } = useI18n();
-  const { data } = useQuery<{ approved: number }>(Q_PLUGIN_OWNER, ['occurrence', occurrenceId, c.groupIds && JSON.stringify(c.groupIds), me, 0, 0]);
+  const { data } = useQuery<{ approved: number }>(Q_PLUGIN_OWNER, [type, id, c.groupIds && JSON.stringify(c.groupIds), me, 0, 0]);
   if (!data[0]?.approved) return null;
-  const b = fixedCard(c, locale, occurrenceId);
+  const b = fixedCard(c, locale, id);
   return (
     <Section>
       <Block b={b} testID={`ext-section-${b.id}`} />
     </Section>
   );
 }
+
+/** Formulare und Tabellen unter „Verein“ › Apps; auf „Heute“ stehen sie nicht */
+export const HomeBlocks = () => <SlotBlocks slots={['home.card']} at={{}} />;
 
 /** Hat der Verein Karten oder Menüeinträge aus Integrationen oder Plugins? */
 export function useHasApps(): boolean {
@@ -248,7 +320,7 @@ export function useHasApps(): boolean {
   const plugins = usePluginEntries();
   const cards = useQuery<ExtRecordRow>(Q_EXT_HOME_CARDS, [me]).data;
   const menu = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]).data;
-  return extBlocks(cards, 'ui.card').length + extMenus(menu).length + plugins.entries.length + plugins.cards.filter((c) => c.slot === 'home.card').length > 0;
+  return extBlocks(cards, 'ui.card').length + extMenus(menu).length + plugins.entries.length + plugins.cards.filter((c) => c.slot === 'home.card').length + plugins.plugins.flatMap((p) => p.slots).filter((s) => s.slot === 'home.card').length > 0;
 }
 
 interface MenuItem {

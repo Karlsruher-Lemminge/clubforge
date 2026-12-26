@@ -14,7 +14,7 @@ import { useTerms } from '../clubs/branding';
 import { useIsClubAdmin, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { ClubLinks } from './club-links';
-import { ExtCards, ExtMenu, useHasApps } from './extensions';
+import { ExtCards, ExtMenu, HomeBlocks, useHasApps } from './extensions';
 import { Contact, Newspaper, Settings, Users } from './icons';
 import { Avatar, Button, Group, ListRow, Screen, ScreenHeader, Section } from './kit';
 import { useWidthClass } from './layout';
@@ -47,6 +47,7 @@ export function ClubPage() {
         <Section testID="club-apps" title={tr('home.apps.title')}>
           <ExtMenu />
           <ExtCards />
+          <HomeBlocks />
         </Section>
       ) : null,
     pages: <ClubLinks variant="profile" />,

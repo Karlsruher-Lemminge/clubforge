@@ -187,7 +187,7 @@ Jede Sammlung hat ein Schema, einen Besitzer (woran jeder Datensatz hängt) und 
 | Der Dienst liest | mit `plugin` in `read` | nie |
 | Umstellen | auf `true` nach neuer Freigabe | nicht zurück; lege eine neue Sammlung an |
 
-Nimm `sync: false`. Die Brücke liest auch synchronisierte Sammlungen über den Server, und einen Baustein der App, der sie offline zeigt, gibt es noch nicht.
+Nimm im Zweifel `sync: false`. `sync: true` lohnt sich für Formulare und Tabellen im Manifest: Die App zeigt sie auch ohne Netz und schickt Einträge später ab. Eigene Seiten lesen über die Brücke immer vom Server.
 
 ## Fassungen und Updates
 

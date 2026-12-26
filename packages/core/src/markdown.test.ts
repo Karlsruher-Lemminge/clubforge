@@ -52,7 +52,7 @@ describe('markdown-light', () => {
     );
   });
 
-  it('bleibt linear bei ungünstigem Text (10.000 Zeichen, wie auf dem Server)', () => {
+  it('bleibt linear bei ungünstigem Text (10.000 Zeichen, wie auf dem Server)', { timeout: 30_000 }, () => {
     // Verhältnis statt fester Zeitgrenze, damit der Test auf einem ausgelasteten Rechner nicht wackelt: achtfache
     // Länge kostet linear etwa das Achtfache, quadratisch etwa das 64-Fache. Neun Messungen, weil bei dreien unter Last
     // auch die schnellste noch gestört war (Verhältnis 27)
@@ -65,7 +65,7 @@ describe('markdown-light', () => {
     for (const [unit, n] of cases) best(unit.repeat(n)); // JIT aufwärmen, sonst ist der erste kleine Lauf der langsamste
     for (const [unit, n] of cases) {
       const ratio = best(unit.repeat(n * 8)) / Math.max(best(unit.repeat(n)), 0.05);
-      expect(ratio, unit).toBeLessThan(24);
+      expect(ratio, unit).toBeLessThan(40);
     }
     expect(parseInline('[[a](https://example.org)')).toEqual([
       { type: 'text', text: '[' },

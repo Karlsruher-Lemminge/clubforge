@@ -61,21 +61,17 @@ Was davon in welcher App ankommt:
 | Karten und Menüeinträge des Dienstes (`PUT /ext`: `ui.card`, `ui.section`, `ui.menu`) | ja | ja | ja | ja |
 | Seite `kind: app` | ja | ja | ja, Knopf zum Browser | ja, Knopf zum Browser |
 | Seite `kind: link` | ja | ja, als Knopf | ja, als Knopf | ja, als Knopf |
-| Seite `kind: blocks` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
+| Seite `kind: blocks` | ja | ja | ja | ja |
 | Seite `kind: external_app` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
 | `slots`: `nav.sidebar`, `nav.more`, `admin.page` | ja | ja | ja | ja |
-| `slots`: `home.card`, `event.section` mit fester Karte (`ui.card`, `ui.section`) | ja | ja | ja | ja |
-| `slots`: `event.aside`, `event.form`, `group.section`, `profile.section` | ja | nein | nein | nein |
-| Blöcke `ui.form`, `ui.table` im Manifest | ja | nein | nein | nein |
+| `slots`: `home.card`, `event.section`, `event.aside`, `event.form`, `group.section`, `profile.section` | ja | ja | ja | ja |
+| Blöcke im Manifest: feste Karte, `ui.form`, `ui.table` | ja | ja | ja | ja |
 
-„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Eine Wirkung haben auch die übrigen Stellen und `ui.form`:
-[`visible_to`](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken) sperrt Seiten, und ein Formular sagt, welche Felder
-[Personen](referenz/sammlungen.md#schema) nennen.
+„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Formulare und
+Tabellen aus dem Manifest gibt es ab clubforge 0.8.7: [Rezept ohne Programmieren](rezepte/formular-ohne-code.md).
 
 - **Seiten direkt in den Apps für iOS, Android und Desktop:** Dort öffnet ein Knopf die Seite im [Browser des Geräts](#am-handy).
-- **Einträge in Gruppen, im Profil, neben dem Termin und im Terminformular** (`group.section`, `profile.section`, `event.aside`, `event.form`).
-- **Formulare und Tabellen aus dem Manifest** (`ui.form`, `ui.table`) und Seiten mit `kind: blocks` oder
-  `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
+- **Seiten mit `kind: external_app`.**
 - **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
 - **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich) und
   [öffentlichen Formularen](referenz/oeffentlich.md).
@@ -473,7 +469,7 @@ Jede Sammlung hat ein Schema, einen Besitzer (woran jeder Datensatz hängt) und 
 | Der Dienst liest | mit `plugin` in `read` | nie |
 | Umstellen | auf `true` nach neuer Freigabe | nicht zurück; lege eine neue Sammlung an |
 
-Nimm `sync: false`. Die Brücke liest auch synchronisierte Sammlungen über den Server, und einen Baustein der App, der sie offline zeigt, gibt es noch nicht.
+Nimm im Zweifel `sync: false`. `sync: true` lohnt sich für Formulare und Tabellen im Manifest: Die App zeigt sie auch ohne Netz und schickt Einträge später ab. Eigene Seiten lesen über die Brücke immer vom Server.
 
 ## Fassungen und Updates
 
@@ -605,7 +601,7 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 
 | Falsch | Richtig |
 |---|---|
-| Formular über `blocks` und `slots` bauen | Formular als eigene Seite; die App zeigt `ui.form` und `ui.table` noch nicht |
+| Für ein einfaches Formular eine eigene Seite bauen | `ui.form` und `ui.table` im Manifest (`min_clubforge` ab `0.8.7`): laufen in allen Apps, auch offline |
 | Seite ohne Weg dorthin | `"slots": [{ "slot": "nav.more", "page": "start" }]` ergibt einen Menüeintrag |
 | Feste Karte an `group.section` oder `profile.section` | nur `home.card` und `event.section` werden angezeigt |
 | `records.put` mit `owner: { type: 'member', id: null }` beim Anlegen | `owner: { type: 'member' }` |
@@ -1015,6 +1011,7 @@ Jedes Feld, jede Methode und jede Grenze zum Nachschlagen: [Referenz](referenz/R
 | Rezept | Braucht einen Dienst |
 |---|---|
 | [Umfrage mit Auswertung für ausgewählte Rollen](rezepte/umfrage-auswertung.md) | nein |
+| [Formular und Liste ohne Programmieren](rezepte/formular-ohne-code.md) | nein |
 | [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md) | nein |
 | [Belege mit Foto einreichen](rezepte/belege-mit-foto.md) | nein |
 | [Anfragen von außen, ohne Konto](rezepte/anfragen-von-aussen.md) | nein |
@@ -2110,6 +2107,106 @@ on('loeschen', async () => {
 
 Eigene Einträge darf jede Person immer löschen, auch wenn sie in `write` nicht mehr vorkommt. Wichtig ist die Reihenfolge: **erst löschen,
 dann widerrufen**. Nach dem Widerruf erkennt die Seite die eigenen Einträge nicht mehr.
+
+---
+
+Datei: docs/plugins/rezepte/formular-ohne-code.md
+
+# Formular und Liste ohne Programmieren
+
+Am Termin steht ein kleines Formular „Ich bringe etwas mit“ und darunter, was schon da ist. Dafür genügt das Manifest: keine Seite, kein
+Dienst. Die App zeigt beides selbst, auf allen Geräten und auch ohne Netz. Wer offline etwas einträgt, schickt es ab, sobald wieder
+Verbindung da ist.
+
+**Vorlage:** keine, das Plugin besteht aus dieser einen Datei.
+
+```json clubforge-plugin.json
+{
+  "manifest": 1,
+  "id": "mitbringliste",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.7",
+  "name": { "de": "Mitbringliste", "en": "Bring list" },
+  "description": { "de": "Wer bringt was zum Termin mit?", "en": "Who brings what to the event?" },
+  "publisher": { "name": "Beispielverein" },
+  "collections": {
+    "mitgebracht": {
+      "owner": "occurrence",
+      "sync": true,
+      "read": ["viewers"],
+      "write": ["author"],
+      "schema": {
+        "type": "object",
+        "required": ["was", "portionen"],
+        "properties": {
+          "was": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "portionen": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "art": { "type": "string", "enum": ["kuchen", "herzhaft", "getraenk"] },
+          "vegan": { "type": "boolean" }
+        }
+      }
+    }
+  },
+  "blocks": [
+    {
+      "id": "eintragen",
+      "type": "ui.form",
+      "title": { "de": "Ich bringe etwas mit", "en": "I'm bringing something" },
+      "collection": "mitgebracht",
+      "submit": { "de": "Eintragen", "en": "Add" },
+      "fields": [
+        { "field": "was", "label": { "de": "Was?", "en": "What?" }, "kind": "text" },
+        { "field": "portionen", "label": { "de": "Portionen", "en": "Servings" }, "kind": "number" },
+        {
+          "field": "art",
+          "label": { "de": "Art", "en": "Kind" },
+          "kind": "select",
+          "options": [
+            { "value": "kuchen", "label": { "de": "Kuchen", "en": "Cake" } },
+            { "value": "herzhaft", "label": { "de": "Herzhaft", "en": "Savoury" } },
+            { "value": "getraenk", "label": { "de": "Getränk", "en": "Drink" } }
+          ]
+        },
+        { "field": "vegan", "label": { "de": "Vegan", "en": "Vegan" }, "kind": "boolean" }
+      ]
+    },
+    {
+      "id": "liste",
+      "type": "ui.table",
+      "title": { "de": "Das gibt es schon", "en": "Already on the list" },
+      "collection": "mitgebracht",
+      "columns": [
+        { "field": "was", "label": { "de": "Was", "en": "What" } },
+        { "field": "portionen", "label": { "de": "Portionen", "en": "Servings" } },
+        { "field": "art", "label": { "de": "Art", "en": "Kind" } }
+      ]
+    }
+  ],
+  "pages": [{ "id": "alle", "title": { "de": "Alle Mitbringlisten", "en": "All bring lists" }, "kind": "blocks", "blocks": ["liste"] }],
+  "slots": [
+    { "slot": "event.section", "block": "eintragen" },
+    { "slot": "event.section", "block": "liste" },
+    { "slot": "nav.more", "page": "alle", "icon": "list" }
+  ]
+}
+```
+
+## Ausprobieren
+
+1. Lade die Datei unter **Verwaltung › Plugins** hoch und gib sie frei, für den ganzen Verein oder nur für einzelne Gruppen.
+2. Öffne einen Termin. **Erwartet:** Weiter unten stehen das Formular und die Liste.
+3. Trage etwas ein. **Erwartet:** Es steht sofort in der Liste, auch auf den Geräten der anderen. Eigene Einträge kannst du dort löschen.
+4. Schalte das Netz ab und trage noch etwas ein. **Erwartet:** Die App sagt, dass sie es später schickt.
+
+## Gut zu wissen
+
+- **Nichts Vertrauliches:** Mit `sync: true` liegt alles auf den Geräten aller, die den Termin sehen. Für Vertrauliches nimmst du `sync: false`; dann
+  geht das Formular nur mit Verbindung.
+- **Der Name steht nicht dabei.** Die Liste zeigt nur, was im Formular steht. Soll man sehen, wer etwas bringt, nimm ein Feld mit `"kind": "member"`.
+- An privaten Terminen erscheint nichts, und das Formular sieht nur, wer dort schreiben darf.
+- Reicht dir das nicht, etwa weil du rechnen oder Einträge ändern willst, nimm eine eigene Seite: [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md).
+
+Felder und Stellen zum Nachschlagen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md#blöcke-im-manifest).
 
 ---
 
@@ -4744,7 +4841,7 @@ Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App. Die Apps für iOS, Andro
 
 ### BlocksPage
 
-Noch nicht verfügbar.
+Formulare, Tabellen und feste Karten untereinander, in allen Apps und auch offline. Eine Tabelle zeigt hier alles, was die Person lesen darf. Ein Formular, dessen Sammlung an einer Gruppe oder einem Termin hängt, erscheint nur mit [`?ziel=<ID>`](referenz/bruecke.md).
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
@@ -4767,7 +4864,7 @@ Genau eines von `page` und `block`. Welche Stelle wo erscheint und was `visible_
 
 ## Blöcke
 
-`ui.card` und `ui.section` zeigt die App als feste Karten, `ui.form` und `ui.table` noch nicht. Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](referenz/stellen-und-bloecke.md#blöcke-im-manifest).
+Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](referenz/stellen-und-bloecke.md#blöcke-im-manifest).
 
 ## Option
 
@@ -5418,8 +5515,8 @@ Eine Teilmenge von JSON-Schema. Die oberste Ebene ist ein Objekt.
 - `$ref`, `pattern`, `anyOf`, `oneOf`, `allOf`, `default` und alles Übrige lehnt der Prüfer ab.
 - Feldnamen haben 1 bis 60 Zeichen und enthalten kein `/`.
 
-**Personen speichern:** Damit clubforge eine Kennung als Person erkennt, muss das Feld auf oberster Ebene liegen, `"type": "string", "format": "uuid"` haben und in einem Block `ui.form` der Sammlung mit `"kind": "member"` stehen. Der Block wird noch nicht
-angezeigt, sagt clubforge aber, welches Feld Personen nennt. Er muss auch alle Pflichtfelder der Sammlung enthalten. Nur mit ihm prüft clubforge, ob es die Person gibt, und zeigt sie nach einem Widerruf nicht mehr. Ohne ihn bleibt die
+**Personen speichern:** Damit clubforge eine Kennung als Person erkennt, muss das Feld auf oberster Ebene liegen, `"type": "string", "format": "uuid"` haben und in einem Block `ui.form` der Sammlung mit `"kind": "member"` stehen. Du musst den Block
+nirgends anzeigen; er sagt clubforge schon so, welches Feld Personen nennt. Er muss auch alle Pflichtfelder der Sammlung enthalten. Nur mit ihm prüft clubforge, ob es die Person gibt, und zeigt sie nach einem Widerruf nicht mehr. Ohne ihn bleibt die
 Kennung ein gewöhnlicher Text.
 
 **Ändern:** Ein neues Schema gilt ab dem nächsten Schreiben; vorhandene Datensätze bleiben, wie sie sind. Siehe [Sammlungsschema ändern](rezepte/schema-aendern.md).
@@ -5449,7 +5546,7 @@ Es gibt zwei Arten von Bausteinen, die leicht zu verwechseln sind:
 |---|---|---|---|
 | [Anzeige-Bausteine](#anzeige-bausteine-des-dienstes) | Daten, die der Dienst schreibt | veränderlich | ja, in allen Apps |
 | [Feste Karten](#feste-karte-uicard-und-uisection) und Menüeinträge im Manifest | `blocks` und `slots` | fest | ja, in allen Apps |
-| [Formulare und Tabellen im Manifest](#blöcke-im-manifest) | `blocks` und `slots` | aus einer Sammlung | **noch nicht** |
+| [Formulare und Tabellen im Manifest](#blöcke-im-manifest) | `blocks` und `slots` | aus einer Sammlung | ja, in allen Apps ab 0.8.7 |
 
 ## Anzeige-Bausteine des Dienstes
 
@@ -5537,12 +5634,13 @@ Besitzer: `club`, `rudel`, `member`
 |---|---|
 | `nav.sidebar`, `nav.more`, `admin.page` | als Eintrag unter **Apps**: am großen Bildschirm in der Seitenleiste, sonst unter **Verein** und im Profil. Eine Seite steht dort nur einmal, auch wenn mehrere Stellen sie nennen |
 | `home.card` | unter **Verein › Apps**. Auf „Heute“ stehen nur Karten von Diensten, die etwas zu tun geben oder an die Person selbst gehen |
-| `event.section` | in jedem Termin, für den das Plugin freigegeben ist, nie in einem privaten |
-| `event.aside`, `event.form`, `group.section`, `profile.section` | noch nirgends |
+| `event.section`, `event.aside`, `event.form` | in jedem Termin, für den das Plugin freigegeben ist, nie in einem privaten. Alle drei stehen an derselben Stelle |
+| `group.section` | in jeder freigegebenen Gruppe unter „Info“, nie in einer privaten |
+| `profile.section` | im eigenen Profil, nie in dem anderer |
 
-An `home.card` und `event.section` zeigt die App nur [feste Karten](#feste-karte-uicard-und-uisection), noch keine Formulare und Tabellen.
+Vor 0.8.7 zeigte die App an `home.card` und `event.section` nur [feste Karten](#feste-karte-uicard-und-uisection), an den übrigen Stellen nichts.
 
-- Führt der Link einer Karte am Termin auf eine eigene Seite, bekommt diese die ID des Termins als `target`. Bei `identity: none` nicht: Sie
+- Führt der Link einer Karte am Termin oder in einer Gruppe auf eine eigene Seite, bekommt diese deren ID als `target`. Bei `identity: none` nicht: Sie
   könnte verraten, wer schreibt.
 - Einträge sieht nur, wer das Plugin nutzen und die Seite öffnen darf. Wird das entzogen, öffnet sich die Seite sofort nicht mehr; der Eintrag
   verschwindet, sobald die App das nächste Mal nachfragt, bei offener App spätestens nach einer Minute beim nächsten Seitenwechsel.
@@ -5567,7 +5665,13 @@ Die Dateien der Seite bleiben öffentlich. Die Daten schützt `read` der Sammlun
 
 ## Blöcke im Manifest
 
-`ui.card` und `ui.section` zeigt die App an `home.card` und `event.section`. `ui.form` und `ui.table` sind noch nicht verfügbar: Der Prüfer kontrolliert sie bereits, die App zeigt sie nicht. Baue Formulare und Tabellen im Web-Paket; die [Vorlage `formular`](../../plugins/vorlagen/formular) ist ein guter Anfang.
+Ein vollständiges Beispiel: [Formular und Liste ohne Programmieren](rezepte/formular-ohne-code.md).
+
+- **Woran der Eintrag hängt,** sagt die Stelle: am Termin an diesem (oder an der Serie, je nach `owner` der Sammlung), in der Gruppe an ihr, im Profil an der Person selbst.
+- **Mit `sync: true`** gehen Formular und Tabelle auch ohne Netz. **Mit `sync: false`** nur mit Verbindung; die App legt dann nichts auf dem Gerät ab.
+- Ein Formular sieht nur, wer dort schreiben darf, und eine Tabelle nur, wer die Sammlung lesen darf. Eigene Einträge lassen sich in der Tabelle löschen, ändern nicht.
+- Wer abschickt, nennt sich damit deinem Dienst. Plugins mit `identity: none` haben deshalb keine Formulare und Tabellen.
+- Braucht ein Formular eine Feldart, die eine ältere App nicht kennt, zeigt diese den ganzen Block nicht statt eines halben.
 
 ### Formular: `ui.form`
 
@@ -6208,7 +6312,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | Symptom | Ursache | Abhilfe |
 |---|---|---|
 | „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“ | Tippfehler in der Adresse; Plugin abgeschaltet; Person nicht unter **Wer darf es nutzen?**; Seite nur für eine Rolle (`visible_to`) | der Reihe nach prüfen. Auch Vereins-Admins brauchen die Rolle, wenn `club_admin` nicht genannt ist |
-| „Diese Seite kann die App noch nicht anzeigen.“ | Seite mit `"kind": "blocks"` oder `"external_app"` | Seite mit `"kind": "app"` bauen, siehe [Vorlage `formular`](../../plugins/vorlagen/formular) |
+| „Diese Seite kann die App noch nicht anzeigen.“ | Seite mit `"kind": "external_app"`; oder `"kind": "blocks"` in einer App vor 0.8.7 oder in einem Plugin mit `identity: none` | App aktualisieren oder Seite mit `"kind": "app"` bauen, siehe [Vorlage `formular`](../../plugins/vorlagen/formular) |
 | Statt der Seite steht **Im Browser öffnen** | Handy- oder Desktop-App | Knopf tippen, siehe [Am Handy](README.md#am-handy) |
 | Im Browser: „Dieser Link gilt nicht mehr. …“ | älter als zwei Minuten, ein zweites Mal geöffnet oder neu geladen | in der App noch einmal auf **Im Browser öffnen** tippen |
 | „Das Plugin hat seine Seite verlassen und wurde deshalb geschlossen.“ | Link oder Weiterleitung im Rahmen | `ui.navigate` oder `ui.openExternal` verwenden |

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PLUGINS_ANSWER, PLUGIN_ICONS, hasPluginEntries, pluginEntries, Q_PLUGIN_ENTRIES, readPluginEntries, storePluginEntries } from './plugin-entries';
+import { blockOwner, PLUGINS_ANSWER, PLUGIN_ICONS, hasPluginEntries, pluginEntries, Q_PLUGIN_ENTRIES, readPluginEntries, storePluginEntries } from './plugin-entries';
 import { storePluginsOff } from './extensions';
 import type { PluginManifest } from './plugins-admin';
 import { testDb } from './test-db';
@@ -43,6 +43,7 @@ describe('Einträge eines Plugins', () => {
       ['start', 'receipt', null],
       ['pruefen', null, null],
       ['hilfe', null, 'https://example.org/hilfe'],
+      ['liste', null, null],
     ]);
   });
 
@@ -52,12 +53,49 @@ describe('Einträge eines Plugins', () => {
       ['home.card', 'karte', 'start', null],
       ['home.card', 'gesperrt', null, null],
       ['event.section', 'extern', null, 'https://example.org/'],
+      ['group.section', 'extern', null, 'https://example.org/'],
     ]);
     expect(cards[0]).toMatchObject({ groupIds: ['g1'], anonymous: true });
   });
 
+  it('Formulare und Tabellen: mit ihrer Sammlung, an ihrer Stelle und auf ihrer Seite', () => {
+    const collections = {
+      runden: { owner: 'occurrence', sync: true, write: true, schema: { type: 'object', required: ['anzahl'], properties: { anzahl: { type: 'integer' } } } },
+      fremd: { owner: 'club', schema: { type: 'object', properties: {} } },
+    };
+    const label = { de: 'Runden' };
+    const blocks = [
+      { id: 'form', type: 'ui.form', title: label, collection: 'runden', fields: [{ field: 'anzahl', label, kind: 'number' }] },
+      { id: 'liste', type: 'ui.table', title: label, collection: 'runden', columns: [{ field: 'anzahl', label }] },
+      { id: 'zu', type: 'ui.table', title: label, collection: 'geheim', columns: [{ field: 'x', label }] },
+      { id: 'info', type: 'ui.card', title: label },
+    ];
+    const answer = plugin({
+      collections, blocks,
+      pages: [{ id: 'alle', kind: 'blocks', title: label, blocks: ['info', 'liste', 'zu'] }],
+      slots: [{ slot: 'event.form', block: 'form' }, { slot: 'event.section', block: 'zu' }, { slot: 'irgendwo', block: 'form' }],
+    });
+    const { plugins } = pluginEntries([answer]);
+    expect(plugins).toHaveLength(1);
+    // „zu“ nennt eine Sammlung, die der Server der Person nicht nennt
+    expect(plugins[0].blocks.map((b) => b.id)).toEqual(['form', 'liste']);
+    expect(plugins[0].slots).toEqual([{ slot: 'event.form', block: 'form' }]);
+    expect(plugins[0].pages.map((x) => [x.id, x.blocks, x.cards.map((c) => c.block)])).toEqual([['alle', ['info', 'liste', 'zu'], ['info']]]);
+    expect(Object.keys(plugins[0].collections)).toEqual(['runden']);
+    expect(pluginEntries([{ ...answer, identity: 'none' }]).plugins).toEqual([]);
+  });
+
+  it('Besitzer: Verein und ich immer, Gruppe und Termin nur, wo es sie gibt', () => {
+    const c = (owner: 'club' | 'member' | 'rudel' | 'event' | 'occurrence') => ({ owner, schema: { type: 'object' as const } });
+    expect(blockOwner(c('club'), { me: 'ich' })).toEqual({ type: 'club', id: null });
+    expect(blockOwner(c('member'), { me: 'ich', target: 'x' })).toEqual({ type: 'member', id: 'ich' });
+    expect(blockOwner(c('event'), { me: 'ich', occurrence: 'o', event: 'e' })).toEqual({ type: 'event', id: 'e' });
+    expect(blockOwner(c('rudel'), { me: 'ich', occurrence: 'o' })).toBeNull();
+    expect(blockOwner(c('occurrence'), { me: 'ich', target: 't' })).toEqual({ type: 'occurrence', id: 't' });
+  });
+
   it('Unverständliches fällt weg', () => {
-    for (const bad of [null, {}, 'x', [null, 1, { slug: '../x' }, { ...plugin(), name: 'Text' }, { slug: 'leer', name: { de: 'Leer' } }]]) expect(pluginEntries(bad)).toEqual({ entries: [], cards: [] });
+    for (const bad of [null, {}, 'x', [null, 1, { slug: '../x' }, { ...plugin(), name: 'Text' }, { slug: 'leer', name: { de: 'Leer' } }]]) expect(pluginEntries(bad)).toEqual({ entries: [], cards: [], plugins: [] });
     const evil = pluginEntries([plugin({ pages: [{ id: 'start', kind: 'link', url: 'javascript:alert(1)', title: { de: 'X' } }] })]);
     expect(evil.entries).toEqual([]);
   });
@@ -65,17 +103,17 @@ describe('Einträge eines Plugins', () => {
   it('gemerkt für offline; ein Entzug wirkt mit der nächsten Antwort', async () => {
     const { db, all } = testDb();
     const read = () => readPluginEntries(all<{ id: string; body: string }>(Q_PLUGIN_ENTRIES, []));
-    expect(read()).toEqual({ entries: [], cards: [] });
+    expect(read()).toEqual({ entries: [], cards: [], plugins: [] });
     await storePluginEntries(db, [plugin()]);
     expect(read()).toEqual(pluginEntries([plugin()]));
     await storePluginEntries(db, { code: 'fehler' });
-    expect(read().entries).toHaveLength(3);
+    expect(read().entries).toHaveLength(4);
     await storePluginsOff(db, { slugs: ['auslagen'] });
-    expect(read()).toEqual({ entries: [], cards: [] });
+    expect(read()).toEqual({ entries: [], cards: [], plugins: [] });
     await storePluginsOff(db, { slugs: [] });
-    expect(read().entries).toHaveLength(3);
+    expect(read().entries).toHaveLength(4);
     await storePluginEntries(db, []);
-    expect(read()).toEqual({ entries: [], cards: [] });
+    expect(read()).toEqual({ entries: [], cards: [], plugins: [] });
     expect(all(`SELECT id FROM server_answer WHERE id = '${PLUGINS_ANSWER}'`, [])).toHaveLength(1);
   });
 
@@ -88,7 +126,8 @@ describe('Einträge eines Plugins', () => {
     const m = (slots: unknown[]) => ({ ...plugin(), id: 'auslagen', slots }) as unknown as PluginManifest;
     expect(hasPluginEntries(m([{ slot: 'nav.more', page: 'start' }]))).toBe(true);
     expect(hasPluginEntries(m([{ slot: 'home.card', block: 'karte' }]))).toBe(true);
-    expect(hasPluginEntries(m([{ slot: 'home.card', block: 'tabelle' }, { slot: 'nav.more', page: 'liste' }]))).toBe(false);
+    expect(hasPluginEntries(m([{ slot: 'nav.more', page: 'liste' }]))).toBe(true);
+    expect(hasPluginEntries(m([{ slot: 'home.card', block: 'tabelle' }, { slot: 'nav.more', page: 'fehlt' }]))).toBe(false);
     expect(new Set(PLUGIN_ICONS).size).toBe(PLUGIN_ICONS.length);
   });
 });
