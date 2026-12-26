@@ -232,7 +232,8 @@ def leaks(files: dict[str, str], words: set[str], strict: tuple[str, ...] = STRI
                     if not allowed(m[0]):
                         found("fremder Host", m[0])
                 for m in IP.finditer(x):
-                    if m[0] not in HOSTS_OK:
+                    # „1.000.000.000“ ist eine Zahl mit Tausenderpunkten
+                    if m[0] not in HOSTS_OK and not m[0].endswith(".000.000.000"):
                         found("IP-Adresse", m[0])
                 for m in IP6.finditer(x):
                     if foreign_ip6(m[0]):
