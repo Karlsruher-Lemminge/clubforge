@@ -18,7 +18,7 @@ import { ClubLinks } from './club-links';
 import { ExtCards, ExtMenu, HomeBlocks, useHasApps } from './extensions';
 import { FS } from './fonts';
 import { Contact, type IconType, Newspaper, Settings, Users } from './icons';
-import { Avatar, Button, Group, ListRow, Screen, ScreenHeader, Section, Text } from './kit';
+import { Avatar, Button, Group, ListRow, Screen, ScreenHeader, Section, Text, useTextScale } from './kit';
 import { useWidthClass } from './layout';
 import { CARD_RADIUS, focusRing, useTheme } from './theme';
 
@@ -92,13 +92,15 @@ export function ClubPage() {
 /** Kachel mit Symbol, Titel und Zahl; zwei stehen nebeneinander, mit großer Schrift untereinander. */
 function Tile({ icon: Icon, title, subtitle, onPress, testID }: { icon: IconType; title: string; subtitle: string; onPress: () => void; testID?: string }) {
   const t = useTheme();
+  // Wächst mit der Schrift: Sonst bliebe die Kachel schmal und bräche „Neuigkeiten“ mitten im Wort
+  const basis = 150 * Math.max(1, useTextScale());
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       onPress={onPress}
       style={(s) => [
-        { flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 0, padding: 14, gap: 10, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider },
+        { flexGrow: 1, flexShrink: 1, flexBasis: basis, maxWidth: '100%', minWidth: 0, padding: 14, gap: 10, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider },
         (s as { focused?: boolean }).focused && focusRing(t),
         s.pressed && { opacity: 0.8 },
       ]}

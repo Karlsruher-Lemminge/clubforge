@@ -58,6 +58,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **App auf Englisch:** Begriffe des Vereins stehen in Überschriften, Knöpfen und am Satzanfang groß („Groups“ statt „groups“). Das
   Terminformular, die Datums- und Zeitfelder und die Ruhezeit zeigen Uhrzeiten mit AM/PM wie der Rest der App.
 - **Kalender und Chats beim ersten Öffnen:** Solange die Daten noch kommen, stehen graue Zeilen da statt einer leeren Seite oder „keine Termine“.
+- **Große Schrift unter „Verein“:** Die Kacheln stehen untereinander, statt Wörter mitten im Wort umzubrechen.
 - **Karte im Vollbild auf dem Handy:** Uhrzeit und Akku sind auch über der hellen Karte lesbar.
 - **iPhone, Tastatur:** Sie verdeckt beim Verbinden, Anmelden, Melden und bei Mitfahrten keine Felder und Knöpfe mehr. Der Code aus der Mail
   bekommt den Ziffernblock, Antworten und Bearbeiten im Chat setzen den Cursor gleich ins Feld.
