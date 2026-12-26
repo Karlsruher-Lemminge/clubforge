@@ -186,7 +186,7 @@ def _finish(cookie: str, code: str, state: str, error: str) -> bool:
         raise Problem(400, "meet_refused", _reason(r))
     t = r.json()
     if SCOPE not in str(t.get("scope", "")).split() or not t.get("refresh_token"):
-        raise Problem(400, "meet_scope_missing", "Zustimmung unvollständig")
+        raise Problem(400, "meet_scope_missing", "Die Zustimmung zum Anlegen von Treffen fehlt")
     # Kommt direkt vom Token-Endpunkt über TLS (OIDC Core § 3.1.3.7 Nr. 6); nur die Adresse für die Anzeige
     claims = jwt.decode(t["id_token"], options={"verify_signature": False}) if t.get("id_token") else {}
     with tx(member) as conn:
@@ -283,7 +283,7 @@ def _space(a) -> str:
         raise Refused("meet_refused", _reason(r))
     url = r.json()["meetingUri"]
     if meeting.service(url) != "Google Meet" or not meeting.valid_url(url):
-        raise ValueError("meetingUri")
+        raise Refused("meet_refused", "Google nannte keinen Link zum Treffen")
     return url
 
 

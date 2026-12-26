@@ -24,7 +24,7 @@ MIA = PERSONAS["mia"]
 @pytest.fixture(scope="module")
 def schwimmen(owner):
     with owner.connect() as c:
-        return c.execute(text("SELECT id FROM rudel WHERE name = 'Schwimmen'")).scalar_one()
+        return c.execute(text("SELECT id FROM rudel WHERE slug = 'schwimmen'")).scalar_one()
 
 
 def stored(owner, eid):

@@ -100,6 +100,7 @@ def test_unknown_feed_is_plain_text_404(client):
 def _row(start: datetime, end: datetime, **kw) -> SimpleNamespace:
     return SimpleNamespace(**{"id": "o", "title": "T", "start_at": start, "end_at": end, "cancelled_at": None,
                               "cancel_reason": None, "updated_at": start, "location": None, "description": None,
+                              "meeting": None,
                               "all_day": True, "tzid": "Europe/Berlin", "my_status": None, **kw})
 
 

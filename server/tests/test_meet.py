@@ -98,7 +98,7 @@ def test_verbinden_verlangt_nur_eigene_treffen_und_speichert_verschluesselt(goog
     with owner.connect() as c:
         row = str(c.execute(text("SELECT to_jsonb(a) FROM meet_account a")).scalar_one())
         log = str(c.execute(text("""SELECT after FROM audit_log WHERE action = 'meet.connect'
-                                    ORDER BY created_at DESC LIMIT 1""")).scalar_one())
+                                    ORDER BY at DESC LIMIT 1""")).scalar_one())
     assert "pytest-geheim" not in row and "rt-geheim" not in row and "geheim" not in log
     s = meet.status(who(ADA))
     assert s["connected"] and s["email"] == "verein@example.org" and "geheim" not in str(s)
@@ -111,13 +111,18 @@ def test_ohne_zustimmung_zum_anlegen_wird_nichts_gespeichert(google):
     assert not meet.status(who(ADA))["connected"]
 
 
-def test_wer_darf(google, client):
+def test_wer_darf(google, client, owner):
+    with owner.connect() as c:  # irgendwer ohne das Recht, in einer Gruppe Termine anzulegen
+        mia = c.execute(text("""SELECT m.id FROM member m WHERE m.listed AND NOT EXISTS (
+            SELECT 1 FROM rudel_membership rm WHERE rm.member_id = m.id
+              AND cf_has_capability(m.id, rm.rudel_id, 'EVENT_CREATE')) AND NOT EXISTS (
+            SELECT 1 FROM member_role r WHERE r.member_id = m.id) ORDER BY m.id LIMIT 1""")).scalar_one()
     for call in (lambda: meet.status(who(TOM)), lambda: begin(TOM), lambda: meet.disconnect(who(TOM))):
         assert refused(call) == "forbidden"
     assert refused(meet.create, who(ADA)) == "meet_unavailable"  # nichts verbunden
     connected()
-    assert meet.available(who(TOM)) == {"available": True} and meet.available(who(MIA)) == {"available": False}
-    assert refused(meet.create, who(MIA)) == "meet_unavailable"
+    assert meet.available(who(TOM)) == {"available": True} and meet.available(who(mia)) == {"available": False}
+    assert refused(meet.create, who(mia)) == "meet_unavailable"
     assert not google.of(meet.SPACES_URL)
     with tx(TOM) as c:  # wer anlegen darf, liest die Tabelle trotzdem nicht
         assert c.execute(text("SELECT count(*) FROM meet_account")).scalar_one() == 0

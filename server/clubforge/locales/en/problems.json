@@ -649,5 +649,6 @@
   "Statistik gibt es nur für abgeschlossene Zeiträume": "Statistics are only available for completed periods",
   "Diese Statistik sehen nur bestimmte Rollen des Plugins": "Only certain roles of the plugin can see these statistics",
   "Zu viele Serien für einen Aufruf, bitte den Zeitraum verkürzen": "Too many series for one call, please shorten the period",
-  "Diese Gruppe gibt es nicht": "This group does not exist"
+  "Diese Gruppe gibt es nicht": "This group does not exist",
+  "Die Zustimmung zum Anlegen von Treffen fehlt": "The consent to create meetings is missing"
 }
