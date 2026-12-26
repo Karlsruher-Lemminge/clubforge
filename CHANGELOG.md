@@ -26,6 +26,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Anmeldeschluss und Beginn der Zusagen ändern. Bisher ging das nur bei Serien.
 - **Dienste lesen mehr:** ein einzelner Termin, die Mitglieder einer nicht privaten Gruppe und, mit eigenem Recht, veröffentlichte
   Neuigkeiten mit Text. Auch einfache Dienstkonten bekommen dafür das Recht, Gruppen zu lesen ([docs/api](docs/api/integration.md#lesen)).
+- **Daten der Plugins sichern und einlesen:** Vereins-Admins laden unter „Plugins“ jede Sammlung als CSV oder JSON herunter und lesen
+  Dateien wieder ein, erst zur Probe, dann alles oder nichts ([docs/plugins](docs/plugins/betrieb.md#daten-sichern-und-einlesen)).
+- **Plugins für Assistenten:** Ein Plugin kann Sammlungen als Werkzeug für Assistenten (MCP) anbieten, nur zum Lesen. Vereins-Admins schalten es
+  je Plugin ein ([docs/mcp](docs/mcp/werkzeuge.md#werkzeuge-aus-plugins)).
+- **Updates für Plugins:** Nennt ein Plugin im Manifest eine Adresse (`update_url`), sucht clubforge dort auf Wunsch täglich nach einer neuen
+  Fassung. Vereins-Admins holen sie auf Knopfdruck, geprüft gegen die Prüfsumme ([docs/plugins](docs/plugins/betrieb.md#aktualisieren)).
 - **Zeitplan für Plugins:** clubforge weckt den Dienst eines Plugins stündlich, täglich, wöchentlich oder monatlich, etwa für einen
   Abgleich am Morgen. Einen eigenen Zeitgeber braucht er nicht ([docs/plugins](docs/plugins/referenz/webhooks.md#pluginscheduled)).
 - **Änderungen abholen statt empfangen:** `GET /changes` liefert dieselben Meldungen wie die Webhooks, für Programme ohne öffentliche

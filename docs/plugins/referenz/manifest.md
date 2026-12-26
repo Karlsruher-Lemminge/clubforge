@@ -50,6 +50,8 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](manifest.md#service) | Eigener Dienst: [Dienst](dienst.md) |
 | `webhooks` | nein | Liste aus Text, höchstens 60 Zeichen, höchstens 40 | Ereignisse, die der Dienst bekommt: [Webhooks](webhooks.md) |
+| `tools` | nein | Liste aus [AssistantTool](manifest.md#assistanttool), höchstens 10 | Sammlungen, die ein Assistent (MCP) lesen darf, sobald der Admin es einschaltet |
+| `update_url` | nein | Text, höchstens 500 Zeichen | JSON-Datei mit der neuesten Fassung; clubforge sucht dort nur, wenn der Admin will |
 | `schedule` | nein | Liste aus [Schedule](manifest.md#schedule), höchstens 10 | feste Zeiten, zu denen clubforge den Dienst weckt |
 <!-- Ende erzeugt -->
 
@@ -205,6 +207,63 @@ Für `settings` und Formularfelder mit Auswahl.
 <!-- Ende erzeugt -->
 
 Adressen brauchen `https`, einen öffentlichen Namen und Port 443, ohne Zugangsdaten. IP-Adressen und Namen auf `.local`, `.internal` oder `.localhost` lehnt der Prüfer ab.
+
+## AssistantTool
+
+Mitglieder, die einen Assistenten [mit clubforge verbunden haben](../../mcp/README.md), können damit eine Sammlung deines Plugins abfragen. Das Werkzeug liest nur, und dein Dienst erfährt nichts davon.
+
+<!-- erzeugt: manifest AssistantTool -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_]{0,19}$` | Eindeutiger Name |
+| `description` | ja | [ToolText](manifest.md#tooltext) | wozu es dient und was ein Eintrag bedeutet; der Assistent liest sie |
+| `collection` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Sammlung aus `collections` |
+| `fields` | nein | Liste aus Text, 1 bis 60 Zeichen, 1 bis 50 | nur diese Felder; ohne Angabe alle |
+<!-- Ende erzeugt -->
+
+```json
+"collections": { "geraete": {
+  "owner": "club", "read": ["viewers"], "write": ["role:club_admin"],
+  "schema": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "ort": { "type": "string" } } }
+} },
+"tools": [{ "id": "geraete", "collection": "geraete", "fields": ["name", "ort"],
+  "description": { "de": "Geräte des Vereins und wo sie liegen", "en": "The club's equipment and where it is kept" } }]
+```
+
+- Der Admin schaltet die Werkzeuge ein (**Assistenten dürfen lesen**), vorher gibt es sie nicht. Ein neues Werkzeug und jede Änderung daran brauchen beim Update seine Freigabe.
+- Steht `viewers` in `read` und hängt die Sammlung nicht an Personen, liest der Assistent, was die Person sieht. Sonst nur, was sie **selbst angelegt** hat, auch wenn sie über eine Rolle mehr lesen darf.
+- Personen erscheinen nur als Kennung oder `null`. Nenne unter `fields` nur, was ein Assistent braucht.
+- Beschreibe nüchtern, was ein Eintrag bedeutet. Anweisungen an den Assistenten gehören nicht hinein; der Admin liest den Text vor der Freigabe.
+
+### ToolText
+
+Die Beschreibung eines Werkzeugs, eine Zeile je Sprache.
+
+<!-- erzeugt: manifest ToolText -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `de` | ja | Text, 1 bis 300 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Deutsch, Pflicht |
+| `en` | nein | Text, 1 bis 300 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Englisch; ohne Angabe liest der Assistent den deutschen Text |
+<!-- Ende erzeugt -->
+
+## Neue Fassungen melden
+
+`update_url` nennt eine JSON-Datei mit der neuesten Fassung. Vereins-Admins finden Updates dann in der Verwaltung und holen sie auf Knopfdruck.
+
+```text
+{
+  "version": "1.1.0",
+  "url": "https://dateien.example.org/mein-plugin-1.1.0.zip",
+  "sha256": "<Prüfsumme der Datei, 64 Zeichen, klein>",
+  "min_clubforge": "0.8.5",
+  "notes": { "de": "Neu: Auswertung nach Monat", "en": "New: monthly report" }
+}
+```
+
+- `version`, `url` und `sha256` sind Pflicht. Die Prüfsumme berechnet `shasum -a 256 datei.zip`.
+- Beide Adressen brauchen `https` und einen öffentlichen Namen. Bis zu drei Weiterleitungen sind erlaubt, Dateien einer GitHub-Veröffentlichung gehen also.
+- Lade zuerst das Paket hoch und ändere danach die JSON-Datei. Sonst passt die Prüfsumme nicht, und clubforge bricht ab.
+- Die Prüfsumme schützt vor beschädigten und vertauschten Dateien. Wer beide Adressen in der Hand hat, kann auch beide ändern. Darf die neue Fassung mehr als die alte, fragt clubforge den Admin deshalb immer.
 
 ## Schedule
 

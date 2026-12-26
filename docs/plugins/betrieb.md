@@ -97,7 +97,9 @@ Unter **Rechte und Zuordnung**, dann **Rechte und Zuordnung speichern**. Das wir
 
 ## Aktualisieren
 
-Lade die neue Fassung genauso hoch wie die erste.
+Lade die neue Fassung genauso hoch wie die erste. Nennt das Plugin eine Adresse für Updates, geht es auch unter **Updates**: **Jetzt suchen** oder **Täglich nach Updates suchen**
+einschalten. Gibt es etwas Neues, steht am Plugin **Update**, und **Version … holen** lädt es. clubforge prüft dabei die Prüfsumme und installiert nichts von allein. Beim Suchen sieht der Anbieter die
+Adresse eures Servers, deshalb ist die tägliche Suche zunächst aus. Wechselt eine neue Fassung die Adresse, schaltet sie sich wieder aus.
 
 - **Darf sie nicht mehr als vorher,** ist sie sofort aktiv.
 - **Darf sie mehr,** steht am Plugin **Freigabe nötig** und darunter, was neu ist. Die bisherige Fassung läuft weiter, bis du **Freigeben und aktivieren** wählst. Mit
@@ -128,10 +130,26 @@ Das Dienstkonto eines Plugins steht auch unter **Integrationen**, ändern lässt
 **Abschalten** hält das Plugin sofort an, Daten und Einstellungen bleiben. **Einschalten** macht weiter. Bei einem Plugin, das niemanden erkennt, gilt ein bereits ausgegebener
 Zugang beim Dienst noch bis zu zwei Stunden. Die App blendet Karten des Plugins aus; wer dort noch einen Knopf erwischt, bekommt eine Ablehnung (`409 plugin_disabled`). Löschhinweise bekommt der Dienst auch, solange das Plugin abgeschaltet ist.
 
+## Daten sichern und einlesen
+
+Unter **Daten** steht jede Sammlung des Plugins, solange es eingeschaltet ist. **CSV** ist für die Tabellenkalkulation, **JSON** als Sicherung gedacht. Ab 2000 Einträgen oder bei großen Einträgen
+bekommst du mehrere Dateien.
+
+- **Du bekommst nur, was du auch in der App lesen darfst.** Fehlen Einträge, steht die Zahl dabei. Darf nur eine Rolle des Plugins sie lesen, muss ein Vereins-Admin mit dieser Rolle sie sichern.
+- **Einlesen prüft zuerst** und zeigt, wie viele Einträge neu sind oder sich ändern. Erst **Jetzt einlesen** schreibt. Passt ein Eintrag nicht, ändert sich nichts.
+- Eine bekannte `id` ersetzt den Eintrag, ohne `id` entsteht ein neuer. Weggelassene Einträge bleiben, wie sie sind.
+- **Neue Einträge stehen unter deinem Namen**, und du brauchst das Recht, sie anzulegen. Persönliche Einträge anderer lassen sich deshalb nicht wiederherstellen.
+- Der Dienst des Plugins erfährt von jedem eingelesenen Eintrag.
+- Beides steht im Protokoll, ohne Inhalte.
+
+Eine eigene CSV-Datei braucht in der ersten Zeile die Feldnamen der Sammlung, zum Beispiel `titel;ort`. Heißt ein Feld wie eine feste Spalte (`id`, `author`, `version` …), schreibe `data.` davor.
+Bei Sammlungen an Gruppen oder Terminen gehört deren ID in die Spalte `owner_id`. Beginnt ein Text mit `=`, `+`, `-` oder `@`, setzt die Ausfuhr ein `'` davor, damit die Tabellenkalkulation
+keine Formel daraus macht; beim Einlesen verschwindet es wieder.
+
 ## Entfernen
 
-**Entfernen**, dann **Samt allen Daten entfernen**. Das lässt sich **nicht rückgängig machen**: Alles, was das Plugin in clubforge gespeichert hat, ist sofort weg. Brauchst du die Daten
-noch, schalte nur ab.
+**Entfernen**, dann **Samt allen Daten entfernen**. Das lässt sich **nicht rückgängig machen**: Alles, was das Plugin in clubforge gespeichert hat, ist sofort weg. [Sichere die Daten](#daten-sichern-und-einlesen)
+vorher oder schalte nur ab.
 
 Der Dienst bekommt die Nachricht, dass er seine Daten löschen soll. Ob er es tut, kann clubforge nicht prüfen. Lass es dir vom Betreiber bestätigen. Links unter
 **Info-Seiten und Links** entfernst du selbst.

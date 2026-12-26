@@ -21,6 +21,8 @@ Rechtsberatung. Was clubforge selbst speichert, steht unter [Datenschutz im Betr
 **Nie**, egal mit welchem Recht: private Termine, private Gruppen, Neuigkeiten nur an private Gruppen, Chats, Kontaktdaten, Geburtstage,
 Kommentare zu Zusagen, Namen von Gästen, Meldungen, Verwaltung. `my_agenda` nennt nur, **wie viele** private Termine fehlen.
 
+**Plugins:** Schaltet ein Vereins-Admin es beim Plugin ein, kommen mit **Lesen** dessen Daten dazu, siehe [Werkzeuge aus Plugins](werkzeuge.md#werkzeuge-aus-plugins).
+
 Alles gilt nur im Rahmen dessen, was die Person in der App selbst sieht.
 
 ## Untergeschobene Anweisungen

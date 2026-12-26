@@ -58,6 +58,8 @@ def widened(old: Manifest, new: Manifest) -> list[str]:
     out += [f"stats/{r}" for r in sorted(set(new.stats.visible_to if new.stats else []) - seen)]
     shown = {s.key for s in old.settings if s.page}
     out += [f"settings/{s.key}" for s in new.settings if s.page and s.key not in shown]
+    tools = {t.id: t for t in old.tools}  # auch eine andere Beschreibung: Der Assistent liest sie
+    out += [f"tools/{t.id}" for t in new.tools if tools.get(t.id) != t]
     for name, c in new.collections.items():
         out += _collection(name, old.collections.get(name), c)
     return out

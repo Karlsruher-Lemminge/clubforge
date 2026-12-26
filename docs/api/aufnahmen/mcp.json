@@ -219,7 +219,7 @@
       "params": {
         "name": "respond_to_event",
         "arguments": {
-          "id": "d34e10e8-256a-5fc5-b18a-6338e13e1255",
+          "id": "46a71236-b0d2-55df-b65e-2ab448804f7e",
           "answer": "going"
         }
       },
@@ -262,7 +262,7 @@
       "params": {
         "name": "respond_to_event",
         "arguments": {
-          "id": "d34e10e8-256a-5fc5-b18a-6338e13e1255",
+          "id": "46a71236-b0d2-55df-b65e-2ab448804f7e",
           "answer": "going"
         },
         "_meta": {
@@ -319,7 +319,7 @@
       "params": {
         "name": "cancel_occurrence",
         "arguments": {
-          "id": "d34e10e8-256a-5fc5-b18a-6338e13e1255",
+          "id": "46a71236-b0d2-55df-b65e-2ab448804f7e",
           "reason": "Gewitter"
         }
       },
@@ -332,7 +332,7 @@
       "result": {
         "content": [
           {
-            "text": "{\"done\": false, \"preview\": {\"summary\": \"Sagt den Termin am 07.01.2027, 18:00 für 1 Person ab\", \"events\": 1, \"people\": 1, \"changes\": [], \"removes\": [], \"content\": {\"title\": \"Hügelläufe\", \"text\": null}}, \"confirm\": \"hyQHPhMd8mtf9-VN\", \"confirm_until\": \"2026-12-26T04:05:27.911463+01:00\", \"id\": null, \"event_id\": null}",
+            "text": "{\"done\": false, \"preview\": {\"summary\": \"Sagt den Termin am 07.01.2027, 18:00 für 1 Person ab\", \"events\": 1, \"people\": 1, \"changes\": [], \"removes\": [], \"content\": {\"title\": \"Hügelläufe\", \"text\": null}}, \"confirm\": \"NvIoxONy7Rx3ZVbn\", \"confirm_until\": \"2026-12-26T04:45:21.303586+01:00\", \"id\": null, \"event_id\": null}",
             "type": "text"
           }
         ],
@@ -350,8 +350,8 @@
               "text": null
             }
           },
-          "confirm": "hyQHPhMd8mtf9-VN",
-          "confirm_until": "2026-12-26T04:05:27.911463+01:00",
+          "confirm": "NvIoxONy7Rx3ZVbn",
+          "confirm_until": "2026-12-26T04:45:21.303586+01:00",
           "id": null,
           "event_id": null
         }

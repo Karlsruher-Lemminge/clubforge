@@ -172,6 +172,7 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen.
 | 409 | `namespace_taken` | „Dieser Name gehört schon einem Dienstkonto“, „Unter diesem Namen liegen noch Daten einer früheren Integration“ |
 | 409 | `no_previous` | „Es gibt keine vorherige Fassung“ |
 | 409 | `no_service` | „Dieses Plugin hat keinen Dienst“ |
+| 409 | `no_update_url` | „Dieses Plugin nennt keine Adresse für Updates“ |
 | 409 | `not_approved` | „Bitte das Plugin zuerst freigeben“ |
 | 409 | `nothing_to_approve` | „Es wartet keine Fassung auf eine Freigabe“ |
 | 409 | `scope_conflict` | „Diese Rechte schließen sich mit früher erteilten aus: …“ |
@@ -201,6 +202,7 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen.
 | 422 | `service_url_choice` | „Das Plugin nennt eine neue Adresse für den Dienst. Bitte die bisherige oder die neue wählen“ |
 | 422 | `service_url_required` | „Bitte die Adresse des Dienstes angeben“ |
 | 422 | `setting_required` | „Diese Einstellung ist Pflicht“ |
+| 502 | `update_mismatch` | „Unter der Adresse für Updates liegt ein anderes Plugin“ |
 <!-- Ende erzeugt -->
 
 `invalid_manifest` bringt eine Liste mit Pfad und Meldung je Fehler mit. Dieselben Meldungen zeigt `python3 scripts/plugin.py check` schon vor dem Hochladen.

@@ -5,7 +5,8 @@ steht für sich) und die älteren mit `initialize` (bis 2025-11-25). Hier steht,
 
 - Bei jeder Anfrage, vor dem Protokoll: fremder `Origin` 403, dann Key oder Token und Modul (`current_assistant`), der
   Schalter `personal_api.mcp` und ob überhaupt ein Recht übrig ist. Diese Ablehnungen sind HTTP-Antworten mit `Problem`.
-- `tools/list` nennt nur, was Recht und Module gerade zulassen. `tools/call` geht durch `execute` und prüft dort erneut.
+- `tools/list` nennt nur, was Recht und Module gerade zulassen, dazu die Werkzeuge der Plugins (`plugin_tools.py`).
+  `tools/call` geht durch `execute` und prüft dort erneut.
 - Was beim Aufruf schiefgeht, ist ein Werkzeug-Ergebnis mit Klartext, damit der Assistent es der Person sagen oder die
   Eingabe berichtigen kann. Nur unbekannte Werkzeuge und Fehler des Servers sind Fehler des Protokolls."""
 
@@ -44,6 +45,7 @@ from ..config import SERVER_VERSION, settings
 from ..db import tx
 from ..errors import Problem, current_locale, problem_handler, readable, say
 from ..manifest import club_names
+from . import plugin_tools
 from .oauth import challenge, current_assistant
 from .operations import OPERATIONS, Operation, execute
 from .principal import Personal, RateLimited
@@ -150,11 +152,19 @@ def _tool(op: Operation) -> Tool:
                                             idempotent_hint=op.idempotent, open_world_hint=False))
 
 
+def _plugin_tool(t: plugin_tools.PluginTool) -> Tool:
+    return Tool(name=t.name, description=t.description, input_schema=plugin_tools.ReadIn.model_json_schema(),
+                output_schema=plugin_tools.ReadOut.model_json_schema(mode="serialization"),
+                annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True,
+                                            open_world_hint=False))
+
+
 async def _list(ctx: ServerRequestContext, params: PaginatedRequestParams | None) -> ListToolsResult:
     who: Caller = ctx.request.state.caller
     # die Freigabe kann sich jederzeit ändern: nicht zwischenspeichern
-    return ListToolsResult(tools=[_tool(op) for op in OPERATIONS.values() if who.offers(op)], ttl_ms=0,
-                           cache_scope="private")
+    more = await to_thread.run_sync(plugin_tools.offered, who.person)
+    return ListToolsResult(tools=[*(_tool(op) for op in OPERATIONS.values() if who.offers(op)),
+                                  *map(_plugin_tool, more)], ttl_ms=0, cache_scope="private")
 
 
 def _failed(message: str) -> CallToolResult:
@@ -169,20 +179,22 @@ def _wrong_input(e: ValidationError) -> str:
 
 
 async def _call(ctx: ServerRequestContext, params: CallToolRequestParams) -> CallToolResult:
+    who: Caller = ctx.request.state.caller
     op = OPERATIONS.get(params.name)
-    if op is None:
+    extra = None if op else await to_thread.run_sync(plugin_tools.find, who.person, params.name)
+    if op is None and extra is None:
         raise MCPError(INVALID_PARAMS, f"Unknown tool: {params.name[:100]}")
     try:
-        data = op.input.model_validate(params.arguments or {})
+        data = (op.input if op else plugin_tools.ReadIn).model_validate(params.arguments or {})
     except ValidationError as e:
         return _failed(_wrong_input(e))
-    who: Caller = ctx.request.state.caller
+    call = partial(execute, op, who.person, data) if op else partial(plugin_tools.run, who.person, extra, data)
     try:
-        out = (await to_thread.run_sync(execute, op, who.person, data)).model_dump(mode="json")
+        out = (await to_thread.run_sync(call)).model_dump(mode="json")
     except Problem as e:
         return _failed(e.body()["detail"])
     except Exception:
-        log.exception("Werkzeug %s", op.name)
+        log.exception("Werkzeug %s", params.name)
         raise MCPError(INTERNAL_ERROR, "Internal server error") from None
     return CallToolResult(content=[TextContent(type="text", text=json.dumps(out, ensure_ascii=False))],
                           structured_content=out)

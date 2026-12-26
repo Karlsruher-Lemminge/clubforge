@@ -83,7 +83,7 @@ Antwort `200`:
 
 ```json
 {
-  "id": "01a2b04a-d60e-7391-ab10-8aa1eb681707",
+  "id": "01a2b06f-644d-704b-b4e8-e6702639ecb8",
   "name": "Hallenplan",
   "scopes": [
     "events:read",
@@ -167,8 +167,8 @@ Antwort `200`:
 {
   "occurrences": [
     {
-      "id": "b23621e7-302d-5827-b91a-b2b7b5662488",
-      "event_id": "01a2b04a-d622-7ec0-9195-ef188ef7d61d",
+      "id": "ba97a332-949f-58a1-869c-dbb968856db7",
+      "event_id": "01a2b06f-645c-7b2f-a0fc-de32142dc48c",
       "title": "Tempotraining",
       "start_at": "2027-01-04T17:00:00Z",
       "end_at": "2027-01-04T18:00:00Z",
@@ -176,13 +176,13 @@ Antwort `200`:
       "location": "Seerundweg, Parkplatz Nord",
       "cancelled_at": null,
       "rudel_ids": [
-        "01a2b04a-cfa1-7beb-9339-ca0c4c40eaf7"
+        "01a2b06f-624a-74d0-8355-52aa5186e6a4"
       ],
       "capacity": null,
       "going": 0,
       "maybe": 0,
       "waitlist": 0,
-      "updated_at": "2026-12-26T03:00:24.347460Z",
+      "updated_at": "2026-12-26T03:40:19.953384Z",
       "cancel_reason": null,
       "responsibles": []
     }
@@ -249,7 +249,7 @@ Ein einzelner Termin. Recht: `events:read`.
 **Beispiel**
 
 ```http
-GET /api/v1/integration/occurrences/b23621e7-302d-5827-b91a-b2b7b5662488
+GET /api/v1/integration/occurrences/ba97a332-949f-58a1-869c-dbb968856db7
 Authorization: Bearer cfi_…
 ```
 
@@ -257,8 +257,8 @@ Antwort `200`:
 
 ```json
 {
-  "id": "b23621e7-302d-5827-b91a-b2b7b5662488",
-  "event_id": "01a2b04a-d622-7ec0-9195-ef188ef7d61d",
+  "id": "ba97a332-949f-58a1-869c-dbb968856db7",
+  "event_id": "01a2b06f-645c-7b2f-a0fc-de32142dc48c",
   "title": "Tempotraining",
   "start_at": "2027-01-04T17:00:00Z",
   "end_at": "2027-01-04T18:00:00Z",
@@ -266,13 +266,13 @@ Antwort `200`:
   "location": "Seerundweg, Parkplatz Nord",
   "cancelled_at": null,
   "rudel_ids": [
-    "01a2b04a-cfa1-7beb-9339-ca0c4c40eaf7"
+    "01a2b06f-624a-74d0-8355-52aa5186e6a4"
   ],
   "capacity": null,
   "going": 0,
   "maybe": 0,
   "waitlist": 0,
-  "updated_at": "2026-12-26T03:00:24.347460Z",
+  "updated_at": "2026-12-26T03:40:19.953384Z",
   "cancel_reason": null,
   "responsibles": []
 }
@@ -307,7 +307,7 @@ Antwort `200`:
 {
   "groups": [
     {
-      "id": "01a2b04a-cfa1-7beb-9339-ca0c4c40eaf7",
+      "id": "01a2b06f-624a-74d0-8355-52aa5186e6a4",
       "name": "Lauftreff am See"
     }
   ]
@@ -333,7 +333,7 @@ Mitglieder einer nicht privaten Gruppe, dazu groups:read. Recht: `members:read`.
 **Beispiel, gekürzt**
 
 ```http
-GET /api/v1/integration/groups/01a2b04a-cfa1-7beb-9339-ca0c4c40eaf7/members
+GET /api/v1/integration/groups/01a2b06f-624a-74d0-8355-52aa5186e6a4/members
 Authorization: Bearer cfi_…
 ```
 
@@ -342,8 +342,8 @@ Antwort `200`:
 ```json
 {
   "member_ids": [
-    "01a2b04a-cf84-7262-8cf2-1c7e2b732c50",
-    "01a2b04a-cf94-7567-adb9-8aa988abb61d"
+    "01a2b06f-6228-7101-8826-3a1c394e2be1",
+    "01a2b06f-623f-7416-a0be-b867d0ae199b"
   ]
 }
 ```
@@ -392,19 +392,19 @@ Antwort `200`:
 {
   "news": [
     {
-      "id": "01a2b04a-d5c6-7670-89cd-26ac5a940380",
+      "id": "01a2b06f-6418-7103-a520-b6154128d935",
       "title": "Neue Startzeit",
       "body": "Ab **März** starten wir um 18:30 Uhr.",
       "audience": "rudel",
       "rudel_ids": [
-        "01a2b04a-cfa1-7beb-9339-ca0c4c40eaf7"
+        "01a2b06f-624a-74d0-8355-52aa5186e6a4"
       ],
       "important": false,
-      "published_at": "2026-12-26T03:00:24.167251Z",
+      "published_at": "2026-12-26T03:40:19.889434Z",
       "edited_at": null
     }
   ],
-  "next_cursor": "WyIyMDI2LTEyLTI2VDAzOjAwOjI0LjE2NzI1MSswMDowMCIsICIwMWEyYjA0YS1kNWM2LTc2NzAtODljZC0yNmFjNWE5NDAzODAiXQ=="
+  "next_cursor": "WyIyMDI2LTEyLTI2VDAzOjQwOjE5Ljg4OTQzNCswMDowMCIsICIwMWEyYjA2Zi02NDE4LTcxMDMtYTUyMC1iNjE1NDEyOGQ5MzUiXQ=="
 }
 ```
 
@@ -478,17 +478,17 @@ Antwort `200`:
 {
   "changes": [
     {
-      "id": "01a2b04a-d7dc-72ac-bffe-2d3321916e7e",
+      "id": "01a2b06f-64b3-7132-9655-bb43eaf03bd3",
       "type": "CommitmentChanged",
       "data": {
         "guests": 0,
         "status": "going",
-        "event_id": "01a2b04a-d622-7ec0-9195-ef188ef7d61d",
+        "event_id": "01a2b06f-645c-7b2f-a0fc-de32142dc48c",
         "previous": null,
-        "member_id": "01a2b04a-cf94-7567-adb9-8aa988abb61d",
-        "occurrence_id": "b23621e7-302d-5827-b91a-b2b7b5662488"
+        "member_id": "01a2b06f-623f-7416-a0be-b867d0ae199b",
+        "occurrence_id": "ba97a332-949f-58a1-869c-dbb968856db7"
       },
-      "occurred_at": "2026-12-26T03:00:24.625000Z"
+      "occurred_at": "2026-12-26T03:40:20.011000Z"
     }
   ],
   "next_cursor": "c1",
@@ -528,7 +528,7 @@ Antwort `200`:
 {
   "members": [
     {
-      "id": "01a2b04a-cf94-7567-adb9-8aa988abb61d",
+      "id": "01a2b06f-623f-7416-a0be-b867d0ae199b",
       "display_name": "Otto Beispiel",
       "first_name": "Otto",
       "last_name": "Beispiel",
@@ -696,7 +696,7 @@ Content-Type: application/json
   "duration_min": 240,
   "visibility": "rudel",
   "rudel_ids": [
-    "01a2b04a-cfa1-7beb-9339-ca0c4c40eaf7"
+    "01a2b06f-624a-74d0-8355-52aa5186e6a4"
   ]
 }
 ```
@@ -705,7 +705,7 @@ Antwort `200`:
 
 ```json
 {
-  "event_id": "01a2b04a-d8d5-7445-b316-e486d88285ee",
+  "event_id": "01a2b06f-65b4-78db-91a4-a53f03a5d4dd",
   "result": "created",
   "skipped_fields": [],
   "unknown_people": [],
@@ -735,7 +735,7 @@ Content-Type: application/json
   "duration_min": 240,
   "visibility": "rudel",
   "rudel_ids": [
-    "01a2b04a-cfa1-7beb-9339-ca0c4c40eaf7"
+    "01a2b06f-624a-74d0-8355-52aa5186e6a4"
   ]
 }
 ```
@@ -744,7 +744,7 @@ Antwort `200`:
 
 ```json
 {
-  "event_id": "01a2b04a-d8d5-7445-b316-e486d88285ee",
+  "event_id": "01a2b06f-65b4-78db-91a4-a53f03a5d4dd",
   "result": "unchanged",
   "skipped_fields": [],
   "unknown_people": [],
@@ -774,12 +774,12 @@ Content-Type: application/json
   "duration_min": 90,
   "visibility": "rudel",
   "rudel_ids": [
-    "01a2b04a-cfa1-7beb-9339-ca0c4c40eaf7"
+    "01a2b06f-624a-74d0-8355-52aa5186e6a4"
   ],
   "rrule": "FREQ=WEEKLY;BYDAY=TU",
   "until_local": "2027-03-02",
   "responsible_ids": [
-    "01a2b04a-cf94-7567-adb9-8aa988abb61d"
+    "01a2b06f-623f-7416-a0be-b867d0ae199b"
   ]
 }
 ```
@@ -788,7 +788,7 @@ Antwort `200`:
 
 ```json
 {
-  "event_id": "01a2b04a-d90f-7f34-8ca5-9320e3f87740",
+  "event_id": "01a2b06f-65d8-73d0-8ce1-23e91a1cc879",
   "result": "created",
   "skipped_fields": [],
   "unknown_people": [],
@@ -858,8 +858,8 @@ Antwort `200`:
 
 ```json
 {
-  "event_id": "01a2b04a-d90f-7f34-8ca5-9320e3f87740",
-  "occurrence_id": "4a2e6757-d35c-5b72-b553-9445ab09c5e4",
+  "event_id": "01a2b06f-65d8-73d0-8ce1-23e91a1cc879",
+  "occurrence_id": "b3b870da-f7fe-5465-b007-2115d324bbc7",
   "result": "updated",
   "skipped_fields": [],
   "unknown_people": []
@@ -883,8 +883,8 @@ Antwort `200`:
 
 ```json
 {
-  "event_id": "01a2b04a-d90f-7f34-8ca5-9320e3f87740",
-  "occurrence_id": "bd6668ed-c25b-51df-aad0-6b60eed1f744",
+  "event_id": "01a2b06f-65d8-73d0-8ce1-23e91a1cc879",
+  "occurrence_id": "e30924b9-1489-59d1-94f3-91f0b8f0e385",
   "result": "updated",
   "skipped_fields": [],
   "unknown_people": []
@@ -929,7 +929,7 @@ Antwort `200`:
 
 ```json
 {
-  "event_id": "01a2b04a-d8d5-7445-b316-e486d88285ee",
+  "event_id": "01a2b06f-65b4-78db-91a4-a53f03a5d4dd",
   "result": "deleted",
   "skipped_fields": [],
   "unknown_people": [],
@@ -1012,7 +1012,7 @@ Antwort `200`:
   "events": [
     {
       "key": "verband-4711",
-      "event_id": "01a2b04a-d8d5-7445-b316-e486d88285ee",
+      "event_id": "01a2b06f-65b4-78db-91a4-a53f03a5d4dd",
       "from_date": null,
       "title": "Seelauf Musterstadt",
       "state": "active",
@@ -1022,7 +1022,7 @@ Antwort `200`:
     },
     {
       "key": "training-dienstag",
-      "event_id": "01a2b04a-d90f-7f34-8ca5-9320e3f87740",
+      "event_id": "01a2b06f-65d8-73d0-8ce1-23e91a1cc879",
       "from_date": null,
       "title": "Schwimmtraining",
       "state": "active",
@@ -1349,20 +1349,20 @@ Antwort `200`:
       }
     ]
   },
-  "updated_at": "2026-12-26T03:00:25.149483Z"
+  "updated_at": "2026-12-26T03:40:20.470193Z"
 }
 ```
 
 **Eigene Daten an einem Einzeltermin**
 
 ```http
-PUT /api/v1/integration/ext/hallenplan/belegung/b23621e7-302d-5827-b91a-b2b7b5662488
+PUT /api/v1/integration/ext/hallenplan/belegung/ba97a332-949f-58a1-869c-dbb968856db7
 Authorization: Bearer cfi_…
 Content-Type: application/json
 
 {
   "owner_type": "occurrence",
-  "owner_id": "b23621e7-302d-5827-b91a-b2b7b5662488",
+  "owner_id": "ba97a332-949f-58a1-869c-dbb968856db7",
   "data": {
     "halle": 1,
     "schluessel": "Kasten"
@@ -1374,17 +1374,17 @@ Antwort `200`:
 
 ```json
 {
-  "id": "202e429c-f7ee-5dc8-8e46-48bcf20aedb4",
+  "id": "9977a68b-bab9-587f-b022-bb3263021caf",
   "namespace": "hallenplan",
   "type": "belegung",
-  "key": "b23621e7-302d-5827-b91a-b2b7b5662488",
+  "key": "ba97a332-949f-58a1-869c-dbb968856db7",
   "owner_type": "occurrence",
-  "owner_id": "b23621e7-302d-5827-b91a-b2b7b5662488",
+  "owner_id": "ba97a332-949f-58a1-869c-dbb968856db7",
   "data": {
     "halle": 1,
     "schluessel": "Kasten"
   },
-  "updated_at": "2026-12-26T03:00:25.159852Z"
+  "updated_at": "2026-12-26T03:40:20.479151Z"
 }
 ```
 
@@ -1493,17 +1493,17 @@ Antwort `200`:
 {
   "records": [
     {
-      "id": "202e429c-f7ee-5dc8-8e46-48bcf20aedb4",
+      "id": "9977a68b-bab9-587f-b022-bb3263021caf",
       "namespace": "hallenplan",
       "type": "belegung",
-      "key": "b23621e7-302d-5827-b91a-b2b7b5662488",
+      "key": "ba97a332-949f-58a1-869c-dbb968856db7",
       "owner_type": "occurrence",
-      "owner_id": "b23621e7-302d-5827-b91a-b2b7b5662488",
+      "owner_id": "ba97a332-949f-58a1-869c-dbb968856db7",
       "data": {
         "halle": 1,
         "schluessel": "Kasten"
       },
-      "updated_at": "2026-12-26T03:00:25.159852Z"
+      "updated_at": "2026-12-26T03:40:20.479151Z"
     }
   ],
   "next_cursor": null
@@ -1526,7 +1526,7 @@ Erweiterungsdaten löschen. Recht: `ext:write:<namespace>`.
 **Beispiel**
 
 ```http
-DELETE /api/v1/integration/ext/hallenplan/belegung/b23621e7-302d-5827-b91a-b2b7b5662488
+DELETE /api/v1/integration/ext/hallenplan/belegung/ba97a332-949f-58a1-869c-dbb968856db7
 Authorization: Bearer cfi_…
 ```
 
@@ -1534,7 +1534,7 @@ Antwort `200`:
 
 ```json
 {
-  "id": "202e429c-f7ee-5dc8-8e46-48bcf20aedb4",
+  "id": "9977a68b-bab9-587f-b022-bb3263021caf",
   "deleted": true
 }
 ```
@@ -1638,7 +1638,7 @@ Content-Type: application/json
   "body": "Wasserschaden, Training in Halle 2",
   "audience": "rudel",
   "rudel_ids": [
-    "01a2b04a-cfa1-7beb-9339-ca0c4c40eaf7"
+    "01a2b06f-624a-74d0-8355-52aa5186e6a4"
   ],
   "url": "/rudel"
 }
@@ -1648,7 +1648,7 @@ Antwort `202`:
 
 ```json
 {
-  "id": "01a2b04a-d9e2-7180-a2ea-5bf42b2f44f6"
+  "id": "01a2b06f-6699-7095-95c3-92ecf4b03162"
 }
 ```
 
@@ -1664,7 +1664,7 @@ Content-Type: application/json
   "body": "Wasserschaden, Training in Halle 2",
   "audience": "rudel",
   "rudel_ids": [
-    "01a2b04a-cfa1-7beb-9339-ca0c4c40eaf7"
+    "01a2b06f-624a-74d0-8355-52aa5186e6a4"
   ],
   "url": "/rudel"
 }
@@ -1674,7 +1674,7 @@ Antwort `200`:
 
 ```json
 {
-  "id": "01a2b04a-d9e2-7180-a2ea-5bf42b2f44f6",
+  "id": "01a2b06f-6699-7095-95c3-92ecf4b03162",
   "duplicate": true
 }
 ```

@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 290.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 300.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -4021,6 +4021,7 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen.
 | 409 | `namespace_taken` | „Dieser Name gehört schon einem Dienstkonto“, „Unter diesem Namen liegen noch Daten einer früheren Integration“ |
 | 409 | `no_previous` | „Es gibt keine vorherige Fassung“ |
 | 409 | `no_service` | „Dieses Plugin hat keinen Dienst“ |
+| 409 | `no_update_url` | „Dieses Plugin nennt keine Adresse für Updates“ |
 | 409 | `not_approved` | „Bitte das Plugin zuerst freigeben“ |
 | 409 | `nothing_to_approve` | „Es wartet keine Fassung auf eine Freigabe“ |
 | 409 | `scope_conflict` | „Diese Rechte schließen sich mit früher erteilten aus: …“ |
@@ -4050,6 +4051,7 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen.
 | 422 | `service_url_choice` | „Das Plugin nennt eine neue Adresse für den Dienst. Bitte die bisherige oder die neue wählen“ |
 | 422 | `service_url_required` | „Bitte die Adresse des Dienstes angeben“ |
 | 422 | `setting_required` | „Diese Einstellung ist Pflicht“ |
+| 502 | `update_mismatch` | „Unter der Adresse für Updates liegt ein anderes Plugin“ |
 
 `invalid_manifest` bringt eine Liste mit Pfad und Meldung je Fehler mit. Dieselben Meldungen zeigt `python3 scripts/plugin.py check` schon vor dem Hochladen.
 
@@ -4226,6 +4228,8 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](referenz/manifest.md#service) | Eigener Dienst: [Dienst](referenz/dienst.md) |
 | `webhooks` | nein | Liste aus Text, höchstens 60 Zeichen, höchstens 40 | Ereignisse, die der Dienst bekommt: [Webhooks](referenz/webhooks.md) |
+| `tools` | nein | Liste aus [AssistantTool](referenz/manifest.md#assistanttool), höchstens 10 | Sammlungen, die ein Assistent (MCP) lesen darf, sobald der Admin es einschaltet |
+| `update_url` | nein | Text, höchstens 500 Zeichen | JSON-Datei mit der neuesten Fassung; clubforge sucht dort nur, wenn der Admin will |
 | `schedule` | nein | Liste aus [Schedule](referenz/manifest.md#schedule), höchstens 10 | feste Zeiten, zu denen clubforge den Dienst weckt |
 
 ## Text
@@ -4358,6 +4362,59 @@ Für `settings` und Formularfelder mit Auswahl.
 | `egress_hosts` | nein | Liste aus Hostname, höchstens 10 | nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei |
 
 Adressen brauchen `https`, einen öffentlichen Namen und Port 443, ohne Zugangsdaten. IP-Adressen und Namen auf `.local`, `.internal` oder `.localhost` lehnt der Prüfer ab.
+
+## AssistantTool
+
+Mitglieder, die einen Assistenten [mit clubforge verbunden haben](../mcp/README.md), können damit eine Sammlung deines Plugins abfragen. Das Werkzeug liest nur, und dein Dienst erfährt nichts davon.
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_]{0,19}$` | Eindeutiger Name |
+| `description` | ja | [ToolText](referenz/manifest.md#tooltext) | wozu es dient und was ein Eintrag bedeutet; der Assistent liest sie |
+| `collection` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Sammlung aus `collections` |
+| `fields` | nein | Liste aus Text, 1 bis 60 Zeichen, 1 bis 50 | nur diese Felder; ohne Angabe alle |
+
+```json
+"collections": { "geraete": {
+  "owner": "club", "read": ["viewers"], "write": ["role:club_admin"],
+  "schema": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "ort": { "type": "string" } } }
+} },
+"tools": [{ "id": "geraete", "collection": "geraete", "fields": ["name", "ort"],
+  "description": { "de": "Geräte des Vereins und wo sie liegen", "en": "The club's equipment and where it is kept" } }]
+```
+
+- Der Admin schaltet die Werkzeuge ein (**Assistenten dürfen lesen**), vorher gibt es sie nicht. Ein neues Werkzeug und jede Änderung daran brauchen beim Update seine Freigabe.
+- Steht `viewers` in `read` und hängt die Sammlung nicht an Personen, liest der Assistent, was die Person sieht. Sonst nur, was sie **selbst angelegt** hat, auch wenn sie über eine Rolle mehr lesen darf.
+- Personen erscheinen nur als Kennung oder `null`. Nenne unter `fields` nur, was ein Assistent braucht.
+- Beschreibe nüchtern, was ein Eintrag bedeutet. Anweisungen an den Assistenten gehören nicht hinein; der Admin liest den Text vor der Freigabe.
+
+### ToolText
+
+Die Beschreibung eines Werkzeugs, eine Zeile je Sprache.
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `de` | ja | Text, 1 bis 300 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Deutsch, Pflicht |
+| `en` | nein | Text, 1 bis 300 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Englisch; ohne Angabe liest der Assistent den deutschen Text |
+
+## Neue Fassungen melden
+
+`update_url` nennt eine JSON-Datei mit der neuesten Fassung. Vereins-Admins finden Updates dann in der Verwaltung und holen sie auf Knopfdruck.
+
+```text
+{
+  "version": "1.1.0",
+  "url": "https://dateien.example.org/mein-plugin-1.1.0.zip",
+  "sha256": "<Prüfsumme der Datei, 64 Zeichen, klein>",
+  "min_clubforge": "0.8.5",
+  "notes": { "de": "Neu: Auswertung nach Monat", "en": "New: monthly report" }
+}
+```
+
+- `version`, `url` und `sha256` sind Pflicht. Die Prüfsumme berechnet `shasum -a 256 datei.zip`.
+- Beide Adressen brauchen `https` und einen öffentlichen Namen. Bis zu drei Weiterleitungen sind erlaubt, Dateien einer GitHub-Veröffentlichung gehen also.
+- Lade zuerst das Paket hoch und ändere danach die JSON-Datei. Sonst passt die Prüfsumme nicht, und clubforge bricht ab.
+- Die Prüfsumme schützt vor beschädigten und vertauschten Dateien. Wer beide Adressen in der Hand hat, kann auch beide ändern. Darf die neue Fassung mehr als die alte, fragt clubforge den Admin deshalb immer.
 
 ## Schedule
 
@@ -4777,7 +4834,7 @@ Wer den Platz hat, steht nicht in der Antwort. **Dass** er vergeben ist, erfähr
 
 ## Was Sammlungen nicht können
 
-- **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
+- **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Startdaten liest ein Vereins-Admin als [Datei](betrieb.md#daten-sichern-und-einlesen) ein. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
 - **Zählen und rechnen:** Summen, Filter nach Feldern und Sortierung macht die Seite, nachdem sie alle Seiten der Liste gelesen hat. Sie zählt dabei nur, was die Person lesen darf.
 
 `version` schützt nur davor, eine fremde Änderung am selben Datensatz zu überschreiben. Obergrenzen und Einmaligkeit hält clubforge mit [`limits`](#grenzen) ein. Muss eine andere Regel sicher gelten, etwa eine Frist oder eine Warteliste, braucht es einen [Dienst](referenz/dienst.md), der als Einziger schreibt.
@@ -5293,7 +5350,9 @@ Unter **Rechte und Zuordnung**, dann **Rechte und Zuordnung speichern**. Das wir
 
 ## Aktualisieren
 
-Lade die neue Fassung genauso hoch wie die erste.
+Lade die neue Fassung genauso hoch wie die erste. Nennt das Plugin eine Adresse für Updates, geht es auch unter **Updates**: **Jetzt suchen** oder **Täglich nach Updates suchen**
+einschalten. Gibt es etwas Neues, steht am Plugin **Update**, und **Version … holen** lädt es. clubforge prüft dabei die Prüfsumme und installiert nichts von allein. Beim Suchen sieht der Anbieter die
+Adresse eures Servers, deshalb ist die tägliche Suche zunächst aus. Wechselt eine neue Fassung die Adresse, schaltet sie sich wieder aus.
 
 - **Darf sie nicht mehr als vorher,** ist sie sofort aktiv.
 - **Darf sie mehr,** steht am Plugin **Freigabe nötig** und darunter, was neu ist. Die bisherige Fassung läuft weiter, bis du **Freigeben und aktivieren** wählst. Mit
@@ -5324,10 +5383,26 @@ Das Dienstkonto eines Plugins steht auch unter **Integrationen**, ändern lässt
 **Abschalten** hält das Plugin sofort an, Daten und Einstellungen bleiben. **Einschalten** macht weiter. Bei einem Plugin, das niemanden erkennt, gilt ein bereits ausgegebener
 Zugang beim Dienst noch bis zu zwei Stunden. Die App blendet Karten des Plugins aus; wer dort noch einen Knopf erwischt, bekommt eine Ablehnung (`409 plugin_disabled`). Löschhinweise bekommt der Dienst auch, solange das Plugin abgeschaltet ist.
 
+## Daten sichern und einlesen
+
+Unter **Daten** steht jede Sammlung des Plugins, solange es eingeschaltet ist. **CSV** ist für die Tabellenkalkulation, **JSON** als Sicherung gedacht. Ab 2000 Einträgen oder bei großen Einträgen
+bekommst du mehrere Dateien.
+
+- **Du bekommst nur, was du auch in der App lesen darfst.** Fehlen Einträge, steht die Zahl dabei. Darf nur eine Rolle des Plugins sie lesen, muss ein Vereins-Admin mit dieser Rolle sie sichern.
+- **Einlesen prüft zuerst** und zeigt, wie viele Einträge neu sind oder sich ändern. Erst **Jetzt einlesen** schreibt. Passt ein Eintrag nicht, ändert sich nichts.
+- Eine bekannte `id` ersetzt den Eintrag, ohne `id` entsteht ein neuer. Weggelassene Einträge bleiben, wie sie sind.
+- **Neue Einträge stehen unter deinem Namen**, und du brauchst das Recht, sie anzulegen. Persönliche Einträge anderer lassen sich deshalb nicht wiederherstellen.
+- Der Dienst des Plugins erfährt von jedem eingelesenen Eintrag.
+- Beides steht im Protokoll, ohne Inhalte.
+
+Eine eigene CSV-Datei braucht in der ersten Zeile die Feldnamen der Sammlung, zum Beispiel `titel;ort`. Heißt ein Feld wie eine feste Spalte (`id`, `author`, `version` …), schreibe `data.` davor.
+Bei Sammlungen an Gruppen oder Terminen gehört deren ID in die Spalte `owner_id`. Beginnt ein Text mit `=`, `+`, `-` oder `@`, setzt die Ausfuhr ein `'` davor, damit die Tabellenkalkulation
+keine Formel daraus macht; beim Einlesen verschwindet es wieder.
+
 ## Entfernen
 
-**Entfernen**, dann **Samt allen Daten entfernen**. Das lässt sich **nicht rückgängig machen**: Alles, was das Plugin in clubforge gespeichert hat, ist sofort weg. Brauchst du die Daten
-noch, schalte nur ab.
+**Entfernen**, dann **Samt allen Daten entfernen**. Das lässt sich **nicht rückgängig machen**: Alles, was das Plugin in clubforge gespeichert hat, ist sofort weg. [Sichere die Daten](#daten-sichern-und-einlesen)
+vorher oder schalte nur ab.
 
 Der Dienst bekommt die Nachricht, dass er seine Daten löschen soll. Ob er es tut, kann clubforge nicht prüfen. Lass es dir vom Betreiber bestätigen. Links unter
 **Info-Seiten und Links** entfernst du selbst.

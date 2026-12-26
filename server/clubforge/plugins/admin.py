@@ -33,6 +33,7 @@ from ..integrations import admin_tx, new_token, no_store
 from ..keys import derived_fernet_key
 from ..outbox import emit
 from ..terms import fmt
+from . import updates
 from .changes import conflicts, effective_hosts, effective_scopes, widened
 from .headers import own_hosts
 from .manifest import MAX_BYTES, Manifest, ManifestError, Setting, parse_manifest
@@ -113,16 +114,11 @@ async def _body(request: Request, limit: int) -> bytes:
 def _parse(raw: bytes) -> Manifest:
     with _issues():
         m = parse_manifest(raw)
-    if _semver(m.min_clubforge) > _semver(SERVER_VERSION):
+    if updates.number(m.min_clubforge) > updates.number(SERVER_VERSION):
         raise Problem(422, "clubforge_too_old",
                       say("detail.plugin_needs_version", "Dieses Plugin braucht clubforge {version} oder neuer",
                           version=m.min_clubforge))
     return m
-
-
-def _semver(v: str) -> tuple[int, ...]:
-    core = v.split("+")[0].split("-")[0].split(".")
-    return tuple(int(x) if x.isdigit() else 0 for x in core)
 
 
 @router.post("", status_code=201)
@@ -150,11 +146,13 @@ def _issues() -> Iterator[None]:
                       issues=[{"path": i.path, "message": phrase(i.message)} for i in e.issues]) from None
 
 
-def _upload(p, raw: bytes, zipped: bool) -> dict:
+def _upload(p, raw: bytes, zipped: bool, slug: str | None = None) -> dict:
     files: dict[str, bytes] = {}
     with _issues():
         source, files = read_zip(raw) if zipped else (raw, files)
     m = _parse(source)
+    if slug is not None and m.id != slug:  # ein Update darf nie ein anderes Plugin installieren
+        raise Problem(502, "update_mismatch", "Unter der Adresse für Updates liegt ein anderes Plugin")
     if zipped:
         with _issues():
             check_pages(m, files)
@@ -252,6 +250,11 @@ def _activate(conn: Connection, actor: UUID, row, vid: UUID, m: Manifest, *, iss
                            active_version = :v, pending_version = nullif(pending_version, :v), updated_at = now()
                          WHERE id = :p AND active_version IS DISTINCT FROM :v"""), {"v": vid, "p": row.id})
     _drop_settings(conn, row.id, m)
+    # Der Hinweis galt der alten Fassung. Nennt die neue eine andere Adresse, entscheidet der Admin neu über die Suche
+    conn.execute(text("""UPDATE plugin SET update_found = NULL, update_error = NULL,
+                           update_check = update_check AND :same WHERE id = :p"""),
+                 {"p": row.id, "same": row.active_version is not None
+                  and _manifest(conn, row.active_version).update_url == m.update_url})
     _prune(conn, row.id)
     created = _sync(conn, actor, row.slug, m, row.service_url, issue=issue)
     audit.write(conn, actor, "plugin.activate", "plugin", row.id, note=row.slug,
@@ -403,6 +406,8 @@ class PatchIn(BaseModel):
     service_url: str | None = None
     public: bool | None = None
     show_entries: bool | None = None
+    update_check: bool | None = None
+    assistant: bool | None = None
     access: Access | None = None
 
 
@@ -545,7 +550,7 @@ def _check_choice(body: ApproveIn, m: Manifest) -> None:
 def _snapshot(conn: Connection, plugin: UUID) -> dict:
     """Stand fürs Audit-Log: alles, was der Admin entscheidet, keine Geheimnisse"""
     r = conn.execute(text("""SELECT p.status, p.scopes, p.connect_hosts, p.service_url, p.public, p.groups_bound,
-                               p.show_entries,
+                               p.show_entries, p.update_check, p.assistant,
                                ARRAY(SELECT rudel_id FROM plugin_group g WHERE g.plugin_id = p.id ORDER BY 1)
                                  AS group_ids
                              FROM plugin p WHERE p.id = :p"""), {"p": plugin}).mappings().one()
@@ -649,6 +654,13 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
         if body.show_entries is not None:
             conn.execute(text("UPDATE plugin SET show_entries = :v WHERE id = :p"),
                          {"v": body.show_entries, "p": row.id})
+        if body.update_check is not None:
+            if body.update_check and m.update_url is None:
+                raise Problem(409, "no_update_url", "Dieses Plugin nennt keine Adresse für Updates")
+            conn.execute(text("UPDATE plugin SET update_check = :v WHERE id = :p"),
+                         {"v": body.update_check, "p": row.id})
+        if body.assistant is not None:
+            conn.execute(text("UPDATE plugin SET assistant = :v WHERE id = :p"), {"v": body.assistant, "p": row.id})
         if body.status is not None and body.status != row.status:
             conn.execute(text("UPDATE plugin SET status = :s WHERE id = :p"), {"s": body.status, "p": row.id})
             audit.write(conn, p.member_id, f"plugin.{'enable' if body.status == 'enabled' else 'disable'}", "plugin",
@@ -660,6 +672,37 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
         if {k: v for k, v in before.items() if k not in own} != {k: v for k, v in after.items() if k not in own}:
             audit.write(conn, p.member_id, "plugin.update", "plugin", row.id, note=slug, before=before, after=after)
     return {"slug": slug, "status": after["status"], **created}
+
+
+def _update_url(p, slug: str) -> tuple[UUID, str, str]:
+    with _open(p, slug) as (conn, row):
+        m = _active(conn, row)
+        if m.update_url is None:
+            raise Problem(409, "no_update_url", "Dieses Plugin nennt keine Adresse für Updates")
+        return row.id, m.update_url, m.version
+
+
+@router.post("/{slug}/update/check")
+def check_update(slug: str, p: CurrentPrincipal) -> dict:
+    """Jetzt nach einer neuen Fassung suchen. Installiert nichts."""
+    plugin, url, version = _update_url(p, slug)
+    result = updates.look(url, version)
+    with admin_tx(p) as conn:
+        updates.note(conn, plugin, url, result)
+    return {"found": result["found"], "error": result["error"] and phrase(result["error"])}
+
+
+class UpdateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: Annotated[str, StringConstraints(max_length=20)]
+
+
+@router.post("/{slug}/update")
+def update(slug: str, body: UpdateIn, p: CurrentPrincipal) -> dict:
+    """Die gefundene Fassung holen und wie eine hochgeladene behandeln (`active` oder `review`)."""
+    _, url, _ = _update_url(p, slug)
+    raw = updates.download(url, body.version)
+    return _upload(p, raw, raw[:2] == b"PK", slug)
 
 
 @router.post("/{slug}/rollback")
@@ -859,6 +902,10 @@ def _out(conn: Connection, r, roles: dict) -> dict:
         "scopes": r.scopes, "effective_scopes": sorted(effective_scopes(r.scopes, active)) if active else [],
         "connect_hosts": sorted(effective_hosts(r.connect_hosts, active)) if active else [],
         "service_url": r.service_url, "public": r.public, "show_entries": r.show_entries,
+        "assistant": r.assistant,
+        "updates": {"check": r.update_check, "checked_at": _iso(r.update_checked_at), "found": r.update_found,
+                    "error": r.update_error and phrase(r.update_error)}
+        if active and active.update_url else None,
         "roles": roles, "group_ids": [str(g) for g in r.group_ids],
         "groups_bound": r.groups_bound,
         "access": access.read(conn, access.PLUGIN, r.id).model_dump(mode="json"),

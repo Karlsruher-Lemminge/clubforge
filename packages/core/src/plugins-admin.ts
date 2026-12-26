@@ -34,6 +34,8 @@ export interface PluginManifest {
   optional_scopes: string[];
   settings: PluginSettingDef[];
   roles: { id: string; label: ManifestText }[];
+  /** Sammlungen, die ein Assistent (MCP) lesen kann; ältere Server kennen das nicht */
+  tools?: { id: string; description: ManifestText; collection: string }[];
   collections: Record<string, { owner: string; read: string[]; write: string[]; sync?: boolean }>;
   pages: { id: string; title: ManifestText; kind: 'app' | 'blocks' | 'external_app' | 'link'; url?: string }[];
   slots?: { slot: string; page?: string; block?: string; icon?: string; visible_to?: string[] }[];
@@ -46,6 +48,13 @@ export interface PluginManifest {
   webhooks: string[];
 }
 export type PluginRoles = Record<string, { club_roles: string[]; member_ids: string[] }>;
+export interface PluginUpdate {
+  version: string;
+  notes?: ManifestText;
+  min_clubforge?: string;
+  /** Läuft mit dieser clubforge-Version */
+  usable: boolean;
+}
 export interface AdminPlugin {
   id: string;
   slug: string;
@@ -63,6 +72,8 @@ export interface AdminPlugin {
   public: boolean;
   /** Menüeinträge und Karten aus `slots` zeigen; ältere Server kennen das nicht und zeigen keine */
   show_entries?: boolean;
+  /** Assistenten (MCP) dürfen die Werkzeuge des Plugins benutzen */
+  assistant?: boolean;
   roles: PluginRoles;
   group_ids: string[];
   /** Auf Gruppen beschränkt; ohne ausgewählte Gruppe heißt das nirgends. Endet nur, wenn ein Admin es aufhebt. */
@@ -72,6 +83,8 @@ export interface AdminPlugin {
   /** Stand der Angaben; geht beim Speichern mit zurück, damit niemand einen neueren überschreibt */
   updated_at: string | null;
   settings_missing: string[];
+  /** Neue Fassungen beim Anbieter; `null`, wenn das Plugin keine Adresse dafür nennt oder der Server älter ist */
+  updates?: { check: boolean; checked_at: string | null; error: string | null; found: PluginUpdate | null } | null;
   token: { expires_at: string | null; last_used_at: string | null; expires_soon: boolean } | null;
   webhook: { url: string; failures: number; disabled_at: string | null } | null;
   deletions: { open: number; failed: number };
@@ -123,6 +136,11 @@ export const manifestText = (text: ManifestText | undefined, locale: Locale): st
 export const publicPage = (m: PluginManifest): string | null => (m.identity === 'none' ? (m.pages.find((p) => p.kind === 'app')?.id ?? null) : null);
 
 /** Eingeschaltet, aber ohne eine Pflichteinstellung: läuft vermutlich nicht richtig */
+/** Gefundene Fassung, solange sie weder läuft noch auf die Freigabe wartet */
+export const pluginUpdate = (p: AdminPlugin): PluginUpdate | null => {
+  const f = p.updates?.found;
+  return f && f.version !== p.version && f.version !== p.pending?.version ? f : null;
+};
 export const needsSettings = (p: AdminPlugin): boolean => p.status === 'enabled' && !!p.version && p.settings_missing.length > 0;
 
 /** Benachrichtigungen aus `notices` in Worten: an wen und mit welchem Text */
@@ -178,6 +196,8 @@ export function pluginWidened(code: string, m: PluginManifest, { scopes, events 
       return say('stats', { who: roleName(name, m, locale) });
     case 'settings':
       return say('setting', { name: manifestText(m.settings.find((s) => s.key === name)?.label, locale) || name });
+    case 'tools':
+      return say('tool', { name, text: manifestText(m.tools?.find((x) => x.id === name)?.description, locale) });
     case 'collections':
       if (part === undefined) return say('collection', { name });
       if (part === 'owner' || part === 'sync') return say(part, { name });
@@ -208,6 +228,7 @@ export function pluginFacts(m: PluginManifest, events: PluginEventInfo[], locale
   if (named.length) out.push(say('webhooks', { events: named.map((w) => eventName(w, events)).join(', ') }));
   if (m.service && always.length) out.push(say('always', { events: always.map((e) => e.label).join(', ') }));
   for (const [name, c] of Object.entries(m.collections)) out.push(say('collection', { name, read: list(c.read), write: list(c.write) }));
+  for (const x of m.tools ?? []) out.push(say('tool', { name: x.id, text: manifestText(x.description, locale) }));
   if (m.stats) out.push(say('stats', { who: list(m.stats.visible_to) }));
   return out;
 }

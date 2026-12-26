@@ -34,6 +34,7 @@ from .news import publish_due
 from .notify import notifications, reminders_once
 from .oidc import logout as oidc_logout
 from .outbox import emit
+from .plugins import updates as plugin_updates
 from .plugins.jobs import housekeeping as plugin_housekeeping
 from .plugins.jobs import schedules_once
 from .polls import polls_once
@@ -218,6 +219,10 @@ def slow_loop(stopped: Callable[[], bool]) -> None:
             reindex_once()
         except Exception:
             log.exception("Fehler bei der Neuindizierung der Suche")
+        try:
+            plugin_updates.daily()  # höchstens eines je Durchlauf, seine Gesamtfrist sind 20 s
+        except Exception:
+            log.exception("Fehler bei der Suche nach neuen Plugin-Fassungen")
         time.sleep(2)
 
 

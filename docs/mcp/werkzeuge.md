@@ -54,7 +54,7 @@ MCP-Protocol-Version: 2025-11-25
   "params": {
     "name": "cancel_occurrence",
     "arguments": {
-      "id": "d34e10e8-256a-5fc5-b18a-6338e13e1255",
+      "id": "46a71236-b0d2-55df-b65e-2ab448804f7e",
       "reason": "Gewitter"
     }
   },
@@ -71,7 +71,7 @@ Antwort `200`:
   "result": {
     "content": [
       {
-        "text": "{\"done\": false, \"preview\": {\"summary\": \"Sagt den Termin am 07.01.2027, 18:00 für 1 Person ab\", \"events\": 1, \"people\": 1, \"changes\": [], \"removes\": [], \"content\": {\"title\": \"Hügelläufe\", \"text\": null}}, \"confirm\": \"hyQHPhMd8mtf9-VN\", \"confirm_until\": \"2026-12-26T04:05:27.911463+01:00\", \"id\": null, \"event_id\": null}",
+        "text": "{\"done\": false, \"preview\": {\"summary\": \"Sagt den Termin am 07.01.2027, 18:00 für 1 Person ab\", \"events\": 1, \"people\": 1, \"changes\": [], \"removes\": [], \"content\": {\"title\": \"Hügelläufe\", \"text\": null}}, \"confirm\": \"NvIoxONy7Rx3ZVbn\", \"confirm_until\": \"2026-12-26T04:45:21.303586+01:00\", \"id\": null, \"event_id\": null}",
         "type": "text"
       }
     ],
@@ -89,8 +89,8 @@ Antwort `200`:
           "text": null
         }
       },
-      "confirm": "hyQHPhMd8mtf9-VN",
-      "confirm_until": "2026-12-26T04:05:27.911463+01:00",
+      "confirm": "NvIoxONy7Rx3ZVbn",
+      "confirm_until": "2026-12-26T04:45:21.303586+01:00",
       "id": null,
       "event_id": null
     }
@@ -113,6 +113,16 @@ Jedes Werkzeug trägt Angaben, an denen ein Assistent erkennt, wann er nachfrage
 - `readOnlyHint`: Das Werkzeug liest nur.
 - `destructiveHint`: Es überschreibt etwas oder lässt sich nicht zurücknehmen, statt nur etwas anzulegen.
 - `idempotentHint`: Derselbe Aufruf ein zweites Mal ändert nichts weiter.
+
+## Werkzeuge aus Plugins
+
+Auch [Plugins](../plugins/README.md) können Werkzeuge anbieten. Sie heißen `p_<plugin>_<name>`, etwa `p_materialausleihe_geraete`, brauchen das Recht **Lesen** und erscheinen erst, wenn ein
+Vereins-Admin beim Plugin **Assistenten dürfen lesen** einschaltet.
+
+- Sie lesen nur Daten, die das Plugin in clubforge gespeichert hat. Der Anbieter des Plugins erfährt nichts davon.
+- Was nur einzelne Rollen oder die verfassende Person lesen dürfen, nennen sie nur, wenn die Person es selbst angelegt hat.
+- Eingaben: `limit` (höchstens 50), `cursor` für die nächste Seite und `owner_id` für Einträge an einer Gruppe oder einem Termin.
+- Die Einträge stehen in `entries`, ihre Felder in `content`. Welche es gibt, legt das Plugin fest.
 
 ## Alle Werkzeuge
 

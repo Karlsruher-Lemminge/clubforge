@@ -132,6 +132,13 @@ class LongText(_Strict):
     en: _line(1000) | None = None
 
 
+class ToolText(_Strict):
+    """Beschreibung für Assistenten in einer Zeile"""
+
+    de: _line(300) = Field(description="Deutsch, Pflicht")
+    en: _line(300) | None = Field(None, description="Englisch; ohne Angabe liest der Assistent den deutschen Text")
+
+
 class Publisher(_Strict):
     name: _line(80)
     url: Url | None = None
@@ -385,6 +392,16 @@ class NoticeTemplate(_Strict):
 # ---------------------------------------------------------------- Manifest
 
 
+class AssistantTool(_Strict):
+    """Werkzeug, mit dem ein Assistent (MCP) eine Sammlung liest"""
+
+    id: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,19}$")] = Field(description="Eindeutiger Name")
+    description: ToolText = Field(description="wozu es dient und was ein Eintrag bedeutet; der Assistent liest sie")
+    collection: Id
+    fields: Annotated[list[Field_], AfterValidator(_unique)] | None = Field(
+        default=None, min_length=1, max_length=50, description="nur diese Felder; ohne Angabe alle")
+
+
 class Manifest(_Strict):
     model_config = ConfigDict(title="clubforge-Plugin-Manifest, Version 1")
 
@@ -418,6 +435,11 @@ class Manifest(_Strict):
     service: Service | None = None
     webhooks: Annotated[list[Annotated[str, StringConstraints(max_length=60)]], AfterValidator(_unique)] = Field(
         default_factory=list, max_length=40)
+    tools: list[AssistantTool] = Field(
+        default_factory=list, max_length=10,
+        description="Sammlungen, die ein Assistent (MCP) lesen darf, sobald der Admin es einschaltet")
+    update_url: Url | None = Field(
+        default=None, description="JSON-Datei mit der neuesten Fassung; clubforge sucht dort nur, wenn der Admin will")
     schedule: list[Schedule] = Field(
         default_factory=list, max_length=10, description="feste Zeiten, zu denen clubforge den Dienst weckt")
 
@@ -485,7 +507,7 @@ def _cross(m: Manifest) -> list[Issue]:
 
     for part, ids in (("settings", [s.key for s in m.settings]), ("roles", [r.id for r in m.roles]),
                       ("blocks", [b.id for b in m.blocks]), ("pages", [p.id for p in m.pages]),
-                      ("notices", [n.id for n in m.notices])):
+                      ("notices", [n.id for n in m.notices]), ("tools", [t.id for t in m.tools])):
         if len(set(ids)) != len(ids):
             bad(f"/{part}", "Eine ID kommt mehrfach vor")
     for i, s in enumerate(m.settings):
@@ -531,6 +553,18 @@ def _cross(m: Manifest) -> list[Issue]:
     for i, r in enumerate(m.stats.visible_to if m.stats else []):
         if r not in roles:
             bad(f"/stats/visible_to/{i}", "Diese Rolle gibt es im Manifest nicht")
+
+    # Werkzeuge für Assistenten
+    if m.tools and anonymous:
+        bad("/tools", "Ohne Identität kann kein Assistent im Namen einer Person lesen")
+    for i, t in enumerate(m.tools):
+        c = m.collections.get(t.collection)
+        props = c.schema_.get("properties") if c else None
+        if c is None:
+            bad(f"/tools/{i}/collection", "Diese Sammlung gibt es im Manifest nicht")
+        for j, f in enumerate(t.fields or [] if isinstance(props, dict) else []):
+            if f not in props:
+                bad(f"/tools/{i}/fields/{j}", "Dieses Feld gibt es in der Sammlung nicht")
 
     # Vorlagen für Benachrichtigungen
     if m.notices and anonymous:

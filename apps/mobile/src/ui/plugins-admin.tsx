@@ -25,6 +25,7 @@ import {
   type PluginScopeInfo,
   type PluginSetting,
   pluginSettingInput,
+  pluginUpdate,
   pluginWidened,
   publicPage,
   toggleScope,
@@ -45,6 +46,7 @@ import { FS } from './fonts';
 import { ChevronDown, Plus, TriangleAlert } from './icons';
 import { EventsBlocked, EventsFate } from './integrations-admin';
 import { SecretBox, whenText } from './integrations-admin';
+import { PluginData } from './plugin-data';
 import { Button, Chip, ConfirmButton, EmptyState, Section, Segmented, SwitchRow, Tag, Text, TextField } from './kit';
 import { CARD_RADIUS, useTheme } from './theme';
 
@@ -154,7 +156,7 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
           <View style={{ gap: 10 }}>
             {data.plugins.length === 0 ? <EmptyState testID="plugins-none">{tr('admin.plugins.none')}</EmptyState> : null}
             {data.plugins.map((p) => (
-              <PluginCard key={p.id} p={p} data={data} busy={a.busy} send={send} secrets={secrets?.slug === p.slug ? secrets : null} onSecrets={setSecrets}
+              <PluginCard key={p.id} p={p} a={a} data={data} busy={a.busy} send={send} secrets={secrets?.slug === p.slug ? secrets : null} onSecrets={setSecrets}
                 onRelease={(account) => void a.wrap(() => auth.apiSend('POST', `/api/v1/admin/integrations/accounts/${account}/release-events`).then(load), tr('admin.plugins.saved'))} />
             ))}
           </View>
@@ -196,7 +198,7 @@ function Lines({ lines, testID }: { lines: string[]; testID?: string }) {
   );
 }
 
-function PluginCard({ p, data, busy, send, secrets, onSecrets, onRelease }: { p: AdminPlugin; data: PluginOverview; busy: boolean; send: Send; secrets: Secrets | null; onSecrets: (s: Secrets | null) => void; onRelease: (accountId: string) => void }) {
+function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: { p: AdminPlugin; a: AdminAction; data: PluginOverview; busy: boolean; send: Send; secrets: Secrets | null; onSecrets: (s: Secrets | null) => void; onRelease: (accountId: string) => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const [open, setOpen] = useState(false);
@@ -226,6 +228,7 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets, onRelease }: { p:
           </Text>
         </View>
         {p.pending ? <Tag testID={`plugin-review-${p.slug}`} label={tr('admin.plugins.review')} tone="signal" /> : null}
+        {pluginUpdate(p) ? <Tag testID={`plugin-update-tag-${p.slug}`} label={tr('admin.plugins.updateTag')} /> : null}
         {needsSettings(p) ? <Tag testID={`plugin-incomplete-${p.slug}`} label={tr('admin.plugins.incomplete')} tone="signal" /> : null}
         {p.version ? <Tag label={tr(p.status === 'enabled' ? 'admin.plugins.on' : 'admin.plugins.off')} tone={p.status === 'enabled' ? 'chip' : 'outline'} /> : null}
         <View style={expanded ? { transform: [{ rotate: '180deg' }] } : undefined}>
@@ -277,6 +280,11 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets, onRelease }: { p:
                 <SwitchRow testID={`plugin-entries-${p.slug}`} label={tr('admin.plugins.entries')} help={tr('admin.plugins.entriesHelp')} value={p.show_entries} onChange={(v) => (busy ? undefined : void patch({ show_entries: v }))} />
               ) : null}
               {p.manifest.identity === 'none' ? <PublicSwitch p={p} busy={busy} onChange={(v) => void patch({ public: v })} /> : null}
+              {p.manifest.tools?.length ? (
+                <SwitchRow testID={`plugin-assistant-${p.slug}`} label={tr('admin.plugins.assistant')} help={tr('admin.plugins.assistantHelp')} value={!!p.assistant} onChange={(v) => (busy ? undefined : void patch({ assistant: v }))} />
+              ) : null}
+              <PluginData p={p} a={a} />
+              {p.updates ? <Updates p={p} busy={busy} send={send} onCheck={(v) => void patch({ update_check: v })} /> : null}
               <Configure key={`active-${p.updated_at}`} p={p} m={p.manifest} data={data} busy={busy} onSave={(c) => void patch(choiceBody(p, c, p.manifest!, data.scopes))} />
             </>
           ) : null}
@@ -295,6 +303,7 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets, onRelease }: { p:
           {p.events?.own ? <EventsFate id={p.slug} count={p.events.own} value={fate} onChange={setFate} /> : null}
 
           <View style={[styles.footer, { borderTopColor: t.divider }]}>
+            {Object.keys(p.manifest?.collections ?? {}).length && p.manifest?.identity !== 'none' ? <Hint>{tr('admin.plugins.dataRemoveHelp')}</Hint> : null}
             {disabling ? (
               <View testID={`plugin-disable-hint-${p.slug}`} style={{ gap: 8 }}>
                 <Hint>{tr('admin.plugins.disableLate')}</Hint>
@@ -682,6 +691,40 @@ function SettingsForm({ p, busy, send }: { p: AdminPlugin; busy: boolean; send: 
       })}
       <View style={{ alignSelf: 'flex-start' }}>
         <Button testID={`plugin-settings-save-${p.slug}`} kind="secondary" label={tr('admin.plugins.settingsSave')} disabled={busy || !Object.keys(changed).length} onPress={() => void store(changed)} />
+      </View>
+    </View>
+  );
+}
+
+/** Neue Fassung beim Anbieter: suchen, täglich suchen lassen, holen. Geholt geht sie denselben Weg wie hochgeladen. */
+function Updates({ p, busy, send, onCheck }: { p: AdminPlugin; busy: boolean; send: Send; onCheck: (v: boolean) => void }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const u = p.updates!;
+  const found = pluginUpdate(p);
+  const text = { fontSize: FS.sm + 1, color: t.text };
+  return (
+    <View testID={`plugin-updates-${p.slug}`} style={{ gap: 8 }}>
+      <SubHead>{tr('admin.plugins.updates')}</SubHead>
+      {found ? (
+        <View testID={`plugin-update-${p.slug}`} style={{ gap: 8, alignItems: 'flex-start' }}>
+          <Text style={{ ...text, fontWeight: '700' }}>{tr('admin.plugins.updateFound', { version: found.version })}</Text>
+          {found.notes ? <Text style={text}>{manifestText(found.notes, locale)}</Text> : null}
+          {found.usable ? (
+            <Button
+              testID={`plugin-update-install-${p.slug}`}
+              label={tr('admin.plugins.updateInstall', { version: found.version })}
+              disabled={busy}
+              onPress={() => void send<Uploaded>('POST', `/${p.slug}/update`, { version: found.version }, (r) => tr(r.state === 'review' ? 'admin.plugins.updateReview' : 'admin.plugins.updateActive', { version: r.version }))}
+            />
+          ) : <Text style={{ ...text, color: t.signal }}>{tr('admin.plugins.updateTooOld', { version: found.min_clubforge ?? '' })}</Text>}
+        </View>
+      ) : null}
+      {u.error ? <Text style={{ ...text, color: t.signal }}>{u.error}</Text> : null}
+      <SwitchRow testID={`plugin-update-check-${p.slug}`} label={tr('admin.plugins.updateCheck')} help={tr('admin.plugins.updateCheckHelp')} value={u.check} onChange={(v) => (busy ? undefined : onCheck(v))} />
+      <View style={[styles.row, { alignItems: 'center' }]}>
+        <Button testID={`plugin-update-now-${p.slug}`} kind="secondary" label={tr('admin.plugins.updateNow')} disabled={busy} onPress={() => void send<{ found: { version: string } | null; error: string | null }>('POST', `/${p.slug}/update/check`, {}, (r) => (r.error ? r.error : r.found ? tr('admin.plugins.updateFound', { version: r.found.version }) : tr('admin.plugins.updateNone')))} />
+        {u.checked_at ? <Hint>{tr('admin.plugins.updateLast', { when: whenText(u.checked_at, tr, locale) })}</Hint> : null}
       </View>
     </View>
   );

@@ -1159,6 +1159,13 @@
       },
       {
         "status": 409,
+        "code": "no_update_url",
+        "texts": [
+          "Dieses Plugin nennt keine Adresse für Updates"
+        ]
+      },
+      {
+        "status": 409,
         "code": "not_approved",
         "texts": [
           "Bitte das Plugin zuerst freigeben"
@@ -1362,6 +1369,13 @@
         "code": "setting_required",
         "texts": [
           "Diese Einstellung ist Pflicht"
+        ]
+      },
+      {
+        "status": 502,
+        "code": "update_mismatch",
+        "texts": [
+          "Unter der Adresse für Updates liegt ein anderes Plugin"
         ]
       }
     ]

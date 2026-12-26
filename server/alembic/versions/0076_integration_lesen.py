@@ -18,6 +18,11 @@
   `webhooks`, weil nur er alle Sichtbarkeitsregeln anwenden kann; `seq` ist lückenlos lesbar, weil er allein schreibt.
   `service_account.changes_at` ist der letzte Abruf (NULL: es wird nichts mitgeschrieben), `changes_dropped` die Stelle,
   bis zu der etwas fehlt: Ein älterer Cursor bekommt 410 statt einer stillen Lücke.
+- `cf_plugin_record_count`: wie viele Einträge eine Sammlung hat, nur für Vereins-Admins. Die Ausfuhr sagt damit, wie
+  viele fehlen, weil die Person sie nicht lesen darf.
+- `plugin.assistant`: Assistenten (MCP) dürfen die Werkzeuge des Plugins benutzen. `cf_plugin_assistants` nennt sie
+  allen, denn `plugin` selbst lesen nur Vereins-Admins.
+- `plugin.update_*`: ob täglich nach einer neuen Fassung gesucht wird und was zuletzt gefunden wurde.
 - `plugin_schedule_run`: welche feste Zeit aus dem Manifest (`schedule`) zuletzt dran war, nur für den Worker.
 
 Revision ID: 0076
@@ -57,6 +62,21 @@ $$
   WHERE n.published AND cf_integration_audience_ok(n.aud_club, n.aud_rudel, a.rudel_id)
     AND (p_before IS NULL OR (n.published_at, n.id) < (p_before, p_before_id))
   ORDER BY n.published_at DESC, n.id DESC LIMIT p_limit
+$$;
+
+CREATE FUNCTION cf_plugin_assistants() RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT id FROM plugin WHERE assistant AND status = 'enabled'
+$$;
+
+CREATE FUNCTION cf_plugin_record_count(p_plugin uuid, p_collection text) RETURNS bigint
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT (SELECT count(*) FROM plugin_record r WHERE r.plugin_id = p.id AND r.collection = p_collection)
+       + (SELECT count(*) FROM extension_record x
+          WHERE x.namespace = p.slug AND x.type = p_collection AND x.deleted_at IS NULL)
+  FROM plugin p WHERE p.id = p_plugin AND cf_is_club_admin()
 $$;
 """
 
@@ -222,11 +242,16 @@ $$;
 INTERNAL = "cf_integration_agreed(text)"
 API = ["cf_integration_attendance(timestamptz, timestamptz)", "cf_integration_occurrence_start(uuid)",
        "cf_integration_changes(bigint, integer)", "cf_integration_group_members(uuid)",
-       "cf_integration_news(timestamptz, uuid, integer)"]
+       "cf_integration_news(timestamptz, uuid, integer)", "cf_plugin_record_count(uuid, text)",
+       "cf_plugin_assistants()"]
 
 
 def upgrade() -> None:
     op.execute("ALTER TABLE webhook_delivery ADD COLUMN again boolean NOT NULL DEFAULT false")
+    op.execute("""ALTER TABLE plugin ADD COLUMN update_check boolean NOT NULL DEFAULT false,
+                  ADD COLUMN assistant boolean NOT NULL DEFAULT false,
+                  ADD COLUMN update_checked_at timestamptz, ADD COLUMN update_found jsonb,
+                  ADD COLUMN update_error text""")
     op.execute(LISTED)
     op.execute(CHANGES)
     op.execute(SCHEDULE)
@@ -250,3 +275,5 @@ def downgrade() -> None:
     op.execute("DROP TABLE service_change, plugin_schedule_run")
     op.execute("ALTER TABLE service_account DROP COLUMN changes_at, DROP COLUMN changes_dropped")
     op.execute("ALTER TABLE webhook_delivery DROP COLUMN again")
+    op.execute("""ALTER TABLE plugin DROP COLUMN update_check, DROP COLUMN update_checked_at, DROP COLUMN update_found,
+                  DROP COLUMN update_error, DROP COLUMN assistant""")

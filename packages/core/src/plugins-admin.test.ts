@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { translate } from './i18n';
-import { type AdminPlugin, PLUGIN_ACCESS_HINTS, PLUGIN_GROUP_HINTS, pluginAccessHints, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, pluginNotices, type PluginEventInfo, pluginServiceChoice, pluginServiceMove, type PluginSetting, pluginSettingInput, manifestText, pageRecognizes, pluginWidened, toggleScope } from './plugins-admin';
+import { type AdminPlugin, pluginUpdate, PLUGIN_ACCESS_HINTS, PLUGIN_GROUP_HINTS, pluginAccessHints, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, pluginNotices, type PluginEventInfo, pluginServiceChoice, pluginServiceMove, type PluginSetting, pluginSettingInput, manifestText, pageRecognizes, pluginWidened, toggleScope } from './plugins-admin';
 
 const manifest: PluginManifest = {
   id: 'beispiel', version: '1.0.0', name: { de: 'Beispiel', en: 'Example' }, description: { de: 'Text' }, publisher: { name: 'Beispielverein' },
@@ -192,5 +192,16 @@ describe('Plugins verwalten', () => {
   it('nimmt Englisch nur, wenn es da ist', () => {
     expect(manifestText(manifest.name, 'en')).toBe('Example');
     expect(manifestText(manifest.description, 'en')).toBe('Text');
+  });
+});
+
+describe('pluginUpdate', () => {
+  const found = { version: '1.1.0', usable: true };
+  const updates = { check: true, checked_at: null, error: null, found };
+  it('zeigt eine gefundene Fassung nur, solange sie weder läuft noch wartet', () => {
+    expect(pluginUpdate({ ...plugin, updates } as AdminPlugin)).toEqual(found);
+    expect(pluginUpdate({ ...plugin, version: '1.1.0', updates } as AdminPlugin)).toBeNull();
+    expect(pluginUpdate({ ...plugin, pending: { version: '1.1.0' }, updates } as AdminPlugin)).toBeNull();
+    expect(pluginUpdate({ ...plugin, updates: undefined } as AdminPlugin)).toBeNull();
   });
 });

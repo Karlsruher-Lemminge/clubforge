@@ -63,6 +63,7 @@ from .plugins import bridge as plugin_bridge
 from .plugins import handoff as plugin_handoff
 from .plugins import records as plugin_records
 from .plugins import serve as plugin_serve
+from .plugins import transfer as plugin_transfer
 from .plugins.notices import Limited as NotifyLimited
 
 
@@ -166,6 +167,7 @@ app.include_router(image_approval.router)
 app.include_router(wordfilter.router)
 app.include_router(integrations.router)
 app.include_router(plugin_admin.router)
+app.include_router(plugin_transfer.router)
 app.include_router(plugin_api.router)
 app.include_router(plugin_records.router)
 # Integrations-API: eigene Anwendung mit eigener OpenAPI-Beschreibung (/api/v1/integration/openapi.json)

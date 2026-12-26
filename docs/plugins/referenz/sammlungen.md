@@ -231,7 +231,7 @@ Wer den Platz hat, steht nicht in der Antwort. **Dass** er vergeben ist, erfähr
 
 ## Was Sammlungen nicht können
 
-- **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
+- **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Startdaten liest ein Vereins-Admin als [Datei](../betrieb.md#daten-sichern-und-einlesen) ein. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
 - **Zählen und rechnen:** Summen, Filter nach Feldern und Sortierung macht die Seite, nachdem sie alle Seiten der Liste gelesen hat. Sie zählt dabei nur, was die Person lesen darf.
 
 `version` schützt nur davor, eine fremde Änderung am selben Datensatz zu überschreiben. Obergrenzen und Einmaligkeit hält clubforge mit [`limits`](#grenzen) ein. Muss eine andere Regel sicher gelten, etwa eine Frist oder eine Warteliste, braucht es einen [Dienst](dienst.md), der als Einziger schreibt.
