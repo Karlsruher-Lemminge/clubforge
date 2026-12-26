@@ -146,7 +146,7 @@ hat sie nicht einzeln bestätigt, ebenso wenig `visible_to` ohne Gruppen und die
 - `/plugins/` braucht in beiden Caddyfiles eine eigene Route: ohne `X-Frame-Options`, mit CORS, ohne Cookies, mit eigener Größengrenze, ohne kodierte Pfade und ohne
   Umleitungen von Diensten.
 - Ein Dienst im Container kann keine Mails versenden, der Ausgang erlaubt nur HTTPS. Benachrichtigungen laufen über clubforge.
-- Der Ausgangs-Proxy prüft Ziele, nicht Inhalte. Ob ein Container im internen Netz Dienste des Hosts oder fremdes DNS erreicht, ist noch zu messen
-  (Welle 2, Container-Rezept).
+- Der Ausgangs-Proxy prüft Ziele, nicht Inhalte. Gemessen mit `deploy/plugin.sh`: Der Dienst erreicht weder API, Postgres, PowerSync
+  noch Host oder Internet direkt, nur Caddy. Dort sieht er die Schnittstelle für Dienste und, wie jeder Browser, die öffentliche Adresse.
 - Neue Plugins sind eine Vertrauensentscheidung des Vereins-Admins. Rechte, Zustimmung und Abschottung begrenzen den Schaden, ersetzen sie
   aber nicht.

@@ -136,7 +136,7 @@ def test_beispiel_token(monkeypatch):
     key, scope = Ed25519PrivateKey.generate(), {}
     jwk = jwt.algorithms.OKPAlgorithm.to_jwk(key.public_key(), as_dict=True)
     signing_key = jwt.PyJWK({**jwk, "alg": "EdDSA"})
-    exec(blocks(DOCS / "referenz/dienst.md", "python")[0], scope)
+    exec(next(b for b in blocks(DOCS / "referenz/dienst.md", "python") if "import jwt" in b), scope)
     monkeypatch.setattr(jwt.PyJWKClient, "get_signing_key_from_jwt", lambda self, token: signing_key)
     claims = {"iss": "https://verein.example.org", "aud": "plugin:beispiel", "sub": "x", "exp": int(time.time()) + 60,
               "iat": int(time.time()) + 3.125}  # Bruchteile, und die Uhr des Vereins geht etwas vor

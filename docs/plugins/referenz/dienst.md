@@ -22,34 +22,34 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 <!-- erzeugt: endpunkte -->
 | Methode | Pfad | Zweck | Abfrage |
 | --- | --- | --- | --- |
-| GET | `/me` | Eigenes Dienstkonto | – |
-| GET | `/events` | Termine in einem Zeitraum (`events:read`) | `from`, `to` |
-| GET | `/occurrences/{occurrence_id}` | Ein einzelner Termin (`events:read`) | – |
-| GET | `/commitments` | Zu- und Absagen von Personen, die zugestimmt haben (`commitments:read`) | `from`, `to`, `occurrence_id`, `cursor` |
 | GET | `/attendance` | Anwesenheit von Personen, die zugestimmt haben (`attendance:read`) | `from`, `to`, `occurrence_id`, `cursor` |
-| GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
+| GET | `/changes` | Was seit dem letzten Abruf geschehen ist, das älteste zuerst | `limit`, `cursor` |
+| GET | `/commitments` | Zu- und Absagen von Personen, die zugestimmt haben (`commitments:read`) | `from`, `to`, `occurrence_id`, `cursor` |
+| GET | `/events` | Termine in einem Zeitraum (`events:read`) | `from`, `to` |
+| GET | `/events/own` | Eigene Termine mit Schlüssel und Änderungen von Hand (`events:write`) | `cursor`, `limit` |
+| PUT | `/events/{key}` | Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen (`events:write`) | `dry_run` |
+| DELETE | `/events/{key}` | Eigenen Termin zurückziehen (`events:write`) | `dry_run` |
+| PUT | `/events/{key}/dates/{day}` | Einen Termin der eigenen Serie ändern oder absagen (`events:write`) | `dry_run` |
+| GET | `/ext/{namespace}` | Eigene Erweiterungsdaten eines Namespace (`ext:write:<namespace>`) | `type`, `cursor`, `limit` |
 | PUT | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten anlegen oder ersetzen (`ext:write:<namespace>`) | – |
 | DELETE | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten löschen (`ext:write:<namespace>`) | – |
-| GET | `/ext/{namespace}` | Eigene Erweiterungsdaten eines Namespace (`ext:write:<namespace>`) | `type`, `cursor`, `limit` |
+| GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
+| GET | `/groups/{rudel_id}/members` | Mitglieder einer nicht privaten Gruppe, dazu groups:read (`members:read`) | – |
+| GET | `/me` | Eigenes Dienstkonto | – |
+| GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
+| GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text) | `limit`, `cursor` |
+| POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
+| GET | `/occurrences/{occurrence_id}` | Ein einzelner Termin (`events:read`) | – |
+| GET | `/plugin` | Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen | – |
+| GET | `/plugin/channels` | Kanäle, in denen das Plugin schreiben darf (`chat:write`) | – |
+| POST | `/plugin/messages` | Nachricht in einen Kanal schreiben (`chat:write`) | – |
+| GET | `/plugin/messages/{message_id}` | Nachricht, die das Plugin anspricht (`chat:mentions`) | – |
+| DELETE | `/plugin/messages/{message_id}` | Eigene Nachricht löschen (`chat:write`) | – |
 | GET | `/plugin/records/{collection}` | Datensätze einer Sammlung, neueste zuerst (`plugin` in `read`) | `owner_type`, `owner_id`, `cursor`, `limit` |
 | GET | `/plugin/records/{collection}/{id}` | Ein Datensatz (`plugin` in `read`) | – |
 | PUT | `/plugin/records/{collection}/{id}` | Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`) | – |
 | DELETE | `/plugin/records/{collection}/{id}` | Datensatz löschen (`plugin` in `write`) | `version` |
 | GET | `/plugin/records/{collection}/{id}/files/{file_id}` | Datei an einem Datensatz (`plugin` in `read`) | `variant` |
-| GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
-| GET | `/groups/{rudel_id}/members` | Mitglieder einer nicht privaten Gruppe, dazu groups:read (`members:read`) | – |
-| GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text) | `limit`, `cursor` |
-| GET | `/changes` | Was seit dem letzten Abruf geschehen ist, das älteste zuerst | `limit`, `cursor` |
-| GET | `/plugin` | Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen | – |
-| POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
-| GET | `/events/own` | Eigene Termine mit Schlüssel und Änderungen von Hand (`events:write`) | `cursor`, `limit` |
-| PUT | `/events/{key}` | Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen (`events:write`) | `dry_run` |
-| DELETE | `/events/{key}` | Eigenen Termin zurückziehen (`events:write`) | `dry_run` |
-| PUT | `/events/{key}/dates/{day}` | Einen Termin der eigenen Serie ändern oder absagen (`events:write`) | `dry_run` |
-| GET | `/plugin/channels` | Kanäle, in denen das Plugin schreiben darf (`chat:write`) | – |
-| GET | `/plugin/messages/{message_id}` | Nachricht, die das Plugin anspricht (`chat:mentions`) | – |
-| DELETE | `/plugin/messages/{message_id}` | Eigene Nachricht löschen (`chat:write`) | – |
-| POST | `/plugin/messages` | Nachricht in einen Kanal schreiben (`chat:write`) | – |
 <!-- Ende erzeugt -->
 
 In Klammern steht das nötige Recht. Für Plugins gilt außerdem:

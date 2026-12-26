@@ -224,7 +224,8 @@ def _endpoints() -> list[dict]:
                         "summary": op["summary"],
                         "query": [{"name": q["name"], "required": q.get("required", False)}
                                   for q in op.get("parameters", []) if q["in"] == "query"]})
-    return out
+    # Die Reihenfolge der Routen hängt davon ab, welches Modul zuerst geladen wird
+    return sorted(out, key=lambda e: e["path"])
 
 
 def _ui() -> dict:

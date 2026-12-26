@@ -177,9 +177,9 @@ def series(owner):
             if visibility == "rudel":
                 c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
                           {"i": uuid7(), "e": eid, "r": rudel})
-            c.execute(text("""INSERT INTO occurrence (id, event_id, original_start, start_at, end_at)
-                              VALUES (:o, :e, :s, :s, :t)"""),
-                      {"o": oid, "e": eid, "s": START, "t": START + timedelta(hours=1)})
+            c.execute(text("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at)
+                              VALUES (:o, :e, :d, :s, :t)"""),
+                      {"o": oid, "e": eid, "d": START.date(), "s": START, "t": START + timedelta(hours=1)})
             people = c.execute(text("""SELECT id FROM member WHERE listed AND id <> :t ORDER BY id LIMIT 7"""),
                                {"t": TOM}).scalars().all()
             for i, m in enumerate(people):

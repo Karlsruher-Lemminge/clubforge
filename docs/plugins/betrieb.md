@@ -256,7 +256,8 @@ Zertifikat und keinen offenen Port. Einrichten kann ihn nur, wer sich auf dem Se
 
 ### Ziele außerhalb freigeben
 
-Der Dienst erreicht von sich aus nur clubforge, weder das Internet noch euer Netz. Braucht er eine fremde Schnittstelle, nennt das Manifest sie unter
+Der Dienst erreicht von sich aus nur clubforge, weder das Internet noch euer Netz: die Schnittstelle für Dienste und die öffentliche
+Adresse, die auch jeder Browser sieht. Braucht er eine fremde Schnittstelle, nennt das Manifest sie unter
 `egress_hosts`, und ihr entscheidet:
 
 ```sh
@@ -272,7 +273,7 @@ große Anbieter, unter deren Namen auch Fremde Daten ablegen können, schützt d
 | | |
 |---|---|
 | Lauschen | auf `HOST`:`PORT`, immer `0.0.0.0:8080` |
-| `CLUBFORGE_API` | Adresse für Aufrufe von `/api/v1/integration/…` und `/api/v1/auth/jwks.json`; mehr von clubforge erreicht der Dienst nicht |
+| `CLUBFORGE_API` | Adresse für Aufrufe von `/api/v1/integration/…` und `/api/v1/auth/jwks.json` |
 | `CLUBFORGE_URL` | Adresse, unter der Mitglieder clubforge öffnen: für Links und als erwarteter Aussteller (`iss`) der Token |
 | `CLUBFORGE_TOKEN`, `CLUBFORGE_SECRET` | Zugang und Geheimnis für Webhooks |
 | `DATA_DIR` | `/data`, bleibt bei Updates erhalten und ist im Backup von clubforge |

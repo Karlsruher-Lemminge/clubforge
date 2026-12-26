@@ -28,8 +28,8 @@ def execute(owner, sql: str, **p) -> None:
 
 @pytest.fixture
 def bot(client, owner, slug, rudel):  # noqa: F811
-    doc = example("auslagen", slug, name={"de": NAME, "en": "Hall Helper"}, scopes=SCOPES, optional_scopes=[],
-                  webhooks=["BotMentioned"], notices=[])
+    doc = example("auslagen", slug, scopes=SCOPES, optional_scopes=[], webhooks=["BotMentioned"], notices=[])
+    doc["name"] = {"de": NAME, "en": "Hall Helper"}
     pid, aid = insert(owner, doc, SCOPES, groups=(rudel,))
     raw, digest, prefix = integrations.new_token()
     execute(owner, """INSERT INTO service_token (id, account_id, token_hash, prefix, expires_at)

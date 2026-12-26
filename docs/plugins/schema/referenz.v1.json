@@ -1544,14 +1544,8 @@
   "endpoints": [
     {
       "method": "GET",
-      "path": "/me",
-      "summary": "Eigenes Dienstkonto",
-      "query": []
-    },
-    {
-      "method": "GET",
-      "path": "/events",
-      "summary": "Termine in einem Zeitraum (events:read)",
+      "path": "/attendance",
+      "summary": "Anwesenheit von Personen, die zugestimmt haben (attendance:read)",
       "query": [
         {
           "name": "from",
@@ -1560,14 +1554,31 @@
         {
           "name": "to",
           "required": false
+        },
+        {
+          "name": "occurrence_id",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "required": false
         }
       ]
     },
     {
       "method": "GET",
-      "path": "/occurrences/{occurrence_id}",
-      "summary": "Ein einzelner Termin (events:read)",
-      "query": []
+      "path": "/changes",
+      "summary": "Was seit dem letzten Abruf geschehen ist, das älteste zuerst",
+      "query": [
+        {
+          "name": "limit",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "required": false
+        }
+      ]
     },
     {
       "method": "GET",
@@ -1594,8 +1605,8 @@
     },
     {
       "method": "GET",
-      "path": "/attendance",
-      "summary": "Anwesenheit von Personen, die zugestimmt haben (attendance:read)",
+      "path": "/events",
+      "summary": "Termine in einem Zeitraum (events:read)",
       "query": [
         {
           "name": "from",
@@ -1604,34 +1615,56 @@
         {
           "name": "to",
           "required": false
-        },
-        {
-          "name": "occurrence_id",
-          "required": false
-        },
-        {
-          "name": "cursor",
-          "required": false
         }
       ]
     },
     {
       "method": "GET",
-      "path": "/members",
-      "summary": "Mitglieder mit den Feldern für alle Mitglieder (members:read)",
-      "query": []
+      "path": "/events/own",
+      "summary": "Eigene Termine mit Schlüssel und Änderungen von Hand (events:write)",
+      "query": [
+        {
+          "name": "cursor",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "required": false
+        }
+      ]
     },
     {
       "method": "PUT",
-      "path": "/ext/{namespace}/{type}/{key}",
-      "summary": "Erweiterungsdaten anlegen oder ersetzen (ext:write:<namespace>)",
-      "query": []
+      "path": "/events/{key}",
+      "summary": "Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen (events:write)",
+      "query": [
+        {
+          "name": "dry_run",
+          "required": false
+        }
+      ]
     },
     {
       "method": "DELETE",
-      "path": "/ext/{namespace}/{type}/{key}",
-      "summary": "Erweiterungsdaten löschen (ext:write:<namespace>)",
-      "query": []
+      "path": "/events/{key}",
+      "summary": "Eigenen Termin zurückziehen (events:write)",
+      "query": [
+        {
+          "name": "dry_run",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/events/{key}/dates/{day}",
+      "summary": "Einen Termin der eigenen Serie ändern oder absagen (events:write)",
+      "query": [
+        {
+          "name": "dry_run",
+          "required": false
+        }
+      ]
     },
     {
       "method": "GET",
@@ -1651,6 +1684,99 @@
           "required": false
         }
       ]
+    },
+    {
+      "method": "PUT",
+      "path": "/ext/{namespace}/{type}/{key}",
+      "summary": "Erweiterungsdaten anlegen oder ersetzen (ext:write:<namespace>)",
+      "query": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/ext/{namespace}/{type}/{key}",
+      "summary": "Erweiterungsdaten löschen (ext:write:<namespace>)",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/groups",
+      "summary": "Nicht private Gruppen (groups:read)",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/groups/{rudel_id}/members",
+      "summary": "Mitglieder einer nicht privaten Gruppe, dazu groups:read (members:read)",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/me",
+      "summary": "Eigenes Dienstkonto",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/members",
+      "summary": "Mitglieder mit den Feldern für alle Mitglieder (members:read)",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/news",
+      "summary": "Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text)",
+      "query": [
+        {
+          "name": "limit",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/notify",
+      "summary": "Benachrichtigung an Mitglieder (notify:send)",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/occurrences/{occurrence_id}",
+      "summary": "Ein einzelner Termin (events:read)",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/plugin",
+      "summary": "Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/plugin/channels",
+      "summary": "Kanäle, in denen das Plugin schreiben darf (chat:write)",
+      "query": []
+    },
+    {
+      "method": "POST",
+      "path": "/plugin/messages",
+      "summary": "Nachricht in einen Kanal schreiben (chat:write)",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/plugin/messages/{message_id}",
+      "summary": "Nachricht, die das Plugin anspricht (chat:mentions)",
+      "query": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/plugin/messages/{message_id}",
+      "summary": "Eigene Nachricht löschen (chat:write)",
+      "query": []
     },
     {
       "method": "GET",
@@ -1708,132 +1834,6 @@
           "required": false
         }
       ]
-    },
-    {
-      "method": "GET",
-      "path": "/groups",
-      "summary": "Nicht private Gruppen (groups:read)",
-      "query": []
-    },
-    {
-      "method": "GET",
-      "path": "/groups/{rudel_id}/members",
-      "summary": "Mitglieder einer nicht privaten Gruppe, dazu groups:read (members:read)",
-      "query": []
-    },
-    {
-      "method": "GET",
-      "path": "/news",
-      "summary": "Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text)",
-      "query": [
-        {
-          "name": "limit",
-          "required": false
-        },
-        {
-          "name": "cursor",
-          "required": false
-        }
-      ]
-    },
-    {
-      "method": "GET",
-      "path": "/changes",
-      "summary": "Was seit dem letzten Abruf geschehen ist, das älteste zuerst",
-      "query": [
-        {
-          "name": "limit",
-          "required": false
-        },
-        {
-          "name": "cursor",
-          "required": false
-        }
-      ]
-    },
-    {
-      "method": "GET",
-      "path": "/plugin",
-      "summary": "Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen",
-      "query": []
-    },
-    {
-      "method": "POST",
-      "path": "/notify",
-      "summary": "Benachrichtigung an Mitglieder (notify:send)",
-      "query": []
-    },
-    {
-      "method": "GET",
-      "path": "/events/own",
-      "summary": "Eigene Termine mit Schlüssel und Änderungen von Hand (events:write)",
-      "query": [
-        {
-          "name": "cursor",
-          "required": false
-        },
-        {
-          "name": "limit",
-          "required": false
-        }
-      ]
-    },
-    {
-      "method": "PUT",
-      "path": "/events/{key}",
-      "summary": "Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen (events:write)",
-      "query": [
-        {
-          "name": "dry_run",
-          "required": false
-        }
-      ]
-    },
-    {
-      "method": "DELETE",
-      "path": "/events/{key}",
-      "summary": "Eigenen Termin zurückziehen (events:write)",
-      "query": [
-        {
-          "name": "dry_run",
-          "required": false
-        }
-      ]
-    },
-    {
-      "method": "PUT",
-      "path": "/events/{key}/dates/{day}",
-      "summary": "Einen Termin der eigenen Serie ändern oder absagen (events:write)",
-      "query": [
-        {
-          "name": "dry_run",
-          "required": false
-        }
-      ]
-    },
-    {
-      "method": "GET",
-      "path": "/plugin/channels",
-      "summary": "Kanäle, in denen das Plugin schreiben darf (chat:write)",
-      "query": []
-    },
-    {
-      "method": "GET",
-      "path": "/plugin/messages/{message_id}",
-      "summary": "Nachricht, die das Plugin anspricht (chat:mentions)",
-      "query": []
-    },
-    {
-      "method": "DELETE",
-      "path": "/plugin/messages/{message_id}",
-      "summary": "Eigene Nachricht löschen (chat:write)",
-      "query": []
-    },
-    {
-      "method": "POST",
-      "path": "/plugin/messages",
-      "summary": "Nachricht in einen Kanal schreiben (chat:write)",
-      "query": []
     }
   ],
   "ui": {
