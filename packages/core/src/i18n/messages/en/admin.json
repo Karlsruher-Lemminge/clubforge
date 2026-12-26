@@ -1472,6 +1472,7 @@
     "updateTag": "Update",
     "data": "Data",
     "dataHelp": "You only get entries you may also read in the app. Keep the files safe, they can contain personal details.",
+    "dataWeb": "Saving and importing only works in the browser.",
     "dataRemoveHelp": "Removing the plugin deletes all its data. First save what you still need under “Data”.",
     "dataImport": "Import",
     "dataSaved": {

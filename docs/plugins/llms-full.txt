@@ -4491,7 +4491,7 @@ Themen und Termin-Chats gibt es für Plugins nicht.
 }
 ```
 
-- `key` ist dein eigener Schlüssel. Dieselbe Anfrage binnen 24 Stunden noch einmal schreibt nichts Neues und antwortet mit `200` und `"duplicate": true`. Nimm für jede neue Nachricht einen neuen Schlüssel, auch nach Tagen: Ein alter führt dann zu einem Fehler.
+- `key` ist dein eigener Schlüssel. Dieselbe Anfrage noch einmal schreibt nichts Neues und antwortet mit `200` und `"duplicate": true`. Nimm für jede neue Nachricht einen neuen Schlüssel, auch nach Tagen.
 - `text` hat höchstens 4000 Zeichen und kennt dieselbe Auszeichnung wie der Chat. Der Wortfilter des Vereins gilt auch hier (`blocked_word`).
 - Höchstens 30 Nachrichten je Kanal und Stunde und 300 am Tag, danach `429 chat_limit` mit `Retry-After`.
 - `DELETE /plugin/messages/{id}` löscht eine eigene Nachricht. Melden und entfernen können Mitglieder und Admins sie wie jede andere.

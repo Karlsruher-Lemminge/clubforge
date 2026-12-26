@@ -1472,6 +1472,7 @@
     "updateTag": "Update",
     "data": "Daten",
     "dataHelp": "Du bekommst nur Einträge, die du auch in der App lesen darfst. Bewahre die Dateien sorgfältig auf, sie können persönliche Angaben enthalten.",
+    "dataWeb": "Sichern und Einlesen geht nur im Browser.",
     "dataRemoveHelp": "Beim Entfernen gehen alle Daten verloren. Sichere vorher unter „Daten“, was ihr noch braucht.",
     "dataImport": "Einlesen",
     "dataSaved": {

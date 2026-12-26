@@ -1,10 +1,10 @@
 /**
  * Verwaltung › Plugins › Daten: Sammlungen als Datei sichern und einlesen (plugins/transfer.py). Der Server gibt nur
- * heraus, was die Person auch in der App liest, und schreibt mit ihren Rechten. Nur im Web wie die ganze Verwaltung.
+ * heraus, was die Person auch in der App liest, und schreibt mit ihren Rechten. Dateien gibt es nur im Web; die Apps sagen es.
  */
 import { type AdminPlugin } from '@clubforge/core';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { useI18n } from '../i18n';
 import { useSession } from '../session';
@@ -54,6 +54,7 @@ export function PluginData({ p, a }: { p: AdminPlugin; a: AdminAction }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const names = Object.keys(p.manifest?.collections ?? {});
   if (!names.length || p.status !== 'enabled' || p.manifest?.identity === 'none') return null;
+  const web = Platform.OS === 'web';
   const base = (c: string) => `/api/v1/admin/plugins/${p.slug}/records/${encodeURIComponent(c)}`;
 
   const save = (collection: string, format: Format) => {
@@ -94,8 +95,8 @@ export function PluginData({ p, a }: { p: AdminPlugin; a: AdminAction }) {
   return (
     <View testID={`plugin-data-${p.slug}`} style={{ gap: 8 }}>
       <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.plugins.data')}</Text>
-      <Hint>{tr('admin.plugins.dataHelp')}</Hint>
-      {names.map((c) => (
+      <Hint>{tr(web ? 'admin.plugins.dataHelp' : 'admin.plugins.dataWeb')}</Hint>
+      {(web ? names : []).map((c) => (
         <View key={c} style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             <Text style={{ flexGrow: 1, fontSize: FS.md, color: t.text }}>{c}</Text>

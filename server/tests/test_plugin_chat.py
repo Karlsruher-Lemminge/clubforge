@@ -80,6 +80,13 @@ def test_schreiben_unter_eigenem_namen(client, owner, bot):
     assert (m["id"], m["author_id"], m["source_name"], m["display_name"]) == (mid, None, NAME, NAME)
 
 
+def test_alter_schluessel_bleibt_eine_wiederholung(owner, bot):
+    mid = bot.write(bot.channel, "gestern", key="alt").json()["id"]
+    execute(owner, "UPDATE message SET created_at = now() - interval '3 days' WHERE id = :m", m=mid)
+    again = bot.write(bot.channel, "heute", key="alt")
+    assert (again.status_code, again.json()) == (200, {"id": mid, "duplicate": True})
+
+
 def test_nur_freigegebene_kanaele(client, owner, bot, rudel):  # noqa: F811
     assert [c["conversation_id"] for c in bot.call("GET", "/channels").json()] == [str(bot.channel)]
     other = one(owner, "SELECT id FROM conversation WHERE kind = 'channel' AND rudel_id <> :r LIMIT 1", r=rudel).id

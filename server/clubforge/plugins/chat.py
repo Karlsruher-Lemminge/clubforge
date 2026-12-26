@@ -14,6 +14,7 @@ from uuid import UUID
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Connection, text
+from sqlalchemy.exc import IntegrityError
 
 from .. import wordfilter
 from ..auth import CurrentPrincipal
@@ -164,9 +165,18 @@ def send_message(body: MessageIn, i: CurrentIntegration, response: Response) -> 
             if len(rows) >= limit:
                 raise ChatLimited(detail, max(1, int((rows[-limit].created_at + span - now).total_seconds()) + 1))
         wordfilter.check(conn, body.text)
-        if not conn.execute(text("SELECT cf_plugin_message_add(:m, :c, :b, :r, :n)"),
-                            {"m": mid, "c": body.conversation_id, "b": body.text, "r": body.reply_to_id,
-                             "n": p.name.de}).scalar_one():
+        try:
+            with conn.begin_nested():
+                written = conn.execute(text("SELECT cf_plugin_message_add(:m, :c, :b, :r, :n)"),
+                                       {"m": mid, "c": body.conversation_id, "b": body.text, "r": body.reply_to_id,
+                                        "n": p.name.de}).scalar_one()
+        except IntegrityError as e:
+            # Der Schlüssel ist älter als der Tag, den die Mengen oben lesen
+            if getattr(e.orig, "sqlstate", None) != "23505":
+                raise
+            response.status_code = 200
+            return SentOut(id=mid, duplicate=True)
+        if not written:
             raise Problem(404, "channel_not_found", "Diesen Kanal oder die Nachricht, auf die du antwortest, gibt es "
                                                     "für das Plugin nicht")
         emit(conn, "MessagePosted", "conversation", body.conversation_id, None,
