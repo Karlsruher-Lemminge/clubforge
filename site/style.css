@@ -308,6 +308,8 @@ table.compare td.us { background: color-mix(in srgb, var(--ember) 7%, var(--card
 .week li > p:last-child { color: var(--mute); margin: 0; }
 @media (max-width: 61.9rem) { .week { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: -1rem; padding: 0 1rem 1rem; } .week li { flex: 0 0 min(72vw, 15rem); scroll-snap-align: center; } }
 .wide .shot { box-shadow: none; }
+.pair { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
+@media (min-width: 48rem) { .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .feats { border-top: 2px solid var(--ink); padding: 1.5rem 0 3rem; }
 .feats h3 { font-size: clamp(1.4rem, 2.6vw, 1.85rem); margin-bottom: 1.25rem; }
 .feat-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.5rem 2.5rem; }
