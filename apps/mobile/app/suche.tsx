@@ -629,7 +629,7 @@ function SearchStart({ onPick, nowIso }: { onPick: (term: string) => void; nowIs
   const press = (s: { pressed: boolean }) => [row, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.75 }];
   if (what)
     return (
-      <View testID="search-browse" style={{ gap: 4 }}>
+      <View testID="search-browse" style={{ gap: 4, maxWidth: 720 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
           <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.lg, fontWeight: '700', color: t.text }}>
             {links.find((l) => l.key === what)?.label}
@@ -640,7 +640,7 @@ function SearchStart({ onPick, nowIso }: { onPick: (term: string) => void; nowIs
       </View>
     );
   return (
-    <View testID="search-start" style={{ gap: 20 }}>
+    <View testID="search-start" style={{ gap: 20, maxWidth: 720 }}>
       {recent.length ? (
         <View testID="search-recent">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
@@ -1114,11 +1114,11 @@ export default function Search() {
         <ScreenHeader title={tr('nav.search')} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           <View style={{ flex: 1, maxWidth: 720 }}>{field}</View>
-          {sortToggle}
+          {active && items.length ? sortToggle : null}
         </View>
-        {suggestionList ? <View style={{ maxWidth: 720, marginLeft: 256 }}>{suggestionList}</View> : null}
+        {suggestionList ? <View style={{ maxWidth: 720, marginLeft: active || chips ? 256 : 0 }}>{suggestionList}</View> : null}
         <View style={styles.columns}>
-          <View testID="search-aside" style={styles.aside}>
+          <View testID="search-aside" style={[styles.aside, !active && !chips && { display: 'none' }]}>
             {/* „Minimalistisch“: Arten erst mit Treffern, Zeitraum ohne doppelte Überschrift */}
             {!active ? null : (
               <Text accessibilityRole="header" style={[styles.asideHead, { color: t.muted }]}>

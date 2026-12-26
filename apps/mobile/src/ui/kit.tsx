@@ -688,7 +688,9 @@ export function ConfirmButton({ label, confirm, onPress, disabled, testID }: { l
 
 /** Hauptaktion einer Seite: Knopf mit „+“ und Text (Entwurf: „Neuer Chat“); am Handy bei wenig Platz nur das Symbol. */
 export function PrimaryAction({ label, onPress, testID, icon, compact }: { label: string; onPress: () => void; testID?: string; icon?: IconType; compact?: boolean }) {
-  const wide = useWindowDimensions().width >= DESKTOP_MIN;
+  // In der schmalen Listenspalte wie am Handy: Der volle Knopf schöbe die Suche in eine zweite Zeile
+  const pane = useContext(NarrowPane);
+  const wide = useWindowDimensions().width >= DESKTOP_MIN && !pane;
   return compact && !wide ? (
     <IconButton testID={testID} icon={icon ?? Plus} label={label} filled onPress={onPress} />
   ) : (

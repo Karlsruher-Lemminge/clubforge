@@ -19,6 +19,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Suche vor dem Tippen:** zuletzt Gesuchtes (nur auf dem Gerät), Termine dieser Woche, Erwähnungen und Dateien.
 - **Fehler melden kürzer:** Was gesendet wird, steht in einem Satz und klappt auf Wunsch ganz auf.
 - **Protokoll und Meldungen** in der Verwaltung stehen nach Tagen und als Zeilen, die Erinnerung am Termin ist eine Zeile.
+- **Im Dunkeln** sind sehr dunkle Gruppenfarben aufgehellt, damit man sie erkennt.
 - **Am Rechner** steht neben der Liste der Gruppen und Mitglieder wieder, was zuletzt offen war. Der Kalender zeigt beim Laden Platzhalter.
 
 ## [0.8.7] - 2026-12-27

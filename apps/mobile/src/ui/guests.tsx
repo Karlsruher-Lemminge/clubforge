@@ -61,7 +61,7 @@ export function MyGuests({ o }: { o: OccurrenceRow }) {
     setOpen(false);
   };
   return (
-    <View testID="my-guests" style={{ gap: 8 }}>
+    <View testID="my-guests" style={{ gap: 8, marginVertical: 8 }}>
       {mine.map((g, i) => (
         <View key={g.id} testID={`my-guest-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={{ flex: 1, fontSize: FS.md, color: t.text }}>
