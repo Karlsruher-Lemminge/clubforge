@@ -2,7 +2,7 @@ import { crc32 } from 'node:zlib';
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { expectLayout, holdToken, keepStandardDisplay, loginMail, openApp, ownerSql, PERSONAS, swapSession } from './helpers';
+import { expectLayout, holdToken, keepStandardDisplay, loginMail, openApp, ownerSql, PERSONAS, swapSession, unfoldCard } from './helpers';
 
 /** ZIP ohne Kompression; das E2E-Image hat kein Werkzeug dafür */
 function zip(files: Record<string, string>): Buffer {
@@ -255,6 +255,7 @@ test('Plugin finden: Menü, Karte, Browser des Handys, offline, ausgeblendet', a
   const p = mia.page;
   await p.goto('/verein');
   const home = p.getByTestId(`ext-card-${slug}-hinweis`);
+  await unfoldCard(home);
   await expect(home).toContainText('Größe eintragen', { timeout: 60_000 });
   await expect(home).toContainText('**deine**');
   const entry = p.getByTestId(`ext-menu-${slug}-start`);

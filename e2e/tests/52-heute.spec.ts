@@ -1,6 +1,6 @@
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 
-import { gotoHome, login, loginMail, openApp, ownerSql, PERSONAS, swapSession, synced } from './helpers';
+import { fromHeader, gotoHome, login, loginMail, openApp, ownerSql, PERSONAS, swapSession, synced } from './helpers';
 
 /**
  * Startseite „Heute“ und Reiter „Verein“: antworten in der Zeile, „Rückgängig“ ohne Spur auf dem Server, dasselbe ohne Netz
@@ -363,7 +363,7 @@ test('Personenwechsel im offenen Tab: Suchtreffer und Suchwort von Mia verschwin
   await ownerSql(`UPDATE rudel SET visibility = 'private' WHERE id = $1`, [f.rudel]);
   const { ctx, page, take } = await miaAnswers(browser, f);
   try {
-    await page.getByTestId('nav-suche').click();
+    await fromHeader(page, 'nav-suche');
     await page.getByTestId('search-input').fill(f.title);
     const hits = page.locator('[data-testid^="search-hit"]').filter({ hasText: f.title });
     await expect(hits.first()).toBeVisible({ timeout: 30_000 });
@@ -394,7 +394,7 @@ test('Personenwechsel im offenen Tab: getippter Text von Mia bleibt nicht im For
   const f = await makeEvent();
   const { ctx, page, take } = await miaAnswers(browser, f);
   try {
-    await page.getByTestId('nav-suche').click();
+    await fromHeader(page, 'nav-suche');
     await page.evaluate(() => { window.history.pushState(null, '', '/termin/neu'); window.dispatchEvent(new PopStateEvent('popstate', { state: null })); });
     await page.getByTestId('ev-title').fill('Text von Mia');
     await take();

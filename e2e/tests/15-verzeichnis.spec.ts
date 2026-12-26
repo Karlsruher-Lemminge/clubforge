@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { chatRow, openApp, openChats, ownerSql, say, synced, viaClub } from './helpers';
+import { chatRow, openApp, openChats, openField, ownerSql, say, synced, viaClub } from './helpers';
 
 test.describe.configure({ timeout: 300_000 });
 test.use({ actionTimeout: 30_000 });
@@ -23,6 +23,7 @@ async function setField(page: Page, field: string, value: string, visibility: 'n
   await page.getByTestId('nav-profil').click();
   await page.getByTestId('profile-edit-open').click();
   await expect(page.getByTestId('profile-edit')).toBeVisible();
+  await openField(page, field);
   await page.getByTestId(`pf-${field}-input`).fill(value);
   await page.getByTestId(`pf-${field}-vis-${visibility}`).click();
   await page.getByTestId(`pf-${field}-save`).click();
@@ -33,6 +34,7 @@ async function setField(page: Page, field: string, value: string, visibility: 'n
 async function setVisibility(page: Page, field: string, visibility: 'nobody' | 'members' | 'my_rudel') {
   await page.getByTestId('nav-profil').click();
   await page.getByTestId('profile-edit-open').click();
+  await openField(page, field);
   await page.getByTestId(`pf-${field}-vis-${visibility}`).click();
   await synced(page);
 }
@@ -101,7 +103,10 @@ test('Verzeichnis: Suche, Filter nach Rudel, Abteilung und Rolle, Mitglieder des
   const p = mia.page;
   await viaClub(p, 'nav-verzeichnis');
   await expect(p.getByTestId('directory')).toBeVisible();
-  await expect(p.getByTestId('dir-count')).toContainText('200'); // mehr Mitglieder als die Liste zeigt
+  // Die Liste ist vollständig, nach Anfangsbuchstaben des Nachnamens; die Leiste springt dorthin
+  await expect(p.getByTestId('dir-count')).toHaveText(/^\d{3,} Mitglieder$/, { timeout: 30_000 });
+  await p.getByTestId('dir-letter-T').click();
+  await expect(p.getByTestId('dir-section-T')).toBeInViewport();
 
   // Namenssuche
   await p.getByTestId('dir-search').fill('Trainer');
@@ -152,9 +157,11 @@ test('Eigenes Profil: Hinweis zur Mitgliederverwaltung, Anzeigename ändern, Ein
   await expect(ole.page.getByTestId('profile-ev-name')).toHaveText('Ole Offline');
   await expect(ole.page.getByTestId('profile-ev-hint')).toHaveText('Änderungen bitte an die Mitgliederverwaltung.');
   // Prüfung auf dem Gerät: ungültige Telefonnummer und zu langer Text werden nicht gesendet
+  await openField(ole.page, 'phone');
   await ole.page.getByTestId('pf-phone-input').fill('abc');
   await ole.page.getByTestId('pf-phone-save').click();
   await expect(ole.page.getByTestId('pf-phone-error')).toBeVisible();
+  await openField(ole.page, 'display-name');
   await ole.page.getByTestId('pf-display-name-input').fill('X');
   await ole.page.getByTestId('pf-display-name-save').click();
   await expect(ole.page.getByTestId('pf-display-name-error')).toBeVisible();

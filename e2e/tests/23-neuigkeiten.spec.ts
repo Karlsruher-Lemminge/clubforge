@@ -16,6 +16,12 @@ test('Neuigkeiten: Tom schreibt an sein Rudel, Mia sieht sie auf der Startseite 
   await tom.page.getByTestId('rudel-news-write').click();
   await expect(tom.page.getByTestId('news-form')).toBeVisible();
   await tom.page.getByTestId('news-title').fill(title);
+  await expect(tom.page.getByTestId('news-reach')).toContainText(/Geht an \d+ Person/);
+  // Formatleiste: Auswahl fett setzen
+  await tom.page.getByTestId('news-body').fill('Probe');
+  await tom.page.getByTestId('news-body').press('ControlOrMeta+a');
+  await tom.page.getByTestId('format-bold').click();
+  await expect(tom.page.getByTestId('news-body')).toHaveValue('*Probe*');
   await tom.page.getByTestId('news-body').fill('Ab Montag *Bahn 3 und 4* für Läufer*innen und Trainer*innen.\n\n- Pünktlich sein\n- Pull-Buoys mitbringen');
   await tom.page.getByTestId('news-submit').click();
   await expect(tom.page.getByTestId('news-detail')).toBeVisible();

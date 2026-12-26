@@ -50,6 +50,7 @@ test('Admin: Begriff „Team“ und Mitfahrten aus → Mitglied sieht den neuen 
   // Protokoll (F-ADM-09): die Änderungen stehen mit Person und Zeit drin
   await a.page.goBack();
   await a.page.getByTestId('admin-audit').click();
+  await a.page.getByTestId('audit-area').click();
   await a.page.getByTestId('audit-area-config').click();
   await expect(a.page.getByTestId('admin-audit').getByText('Einstellung zurückgesetzt').first()).toBeVisible({ timeout: 30_000 });
   await expect(a.page.getByTestId('admin-audit').getByText(/Ada/).first()).toBeVisible();

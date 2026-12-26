@@ -1,7 +1,7 @@
 /** Eigene Profilfelder (Migration 0080): Ada legt sie an, Mia füllt sie aus und gibt eins frei, Tom sieht genau das. */
 import { expect, test } from '@playwright/test';
 
-import { expectLayout, openApp, ownerSql, PERSONAS } from './helpers';
+import { expectLayout, openApp, openField, ownerSql, PERSONAS } from './helpers';
 
 test('Eigene Profilfelder: anlegen, ausfüllen, freigeben, streichen', async ({ browser }) => {
   const ada = await openApp(browser, 'ada');
@@ -23,11 +23,13 @@ test('Eigene Profilfelder: anlegen, ausfüllen, freigeben, streichen', async ({ 
   const mia = await openApp(browser, 'mia');
   await mia.page.goto('/profil/bearbeiten');
   const badge = mia.page.getByTestId('pf-own.schwimmabzeichen');
+  await openField(mia.page, 'own.schwimmabzeichen');
   await badge.getByText('Silber', { exact: true }).click({ timeout: 60_000 });
   await badge.getByTestId('pf-own.schwimmabzeichen-vis-members').click();
   await badge.getByTestId('pf-own.schwimmabzeichen-save').click();
   await expect(badge.getByTestId('pf-own.schwimmabzeichen-saved')).toBeVisible();
   const track = mia.page.getByTestId('pf-own.lieblingsstrecke');
+  await openField(mia.page, 'own.lieblingsstrecke');
   await track.getByTestId('pf-own.lieblingsstrecke-input').fill('Am See entlang');
   await track.getByTestId('pf-own.lieblingsstrecke-save').click();
   await expect(track.getByTestId('pf-own.lieblingsstrecke-vis-tag')).toHaveText('Nur du');

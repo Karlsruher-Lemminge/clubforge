@@ -9,7 +9,7 @@ import { crc32 } from 'node:zlib';
 
 import { type Browser, expect, type FrameLocator, type Locator, type Page, test, webkit } from '@playwright/test';
 
-import { expectLayout, fixtureId, openApp, openOccurrence, type Persona, viaClub } from './helpers';
+import { expectLayout, fixtureId, openApp, openOccurrence, type Persona, unfoldCard, viaClub } from './helpers';
 
 type Files = Record<string, string>;
 const MANIFEST = 'clubforge-plugin.json';
@@ -307,6 +307,7 @@ test('Vorlage dienst: Seite spricht mit dem Dienst; Token, Einstellungen', async
     // „Heute“ zeigt nur drei Karten, und der Testverein hat schon welche; unter „Verein“ stehen alle
     await s.page.goto('/verein');
     const shown = s.page.locator('[data-testid^="ext-card-"]', { hasText: 'Mein Merkzettel' }).first();
+    await unfoldCard(shown);
     await expect(shown).toContainText('Nächste Termine', { timeout: 60_000 });
     await shown.screenshot({ path: 'reports/vorlage-karte.png' });
   } finally {

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp, ownerSql, PERSONAS } from './helpers';
+import { fromHeader, openApp, ownerSql, PERSONAS } from './helpers';
 
 /**
  * Suchergebnisse (SPEC-v2 § 6, Entwurf „Suchergebnisse“): oben der nächste passende Termin mit Antwortleiste, Nachrichten
@@ -8,7 +8,7 @@ import { openApp, ownerSql, PERSONAS } from './helpers';
  */
 test('Suche: bester Treffer, Nachrichten mit Person und Kanal, „Alle N“', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
-  await page.getByTestId('nav-suche').click();
+  await fromHeader(page, 'nav-suche');
   await page.getByTestId('search-input').fill('schwimmtraining');
   const best = page.getByTestId('search-best');
   await expect(best).toBeVisible({ timeout: 30_000 });
@@ -60,7 +60,7 @@ test('Suche: Treffer im Chat springt zur Nachricht, auch zu einer älteren', asy
   const { ctx, page } = await openApp(browser, 'mia');
   try {
     // auf dem Gerät
-    await page.getByTestId('nav-suche').click();
+    await fromHeader(page, 'nav-suche');
     await page.getByTestId('search-input').fill('kontrollwort');
     const hit = page.locator('[data-testid="search-group-message"], [data-testid="search-server-message"]').getByTestId('search-hit').first();
     await expect(hit).toContainText(/kontrollwort/i, { timeout: 30_000 });

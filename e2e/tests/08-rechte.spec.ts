@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp } from './helpers';
+import { fromHeader, openApp } from './helpers';
 
 const card = (page: import('@playwright/test').Page, title: string) =>
   page.locator('[data-testid^="occ-"]', { hasText: title });
@@ -36,7 +36,7 @@ test('Rechte: Pia und Mia sehen unterschiedliche Termine', async ({ browser }) =
 
 test('Suche: „schwimen“ findet Schwimmtraining', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
-  await page.getByTestId('nav-suche').click();
+  await fromHeader(page, 'nav-suche');
   await page.getByTestId('search-input').fill('schwimen');
   await expect(page.getByTestId('search-hit').filter({ hasText: 'Schwimmtraining' }).first()).toBeVisible({ timeout: 30_000 });
   // Ein Tipp springt zum Termin (F-SRCH-01 AK5)
@@ -47,7 +47,7 @@ test('Suche: „schwimen“ findet Schwimmtraining', async ({ browser }) => {
 
 test('Suche: Dateien und Nachrichten führen zu Termin und Unterhaltung', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
-  await page.getByTestId('nav-suche').click();
+  await fromHeader(page, 'nav-suche');
   // Wortteil im Dateinamen (Speiseplan.pdf am Vereinsabend, Seed mit S3)
   await page.getByTestId('search-input').fill('speiseplan');
   const file = page.getByTestId('search-hit-file').filter({ hasText: 'Speiseplan.pdf' });
@@ -56,7 +56,7 @@ test('Suche: Dateien und Nachrichten führen zu Termin und Unterhaltung', async 
   await file.click();
   await expect(page.getByTestId('occurrence')).toContainText('Vereinsabend');
 
-  await page.getByTestId('nav-suche').click();
+  await fromHeader(page, 'nav-suche');
   await page.getByTestId('search-input').fill('kontrollwort');
   await page.locator('[data-testid="search-group-message"], [data-testid="search-server-message"]').getByTestId('search-hit').first().click();
   await expect(page.getByTestId('conversation-page')).toBeVisible();

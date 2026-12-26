@@ -22,6 +22,21 @@ function flat(v: unknown, path = ''): Record<string, string> {
   return Object.assign({}, ...Object.entries(v).map(([k, x]) => flat(x, path ? `${path}.${k}` : k)));
 }
 
+/** „Das wird gesendet“ aufklappen; nach einem Personenwechsel beginnt das Formular zugeklappt. */
+async function showContents(page: Page) {
+  const toggle = page.locator('[data-testid="report-contents-toggle"][aria-expanded="false"]');
+  await expect(toggle.or(page.getByTestId('report-contents'))).toBeVisible({ timeout: 60_000 });
+  if (await toggle.count()) await toggle.click();
+}
+
+/** Absender im aufgeklappten Bericht; während eines Personenwechsels kann er unter der Hand neu entstehen. */
+async function expectFrom(page: Page, name: string) {
+  await expect(async () => {
+    await showContents(page);
+    await expect(page.getByTestId('report-from')).toContainText(name, { timeout: 2000 });
+  }).toPass({ timeout: 90_000 });
+}
+
 const shown = (page: Page) =>
   page.locator('[data-testid^="report-row-"]').evaluateAll((els) => Object.fromEntries(els.map((e) => [e.getAttribute('data-testid')!.slice('report-row-'.length), e.textContent ?? ''])));
 
@@ -37,7 +52,7 @@ test('Fehler melden: Anzeige gleich Nutzlast, offline teilen, Ada erledigt den B
     await mia.page.getByTestId('about-verbose').click();
     await expect(mia.page.getByTestId('about-diagnosis')).toContainText('Läuft bis');
     await mia.page.getByTestId('about-report').click();
-    await expect(mia.page.getByTestId('report-from')).toContainText('Mia');
+    await expectFrom(mia.page, 'Mia');
     await expect(mia.page.getByTestId('report-contents')).toContainText('nav.open route=/profil/fehler-melden');
     await mia.page.getByTestId('report-note').fill(NOTE);
 
@@ -63,6 +78,7 @@ test('Fehler melden: Anzeige gleich Nutzlast, offline teilen, Ada erledigt den B
 
     // Ohne Protokoll fehlen die Zeilen in der Anzeige
     await mia.page.goto('/profil/fehler-melden');
+    await showContents(mia.page);
     await expect(mia.page.getByTestId('report-row-log.0')).toBeVisible();
     await mia.page.getByTestId('report-with-log').click();
     await expect(mia.page.getByTestId('report-row-log.0')).toHaveCount(0);
@@ -106,6 +122,7 @@ test('Protokoll: Personenwechsel und beendete Sitzung löschen es vom Gerät', a
     await leaveTraces();
     // Dieselbe Person nach dem Neuladen: alles noch da
     await page.goto('/profil/fehler-melden');
+    await showContents(page);
     await expect(page.getByTestId('report-row-crash.type')).toHaveText('RangeError');
     await expect(page.getByTestId('report-contents')).toContainText('verbose.on');
 
@@ -115,7 +132,7 @@ test('Protokoll: Personenwechsel und beendete Sitzung löschen es vom Gerät', a
     // Mias lokale Daten öffnen zuerst, dann stellt sich Tom heraus: Auch ein schon offener Bericht beginnt neu
     await page.goto('/profil/fehler-melden');
     await expect.poll(stored).toEqual([null, null]);
-    await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
+    await expectFrom(page, 'Tom');
     await expect(page.getByTestId('report-row-sync.db_error')).toHaveCount(0);
     await expect(page.getByTestId('report-contents')).not.toContainText('verbose.on');
     await expect(page.getByTestId('report-contents')).not.toContainText('RangeError');
@@ -147,19 +164,19 @@ for (const senden of [true, false])
         await expect(page.getByTestId('pending')).toBeVisible();
       }
       await page.goto('/profil/fehler-melden');
-      await expect(page.getByTestId('report-from')).toContainText('Mia');
+      await expectFrom(page, 'Mia');
       await page.getByTestId('report-note').fill(NOTE);
       await swapSession(ctx, 'tom');
       if (senden) await page.getByTestId('report-send').click();
       else await page.unroute(COMMANDS);
-      await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
+      await expectFrom(page, 'Tom');
       await expect(page.getByTestId('report-note')).toHaveValue('');
       await expect(page.getByTestId('report-restarted')).toBeVisible();
       expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage }))).not.toMatch(/Mia|cf-report-dropped/);
       expect(await ownerSql(`SELECT 1 FROM problem_report WHERE note = '${NOTE}'`)).toHaveLength(0);
       // Der Satz erscheint einmal
       await page.reload();
-      await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
+      await expectFrom(page, 'Tom');
       await expect(page.getByTestId('report-restarted')).toHaveCount(0);
     } finally {
       await ctx.close();
@@ -172,7 +189,7 @@ test('Lädt der Tab nach dem Personenwechsel langsam neu, erscheint die neue Per
   const page = await ctx.newPage();
   try {
     await page.goto('/profil/fehler-melden');
-    await expect(page.getByTestId('report-from')).toContainText('Mia', { timeout: 90_000 });
+    await expectFrom(page, 'Mia');
     await page.getByTestId('report-note').fill(NOTE);
     let release = () => {};
     const held = new Promise<void>((r) => (release = r));
@@ -199,7 +216,7 @@ test('Lädt der Tab nach dem Personenwechsel langsam neu, erscheint die neue Per
     await new Promise((r) => setTimeout(r, 4000));
     expect(sent).toBeGreaterThan(before); // weitere Ablehnungen in der alten Seite
     release();
-    await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
+    await expectFrom(page, 'Tom');
     await expect(page.getByTestId('report-note')).toHaveValue('');
     // Nur Mia: Toms Name fehlt vor seinem ersten Sync, dort stünde dann „–“
     const seen = ((await page.evaluate(() => sessionStorage.getItem('e2e-seen'))) ?? '').split('\n');
@@ -220,6 +237,7 @@ test('Fehlerseite: ein Absturz beim Zeichnen lässt sich melden, die Seite neu l
     await mia.page.goto('/profil/ueber');
     await expect(mia.page.getByTestId('crash-screen')).toBeVisible();
     await mia.page.getByTestId('crash-report').click();
+    await showContents(mia.page);
     await expect(mia.page.getByTestId('report-row-crash.kind')).toHaveText('render');
     await expect(mia.page.getByTestId('report-row-crash.stack.0')).toHaveText(/^\S+ \S+:\d+:\d+$/);
     await mia.page.getByTestId('report-send').click();
@@ -243,7 +261,7 @@ test('Fehlerseite: Vom verworfenen Bericht erfährt nach zwei Personenwechseln n
     await page.route('**/api/v1/version', (r) => r.fulfill({ json: { version: { kaputt: true }, build: null, min_app_version: '0.0.0' } }));
     await page.goto('/profil/ueber');
     await page.getByTestId('crash-report').click();
-    await expect(page.getByTestId('report-from')).toContainText('Mia');
+    await expectFrom(page, 'Mia');
     await page.getByTestId('report-note').fill(NOTE);
     await page.unroute('**/api/v1/version');
     await swapSession(ctx, 'tom');
@@ -258,7 +276,7 @@ test('Fehlerseite: Vom verworfenen Bericht erfährt nach zwei Personenwechseln n
     await page.goto('/');
     await expect.poll(() => page.evaluate(() => JSON.stringify({ ...localStorage })), { timeout: 90_000 }).toContain(ole!.id);
     await page.goto('/profil/fehler-melden');
-    await expect(page.getByTestId('report-from')).toContainText('Ole', { timeout: 90_000 });
+    await expectFrom(page, 'Ole');
     await expect(page.getByTestId('report-restarted')).toHaveCount(0);
     expect(await ownerSql(`SELECT 1 FROM problem_report WHERE note = '${NOTE}'`)).toHaveLength(0);
   } finally {

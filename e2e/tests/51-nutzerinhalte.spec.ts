@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { chatByTitle, openApp, openChannel, openChats, ownerSql, PERSONAS, resetReportLimit, say } from './helpers';
+import { chatByTitle, fromHeader, openApp, openChannel, openChats, ownerSql, PERSONAS, resetReportLimit, say } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -145,7 +145,7 @@ test('Blockierte Person: Suche, Zitat und Chat-Liste zeigen ihren Text nicht', a
     await openChats(mia.page);
     await expect(chatByTitle(mia.page, CHANNEL).getByTestId('chat-preview')).toHaveText('Nachricht einer blockierten Person', { timeout: 60_000 });
 
-    await mia.page.getByTestId('nav-suche').click();
+    await fromHeader(mia.page, 'nav-suche');
     await mia.page.getByTestId('search-input').fill(word);
     await expect(mia.page.getByTestId('search-hit-blocked').first()).toBeVisible({ timeout: 60_000 });
     await expect(mia.page.getByTestId('search-hit')).toHaveCount(0);

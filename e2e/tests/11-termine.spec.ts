@@ -22,7 +22,11 @@ test('Termine: Serie anlegen, einen Termin absagen, Uhrzeit für alle ändern (F
   await expect(t.getByTestId('event-form')).toBeVisible();
   await t.getByTestId('ev-title').fill(title);
   // Tag und Uhrzeit genau eingeben: die Felder stehen hinter „Andere Zeit“
-  await t.getByTestId('ev-timechip-other').click();
+  // Kommt der Klick noch während des Auswählens im Titel, verwirft ihn die Seite: dann erneut
+  await expect(async () => {
+    await t.getByTestId('ev-timechip-other').click();
+    await expect(t.getByTestId('ev-date')).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
   await t.getByTestId('ev-date').fill(date);
   await t.getByTestId('ev-time').fill('18:30');
   await t.getByTestId('ev-row-repeat-toggle').click();

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { chatByTitle, gotoCalendar, openApp, openChannel, openChats, ownerSql, say, synced } from './helpers';
+import { chatByTitle, fromHeader, gotoCalendar, openApp, openChannel, openChats, ownerSql, say, synced } from './helpers';
 import { count, createEvent, EMAIL, expectInBell, expectNotInBell, gotoSettings, openSingle, stamp } from './notify-helpers';
 
 test.describe.configure({ timeout: 240_000 });
@@ -70,13 +70,13 @@ test('Einstellungen: Ole stellt die Glocke für „Neuer Termin“ ab, Mia bekom
   await createEvent(tom.page, title);
 
   // Mia (Rudel „Schwimmen“) bekommt den Eintrag; Tom als Urheber nie
-  await mia.page.getByTestId('nav-glocke').click();
+  await fromHeader(mia.page, 'nav-glocke');
   await expectInBell(mia.page, title);
-  await tom.page.getByTestId('nav-glocke').click();
+  await fromHeader(tom.page, 'nav-glocke');
   await expectNotInBell(tom.page, title);
 
   // Ole hat die Glocke abgestellt: auch nach dem Sync kein Eintrag, weder lokal noch auf dem Server
-  await ole.page.getByTestId('nav-glocke').click();
+  await fromHeader(ole.page, 'nav-glocke');
   await synced(ole.page);
   await expectNotInBell(ole.page, title);
   // bei einem Fehlschlag zeigt die Ausgabe Art und Zeitpunkt des Eintrags (und die Einstellung zu dem Zeitpunkt)
@@ -148,7 +148,7 @@ test('Glocke: Entscheidungen stehen oben, Gleiches ist gebündelt und lässt sic
     await add('occurrence_cancelled', 'Absage B');
     await add('news_not_published', 'Entwurf');
     const { ctx, page } = await openApp(browser, 'ole');
-    await page.getByTestId('nav-glocke').click();
+    await fromHeader(page, 'nav-glocke');
     const row = (text: string) => page.getByTestId('notification').filter({ hasText: `${text} ${n}` });
     const waiting = page.getByTestId('bell-waiting');
     await expect(waiting.getByTestId('notification').filter({ hasText: `Entwurf ${n}` })).toBeVisible({ timeout: 60_000 });
@@ -197,7 +197,7 @@ test('Stumm: die Erwähnung kommt trotzdem, die gewöhnliche Nachricht nicht; �
   await mia.page.getByTestId('composer').fill(mention);
   await mia.page.getByTestId('send').click();
 
-  await ole.page.getByTestId('nav-glocke').click();
+  await fromHeader(ole.page, 'nav-glocke');
   const entry = ole.page.getByTestId('notification').filter({ hasText: mention });
   await expect(entry).toBeVisible({ timeout: 60_000 });
   await expect(entry).toContainText('Mia hat dich erwähnt');
@@ -219,7 +219,7 @@ test('Stumm: die Erwähnung kommt trotzdem, die gewöhnliche Nachricht nicht; �
     .poll(() => count(`SELECT 1 FROM notification n JOIN member m ON m.id = n.member_id WHERE m.email = $1 AND n.read_at IS NULL`, 'ole'), { timeout: 30_000 })
     .toBe(0);
   const again = await openApp(browser, 'ole'); // leere lokale Datenbank, alles kommt vom Server
-  await again.page.getByTestId('nav-glocke').click();
+  await fromHeader(again.page, 'nav-glocke');
   await expect(again.page.getByTestId('notification').filter({ hasText: mention })).toBeVisible({ timeout: 60_000 });
   await expect(again.page.getByTestId('notification-unread')).toHaveCount(0);
 

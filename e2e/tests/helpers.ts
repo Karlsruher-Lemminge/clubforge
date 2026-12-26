@@ -251,6 +251,13 @@ export async function viaClub(page: Page, testId: string) {
   await entry.click();
 }
 
+/** Suche und Glocke stehen am Handy nur im Kopf der Hauptseiten, Unterseiten haben dort nur ihren Titel. */
+export async function fromHeader(page: Page, testId: 'nav-suche' | 'nav-glocke') {
+  const button = page.locator(`[data-testid="${testId}"]:visible`);
+  if (!(await button.count())) await gotoHome(page);
+  await button.click();
+}
+
 export async function openOccurrence(page: Page, id: string) {
   if (!(await page.getByTestId('calendar').isVisible().catch(() => false))) await gotoCalendar(page);
   await page.getByTestId(`occ-${id}`).click();
@@ -262,6 +269,20 @@ export async function unfold(page: Page, row: 'occ-people' | 'rides') {
   const toggle = page.getByTestId(`${row}-toggle`);
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** Karte eines Plugins unter „Verein“ aufklappen: Dort steht sie als Zeile. */
+export async function unfoldCard(card: Locator) {
+  const toggle = card.locator('[data-testid$="-toggle"]').first();
+  await expect(toggle).toBeVisible({ timeout: 60_000 });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+}
+
+/** Zeile in „Profil bearbeiten“ aufklappen. */
+export async function openField(page: Page, field: string) {
+  const row = page.getByTestId(`pf-${field}-open`);
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
 }
 
 export async function openChannel(page: Page, rudelName: string) {
