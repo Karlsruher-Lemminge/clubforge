@@ -27,7 +27,7 @@ import { DisplayChoiceGate } from '../src/ui/display-choice';
 import { useAppFonts } from '../src/ui/fonts';
 import { ServerPage } from '../src/ui/server-page';
 import { LoginScreen } from '../src/ui/login';
-import { KeyboardRoom, Loading } from '../src/ui/kit';
+import { FontScaleProvider, KeyboardRoom, Loading } from '../src/ui/kit';
 import { BlockedScreen, RestoreAccountScreen } from '../src/ui/restore-account';
 import { CalendarScreen } from '../src/ui/calendar/screen';
 import { ImageViewerHost } from '../src/ui/image-viewer';
@@ -167,11 +167,13 @@ export default function RootLayout() {
         {/* Fängt, was außerhalb der Sitzung bricht: dort lässt sich der Bericht nur teilen */}
         <CrashBoundary>
           <DisplayProvider>
-            <ClubProvider>
-              <LogRoute />
-              <DesktopLinks />
-              <ClubGate />
-            </ClubProvider>
+            <FontScaleProvider>
+              <ClubProvider>
+                <LogRoute />
+                <DesktopLinks />
+                <ClubGate />
+              </ClubProvider>
+            </FontScaleProvider>
           </DisplayProvider>
         </CrashBoundary>
       </I18nProvider>

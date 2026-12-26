@@ -41,7 +41,7 @@ import {
   type StyleProp,
   useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from './insets';
 
 import { useFileUrl, useMemberPhoto } from '../attachment-context';
 import { useBranding } from '../clubs/branding';
@@ -108,13 +108,24 @@ function fontStyle(style: StyleProp<TextStyle>, nested: boolean, fonts: ReturnTy
   return out;
 }
 
+/**
+ * Systemschrift, einmal an der Wurzel gelesen. Ändert sie sich bei laufender App, zeichnet iOS stehende Texte größer, ohne
+ * sie neu zu messen, und schneidet sie ab: `Text` entsteht dann über seinen Schlüssel neu.
+ */
+const FontScale = createContext(1);
+export function FontScaleProvider({ children }: { children: ReactNode }) {
+  const { fontScale } = useWindowDimensions();
+  return <FontScale.Provider value={Platform.OS === 'ios' ? fontScale : 1}>{children}</FontScale.Provider>;
+}
+
 export function Text({ style, ...props }: TextProps) {
+  const scale = useContext(FontScale);
   const nested = useContext(InText);
   const fonts = useTextFonts();
   return (
     <InText.Provider value>
       {/* Silbentrennung: im Web über `hyphens` (public/index.html), iOS bietet React Native keine */}
-      <RNText {...(Platform.OS === 'android' ? { android_hyphenationFrequency: 'normal' as const } : {})} {...props} style={fontStyle(style, nested, fonts, props.maxFontSizeMultiplier)} />
+      <RNText key={scale} {...(Platform.OS === 'android' ? { android_hyphenationFrequency: 'normal' as const } : {})} {...props} style={fontStyle(style, nested, fonts, props.maxFontSizeMultiplier)} />
     </InText.Provider>
   );
 }

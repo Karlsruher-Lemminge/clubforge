@@ -43,6 +43,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Behoben
 
+- **Schriftgröße im Betrieb geändert (iPhone, iPad):** Texte werden sofort neu gesetzt, statt bis zum Neustart abgeschnitten zu bleiben.
 - **Größte Schriftstufe am iPhone:** Die Antwort auf einen Termin ist wieder erreichbar, der Kopf füllte vorher den ganzen Bildschirm. Tage im
   Monat sind nicht mehr abgeschnitten, und auf Start, Kalender und Profil stehen Titel und Antwort untereinander. „Anlegen“ steht dann am Ende
   des Formulars. Knöpfe, Köpfe und Zeilentitel wachsen höchstens auf das Doppelte.
