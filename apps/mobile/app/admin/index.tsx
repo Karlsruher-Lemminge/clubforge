@@ -123,7 +123,8 @@ export default function AdminHome() {
         <View style={{ width: 44, height: 44, borderRadius: RADIUS, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
           <Repeat size={22} color={icon} strokeWidth={2} />
         </View>
-        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, gap: 2 }}>
+        {/* minWidth: Hat eine Zeile nur ein Kind mit grow und shrink, rechnet Yoga mit flexBasis 0 und bricht nie um */}
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: '60%', gap: 2 }}>
           <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{tr('admin.home.source')}</Text>
           <Text style={{ fontSize: FS.md, color: t.muted }}>{source ? sourceStatus(source, locale) : tr('admin.home.sourceSub')}</Text>
         </View>

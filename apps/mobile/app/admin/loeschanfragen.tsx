@@ -192,7 +192,8 @@ function RequestCard({ r, onDone }: { r: AdminDeletionRequest; onDone: () => voi
     <View testID={`deletion-request-${r.id}`} style={[styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
       <View style={styles.head}>
         <Avatar name={r.name} size={44} />
-        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0, gap: 2 }}>
+        {/* minWidth: Hat eine Zeile nur ein Kind mit grow und shrink, rechnet Yoga mit flexBasis 0 und bricht nie um */}
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: '60%', gap: 2 }}>
           <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
             {r.name}
             {r.external_id ? <Text style={{ fontSize: FS.sm, fontWeight: '400', color: t.muted }}> · {r.external_id}</Text> : null}
