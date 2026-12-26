@@ -146,6 +146,7 @@ def service(monkeypatch, tmp_path):
     mods = SimpleNamespace(**{n: importlib.import_module(n) for n in names})
     # Mitglieder und Tokens kennen die öffentliche Adresse, im Test-Container ist die API nur intern erreichbar
     monkeypatch.setattr(mods.clubforge_api, "URL", settings.public_url)
+    monkeypatch.setattr(mods.clubforge_api, "API", settings.public_url)
 
     def inside(req, timeout):
         req.full_url = req.full_url.replace(settings.public_url, API, 1)

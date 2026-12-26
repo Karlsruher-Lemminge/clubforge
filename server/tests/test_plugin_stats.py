@@ -157,7 +157,7 @@ def plugin(owner, slug):  # noqa: F811
     doc = example("auslagen", slug)
     doc["scopes"] = ["stats:read"]
     doc["optional_scopes"] = ["stats:pseudonymous"]
-    doc["stats"] = {"visible_to": ["kasse"]}
+    doc["stats"], doc["webhooks"] = {"visible_to": ["kasse"]}, []
     return insert(owner, doc, ["stats:read", "stats:pseudonymous"], roles=(("kasse", None, TOM),))[0]
 
 

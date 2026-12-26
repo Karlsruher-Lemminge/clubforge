@@ -74,14 +74,14 @@ def test_speichern_behalten_teilen_und_entfernen(client, owner, schwimmen):
     update(client, owner, ada, eid, old_app)
     assert stored(owner, eid).meeting == MEET
     at = occurrences(owner, eid)[3]
-    update(client, owner, ada, eid, {**old_app, "duration_min": 90, "local_start":
-                                       at.start_at.astimezone(BERLIN).replace(tzinfo=None).isoformat()},
-           scope="this_and_following", occurrence_id=str(at.id))
+    later = {**old_app, "duration_min": 90,
+             "local_start": at.start_at.astimezone(BERLIN).replace(tzinfo=None).isoformat()}
+    update(client, owner, ada, eid, later, scope="this_and_following", occurrence_id=str(at.id))
     with owner.connect() as c:
         new = c.execute(text("SELECT id FROM event WHERE series_parent_id = :e"), {"e": eid}).scalar_one()
     assert stored(owner, new).meeting == MEET
-    update(client, owner, ada, eid, {**old_app, "meeting": None})
-    assert stored(owner, eid).meeting is None and stored(owner, new).meeting == MEET
+    update(client, owner, ada, new, {**later, "meeting": None})
+    assert stored(owner, new).meeting is None and stored(owner, eid).meeting == MEET
     bad = cmd(client, ada, "event.create", {"id": str(uuid7()), **old_app, "meeting": {"url": "http://example.org/x"}})
     assert bad.status_code == 422
 

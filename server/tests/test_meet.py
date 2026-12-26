@@ -10,7 +10,6 @@ import pytest
 from sqlalchemy import text
 
 from clubforge import meet
-from clubforge.db import tx
 from clubforge.errors import Problem
 
 from .conftest import PERSONAS, token_for
@@ -111,7 +110,7 @@ def test_ohne_zustimmung_zum_anlegen_wird_nichts_gespeichert(google):
     assert not meet.status(who(ADA))["connected"]
 
 
-def test_wer_darf(google, client, owner):
+def test_wer_darf(google, client, owner, api_engine):
     with owner.connect() as c:  # irgendwer ohne das Recht, in einer Gruppe Termine anzulegen
         mia = c.execute(text("""SELECT m.id FROM member m WHERE m.listed AND NOT EXISTS (
             SELECT 1 FROM rudel_membership rm WHERE rm.member_id = m.id
@@ -124,7 +123,8 @@ def test_wer_darf(google, client, owner):
     assert meet.available(who(TOM)) == {"available": True} and meet.available(who(mia)) == {"available": False}
     assert refused(meet.create, who(mia)) == "meet_unavailable"
     assert not google.of(meet.SPACES_URL)
-    with tx(TOM) as c:  # wer anlegen darf, liest die Tabelle trotzdem nicht
+    with api_engine.connect() as c:  # wer anlegen darf, liest die Tabelle trotzdem nicht
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(TOM)})
         assert c.execute(text("SELECT count(*) FROM meet_account")).scalar_one() == 0
     r = client.get("/api/v1/admin/meet", headers={"Authorization": f"Bearer {token_for(MIA)}"})
     assert r.status_code == 403
