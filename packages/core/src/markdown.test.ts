@@ -65,7 +65,7 @@ describe('markdown-light', () => {
     for (const [unit, n] of cases) best(unit.repeat(n)); // JIT aufwärmen, sonst ist der erste kleine Lauf der langsamste
     for (const [unit, n] of cases) {
       const ratio = best(unit.repeat(n * 8)) / Math.max(best(unit.repeat(n)), 0.05);
-      expect(ratio, unit).toBeLessThan(40);
+      expect(ratio, unit).toBeLessThan(24);
     }
     expect(parseInline('[[a](https://example.org)')).toEqual([
       { type: 'text', text: '[' },

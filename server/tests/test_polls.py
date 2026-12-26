@@ -479,7 +479,7 @@ def test_geheime_wahl_steht_nirgends_mit_person(client, owner, channel):
     ok(ballot(client, MIA, pid, ja))
     ok(ballot(client, OLE, pid, nein))
     assert code(ballot(client, OLE, pid, ja)) == "already_voted"
-    tables = [r.t for r in rows(owner, """SELECT format('%I.%I', schemaname, tablename) AS t FROM pg_tables
+    tables = [r.name for r in rows(owner, """SELECT format('%I.%I', schemaname, tablename) AS name FROM pg_tables
                                           WHERE schemaname NOT IN ('pg_catalog', 'information_schema')""")]
     assert "public.poll_tally" in tables
     seen = set()

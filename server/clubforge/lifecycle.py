@@ -584,7 +584,7 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         WHERE v.member_id = :member_id ORDER BY v.created_at""", **m)
     # nur dass, nicht wie: Die Wahl kennt der Server nicht
     files["geheime-wahlen.json"] = _rows(conn, """
-        SELECT b.poll_id, p.question FROM poll_ballot b JOIN poll p ON p.id = b.poll_id
+        SELECT b.poll_id FROM poll_ballot b JOIN poll p ON p.id = b.poll_id
         WHERE b.member_id = :member_id ORDER BY p.created_at""", **m)
     files["mitfahrten.json"] = {
         "als_fahrer": _rows(conn, """SELECT r.depart_at, r.meeting_point, r.seats, r.note, r.return_at, r.status,
