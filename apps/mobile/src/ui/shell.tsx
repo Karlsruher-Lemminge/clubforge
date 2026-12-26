@@ -96,8 +96,8 @@ export function Shell({ children }: { children: ReactNode }) {
       { ...HOME, label: tr('nav.today') },
       { ...CALENDAR, label: tr('nav.calendar') },
       { ...CHATS, label: tr('nav.chats') },
-      { ...GROUPS, label: g.other },
-      ...(modules.directory ? [{ ...MEMBERS, label: terms.member.other }] : []),
+      { ...GROUPS, label: cap(g.other) },
+      ...(modules.directory ? [{ ...MEMBERS, label: cap(terms.member.other) }] : []),
       { ...SEARCH, label: tr('nav.search') },
       { ...BELL, label: tr('nav.notifications') },
     ];

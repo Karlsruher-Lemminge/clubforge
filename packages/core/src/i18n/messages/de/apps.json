@@ -18,7 +18,7 @@
     "name": "Name",
     "email": "E-Mail-Adresse",
     "roles": "Rollen in dieser App",
-    "groups": "{groups}",
+    "groups": "{^groups}",
     "external_id": "Mitglieds-ID"
   },
   "claimHelp": {

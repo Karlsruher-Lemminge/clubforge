@@ -27,8 +27,8 @@
     "owner": {
       "message": "Message",
       "news_post": "News",
-      "event": "{event}",
-      "occurrence": "{event}",
+      "event": "{^event}",
+      "occurrence": "{^event}",
       "member": "Profile photo"
     },
     "setting": "Show images and videos only after approval",

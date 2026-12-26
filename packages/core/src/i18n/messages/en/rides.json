@@ -23,7 +23,7 @@
   "empty": "No rides yet. If you are coming by car, offer seats.",
   "cancelled": "Cancelled",
   "cancelledReason": "Cancelled: {reason}",
-  "eventCancelled": "{event} cancelled",
+  "eventCancelled": "{^event} cancelled",
   "youDrive": "You are driving",
   "former": "Former member",
   "departLine": "Departure {time} · {where}",

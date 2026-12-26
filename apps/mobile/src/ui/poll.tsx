@@ -9,6 +9,7 @@ import {
   type AllTerms,
   berlinIso,
   bestOption,
+  cap,
   dateLocale,
   fmtDay,
   fmtTime,
@@ -16,10 +17,10 @@ import {
   localDate,
   optionLabel,
   parseCounts,
-  pollPhase,
+  POLL_MAX_OPTIONS,
   type PollAnswer,
   type PollCounts,
-  POLL_MAX_OPTIONS,
+  pollPhase,
   resultsShown,
   SECRET_MIN_VOTES,
   todayValue,
@@ -489,11 +490,11 @@ function where(p: OpenPollRow, tr: ReturnType<typeof useI18n>['t'], terms: AllTe
     case 'news':
       return tr('chat.kind.news');
     case 'channel':
-      return p.rudel_name ?? terms.channel.one;
+      return p.rudel_name ?? cap(terms.channel.one);
     case 'topic':
-      return p.subject ?? terms.topic.one;
+      return p.subject ?? cap(terms.topic.one);
     case 'event':
-      return event;
+      return p.event_title ?? cap(event);
     case 'ride':
       return tr('chat.kind.rideTitle', { event });
     default:

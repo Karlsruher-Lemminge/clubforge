@@ -5,6 +5,7 @@
  * Schlüssel sind `namensraum.pfad`. Platzhalter sind `{name}` ohne Punkt, damit `{the.dat}` für `fmtTerms` stehen
  * bleibt. Mehrzahl: `{ "one": "…", "other": "…" }`, gewählt über `vars.count` (1 → one, sonst other).
  */
+import { cap } from '../terms';
 import { catalogs } from './catalog';
 
 export type Locale = 'de' | 'en';
@@ -15,7 +16,8 @@ export { catalogs };
 
 export type TranslateVars = Record<string, string | number>;
 
-const VAR = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+/** `{name}`; `{^name}` am Satzanfang macht den ersten Buchstaben groß („group“ → „Group“), wie `fmtTerms` und der Server. */
+const VAR = /\{(\^?)([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
 /** Gerät oder Accept-Language-Anfang: `en…` → en, `de…` → de, sonst der Vereins-Standard (de). */
 export function pickLocale(tag: string | null | undefined, clubDefault: Locale = 'de'): Locale {
@@ -44,7 +46,7 @@ function dig(root: Record<string, CatalogNode> | undefined, parts: string[]): Ca
 
 function fill(text: string, vars?: TranslateVars): string {
   if (!vars) return text;
-  return text.replace(VAR, (whole, name: string) => (name in vars ? String(vars[name]) : whole));
+  return text.replace(VAR, (whole, up: string, name: string) => (name in vars ? (up ? cap(String(vars[name])) : String(vars[name])) : whole));
 }
 
 function render(node: CatalogNode, vars: TranslateVars | undefined, key: string): string {

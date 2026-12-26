@@ -10,7 +10,7 @@
   "notFound": "This profile does not exist (anymore).",
   "sendMessage": "Send a message",
   "chatWith": "Chat with {name}",
-  "memberSince": "{member} since {year}",
+  "memberSince": "{^member} since {year}",
   "more": "More details",
   "noFields": "{name} has not shared any more details with you.",
   "fieldsHint": "{name} decides which details {members} can see.",

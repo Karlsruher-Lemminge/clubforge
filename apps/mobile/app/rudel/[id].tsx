@@ -5,6 +5,7 @@
 import {
   addRudelMember,
   archiveRudel,
+  cap,
   CAPABILITIES,
   type Capability,
   type CapabilitySubject,
@@ -103,11 +104,11 @@ export function RudelView({ id, resting }: { id: string; resting?: boolean }) {
   const tabs: { key: Tab; label: string; testID: string }[] = [
     ...(member
       ? ([
-          { key: 'kanal', label: terms.channel.one, testID: 'tab-kanal' },
-          { key: 'themen', label: terms.topic.other, testID: 'tab-themen' },
+          { key: 'kanal', label: cap(terms.channel.one), testID: 'tab-kanal' },
+          { key: 'themen', label: cap(terms.topic.other), testID: 'tab-themen' },
         ] as const)
       : []),
-    { key: 'mitglieder', label: M.other, testID: 'tab-mitglieder' },
+    { key: 'mitglieder', label: cap(M.other), testID: 'tab-mitglieder' },
     { key: 'info', label: tr('rudel.infos'), testID: 'tab-info' },
   ];
 
@@ -287,7 +288,7 @@ function TopicsTab({ rudel, archived }: { rudel: RudelRow; archived: boolean }) 
   return (
     <Scroll testID="topics-tab">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <Heading>{T.other}</Heading>
+        <Heading>{cap(T.other)}</Heading>
         {!archived ? <Button testID="topic-new" kind="secondary" label={T.new} active={open} onPress={() => setOpen(!open)} /> : null}
       </View>
       {open ? (
@@ -381,7 +382,7 @@ function MembersTab({ rudel, member, canManage }: { rudel: RudelRow; member: boo
       ) : null}
 
       <View style={{ gap: 8 }}>
-        {canManage || requests.data.length > 0 ? <Heading>{M.other}</Heading> : null}
+        {canManage || requests.data.length > 0 ? <Heading>{cap(M.other)}</Heading> : null}
         <Group>
           {members.data.map((m) => (
             <View key={m.id} testID={`member-${m.member_id}`}>

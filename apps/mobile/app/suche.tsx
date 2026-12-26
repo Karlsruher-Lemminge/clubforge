@@ -12,7 +12,7 @@
  * am Desktop stehen Filter, Treffer und Vorschau nebeneinander, ↑ ↓ und Enter wählen und öffnen (C2).
  */
 import {
-  seats,
+  cap,
   clearSearches,
   type CommitmentStatus,
   dateLocale,
@@ -37,6 +37,7 @@ import {
   routeSummary,
   type SearchFilters,
   searchWords,
+  seats,
   setCommitment,
   statusLabel,
   suggest,
@@ -347,7 +348,7 @@ function RideHit({ h, r, words }: { h: Hit; r?: SearchRideRow; words: string[] }
   const s = useTextStyles();
   const terms = useAllTerms();
   const at = r?.depart_at ?? h.at;
-  const title = r?.driver && at ? tr('search.rideBy', { driver: r.driver, day: fmtDay(at, dl), time: fmtTime(at, dl) }) : h.title || terms.event.one;
+  const title = r?.driver && at ? tr('search.rideBy', { driver: r.driver, day: fmtDay(at, dl), time: fmtTime(at, dl) }) : h.title || cap(terms.event.one);
   const point = r?.meeting_point;
   const where = r
     ? [point ? tr('search.rideFrom', { point }) : '', h.title ? tr('search.rideTo', { event: h.title }) : ''].filter(Boolean).join(', ')
@@ -495,7 +496,7 @@ function PersonHit({ p, words }: { p: DirectoryRow; words: string[] }) {
       <View style={styles.main}>
         <Marked text={p.display_name} words={words} style={s.title} />
         <Text numberOfLines={1} style={s.sub}>
-          {[p.departments, p.roles].filter(Boolean).join(', ') || terms.member.one}
+          {[p.departments, p.roles].filter(Boolean).join(', ') || cap(terms.member.one)}
         </Text>
       </View>
     </HitRow>
@@ -796,13 +797,13 @@ export default function Search() {
 
   const offline = !status.connected;
   const label: Record<Kind, string> = {
-    event: terms.event.other,
+    event: cap(terms.event.other),
     message: tr('search.messages'),
     news: tr('search.newsOther'),
     ride: tr('search.rides'),
     file: tr('search.files'),
-    person: terms.member.other,
-    rudel: terms.group.other,
+    person: cap(terms.member.other),
+    rudel: cap(terms.group.other),
   };
   const count = (k: Tab) => (k === 'all' ? items.length : items.filter((r) => r.kind === k).length);
   // An einer Grenze (Server je Art, Gerät je Abfrage) gibt es vielleicht mehr: dann „20+“ statt einer Zahl, die
@@ -882,7 +883,7 @@ export default function Search() {
   }, [wide, shown, current, sheet]);
 
   const authorName = filters.author ? ctx.members.get(filters.author)?.display_name : null;
-  const groupName = filters.rudel ? (groupsAll.find((r) => r.id === filters.rudel)?.name ?? terms.group.one) : null;
+  const groupName = filters.rudel ? (groupsAll.find((r) => r.id === filters.rudel)?.name ?? cap(terms.group.one)) : null;
   const visible = items.filter(inTab).length;
   const widen = active && !searching && (filtered || tab !== 'all') && visible < 3;
   const serverPending = active && searching && !items.length;
@@ -899,7 +900,7 @@ export default function Search() {
         onPress={() => setSheet('range')}
         onClear={() => setFilters((f) => ({ ...f, from: undefined, to: undefined }))}
       />
-      <FilterChip testID="search-filter-group" icon={Users} label={terms.group.one} value={groupName} onPress={() => setSheet('group')} onClear={() => setFilters((f) => ({ ...f, rudel: undefined }))} />
+      <FilterChip testID="search-filter-group" icon={Users} label={cap(terms.group.one)} value={groupName} onPress={() => setSheet('group')} onClear={() => setFilters((f) => ({ ...f, rudel: undefined }))} />
       <FilterChip
         testID="search-filter-person"
         icon={User}

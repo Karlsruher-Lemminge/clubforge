@@ -7,6 +7,7 @@
  * So greifen weder die Tasten des Kalenders noch die der Seite „Suche“ dahinter.
  */
 import {
+  cap,
   currentKey,
   dateLocale,
   extMenus,
@@ -239,7 +240,7 @@ export function QuickSearchDialog({ onClose }: { onClose: () => void }) {
   };
 
   const label = (kind: QuickSection['kind']) =>
-    kind === 'person' ? terms.member.other : kind === 'group' ? terms.group.other : kind === 'event' ? terms.event.other : tr(`quick.kind.${kind}`);
+    kind === 'person' ? cap(terms.member.other) : kind === 'group' ? cap(terms.group.other) : kind === 'event' ? cap(terms.event.other) : tr(`quick.kind.${kind}`);
   const busy = pending || searching;
   const status = found.length ? tr('quick.count', { count: found.length }) : busy ? tr('quick.searching') : failed ? '' : tr('quick.none');
 

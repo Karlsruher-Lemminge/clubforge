@@ -2,7 +2,7 @@
  * Profil einer Person (F-MEM-02): immer sichtbare Angaben, freigegebene Felder, Gruppen und „Nachricht“.
  * Aufbau nach dem Entwurf „Startblock“ (A-Person): Kopf mit großem Avatar und Namen, darunter Chat, Gruppen, Angaben.
  */
-import { dateLocale, type DisciplineOption, disciplinesOf, fmtDateValue, formatBirthday, ownFieldsOf, ownKey, ownText, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect, unblockMember } from '@clubforge/core';
+import { cap, dateLocale, type DisciplineOption, disciplinesOf, fmtDateValue, formatBirthday, ownFieldsOf, ownKey, ownText, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect, unblockMember } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -157,7 +157,7 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
 
           {rudel.length > 0 ? (
             <View testID="profile-rudel" style={{ gap: 8 }}>
-              <Label>{g.other}</Label>
+              <Label>{cap(g.other)}</Label>
               <Group>
                 {rudel.map((r) => (
                   <ListRow

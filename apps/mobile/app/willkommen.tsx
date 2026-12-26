@@ -4,7 +4,7 @@
  * Mail-Zusammenfassung und Kalender-Abo. Jeder Schritt ist überspringbar; „Fertig“ und „Überspringen“ merken es sich
  * (`member_setting.onboarded_at`, auch offline). Unter Profil lässt es sich erneut aufrufen.
  */
-import { acceptRules, finishOnboarding, fmtTerms, joinRudel, type RudelVisibility, setDisplayName } from '@clubforge/core';
+import { acceptRules, cap, finishOnboarding, fmtTerms, joinRudel, type RudelVisibility, setDisplayName } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -86,7 +86,7 @@ export default function Welcome() {
   const names: Record<Step, string> = {
     hello: tr('onboarding.stepName'),
     photo: tr('onboarding.photo.step'),
-    rudel: g.other,
+    rudel: cap(g.other),
     push: tr('nav.notifications'),
     rules: tr('profile.rules.heading'),
     mail: tr('onboarding.mail.title'),

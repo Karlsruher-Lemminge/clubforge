@@ -3,7 +3,7 @@
  * Tipp oder Ziehen zu einem Buchstaben. Suche nach Namen, Filter nach Gruppe, Abteilung und Rolle.
  * Aufbau nach dem Entwurf „Startblock“ (A-Mitglieder): Suchfeld mit Lupe, Filterknöpfe mit aufklappender Auswahl.
  */
-import { firstSections, fmtTerms, memberName, memberSections } from '@clubforge/core';
+import { cap, firstSections, fmtTerms, memberName, memberSections } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -170,8 +170,8 @@ export function Directory() {
   const accent = t.text;
 
   const pickers = [
-    { id: 'rudel', label: g.one, options: rudelOptions.data, value: rudel, set: setRudel },
-    { id: 'abteilung', label: terms.department.one, options: departments.data, value: department, set: setDepartment },
+    { id: 'rudel', label: cap(g.one), options: rudelOptions.data, value: rudel, set: setRudel },
+    { id: 'abteilung', label: cap(terms.department.one), options: departments.data, value: department, set: setDepartment },
     { id: 'rolle', label: tr('directory.role'), options: roles.data, value: role, set: setRole },
   ];
   const active = pickers.find((p) => p.id === open);
@@ -181,7 +181,7 @@ export function Directory() {
     <View style={{ flex: 1 }}>
     <Screen testID="directory">
       <ScreenScroll.Consumer>{(to) => ((scroll.current = to), null)}</ScreenScroll.Consumer>
-      <ScreenHeader title={terms.member.other} />
+      <ScreenHeader title={cap(terms.member.other)} />
       <View style={{ gap: 10 }}>
         <SearchField value={search} onChange={setSearch} label={tr('directory.searchName')} placeholder={tr('directory.searchPlaceholder')} />
         <HScroll>

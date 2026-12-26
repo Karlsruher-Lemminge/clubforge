@@ -2,7 +2,7 @@
  * „Wer darf es nutzen?“ (Entwurf 0.9 § 2): alle oder eine Auswahl aus Vereins-Admins, Vereinsrollen, Gruppen und Personen.
  * Für Plugins und für persönliche Keys und MCP. Gespeichert und geprüft wird auf dem Server (`clubforge/access.py`).
  */
-import { type Access, accessSummary } from '@clubforge/core';
+import { type Access, accessSummary, cap } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { StyleSheet, View } from 'react-native';
 
@@ -56,7 +56,7 @@ export function AccessPicker({ value, onChange, testID, closed }: { value: Acces
           </View>
           {groups.data.length || hidden.length ? (
             <View style={{ gap: 6 }}>
-              {label(g.other)}
+              {label(cap(g.other))}
               <View style={styles.row}>
                 {groups.data.map((r) => (
                   <Chip key={r.id} testID={`${testID}-group-${r.id}`} label={r.name} selected={value.rudel_ids.includes(r.id)} onPress={() => onChange({ ...value, rudel_ids: flip(value.rudel_ids, r.id) })} />

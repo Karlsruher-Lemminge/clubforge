@@ -17,7 +17,7 @@
     "body": "Ein Bild hilft den anderen, dich beim Training zu erkennen. Es ist freiwillig; ohne Bild stehen dort deine Initialen. Ändern oder entfernen kannst du es jederzeit unter Ich › Profil bearbeiten."
   },
   "rudel": {
-    "title": "{other} entdecken",
+    "title": "{^other} entdecken",
     "body": "In {a.dat} schreibst du {channel.in}. Im Kalender siehst du {event.other} des Vereins und deiner {other}, {event.other} weiterer {other} erst nach dem Beitritt. Mit „Beitreten“ bist du sofort dabei, mit „Anfragen“ entscheiden die Admins.",
     "empty": "Gerade gibt es keine weiteren offenen {other}.",
     "possFem": "deiner",

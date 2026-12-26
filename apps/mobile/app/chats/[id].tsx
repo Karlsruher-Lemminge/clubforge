@@ -6,9 +6,11 @@
 import {
   addParticipants,
   archiveForMe,
+  cap,
   dmHistoryForNew,
   fmtTerms,
   leaveConversation,
+  type MessageTtlDays,
   type NotifyLevelChoice,
   setNotifyLevel,
   TTL_DAYS,
@@ -16,7 +18,6 @@ import {
   ttlLabel,
   unblockMember,
   updateConversation,
-  type MessageTtlDays,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -94,7 +95,7 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
   const eventChat = fmtTerms(tr('chat.eventChat'), g, terms);
   // Termin- und Fahrt-Chats: das Datum steht im Quadrat daneben, der Titel nennt nur den Termin
   const title = c && c.kind === 'event' && c.event_start
-    ? (c.event_title ?? terms.event.one)
+    ? (c.event_title ?? cap(terms.event.one))
     : c && c.kind === 'ride' && c.event_start
       ? tr('chat.kind.rideTitle', { event: c.event_title ?? terms.event.one })
       : c ? conversationTitle(c, tr, terms, locale) : occ ? eventChat : ride ? tr('chat.rideChat') : news ? tr('chat.comments') : tr('chat.conversation');

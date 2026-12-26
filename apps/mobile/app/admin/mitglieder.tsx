@@ -3,7 +3,7 @@
  * Anmeldung, Vereins-Admin, Sitzungen beenden und App sperren/entsperren (Sperre der Moderation, `cf_set_app_access`). Die Liste kommt nur online vom Server (E-Mail und Anmeldungen gehen
  * nicht in den Sync).
  */
-import { dateLocale, fmtDay, fmtTime } from '@clubforge/core';
+import { cap, dateLocale, fmtDay, fmtTime } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -92,7 +92,7 @@ export default function AdminMembers() {
   const roleName = new Map(roles.map((r) => [r.id, r.name]));
 
   return (
-    <AdminPage testID="admin-members" title={terms.member.other} subtitle={tr('admin.members.subtitle')} action={a}>
+    <AdminPage testID="admin-members" title={cap(terms.member.other)} subtitle={tr('admin.members.subtitle')} action={a}>
       <SingleAdminWarning activeAdmins={list?.active_admins} />
       <View style={{ gap: 8 }}>
         <TextField testID="member-search" label={tr('admin.members.search')} value={q} onChangeText={setQ} placeholder={tr('admin.members.searchPlaceholder')} autoCapitalize="none" />

@@ -3,7 +3,7 @@
  * Unterhaltung geöffnet. Ohne Suche stehen oben die Personen, mit denen ich am meisten direkt schreibe, darunter die
  * eigenen Gruppen: Dort startet die Auswahl ein neues Thema (F-CHAT-01, dieselbe Funktion wie auf der Gruppen-Seite).
  */
-import { createTopic, dateLocale, fmtDay, fmtTerms, fmtTime, startDirect } from '@clubforge/core';
+import { cap, createTopic, dateLocale, fmtDay, fmtTerms, fmtTime, startDirect } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -203,7 +203,7 @@ export default function NewChat() {
         </View>
         {groups.length ? (
           <View testID="dm-groups" style={{ gap: 4 }}>
-            <Head t={t}>{searching ? g.other : fmtTerms(tr('chat.new.topicsHead'), g, terms)}</Head>
+            <Head t={t}>{searching ? cap(g.other) : fmtTerms(tr('chat.new.topicsHead'), g, terms)}</Head>
             {groups.map((r) => {
               const on = rudel?.id === r.id;
               const color = tone(r.id, r.color) ?? t.primary;

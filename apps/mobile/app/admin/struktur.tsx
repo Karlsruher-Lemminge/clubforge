@@ -74,7 +74,7 @@ export default function AdminStructure() {
     <AdminPage testID="admin-structure" title={tr('admin.home.structure')} subtitle={tr('admin.home.structureHelp', { departments: D.other, groups: terms.group.other })} action={a}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
         <View style={{ flexGrow: 1, flexBasis: 340, minWidth: 0 }}>
-          <Section title={D.other} testID="departments">
+          <Section title={cap(D.other)} testID="departments">
             <View style={{ gap: 12 }}>
               <Hint>{tr('admin.structure.orderHint', { groups: terms.group.other })}</Hint>
               {depts.length ? (

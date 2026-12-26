@@ -39,7 +39,7 @@
     "rideTitleDated": "Fahrt · {event} · {day}"
   },
   "meta": {
-    "topicIn": "{topic} in {name}",
+    "topicIn": "{^topic} in {name}",
     "ride": "Fahrt",
     "ridePeople": {
       "one": "Fahrt, 1 Person",
@@ -83,7 +83,7 @@
     "direct": "Direkt, zuletzt {when}",
     "inNamed": "In {name}, zuletzt {when}",
     "inUntitled": "In einer Unterhaltung mit mehreren, zuletzt {when}",
-    "topicsHead": "{topic.new} starten",
+    "topicsHead": "{^topic.new} starten",
     "memberCount": {
       "one": "{count} {member.one}",
       "other": "{count} {member.other}"
@@ -101,7 +101,7 @@
     "startMany": "Unterhaltung mit {count} Personen starten",
     "topicSubject": "Worum geht es?",
     "topicSubjectPlaceholder": "z. B. Material für Samstag",
-    "startTopic": "{topic.one} starten"
+    "startTopic": "{^topic.one} starten"
   },
   "menu": {
     "more": "Weitere Aktionen",
@@ -110,8 +110,8 @@
     "off": "Aus",
     "unblock": "Blockade aufheben",
     "block": "Person blockieren",
-    "unlockTopic": "{topic} entsperren",
-    "lockTopic": "{topic} sperren",
+    "unlockTopic": "{^topic} entsperren",
+    "lockTopic": "{^topic} sperren",
     "everyoneWrites": "Alle dürfen schreiben",
     "adminsWrite": "Nur Admins schreiben lassen",
     "archiveHelp": "Verschwindet aus deiner Liste. Die anderen merken nichts."
@@ -144,7 +144,7 @@
     "historyHidden": "Wer neu dazukommt, sieht die bisherigen Nachrichten nicht.",
     "historyShared": "Wer neu dazukommt, sieht auch die bisherigen Nachrichten."
   },
-  "loadingChannel": "{channel} wird geladen …",
+  "loadingChannel": "{^channel} wird geladen …",
   "blocked": {
     "archived": "{^this.nom} ist archiviert – Schreiben ist nicht mehr möglich.",
     "channel": "In {channel.this.dat} schreiben nur bestimmte Personen.",

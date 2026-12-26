@@ -70,7 +70,7 @@
     "no": "Nein"
   },
   "tally": "{yes} Ja · {maybe} Wenn nötig · {no} Nein",
-  "createEvent": "{event} anlegen",
+  "createEvent": "{^event} anlegen",
   "unknown": "Unbekannt",
   "noAnswer": "keine Antwort",
   "newDate": "Neuer Termin",

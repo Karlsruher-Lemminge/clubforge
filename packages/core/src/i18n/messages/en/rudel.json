@@ -51,9 +51,9 @@
     "MENTION_ALL": "use @alle",
     "sentence": "May {action}: {list}",
     "whoAll": "all {members}",
-    "whoAdmins": "{compound} admins",
+    "whoAdmins": "{^compound} admins",
     "whoOne": "one person",
-    "onlyAdmins": "{compound} admins only"
+    "onlyAdmins": "{^compound} admins only"
   },
   "topics": {
     "subscribe": "Subscribe to new {topics}: {state}",
@@ -94,8 +94,8 @@
   "whoCan": "Who can do what?",
   "manage": "Manage",
   "allMembers": "All {members}",
-  "compoundAdmins": "{compound} admins",
-  "alwaysAll": "{compound} admins and club admins (as a member) can always do everything.",
+  "compoundAdmins": "{^compound} admins",
+  "alwaysAll": "{^compound} admins and club admins (as a member) can always do everything.",
   "edit": "Edit {one}",
   "showInMine": "Show in “My {other}”",
   "hideFromMine": "Hide from “My {other}”",

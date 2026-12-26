@@ -2,7 +2,7 @@
  * Bausteine des Admin-Bereichs (SPEC.md § 3.14): Seitenrahmen nur für Vereins-Admins, Aktionen online mit Rückmeldung,
  * Speichern eines Konfigurationsschlüssels und Hochladen von Logos. Der Server prüft das Recht selbst.
  */
-import { type ConfigKey, hasSingleAdmin } from '@clubforge/core';
+import { cap, type ConfigKey, hasSingleAdmin } from '@clubforge/core';
 import { router, usePathname } from 'expo-router';
 import { type ReactNode, useCallback, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
@@ -138,7 +138,7 @@ export function useAdminAreas(openDeletions?: number | null): { title: string; i
     {
       title: tr('admin.home.people'),
       items: [
-        { href: '/admin/mitglieder', testID: 'admin-mitglieder', icon: Users, label: terms.member.other, help: tr('admin.home.membersSub') },
+        { href: '/admin/mitglieder', testID: 'admin-mitglieder', icon: Users, label: cap(terms.member.other), help: tr('admin.home.membersSub') },
         { href: '/admin/mitgliederquelle', testID: 'admin-quelle', icon: Users, label: tr('admin.home.source'), help: tr('admin.home.sourceSub') },
         { href: '/admin/anmeldung', testID: 'admin-anmeldung', icon: KeyRound, label: tr('admin.home.auth'), help: tr('admin.home.authSub') },
         {

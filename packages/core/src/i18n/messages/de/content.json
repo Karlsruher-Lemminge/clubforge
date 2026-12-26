@@ -27,8 +27,8 @@
     "owner": {
       "message": "Nachricht",
       "news_post": "Neuigkeit",
-      "event": "{event}",
-      "occurrence": "{event}",
+      "event": "{^event}",
+      "occurrence": "{^event}",
       "member": "Profilbild"
     },
     "setting": "Bilder und Videos erst nach Freigabe zeigen",

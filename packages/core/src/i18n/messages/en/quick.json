@@ -3,7 +3,7 @@
   "open": "Search",
   "keyApple": "⌘K",
   "keyOther": "Ctrl+K",
-  "placeholder": "{member}, {event}, {group} or page",
+  "placeholder": "{^member}, {event}, {group} or page",
   "hint": "↑ ↓ to choose, Enter to open, Escape to close",
   "results": "Results",
   "count": {

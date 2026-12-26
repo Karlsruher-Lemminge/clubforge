@@ -1,7 +1,7 @@
 {
   "term": "Search term",
   "placeholder": "Search {events} and messages",
-  "placeholderAll": "{events}, messages, {members}",
+  "placeholderAll": "{^events}, messages, {members}",
   "clear": "Clear search term",
   "needsConnection": "Search needs a connection.",
   "offline": "No connection. Searching this device only; older items, rides and files come from the server once you are back online.",
@@ -15,7 +15,7 @@
   "browse": {
     "title": "Find quickly",
     "close": "Back",
-    "week": "{events} this week",
+    "week": "{^events} this week",
     "mentions": "Messages that mention you",
     "files": "Files and routes",
     "weekEmpty": "Nothing planned this week.",
@@ -47,8 +47,8 @@
   "inConversation": "in {name}",
   "routeLabel": "Route {name}",
   "groupMembers": {
-    "one": "{group}, {count} {member}",
-    "other": "{group}, {count} {members}"
+    "one": "{^group}, {count} {member}",
+    "other": "{^group}, {count} {members}"
   },
   "range": {
     "between": "{from} – {to}",

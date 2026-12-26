@@ -7,15 +7,16 @@ import {
   activeMute,
   type AllTerms,
   ATTACH_LIMITS,
+  cap,
   dateLocale,
   deleteMessage,
   editMessage,
   fmtDay,
   fmtDayLong,
   fmtTerms,
+  fmtTime,
   foldedAs,
   localDate,
-  fmtTime,
   markdownToPlain,
   markRead,
   MESSAGE_INPUT_MAX,
@@ -29,8 +30,8 @@ import {
   saveDraft,
   sendMessage,
   setReaction,
-  systemMessageText,
   showsAttachments,
+  systemMessageText,
   unblockMember,
   videoSeconds,
 } from '@clubforge/core';
@@ -131,16 +132,17 @@ export function conversationTitle(
   locale: 'de' | 'en',
 ): string {
   const event = c.event_title ?? terms.event.one;
+  const title = c.event_title ?? cap(event);
   const day = c.event_start ? fmtDay(c.event_start, dateLocale(locale)) : '';
   switch (c.kind) {
     case 'news':
       return c.news_title ?? tr('chat.kind.news');
     case 'channel':
-      return c.rudel_name ?? terms.channel.one;
+      return c.rudel_name ?? cap(terms.channel.one);
     case 'topic':
-      return c.subject ?? terms.topic.one;
+      return c.subject ?? cap(terms.topic.one);
     case 'event':
-      return day ? `${event} · ${day}` : event;
+      return day ? `${title} · ${day}` : title;
     case 'ride':
       return day ? tr('chat.kind.rideTitleDated', { event, day }) : tr('chat.kind.rideTitle', { event });
     default:

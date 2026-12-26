@@ -1,7 +1,7 @@
 {
   "term": "Suchbegriff",
-  "placeholder": "{events} und Nachrichten durchsuchen",
-  "placeholderAll": "{events}, Nachrichten, {members}",
+  "placeholder": "{^events} und Nachrichten durchsuchen",
+  "placeholderAll": "{^events}, Nachrichten, {members}",
   "clear": "Suchbegriff löschen",
   "needsConnection": "Die Suche braucht eine Verbindung.",
   "offline": "Keine Verbindung. Gesucht wird auf diesem Gerät; Älteres, Mitfahrten und Dateien findet der Server, sobald du wieder verbunden bist.",
@@ -15,7 +15,7 @@
   "browse": {
     "title": "Schnell finden",
     "close": "Zurück",
-    "week": "{events} diese Woche",
+    "week": "{^events} diese Woche",
     "mentions": "Nachrichten, die dich erwähnen",
     "files": "Dateien und Strecken",
     "weekEmpty": "Diese Woche steht nichts an.",
@@ -47,8 +47,8 @@
   "inConversation": "in {name}",
   "routeLabel": "Strecke {name}",
   "groupMembers": {
-    "one": "{group}, {count} {member}",
-    "other": "{group}, {count} {members}"
+    "one": "{^group}, {count} {member}",
+    "other": "{^group}, {count} {members}"
   },
   "range": {
     "between": "{from} – {to}",
@@ -115,7 +115,7 @@
   },
   "preview": {
     "open": "Öffnen",
-    "openEvent": "{event} öffnen",
+    "openEvent": "{^event} öffnen",
     "openChat": "Im Chat öffnen",
     "keys": "↑ ↓ wechselt den Treffer, Enter öffnet ihn",
     "empty": "Wähle einen Treffer, um ihn hier zu sehen.",

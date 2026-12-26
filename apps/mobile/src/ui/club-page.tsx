@@ -4,7 +4,7 @@
  * die eigenen Gruppen mit ihrem nächsten Termin. Am Desktop listet die
  * Seitenleiste dieselben Ziele; die Seite bleibt dort über ihre Adresse erreichbar.
  */
-import { addDays, CLUB_BLOCKS, type ClubBlock, dateLocale, fmtDay, fmtTerms, fmtTime, layoutBlocks, localDate } from '@clubforge/core';
+import { addDays, cap, CLUB_BLOCKS, type ClubBlock, dateLocale, fmtDay, fmtTerms, fmtTime, layoutBlocks, localDate } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
@@ -48,7 +48,7 @@ export function ClubPage() {
   const blocks: Record<ClubBlock, ReactNode> = {
     groups: <MyGroups navId={nav('nav-rudel')} />,
     members: modules.directory ? (
-      <Tile testID={nav('nav-verzeichnis')} icon={Contact} title={terms.member.other} subtitle={counts ? tr('home.club.people', { count: counts.members }) : ' '} onPress={() => router.navigate('/verzeichnis')} />
+      <Tile testID={nav('nav-verzeichnis')} icon={Contact} title={cap(terms.member.other)} subtitle={counts ? tr('home.club.people', { count: counts.members }) : ' '} onPress={() => router.navigate('/verzeichnis')} />
     ) : null,
     news: modules.news ? (
       <Tile testID="club-news" icon={Newspaper} title={tr('home.club.news')} subtitle={counts ? news : ' '} onPress={() => router.navigate('/neuigkeiten')} />

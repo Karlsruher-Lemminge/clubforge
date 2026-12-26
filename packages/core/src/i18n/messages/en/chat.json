@@ -39,7 +39,7 @@
     "rideTitleDated": "Ride · {event} · {day}"
   },
   "meta": {
-    "topicIn": "{topic} in {name}",
+    "topicIn": "{^topic} in {name}",
     "ride": "Ride",
     "ridePeople": {
       "one": "Ride, 1 person",

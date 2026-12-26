@@ -23,7 +23,7 @@
   "empty": "Noch keine Fahrten. Wenn du mit dem Auto kommst, biete Plätze an.",
   "cancelled": "Abgesagt",
   "cancelledReason": "Abgesagt: {reason}",
-  "eventCancelled": "{event} abgesagt",
+  "eventCancelled": "{^event} abgesagt",
   "youDrive": "Du fährst",
   "former": "Ehemaliges Mitglied",
   "departLine": "Abfahrt {time} · {where}",

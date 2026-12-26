@@ -6,24 +6,25 @@
 import {
   type AdminPlugin,
   anonymousPluginUrl,
+  cap,
   dateLocale,
-  formHasReviewer,
   fmtDayLong,
+  formHasReviewer,
   hasPluginEntries,
   manifestText,
   needsSettings,
+  pageRecognizes,
   pluginAccessHints,
   pluginChoice,
   type PluginChoice,
   pluginFacts,
-  pageRecognizes,
   pluginGroupHints,
-  pluginNotices,
-  pluginServiceChoice,
-  pluginServiceMove,
   type PluginManifest,
+  pluginNotices,
   type PluginOverview,
   type PluginScopeInfo,
+  pluginServiceChoice,
+  pluginServiceMove,
   type PluginSetting,
   pluginSettingInput,
   pluginUpdate,
@@ -523,11 +524,11 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
 
       {hints.length ? (
         <View style={{ gap: 8 }}>
-          <SubHead>{g.other}</SubHead>
+          <SubHead>{cap(g.other)}</SubHead>
           {fixed ? null : (
             <Segmented
               radio
-              label={g.other}
+              label={cap(g.other)}
               value={String(bound)}
               onChange={(k) => onChange(k === 'true' ? { ...choice, groups_bound: true } : { ...choice, groups_bound: false, group_ids: [] })}
               options={[

@@ -123,3 +123,28 @@ describe('Katalog deckt den Code ab', () => {
     expect(missing(keys)).toEqual([]);
   });
 });
+
+describe('Begriffe des Vereins am Anfang', () => {
+  /** Platzhalter, in denen Begriffe des Vereins stehen (im Englischen klein: „group“, „the event“) */
+  const TERM =
+    /^(one|other|new|none|compound|in|(the|this|a|none)(Nom|Gen|Dat|Acc)|(the|this|a|none)\.\w+|(event|group|topic|member|channel|department)(s|Nom|Gen|Dat|Acc|\.\w+(\.\w+)?)?)$/;
+
+  it('jeder Satz, der mit einem Begriff beginnt, nutzt {^…}', () => {
+    const wrong: string[] = [];
+    const walk = (n: CatalogNode, path: string) => {
+      if (typeof n !== 'string') return Object.entries(n).forEach(([k, v]) => walk(v, path ? `${path}.${k}` : k));
+      for (const m of n.matchAll(/(?:^|[.!?]["“”»)]?\s+|\n)[„“"]?\{([\w.]+)\}/g)) if (TERM.test(m[1])) wrong.push(`${path}: ${n}`);
+    };
+    for (const loc of LOCALES) walk(catalogs[loc] as unknown as CatalogNode, loc);
+    expect(wrong).toEqual([]);
+  });
+
+  it('allein stehende Begriffe (Titel, Beschriftung) laufen durch cap()', () => {
+    const term = String.raw`(?:g|[A-Z]|terms\.[a-z]+)\.(?:one|other)`;
+    const raw = new RegExp(String.raw`(?:\b(?:title|label|a11yLabel|placeholder)(?:=\{|: )|<[A-Z]\w*>\{)${term}\b(?!\.)`, 'g');
+    const wrong: string[] = [];
+    for (const dir of ['apps/mobile/app', 'apps/mobile/src'])
+      for (const file of sourceFiles(join(ROOT, dir))) for (const m of readFileSync(file, 'utf8').matchAll(raw)) wrong.push(`${file.slice(ROOT.length)}: ${m[0]}`);
+    expect(wrong).toEqual([]);
+  });
+});

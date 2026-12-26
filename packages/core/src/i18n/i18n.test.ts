@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { fmtTerms, groupTerms } from '../terms';
 import { catalogLeaves, pickLocale, translate } from './index';
 
 describe('translate', () => {
@@ -19,6 +20,13 @@ describe('translate', () => {
       'The event is full – you are on the waitlist (place 2).',
     );
     expect(translate('de', 'errors.capacity_full', { eventNom: 'Der Termin' })).toBe('Der Termin ist leider voll.');
+  });
+
+  it('{^name} macht den ersten Buchstaben groß und bleibt ohne Wert für fmtTerms stehen', () => {
+    expect(translate('en', 'rudel.compoundAdmins', { compound: 'group' })).toBe('Group admins');
+    expect(translate('en', 'calendar.isCancelled', { theNom: 'the event' })).toBe('The event is cancelled');
+    expect(translate('en', 'notify.group.group')).toBe('{^one}');
+    expect(fmtTerms(translate('en', 'notify.group.group'), groupTerms('group', 'groups', undefined, undefined, 'en'))).toBe('Group');
   });
 
   it('Mehrzahl über count, ohne count die Mehrzahl', () => {

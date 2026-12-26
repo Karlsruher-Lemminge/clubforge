@@ -455,7 +455,7 @@
     "neverFilter": "Never signed in",
     "hidden": "hidden until first sign-in",
     "blocked": "blocked",
-    "statusLine": "Status from the member system: {status}. {groups}: {rudel}",
+    "statusLine": "Status from the member system: {status}. {^groups}: {rudel}",
     "roles": "Club roles",
     "rolesSaved": "Roles saved.",
     "clubAdmin": "Club admin",
@@ -762,7 +762,7 @@
       "everyone": "Everyone",
       "club_admins": "Club admins",
       "club_roles": "Club roles",
-      "rudel_ids": "{groups}",
+      "rudel_ids": "{^groups}",
       "member_ids": "People",
       "Wert": "Value",
       "client_id": "Client ID",
@@ -849,7 +849,7 @@
     "version": "Version {version}",
     "savedVersion": "Saved as version {version}: everyone confirms the new text.",
     "unchanged": "No change, version {version} stays.",
-    "subtitle": "Reported content from the whole club. {compound} admins only see reports from the {groups} they manage; anything left there escalates here.",
+    "subtitle": "Reported content from the whole club. {^compound} admins only see reports from the {groups} they manage; anything left there escalates here.",
     "by": {
       "message": "Message by {name}",
       "news_post": "News by {name}",
@@ -877,7 +877,7 @@
     "willBump": "Changed text becomes version {version}. All members then confirm the new text."
   },
   "deletion": {
-    "intro": "{members} ask here to delete their account and data. Remove the person in the member system; the next sync locks access, and 30 days later the server anonymizes them. With “message contents”, their message texts are deleted too. Then mark the request as done.",
+    "intro": "{^members} ask here to delete their account and data. Remove the person in the member system; the next sync locks access, and 30 days later the server anonymizes them. With “message contents”, their message texts are deleted too. Then mark the request as done.",
     "open": "Open",
     "all": "All",
     "emptyOpen": "No open deletion requests.",
@@ -968,7 +968,7 @@
   "gcal": {
     "subtitle": "Copy {events} into the club’s calendars automatically",
     "off": "Google Calendar is turned off. Turn it on under Admin › Modules.",
-    "intro": "{events} for the club go into the shared Google Calendar automatically, and {events} of open {groups} only into a calendar explicitly assigned to {groupGen} or {deptGen}. Private {events} and private {groups} are never copied, and neither are participant names. How to set up access is in the operations guide under “Google Calendar”.",
+    "intro": "{^events} for the club go into the shared Google Calendar automatically, and {events} of open {groups} only into a calendar explicitly assigned to {groupGen} or {deptGen}. Private {events} and private {groups} are never copied, and neither are participant names. How to set up access is in the operations guide under “Google Calendar”.",
     "access": "Access",
     "on": "turned on",
     "configuredOff": "set up, off",
@@ -984,8 +984,8 @@
     "syncEnabled": "Sync turned on.",
     "syncDisabled": "Sync turned off.",
     "ask": {
-      "one": "{events} is in Google. Should it be deleted there? Otherwise it stays and is no longer updated.",
-      "other": "{events} are in Google. Should they be deleted there? Otherwise they stay and are no longer updated."
+      "one": "{^events} is in Google. Should it be deleted there? Otherwise it stays and is no longer updated.",
+      "other": "{^events} are in Google. Should they be deleted there? Otherwise they stay and are no longer updated."
     },
     "purgeOff": "Turn off and remove from Google",
     "purgeDone": "Turned off; the {events} will be removed from Google.",
@@ -1007,7 +1007,7 @@
     "assign": "Assign",
     "assigned": "Calendar assigned.",
     "statLast": "Last synced",
-    "statMapped": "{events} in Google",
+    "statMapped": "{^events} in Google",
     "statQueue": "Waiting to transfer",
     "serviceAccount": "Service account:",
     "today": "today {time}",

@@ -2,7 +2,7 @@
  * Filterleiste der Suche (Entwurf „Suche verfeinern“, A1/A2): Knöpfe für Zeitraum, Gruppe und Person, ungesetzt mit
  * gestricheltem Rahmen, gesetzt gefüllt mit Wert und „entfernen“; dazu die Blätter, in denen man sie wählt.
  */
-import { addMonths, dateLocale, fmtMonth, monthGrid, presetRange, RANGE_PRESETS, type SearchFilters, todayValue } from '@clubforge/core';
+import { addMonths, cap, dateLocale, fmtMonth, monthGrid, presetRange, RANGE_PRESETS, type SearchFilters, todayValue } from '@clubforge/core';
 import { type ReactNode, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -212,7 +212,7 @@ export function GroupSheet({ onPick, onClose }: { onPick: (id: string | null) =>
   const terms = useAllTerms();
   const groups = useMyRudel().data.filter((r) => r.kind !== 'all_members' && !r.archived_at);
   return (
-    <Sheet title={terms.group.one} testID="group-sheet" onClose={onClose}>
+    <Sheet title={cap(terms.group.one)} testID="group-sheet" onClose={onClose}>
       <Group>
         {groups.map((r) => (
           <ListRow key={r.id} testID={`group-${r.id}`} chevron={false} leading={<Avatar name={r.name} color={tone(r.id, r.color)} size={36} />} title={r.name} onPress={() => onPick(r.id)} />

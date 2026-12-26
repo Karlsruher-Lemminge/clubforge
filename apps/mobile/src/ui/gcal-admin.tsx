@@ -5,7 +5,7 @@
  * `GcalPanel`, damit ihn der Admin-Bereich (Module/Einstellungen) einhängen kann; `app/admin/google-kalender.tsx` ist
  * die eigenständige Seite.
  */
-import { dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
+import { cap, dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -260,7 +260,7 @@ export function GcalPanel() {
                 <View key={x.id} testID={`gcal-target-${x.ref_id}`} style={[styles.target, i > 0 && { borderTopWidth: 1, borderTopColor: t.divider }]}>
                   <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0 }}>
                     <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{x.name}</Text>
-                    <Text style={{ fontSize: FS.sm, color: t.muted }}>{x.kind === 'department' ? D.one : g.one}</Text>
+                    <Text style={{ fontSize: FS.sm, color: t.muted }}>{x.kind === 'department' ? cap(D.one) : cap(g.one)}</Text>
                   </View>
                   <Text style={{ flexGrow: 2, flexShrink: 1, flexBasis: 240, minWidth: 0, fontSize: FS.sm + 1, color: t.text }}>{x.calendar_id}</Text>
                   <ConfirmButton testID={`gcal-target-remove-${x.ref_id}`} label={tr('admin.remove')} confirm={tr('admin.gcal.removeConfirm')} disabled={busy} onPress={() => void send('DELETE', `/targets/${x.id}`, undefined, tr('admin.gcal.removed'))} />

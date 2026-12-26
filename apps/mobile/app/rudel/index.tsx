@@ -2,7 +2,7 @@
  * Gruppen-Übersicht (F-RUD-01): eigene Gruppen nach Abteilungen, ausgeblendete, „Entdecken“ mit Beitreten/Anfragen und
  * archivierte. „Meine“ und „Entdecken“ sind zwei Reiter mit Anzahl; wer noch in keiner Gruppe ist, beginnt bei „Entdecken“.
  */
-import { dateLocale, fmtDay, fmtTerms, fmtTime, forAll, joinRudel } from '@clubforge/core';
+import { cap, dateLocale, fmtDay, fmtTerms, fmtTime, forAll, joinRudel } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -178,13 +178,13 @@ export function RudelList() {
   return (
     <Screen testID="rudel-list">
       <ScreenHeader
-        title={g.other}
+        title={cap(g.other)}
         actions={isAdmin ? <PrimaryAction compact testID="rudel-create" label={tr('rudel.create', { one: g.one })} onPress={() => router.push('/rudel/neu')} /> : undefined}
       />
 
       <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
         <Segmented
-          label={g.other}
+          label={cap(g.other)}
           value={tab}
           onChange={setTab}
           options={[
