@@ -267,7 +267,8 @@ def test_mit_plugin_und_datensatz_geht_die_datei(owner, client, slug, plugin):  
     execute(owner, "DELETE FROM file WHERE id = ANY(:i)", i=[UUID(a), UUID(b)])
 
 
-def test_auskunft_und_anonymisierung(client, owner, slug, plugin):  # noqa: F811
+@pytest.mark.parametrize("erase", [False, True])
+def test_auskunft_und_anonymisierung(client, owner, slug, plugin, erase):  # noqa: F811
     m = make_member(owner, "dateien")
     execute(owner, """INSERT INTO rules_acceptance (id, member_id, rules_version)
                       SELECT :i, :m, max(version) FROM club_rules HAVING max(version) IS NOT NULL""",
@@ -281,8 +282,12 @@ def test_auskunft_und_anonymisierung(client, owner, slug, plugin):  # noqa: F811
     export = json.loads(json.dumps(export, default=str))
     assert {(f["id"], f["angehaengt_an"], f["angehaengt_an_id"], f["plugin"]) for f in export} == \
         {(kept, "plugin_record", r["id"], slug), (loose, None, None, slug)}
+    if erase:
+        execute(owner, "INSERT INTO deletion_request (id, member_id, erase_messages) VALUES (:i, :m, true)",
+                i=uuid7(), m=m)
     with owner.begin() as c:
         lifecycle.anonymize_member(c, m)
-    # die nie angehängte geht nach ihrer Frist von selbst (ein Tag), die andere gehört dem Datensatz
-    assert due(owner, loose) is False and due(owner, kept) is None
+    execute(owner, "DELETE FROM deletion_request WHERE member_id = :m", m=m)
+    # die nie angehängte geht nach ihrer Frist (ein Tag), auf Wunsch sofort; die andere gehört dem Datensatz
+    assert due(owner, loose) is erase and due(owner, kept) is None
     assert [f["id"] for f in ok(call(client, MIA, "GET", slug, f"wand/{r['id']}"))["files"]] == [kept]

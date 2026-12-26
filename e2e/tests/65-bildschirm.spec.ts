@@ -37,6 +37,14 @@ test('Bildschirm: Link erstellen, ohne Konto öffnen, widerrufen', async ({ brow
   await tv.setOffline(false);
   expect(problems.filter((p) => /Content Security Policy/i.test(p))).toEqual([]);
 
+  // Auch wo die App schon offen war: Ihr Service Worker darf die Seite nicht durch die App ersetzen
+  const own = await ada.page.context().newPage();
+  await own.goto('/');
+  await own.waitForFunction(() => navigator.serviceWorker?.controller, undefined, { timeout: 60_000 });
+  await own.goto(url);
+  await expect(own.getByRole('heading', { name: 'Vereinsheim E2E' })).toBeVisible();
+  await own.close();
+
   const [{ id }] = await ownerSql<{ id: string }>("SELECT id FROM screen WHERE name = 'Vereinsheim E2E'");
   await ada.page.getByTestId(`screen-link-${id}`).click();
   await ada.page.getByTestId(`screen-link-${id}-confirm`).click();

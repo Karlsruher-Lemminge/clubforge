@@ -44,6 +44,9 @@ def _clean(owner):
                   "occurrence WHERE event_id = ANY(:i)", "event_rudel WHERE event_id = ANY(:i)",
                   "event WHERE id = ANY(:i)"):
             c.execute(text(f"DELETE FROM {t}"), {"i": ids})
+        c.execute(text("DELETE FROM news_post_rudel WHERE news_post_id IN "
+                       "(SELECT id FROM news_post WHERE title LIKE 'Schirm-%')"))
+        c.execute(text("DELETE FROM news_post WHERE title LIKE 'Schirm-%'"))
         c.execute(text("DELETE FROM screen WHERE name LIKE 'Schirm-%'"))
 
 
@@ -114,6 +117,35 @@ def test_keine_personen(client, owner):
     assert all(set(e) == {"title", "start_at", "end_at", "all_day", "location", "cancelled", "groups"}
                for e in data["events"])
     assert all(set(n) == {"title", "published_at"} for n in data["news"])
+
+
+def add_news(c, title: str, rudel: UUID | None = None, *, published: bool = True, days: int = 0) -> UUID:
+    nid = uuid7()
+    c.execute(text("""INSERT INTO news_post (id, title, body, audience, published, published_at, author_id)
+                      VALUES (:i, :t, 'Geheimer Text', :a, :p, CASE WHEN :p THEN now() - make_interval(days => :d) END,
+                              :by)"""),
+              {"i": nid, "t": title, "a": "rudel" if rudel else "club", "p": published, "d": days, "by": ADA})
+    if rudel:
+        c.execute(text("INSERT INTO news_post_rudel (id, news_post_id, rudel_id) VALUES (:i, :n, :r)"),
+                  {"i": uuid7(), "n": nid, "r": rudel})
+    return nid
+
+
+def test_neuigkeiten_nur_ueberschriften_an_den_ganzen_verein(client, owner):
+    with owner.begin() as c:
+        add_news(c, "Schirm-Neues")
+        add_news(c, "Schirm-Entwurf", published=False)
+        add_news(c, "Schirm-Offen", SCHWIMMEN)
+        add_news(c, "Schirm-Privat", KASSE)
+        add_news(c, "Schirm-Alt", days=20)
+        weg = add_news(c, "Schirm-Entfernt")
+        c.execute(text("UPDATE news_post SET published = false WHERE id = :n"), {"n": weg})  # wie die Moderation
+    # auch wer die Gruppe wählt, sieht nur ihre Termine, nicht ihre Neuigkeiten
+    html = page(client, make(client, show_news=True, rudel_ids=[str(SCHWIMMEN)])["url"])
+    assert "Schirm-Neues" in html and "Geheimer Text" not in html
+    for title in ("Schirm-Entwurf", "Schirm-Offen", "Schirm-Privat", "Schirm-Alt", "Schirm-Entfernt"):
+        assert title not in html
+    assert "Schirm-Neues" not in page(client, make(client)["url"])
 
 
 def test_abgesagt_und_boeser_titel(client, owner):

@@ -24,6 +24,20 @@ docker network create "$net" >/dev/null
 docker run -d --name "$net-api" --network "$net" --network-alias api -v "$ROOT/scripts/caddy:/t:ro" "$PYTHON" python /t/check.py serve >/dev/null
 
 fail=0
+# Was Caddy an den Server gibt, darf der Service Worker nicht mit der App beantworten
+python3 - "$ROOT" <<'EOF' || fail=1
+import re, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+sw = (root / "apps/mobile/public/sw.js").read_text()
+network = re.findall(r"'([^']+)'", re.search(r"const NETWORK = \[(.*?)\]", sw)[1])
+pages = re.findall(r"'([^']+)'", re.search(r"const SERVER_PAGES = new Set\(\[(.*?)\]", sw)[1])
+app = (root / "deploy/caddy/Caddyfile").read_text().split("# PowerSync\n")[0]
+paths = re.findall(r"^\t(?:handle|handle_path) (/\S+)", app, re.M)
+paths += [p for m in re.findall(r"^\t@\w+ path (.+)", app, re.M) for p in m.split()]
+missing = [p for p in paths if p not in pages and not p.startswith(tuple(network))]
+assert len(paths) > 10 and not missing, f"fehlt in sw.js (NETWORK oder SERVER_PAGES): {missing}"
+EOF
 for file in Caddyfile Caddyfile.public Caddyfile.psscale; do
 	docker run -d --name "$net-caddy" --network "$net" --network-alias app.example.org \
 		-v "$ROOT/deploy/caddy/$file:/etc/caddy/Caddyfile:ro" -v "$work:/certs:ro" -v "$work/web:/srv/web:ro" \
