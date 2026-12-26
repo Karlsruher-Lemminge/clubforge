@@ -400,13 +400,17 @@ test('Rezept Belege: Foto und PDF einreichen, die Kasse öffnet sie', async ({ b
   const shown = (f: FrameLocator) => f.getByRole('img', { name: 'Beleg: Bälle' });
   await expect.poll(() => shown(mia.frame).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(60);
   await expectLayout(mia.page);
+  // fast so groß wie erlaubt: Der Proxy davor muss für Dateien mehr durchlassen als für die übrige API (5 MB)
+  const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(9_500_000, 0x20), Buffer.from('\n%%EOF\n')]);
+  await send('Großes PDF', { name: 'gross.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await expect(mia.frame.getByText('Großes PDF')).toBeVisible({ timeout: 60_000 });
 
   const tom = await open(browser, 'tom', `${slug}/start`);
   await tom.frame.getByRole('button', { name: 'Belege öffnen' }).click({ timeout: 60_000 });
   await agree(tom.page);
   await expect.poll(() => shown(tom.frame).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(60);
   const download = tom.page.waitForEvent('download');
-  await tom.frame.getByRole('button', { name: 'Speichern' }).click();
+  await tom.frame.getByRole('listitem').filter({ hasText: 'Bälle' }).getByRole('button', { name: 'Speichern' }).click();
   expect((await download).suggestedFilename()).toBe('quittung.webp');
   await expect(tom.frame.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
 
@@ -415,7 +419,7 @@ test('Rezept Belege: Foto und PDF einreichen, die Kasse öffnet sie', async ({ b
   await agree(ole.page);
   await expect(ole.frame.getByLabel('Wofür')).toBeVisible();
   await expect(ole.frame.getByText('Bälle')).toHaveCount(0);
-  await mia.frame.getByRole('button', { name: 'Löschen' }).click();
+  await mia.frame.getByRole('listitem').filter({ hasText: 'Bälle' }).getByRole('button', { name: 'Löschen' }).click();
   await expect(mia.frame.getByText('Bälle')).toHaveCount(0);
   for (const s of [mia, tom, ole]) await s.close();
   await ada.page.context().close();
