@@ -80,7 +80,7 @@ export function MyGuests({ o }: { o: OccurrenceRow }) {
       </View>
       {open ? (
         <View style={{ gap: 8 }}>
-          <TextField testID="guest-name" label={tr('guests.name')} value={name} onChangeText={setName} maxLength={80} autoFocus />
+          <TextField testID="guest-name" label={tr('guests.name')} value={name} onChangeText={setName} maxLength={80} autoFocus returnKeyType="done" onSubmitEditing={add} />
           <TextField testID="guest-note" label={tr('guests.note')} value={note} onChangeText={setNote} maxLength={140} placeholder={tr('guests.notePlaceholder')} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button testID="guest-add" label={tr('guests.add')} disabled={!name.trim()} onPress={add} />
