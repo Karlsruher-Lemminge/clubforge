@@ -606,12 +606,14 @@ def test_oeffentliche_seite_nur_mit_zugang(owner, anon, client, web, slug):  # n
 
 
 def snapshot(owner) -> dict[str, list[str]]:
-    """Ganzer Inhalt jeder Tabelle, die eine Person nennt, dazu Ereignisse und Audit."""
+    """Ganzer Inhalt jeder Tabelle, die eine Person nennt, dazu Ereignisse und Audit. Ohne die Zustellaufträge: Die
+    ändert der Worker des Stacks nebenher, wenn er Mitteilungen früherer Tests zustellt."""
     with owner.connect() as c:
         tables = c.execute(text("""
             SELECT DISTINCT table_name FROM information_schema.columns JOIN pg_class ON relname = table_name
             WHERE table_schema = 'public' AND relkind = 'r'
               AND (column_name IN ('member_id', 'actor_id', 'author_id') OR table_name IN ('domain_event', 'audit_log'))
+              AND table_name <> 'notification_delivery'
             ORDER BY 1""")).scalars().all()
         assert {"session", "login_ticket", "plugin_consent", "plugin_subject", "plugin_session", "audit_log",
                 "domain_event"} <= set(tables)

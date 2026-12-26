@@ -518,7 +518,7 @@ def test_reported_profile_includes_own_text(client, owner, own_fields):
     for f, v in (("own.abzeichen", "Silber"), ("own.motto", "Etwas Gemeines"), ("about", "Hallo")):
         ok(set_field(client, "a", f, v, "members"))
     target = {"target_type": "member_profile", "target_id": str(TEST_MEMBERS["a"]), "reason": "insult"}
-    rid = UUID(ok(cmd(client, "b", "report.create", target))["report_id"])
+    rid = UUID(ok(cmd(client, "b", "report.create", target))["id"])
     try:
         assert one(owner, "SELECT snapshot FROM report WHERE id = :i", i=rid).snapshot["about"] == \
             "Hallo\nMotto: Etwas Gemeines"
