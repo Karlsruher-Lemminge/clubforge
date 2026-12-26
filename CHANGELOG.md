@@ -38,6 +38,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Pfeile im Kalender:** Nach dem Klick bleibt kein halber Rahmen mehr stehen.
 - **Vereinsfarben im Dunkeln:** Die Leiste mit den Reitern und die Zähler folgen den Farben des Vereins. Bisher waren sie braun und orange,
   wenn ein Verein seine Farben in der Verwaltung eingestellt hatte.
+- **iPhone, Tastatur:** Sie verdeckt beim Verbinden, Anmelden, Melden und bei Mitfahrten keine Felder und Knöpfe mehr. Der Code aus der Mail
+  bekommt den Ziffernblock, Antworten und Bearbeiten im Chat setzen den Cursor gleich ins Feld.
+- **iPhone und iPad quer:** Der Inhalt liegt nicht mehr unter Statusleiste oder Aussparung. Die Seitenleiste lässt sich scrollen.
+- **iPhone, Termine:** Beim Einstellen der Uhrzeit sind die Minuten wieder ganz zu sehen, ein Gast lässt sich mit der Eingabetaste
+  hinzufügen, der Kopf des Kalenders bleibt in einer Zeile.
+- **Suche nach Zeitraum:** Die Tage stehen in der App wieder unter dem richtigen Wochentag.
+- **Verwaltung und Neuigkeiten am iPhone:** keine gequetschten Zeilen und abgeschnittenen Marken mehr, auch bei großer Schrift.
 
 ## [0.8.9] - 2026-12-26
 
