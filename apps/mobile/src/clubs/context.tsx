@@ -48,7 +48,8 @@ interface Clubs {
   remove(host: string): Promise<void>;
   /** Zuletzt angemeldete Person merken; `null` nach beendeter Sitzung (lokale Daten werden dann nicht mehr geöffnet). */
   rememberMember(host: string, memberId: string | null): void;
-  setUnread(host: string, unread: number): void;
+  /** Zähler des offenen Vereins merken, für die Vereinsliste, wenn seine Datenbank geschlossen ist */
+  setCounts(host: string, counts: Pick<ClubEntry, 'unread' | 'unsent'>): void;
   /** Je Verein, dessen Server eine neuere App verlangt: die Mindestversion (aus dem letzten Abgleich oder dem gespeicherten Manifest). */
   requiredApp(host: string): string | null;
 }
@@ -170,7 +171,11 @@ export function ClubProvider({ children }: { children: ReactNode }) {
           const min = findClub(list, host)?.manifest?.min_app_version;
           return min && compareVersions(APP_VERSION, min) < 0 ? min : null;
         },
-        setUnread: (host, unread) => apply((l) => (findClub(l, host)?.unread === unread ? l : updateClub(l, host, { unread }))),
+        setCounts: (host, counts) =>
+          apply((l) => {
+            const c = findClub(l, host);
+            return c?.unread === counts.unread && c.unsent === counts.unsent ? l : updateClub(l, host, counts);
+          }),
       },
     [list, active, adding, apply, outdated],
   );

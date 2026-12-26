@@ -44,7 +44,7 @@ export async function loadClubs(): Promise<ClubList> {
     const raw = read(LIST_KEY);
     if (!raw) return emptyClubList();
     const s = JSON.parse(raw) as Stored;
-    const clubs = s.clubs.map((c) => ({ ...c, unread: c.unread ?? 0, manifest: readManifest(c.host) }));
+    const clubs = s.clubs.map((c) => ({ ...c, unread: c.unread ?? 0, unsent: c.unsent ?? 0, manifest: readManifest(c.host) }));
     return { clubs, active: clubs.some((c) => c.host === s.active) ? s.active : (clubs[0]?.host ?? null), seeded: true };
   } catch {
     return emptyClubList();

@@ -76,13 +76,15 @@ export function Shell({ children }: { children: ReactNode }) {
   // Zweispaltig (Tablet) steht oben links die Liste mit dem Kopf einer Reiter-Seite, auch wenn rechts eine Detailseite offen ist
   const split = useSplitSection();
   const ownHeader = DARK_HEAD.test(path) && !split;
-  const { multi, setUnread } = useClubs();
+  const { multi, setCounts } = useClubs();
+  const { data: queue, isLoading: queueLoading } = useQuery<{ n: number }>('SELECT count(*) AS n FROM pending_command WHERE settled IS NULL');
+  const unsent = queue[0]?.n ?? 0;
   const { club } = useSession();
   const g = useTerms();
-  // Der Verein merkt sich den Zähler, damit ihn die Vereinsliste auch zeigt, wenn seine Datenbank geschlossen ist
+  // Der Verein merkt sich die Zähler, damit sie die Vereinsliste auch zeigt, wenn seine Datenbank geschlossen ist
   useEffect(() => {
-    if (multi) setUnread(club.host, unread);
-  }, [multi, setUnread, club.host, unread]);
+    if (multi && !queueLoading) setCounts(club.host, { unread, unsent });
+  }, [multi, setCounts, club.host, unread, unsent, queueLoading]);
   // Installierte Web-App: ungelesene Glocken-Einträge am App-Symbol; beim Abmelden weg
   useEffect(() => setAppBadge(bell), [bell]);
   useEffect(() => () => setAppBadge(0), []);

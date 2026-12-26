@@ -423,6 +423,9 @@ describe('Vereinsliste', () => {
     expect(l.clubs[0].manifest?.club.name).toBe('Radtreff Beispiel');
     l = updateClub(l, 'a.example.org', { unread: 4 });
     expect(addClub(l, { host: 'a.example.org', manifest: null }, 5).clubs[0].unread).toBe(4);
+    l = updateClub(l, 'a.example.org', { unsent: 2 });
+    expect(addClub(l, { host: 'a.example.org', manifest: null }, 5).clubs[0].unsent).toBe(2);
+    expect(updateClub(l, 'a.example.org', { member_id: null }).clubs[0].unsent).toBe(0);
     l = updateClub(l, 'a.example.org', { push: { token: 't', registered_at: 1 } });
     expect(l.clubs[0].push).toEqual({ token: 't', registered_at: 1 });
   });

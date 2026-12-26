@@ -46,7 +46,7 @@ async function readList(): Promise<ClubList> {
     const raw = await SecureStore.getItemAsync(LIST_KEY);
     if (!raw) return emptyClubList();
     const s = JSON.parse(raw) as Stored;
-    const clubs = await Promise.all(s.clubs.map(async (c) => ({ ...c, unread: c.unread ?? 0, manifest: await readManifest(c.host) })));
+    const clubs = await Promise.all(s.clubs.map(async (c) => ({ ...c, unread: c.unread ?? 0, unsent: c.unsent ?? 0, manifest: await readManifest(c.host) })));
     return { clubs, active: clubs.some((c) => c.host === s.active) ? s.active : (clubs[0]?.host ?? null), seeded: !!s.seeded };
   } catch {
     return emptyClubList();

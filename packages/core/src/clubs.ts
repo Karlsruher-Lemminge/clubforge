@@ -454,6 +454,8 @@ export interface ClubEntry {
   last_used: number;
   /** Zuletzt bekannter Ungelesen-Zähler (die Datenbank eines inaktiven Vereins ist geschlossen). */
   unread: number;
+  /** Änderungen, die beim letzten Mal noch nicht gesendet waren: Bei geschlossener Datenbank sendet niemand, bis der Verein wieder offen ist. */
+  unsent: number;
   /** Lokale Datenbank heißt noch `cf-<member>.db` (Installation vor der Mehr-Vereine-Funktion). */
   legacy_db: boolean;
   push: PushRegistration | null;
@@ -481,6 +483,7 @@ export function addClub(list: ClubList, club: { host: string; manifest: ClubMani
     member_id: club.member_id ?? old?.member_id ?? null,
     last_used: now,
     unread: old?.unread ?? 0,
+    unsent: old?.unsent ?? 0,
     legacy_db: old?.legacy_db ?? false,
     push: old?.push ?? null,
   };
@@ -493,8 +496,10 @@ export function activateClub(list: ClubList, host: string, now: number): ClubLis
   return { ...list, active: host, clubs: list.clubs.map((c) => (c.host === host ? { ...c, last_used: now } : c)) };
 }
 
-export function updateClub(list: ClubList, host: string, patch: Partial<Pick<ClubEntry, 'manifest' | 'member_id' | 'push' | 'unread'>>): ClubList {
-  return { ...list, clubs: list.clubs.map((c) => (c.host === host ? { ...c, ...patch } : c)) };
+export function updateClub(list: ClubList, host: string, patch: Partial<Pick<ClubEntry, 'manifest' | 'member_id' | 'push' | 'unread' | 'unsent'>>): ClubList {
+  // Abgemeldet: Mit den lokalen Daten ist auch das Ungesendete weg
+  const gone = patch.member_id === null ? { unsent: 0 } : null;
+  return { ...list, clubs: list.clubs.map((c) => (c.host === host ? { ...c, ...patch, ...gone } : c)) };
 }
 
 /** Verein entfernen; war er aktiv, wird der zuletzt genutzte übrige aktiv (oder keiner). */

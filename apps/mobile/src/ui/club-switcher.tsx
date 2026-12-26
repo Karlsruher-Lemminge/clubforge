@@ -69,7 +69,8 @@ function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void
             const isActive = c.host === active?.host;
             const need = requiredApp(c.host);
             const silent = !isActive && stale.includes(c.host);
-            const label = `${clubLabel(c)}${isActive ? tr('auth.switch.active') : ''}${c.unread ? tr('auth.switch.unread', { count: c.unread }) : ''}${silent ? `, ${tr('auth.switch.push')}` : ''}`;
+            const unsent = !isActive && c.unsent > 0 ? tr(c.unsent === 1 ? 'auth.switch.unsent' : 'auth.switch.unsentMany', { count: c.unsent }) : null;
+            const label = `${clubLabel(c)}${isActive ? tr('auth.switch.active') : ''}${c.unread ? tr('auth.switch.unread', { count: c.unread }) : ''}${unsent ? `, ${unsent}` : ''}${silent ? `, ${tr('auth.switch.push')}` : ''}`;
             return (
               <Pressable
                 key={c.host}
@@ -95,6 +96,11 @@ function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void
                   {need ? (
                     <Text testID={`club-update-${c.host}`} numberOfLines={1} style={{ color: t.danger, fontSize: FS.xs, fontWeight: '700' }}>
                       {tr('auth.switch.update', { version: need })}
+                    </Text>
+                  ) : null}
+                  {unsent ? (
+                    <Text testID={`club-unsent-${c.host}`} style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700' }}>
+                      {unsent}
                     </Text>
                   ) : null}
                   {silent ? (
