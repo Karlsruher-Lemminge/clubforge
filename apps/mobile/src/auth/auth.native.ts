@@ -4,7 +4,7 @@
  * Schlüsselbund (expo-secure-store). Rotation ist strikt single-flight: Eine doppelt benutzte Rotation gilt als
  * Diebstahl und beendet die Sitzung (Reuse-Detection).
  */
-import { type AccessToken, clubDbFilename, diag, nativeRedirectMatches, nativeRedirectUri, ownHeaders } from '@clubforge/core';
+import { type AccessToken, clubDbFilename, diag, nativeRedirectMatches, nativeRedirectUri, ownHeaders, refreshOnce } from '@clubforge/core';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
@@ -114,23 +114,34 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void, sho
   let current: AccessToken | null = null;
   let inflight: Promise<AccessToken | null> | null = null;
 
-  const store = async (s: NativeSession) => {
+  const save = async (s: NativeSession) => {
     clubDbFilename({ host: target.host, legacy_db: false }, s.member_id); // unbrauchbare Kennung: gar nicht erst merken
     await SecureStore.setItemAsync(REFRESH_KEY, s.refresh_token, {
       keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
     });
+  };
+
+  const remember = (s: NativeSession): AccessToken => {
     current = { token: s.token, expires_at: s.expires_at, member_id: s.member_id, endpoint: s.endpoint, account_delete_at: s.account_delete_at, account_blocked: s.account_blocked };
     return current;
+  };
+
+  const store = async (s: NativeSession) => {
+    await save(s);
+    return remember(s);
   };
 
   const refresh = (): Promise<AccessToken | null> => {
     inflight ??= (async () => {
       try {
-        const raw = await SecureStore.getItemAsync(REFRESH_KEY);
-        if (!raw) return null;
-        const res = await post<NativeSession>(API_URL, '/api/v1/auth/refresh', { refresh_token: raw, ...clientInfo(Platform.OS) });
+        const res = await refreshOnce<NativeSession>(REFRESH_KEY, {
+          read: () => SecureStore.getItemAsync(REFRESH_KEY),
+          send: (raw) => post<NativeSession>(API_URL, '/api/v1/auth/refresh', { refresh_token: raw, ...clientInfo(Platform.OS) }),
+          save,
+          drop: () => SecureStore.deleteItemAsync(REFRESH_KEY),
+        });
+        if (!res) return null;
         if (res.status === 401) {
-          await SecureStore.deleteItemAsync(REFRESH_KEY);
           current = null;
           onSessionRevoked();
           return null;
@@ -140,7 +151,7 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void, sho
           throw new Error(`Refresh: ${res.status}`); // Netz/Server: später erneut
         }
         diag.log('auth.refreshed');
-        return store(res.body);
+        return remember(res.body);
       } finally {
         inflight = null;
       }

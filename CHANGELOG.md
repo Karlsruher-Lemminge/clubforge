@@ -36,6 +36,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Plugin-Daten in der App:** Sichern und Einlesen steht in den Apps für iOS und Android nicht mehr als Knopf da, der nichts tut, sondern
   mit dem Hinweis auf den Browser.
 - **Pfeile im Kalender:** Nach dem Klick bleibt kein halber Rahmen mehr stehen.
+- **Vereinswechsel in den Apps:** Schnelles Hin- und Herwechseln meldet nicht mehr ab. Bisher konnte die Sitzung enden, und noch nicht Gesendetes ging verloren.
 - **Mac-App:** Änderungen anderer, neue Nachrichten und abgelehnte Zusagen erscheinen sofort. Bisher konnten sie bis zu 20 Sekunden liegen bleiben.
   Ein eigener Reverse Proxy vor der Sync-Adresse muss dafür WebSocket durchlassen.
 - **Auswahl von unten auf breiten Bildschirmen:** Der Hintergrund ist ganz abgedunkelt, auch neben der Auswahl, und ein Klick daneben schließt sie.

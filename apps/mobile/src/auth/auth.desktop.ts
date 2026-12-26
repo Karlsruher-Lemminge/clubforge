@@ -4,7 +4,7 @@
  * PKCE-Prüfwert einlöst. Das Refresh-Token liegt im Schlüsselbund des Systems. Rotation strikt single-flight wie nativ
  * (Reuse-Detection beendet sonst die Sitzung).
  */
-import { type AccessToken, base64Url, clubDbFilename, diag, nativeRedirectMatches, nativeRedirectUri, ownHeaders } from '@clubforge/core';
+import { type AccessToken, base64Url, clubDbFilename, diag, nativeRedirectMatches, nativeRedirectUri, ownHeaders, refreshOnce } from '@clubforge/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
@@ -82,21 +82,32 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void, sho
   let current: AccessToken | null = null;
   let inflight: Promise<AccessToken | null> | null = null;
 
-  const store = async (s: NativeSession) => {
+  const save = async (s: NativeSession) => {
     clubDbFilename({ host: target.host, legacy_db: false }, s.member_id); // unbrauchbare Kennung: gar nicht erst merken
     await secrets.set(REFRESH_KEY, s.refresh_token);
+  };
+
+  const remember = (s: NativeSession): AccessToken => {
     current = { token: s.token, expires_at: s.expires_at, member_id: s.member_id, endpoint: s.endpoint, account_delete_at: s.account_delete_at, account_blocked: s.account_blocked };
     return current;
+  };
+
+  const store = async (s: NativeSession) => {
+    await save(s);
+    return remember(s);
   };
 
   const refresh = (): Promise<AccessToken | null> => {
     inflight ??= (async () => {
       try {
-        const raw = await secrets.get(REFRESH_KEY);
-        if (!raw) return null;
-        const res = await post<NativeSession>(API_URL, '/api/v1/auth/refresh', { refresh_token: raw, ...clientInfo(desktopPlatform()) });
+        const res = await refreshOnce<NativeSession>(REFRESH_KEY, {
+          read: () => secrets.get(REFRESH_KEY),
+          send: (raw) => post<NativeSession>(API_URL, '/api/v1/auth/refresh', { refresh_token: raw, ...clientInfo(desktopPlatform()) }),
+          save,
+          drop: () => secrets.delete(REFRESH_KEY),
+        });
+        if (!res) return null;
         if (res.status === 401) {
-          await secrets.delete(REFRESH_KEY);
           current = null;
           onSessionRevoked();
           return null;
@@ -106,7 +117,7 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void, sho
           throw new Error(`Refresh: ${res.status}`); // Netz/Server: später erneut
         }
         diag.log('auth.refreshed');
-        return store(res.body);
+        return remember(res.body);
       } finally {
         inflight = null;
       }
