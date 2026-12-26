@@ -31,7 +31,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
   await ownerSql('DELETE FROM login_attempt');
   await ownerSql("DELETE FROM oidc_app WHERE name = 'Vereinskasse'");
   await ownerSql(
-    `INSERT INTO club_setting (id, key, value) VALUES (gen_random_uuid(), 'modules', '{"apps": true}')
+    `INSERT INTO club_setting (id, key, value) VALUES (gen_random_uuid(), 'modules', '{"apps": true, "personal_api": true}')
      ON CONFLICT (key) DO UPDATE SET value = club_setting.value || excluded.value, updated_at = now()`,
   );
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', baseURL: ORIGIN });
@@ -125,6 +125,33 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await expectLayout(admin, 'Verwaltung › Apps, Rollen');
     await page.goto(`${APP}/anmelden`);
     await expect(page.locator('#me')).toContainText('darf auszahlen');
+
+    // Im Namen der Person: Die Verwaltung legt fest, was höchstens geht, die Person erlaubt es und beendet es wieder
+    await admin.getByTestId('app-right-read').click();
+    await expectLayout(admin, 'Verwaltung › Apps, Rechte im Namen der Person');
+    await admin.getByTestId('app-save').click();
+    await expect(admin.getByTestId('admin-done')).toHaveText('App gespeichert');
+    const ask = new URLSearchParams({
+      client_id: 'app-e2e', redirect_uri: `${APP}/anmelden/zurueck`, response_type: 'code', scope: 'openid api:read api:write', state: 'e2e',
+      nonce: 'e2e', code_challenge: createHash('sha256').update('v'.repeat(43)).digest('base64url'), code_challenge_method: 'S256',
+    });
+    await page.goto(`${ORIGIN}/api/v1/oidc/authorize?${ask}`);
+    await expect(page.locator('#oidc-rights')).toContainText('Lesen');
+    await expect(page.locator('#oidc-rights')).not.toContainText('Schreiben');
+    await expectLayout(page, 'Zustimmung: App handelt im Namen der Person');
+    await page.screenshot({ path: 'reports/apps-zustimmung.png', fullPage: true });
+    await page.waitForTimeout(1500); // zu schnelle Klicks zählen nicht
+    // Den Rücksprung zeigt nur die Anfrage: Die Beispiel-App kennt diesen `state` nicht
+    const returned = page.waitForRequest((r) => r.url().startsWith(`${APP}/anmelden/zurueck`));
+    await page.locator('#oidc-allow').click();
+    expect(new URL((await returned).url()).searchParams.get('code')).toBeTruthy();
+    await m.page.goto('/profil/apps');
+    await expect(m.page.getByTestId(`app-${id}-may`)).toHaveText('Darf in deinem Namen: Lesen');
+    await expectLayout(m.page, 'Ich › Apps mit Zugriff');
+    await m.page.screenshot({ path: 'reports/apps-zugriff.png', fullPage: true });
+    await m.page.getByTestId(`app-${id}-end`).click();
+    await m.page.getByTestId(`app-${id}-end-confirm`).click();
+    await expect(m.page.getByTestId(`app-${id}-may`)).toHaveCount(0);
 
     // Freigabe weg: Der Worker meldet die Person bei der App ab, ohne dass sie etwas tut
     await admin.getByTestId(`admin-app-${id}-access-edit`).click();

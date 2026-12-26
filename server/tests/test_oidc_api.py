@@ -298,6 +298,21 @@ def test_the_person_ends_it(client, new_app, paula, owner):
     assert client.delete(f"/api/v1/me/apps/{a.id}/api", headers=mine).status_code == 204
 
 
+def test_ending_wins_over_a_code_redeemed_meanwhile(client, new_app, paula, owner):
+    a, b = new_app(api_rights=["read"]), Browser(paula)
+    tokens(b, a)
+    code = back(b.ask(a, scope=SCOPE))["code"]
+    with ThreadPoolExecutor(1) as pool, owner.connect() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(paula)})
+        assert c.execute(text("SELECT cf_oidc_api_end(:a)"), {"a": a.id}).scalar() == 1
+        waiting = pool.submit(b.redeem, a, code)
+        with pytest.raises(TimeoutError):  # wartet auf das Ende dieser Transaktion
+            waiting.result(timeout=1)
+        c.commit()
+        t = waiting.result(timeout=10).json()
+    assert "refresh_token" not in t and agenda(client, t["access_token"]) == 401 and set(reasons(owner, a)) == {"self"}
+
+
 @pytest.mark.parametrize("off", ["personal_api", "apps"])
 def test_switches_only_pause(client, new_app, paula, owner, off):
     a, b = new_app(api_rights=["read"]), Browser(paula)

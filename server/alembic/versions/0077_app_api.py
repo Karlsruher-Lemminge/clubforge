@@ -8,7 +8,7 @@
 - Er gehört zu einer Anmeldung bei der App (`login_id`), endet mit ihr und nach 30 Tagen. Dann räumt auch die
   Aufbewahrung die Anmeldung weg.
 - Bei jeder Anfrage zählt der Stand der App (`cf_oidc_api_open`), nicht erst, wenn der Worker nachgesehen hat.
-- Sperren: `oidc_login` vor `oauth_connection`.
+- Sperren: `oidc_app`, `oidc_subject`, `oidc_login`, `oauth_connection`, in dieser Reihenfolge.
 
 Revision ID: 0077
 """
@@ -67,20 +67,21 @@ CREATE FUNCTION cf_oidc_api_connect(p_login uuid, p_connection uuid, p_resource 
 RETURNS TABLE (member_id uuid, rights text[], first boolean)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
-DECLARE l oidc_login; a oidc_app; back text; r text[]; ends timestamptz;
+DECLARE l oidc_login; a oidc_app; s oidc_subject; back text; r text[]; ends timestamptz;
 BEGIN
   SELECT * INTO l FROM oidc_login x WHERE x.id = p_login FOR UPDATE;
   IF NOT FOUND OR NOT cf_oidc_api_open(l.id) THEN RETURN; END IF;
   -- hält eine Änderung der Rechte auf, bis die Verbindung steht: Ihr Trigger soll sie nicht verpassen
   SELECT * INTO a FROM oidc_app x WHERE x.id = l.app_id FOR SHARE;
+  -- und beendet die Person den Zugriff gerade, zählt das: `cf_oidc_api_end` sieht diese Anmeldung noch nicht
+  SELECT * INTO s FROM oidc_subject x WHERE x.app_id = l.app_id AND x.member_id = l.member_id FOR UPDATE;
   SELECT split_part(split_part(c.redirect_uri, '/', 3), ':', 1),
          ARRAY(SELECT unnest(c.api_rights) INTERSECT SELECT unnest(a.api_rights)
                INTERSECT SELECT unnest(s.api_rights) ORDER BY 1)
-    INTO back, r FROM oidc_code c JOIN oidc_subject s ON s.app_id = c.app_id AND s.member_id = c.member_id
-    WHERE c.login_id = l.id;
+    INTO back, r FROM oidc_code c WHERE c.login_id = l.id;
   IF coalesce(cardinality(r), 0) = 0 THEN RETURN; END IF;
-  UPDATE oidc_subject s SET api_told = true WHERE s.app_id = a.id AND s.member_id = l.member_id AND NOT s.api_told;
-  first := FOUND;
+  first := NOT s.api_told;
+  UPDATE oidc_subject x SET api_told = true WHERE x.app_id = a.id AND x.member_id = l.member_id AND first;
   ends := l.created_at + interval '30 days';
   INSERT INTO oauth_connection (id, member_id, client_id, client_name, redirect_host, rights, resource, expires_at,
                                 app_id, login_id)
