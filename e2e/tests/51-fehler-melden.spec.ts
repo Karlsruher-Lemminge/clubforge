@@ -110,7 +110,8 @@ test('Fehler melden: Anzeige gleich Nutzlast, offline teilen, Ada erledigt den B
 // Entwurf § 3.2: Auf einem gemeinsamen Gerät erbt niemand Protokoll oder Absturz der vorigen Person.
 test('Protokoll: Personenwechsel und beendete Sitzung löschen es vom Gerät', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 900 });
-  const stored = () => page.evaluate(() => ['verbose', 'crash'].map((k) => localStorage.getItem(`cf-diag-${k}`)));
+  // Beim Personenwechsel lädt die App neu; trifft die Frage genau dann ein, fragt `poll` noch einmal
+  const stored = () => page.evaluate(() => ['verbose', 'crash'].map((k) => localStorage.getItem(`cf-diag-${k}`))).catch(() => [null]);
   const leaveTraces = async () => {
     await page.goto('/profil/ueber');
     await page.getByTestId('about-verbose').click();
