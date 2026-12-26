@@ -461,6 +461,55 @@ def commitments(i: CurrentIntegration, from_: Annotated[datetime | None, Query(a
                           next_cursor=make_cursor(rows[-1].start_at, rows[-1].id) if more else None)
 
 
+class AttendanceOut(BaseModel):
+    occurrence_id: UUID
+    event_id: UUID
+    person: UUID
+    present: bool
+    updated_at: datetime
+
+
+class AttendancePage(BaseModel):
+    attendance: list[AttendanceOut]
+    next_cursor: str | None
+
+
+@api.get("/attendance", summary="Anwesenheit von Personen, die zugestimmt haben (attendance:read)")
+def attendance(i: CurrentIntegration, from_: Annotated[datetime | None, Query(alias="from")] = None,
+               to: Annotated[datetime | None, Query()] = None, occurrence_id: UUID | None = None,
+               cursor: Annotated[str | None, Query(max_length=500)] = None) -> AttendancePage:
+    """Der heutige Stand wie bei `/commitments`; ohne `from` die letzten 30 Tage. Wer fehlt, ist nicht eingetragen oder
+    hat nicht zugestimmt: Die Antwort unterscheidet das nicht."""
+    i.need("attendance:read")
+    i.need("events:read")
+    start = from_ or datetime.now(UTC) - timedelta(days=30)
+    end = to or start + timedelta(days=30)
+    if start.tzinfo is None or end.tzinfo is None:
+        raise Problem(422, "invalid_query", "from und to brauchen eine Zeitzone")
+    if not timedelta(0) < end - start <= timedelta(days=COMMITMENTS_DAYS):
+        raise Problem(422, "invalid_query", say("detail.query_days", "Zeitraum zwischen 0 und {n} Tagen",
+                                                n=COMMITMENTS_DAYS))
+    after = parse_cursor(cursor) if cursor else (start, UUID(int=0))
+    with itx(i) as conn:
+        club_config.require_module(conn, "attendance")
+        plugin = registry.by_account(conn, i.account_id)
+        if plugin is None:
+            raise Problem(404, "plugin_not_found", "Dieses Dienstkonto gehört zu keinem Plugin")
+        rows = conn.execute(text("""
+            SELECT * FROM cf_integration_attendance(:f, :t)
+            WHERE (start_at, id) > (:a, :i) AND (CAST(:o AS uuid) IS NULL OR occurrence_id = :o)
+            ORDER BY start_at, id LIMIT :n"""),
+            {"f": start, "t": end, "o": occurrence_id, "a": after[0], "i": after[1], "n": COMMITMENTS_LIMIT + 1}).all()
+        more = len(rows) > COMMITMENTS_LIMIT
+        rows = rows[:COMMITMENTS_LIMIT]
+        person = {m: registry.subject(conn, plugin.id, m) for m in sorted({r.member_id for r in rows}, key=str)}
+        if not conn.execute(text("SELECT cf_integration_logged('integration.attendance_read')")).scalar():
+            audit.write(conn, None, "integration.attendance_read", "service_account", i.account_id,
+                        after={"from": start, "to": end}, note=i.label)
+    return AttendancePage(attendance=[AttendanceOut(**{**r._mapping, "person": person[r.member_id]}) for r in rows],
+                          next_cursor=make_cursor(rows[-1].start_at, rows[-1].id) if more else None)
+
+
 class MemberOut(BaseModel):
     id: UUID
     display_name: str

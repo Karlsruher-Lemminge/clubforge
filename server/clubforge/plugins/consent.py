@@ -2,8 +2,8 @@
 
 Eine Zeile je Weitergabe oder Handlung. `identity` steht für die Weitergabe der Kennung selbst; ohne sie gibt es kein
 Token. Die übrigen Schlüssel sind Rechte: was über die Person ins Token kommt, Zu- und Absagen für den Dienst
-(`commitments:read`) und das Handeln in ihrem Namen (`act:…`). Zustimmen lässt sich nur zu dem, was der Admin erteilt
-hat.
+(`commitments:read`), Anwesenheit (`attendance:read`) und das Handeln in ihrem Namen (`act:…`). Zustimmen lässt sich nur
+zu dem, was der Admin erteilt hat.
 
 „Im Hintergrund“ heißt: Der Dienst darf es ohne offene Seite. Das gilt höchstens ein Jahr, dann fragt die App neu."""
 
@@ -22,7 +22,7 @@ IDENTITY = "identity"
 # Rechte, die etwas über die Person ins Token bringen (`tokens.issue`)
 DISCLOSING = ("identity:name", "identity:roles", "members:read", "members:external_id")
 # Nutzt nur ein Dienst, also ohne offene Seite: Die Zustimmung gilt immer auch im Hintergrund
-SERVICE_ONLY = "commitments:read"
+SERVICE_ONLY = ("commitments:read", "attendance:read")
 BACKGROUND_FOR = timedelta(days=365)
 
 
@@ -45,7 +45,7 @@ def possible(plugin: Plugin) -> list[str]:
     """Wozu sie überhaupt zustimmen kann, in fester Reihenfolge."""
     if plugin.manifest.identity == "none":
         return []
-    return [*required(plugin), *([SERVICE_ONLY] if SERVICE_ONLY in plugin.scopes else []),
+    return [*required(plugin), *(s for s in SERVICE_ONLY if s in plugin.scopes),
             *sorted(s for s in plugin.scopes if s.startswith("act:"))]
 
 
@@ -72,9 +72,10 @@ def grant(conn: Connection, plugin: Plugin, member: UUID, grants: Collection[Gra
     for g in grants:
         if g.scope not in allowed:
             raise Problem(422, "invalid_scope", "Dieses Recht hat das Plugin nicht oder es braucht keine Zustimmung")
-        background = g.background or g.scope == SERVICE_ONLY
-        if background and g.scope != SERVICE_ONLY and not g.scope.startswith("act:"):
-            raise Problem(422, "invalid_scope", "Im Hintergrund gibt es nur Handeln und das Lesen von Zusagen")
+        background = g.background or g.scope in SERVICE_ONLY
+        if background and g.scope not in SERVICE_ONLY and not g.scope.startswith("act:"):
+            raise Problem(422, "invalid_scope",
+                          "Im Hintergrund gibt es nur Handeln und das Lesen von Zusagen und Anwesenheit")
         conn.execute(text("""INSERT INTO plugin_consent (plugin_id, member_id, kind, scope, background, expires_at)
                              VALUES (:p, :m, :k, :s, :b, :e)
                              ON CONFLICT (plugin_id, member_id, kind, scope) DO UPDATE

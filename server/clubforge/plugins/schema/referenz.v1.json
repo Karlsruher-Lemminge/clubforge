@@ -1393,6 +1393,29 @@
     },
     {
       "method": "GET",
+      "path": "/attendance",
+      "summary": "Anwesenheit von Personen, die zugestimmt haben (attendance:read)",
+      "query": [
+        {
+          "name": "from",
+          "required": false
+        },
+        {
+          "name": "to",
+          "required": false
+        },
+        {
+          "name": "occurrence_id",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/members",
       "summary": "Mitglieder mit den Feldern für alle Mitglieder (members:read)",
       "query": []

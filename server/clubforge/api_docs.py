@@ -346,7 +346,7 @@ def endpoints() -> dict[str, APIRoute]:
 
 def only_plugins(name: str) -> bool:
     path = name.split(" ")[1]
-    return path.startswith(("/plugin", "/commitments"))
+    return path.startswith(("/plugin", "/commitments", "/attendance"))
 
 
 def _summary(r: APIRoute) -> tuple[str, str]:

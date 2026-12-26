@@ -26,6 +26,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Anmeldeschluss und Beginn der Zusagen ändern. Bisher ging das nur bei Serien.
 - **Dienste lesen mehr:** ein einzelner Termin, die Mitglieder einer nicht privaten Gruppe und, mit eigenem Recht, veröffentlichte
   Neuigkeiten mit Text. Auch einfache Dienstkonten bekommen dafür das Recht, Gruppen zu lesen ([docs/api](docs/api/integration.md#lesen)).
+- **Plugins lesen Anwesenheit**, etwa für eine Aufwandsentschädigung: nur von Mitgliedern freigegebener Gruppen, die genau dem
+  zugestimmt haben.
 
 ## [0.8.3] - 2026-12-26
 

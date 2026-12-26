@@ -46,7 +46,7 @@ export interface MyPlugin {
 }
 
 /** Server: `consent.SERVICE_ONLY`; gilt immer auch ohne offene Seite */
-export const PLUGIN_COMMITMENTS = 'commitments:read';
+export const PLUGIN_SERVICE_ONLY = ['commitments:read', 'attendance:read'];
 
 const KEYS: Record<string, string> = {
   identity: 'identity',
@@ -54,7 +54,8 @@ const KEYS: Record<string, string> = {
   'identity:roles': 'roles',
   'members:read': 'member',
   'members:external_id': 'externalId',
-  [PLUGIN_COMMITMENTS]: 'commitments',
+  'commitments:read': 'commitments',
+  'attendance:read': 'attendance',
   'act:commitment.set': 'actCommitment',
   'act:event.create': 'actEventCreate',
   'act:event.update': 'actEventUpdate',
@@ -72,4 +73,4 @@ export const consentText = (scope: string, locale: Locale, vars: Record<string, 
 
 /** Was die Person von sich aus freigeben kann, auch ohne eine Seite des Plugins zu öffnen */
 export const offerable = (p: MyPlugin): string[] =>
-  p.possible.filter((s) => s === PLUGIN_COMMITMENTS && !p.grants.some((g) => g.scope === s));
+  p.possible.filter((s) => PLUGIN_SERVICE_ONLY.includes(s) && !p.grants.some((g) => g.scope === s));

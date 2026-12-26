@@ -31,6 +31,7 @@
     "member": "Your member ID in clubforge",
     "externalId": "Your number from the membership administration",
     "commitments": "Your replies ({events})",
+    "attendance": "Which {events} you attended (recorded attendance)",
     "actCommitment": "Accept and decline on your behalf",
     "actEventCreate": "Create on your behalf: {event}",
     "actEventUpdate": "Change on your behalf: {event}, whole series",

@@ -133,6 +133,7 @@ API_MAY_EXECUTE = {
     "cf_integration_occurrence_details(timestamp with time zone,timestamp with time zone)",
     "cf_integration_commitments(timestamp with time zone,timestamp with time zone)",
     "cf_integration_logged(text)",  # 0066
+    "cf_integration_attendance(timestamp with time zone,timestamp with time zone)",
     "cf_integration_occurrence_start(uuid)", "cf_integration_group_members(uuid)",
     "cf_integration_news(timestamp with time zone,uuid,integer)",  # 0076
     "cf_plugin_reads_club(uuid)",  # 0069

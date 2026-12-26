@@ -13,7 +13,7 @@ export interface PluginApi {
 }
 
 /** Zu- und Absagen für den Dienst: Die Person kann sie im selben Dialog freigeben, das Token hängt nicht daran */
-export const COMMITMENTS = 'commitments:read';
+export const SERVICE_ONLY = ['commitments:read', 'attendance:read'];
 
 export interface ConsentAsk {
   /** Ohne diese Zustimmungen gibt es kein Token */
@@ -175,7 +175,7 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
       if (missing.length) {
         // Erst jetzt: Ein Abruf ohne Rückfrage soll neben einem anderen Dialog möglich bleiben
         ui.dialog();
-        const optional = possible.filter((x) => x === COMMITMENTS && !grants.some((g) => g.scope === x));
+        const optional = possible.filter((x) => SERVICE_ONLY.includes(x) && !grants.some((g) => g.scope === x));
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), CONSENT_TIMEOUT_MS);
         let extra: string[] | null;

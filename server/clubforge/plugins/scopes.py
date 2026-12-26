@@ -88,6 +88,19 @@ _TABLE = (
                         "wann wo ist.",
                         "Together with “Read members” or “Know the person's name” the plugin knows who is where and "
                         "when.")),
+    Scope("attendance:read", "read",
+          Label("Lesen, wer beim Termin war", "Read who attended events"),
+          Label("Eingetragene Anwesenheit je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für "
+                "Mitglieder freigegebener {other}, die genau dem zugestimmt haben. Ohne private Termine und ohne "
+                "Termine, deren Teilnehmerliste nur Verantwortliche sehen.",
+                "Recorded attendance per person and event with an ID per plugin instead of the name, only for members "
+                "of the {other} you allow who agreed to exactly this. Without private events and events whose "
+                "participant list only the responsible people can see."),
+          requires=("events:read",), identity=True, service=True, groups=True, module="attendance",
+          warning=Label("Anwesenheit sehen in der App nur die Person selbst, Verantwortliche und Vereins-Admins. Mit "
+                        "diesem Recht verlässt sie clubforge.",
+                        "In the app, only the person, the responsible people and club admins see attendance. With this "
+                        "permission it leaves clubforge.")),
     Scope("members:read", "read",
           Label("Mitglieder lesen", "Read members"),
           Label("Das Plugin kann die Namen aus dem Mitgliederverzeichnis lesen, dazu Felder mit Freigabe „alle "
@@ -184,7 +197,7 @@ _TABLE = (
                 "Time and kind of every response with a separate ID used only for statistics instead of the name. "
                 "Without events whose participant list only the responsible people can see."),
           # Beide nennen Termin, Status und Zeitpunkt derselben Zusage: Darüber ließe sich jede Kennung zuordnen
-          excludes=("commitments:read", "act:commitment.set"),
+          excludes=("commitments:read", "attendance:read", "act:commitment.set"),
           warning=Label("Personen in kleinen {other} bleiben an ihrem Verhalten erkennbar. Bekommt ein zweites Plugin "
                         "desselben Herausgebers Zu- und Absagen je Person, kann er beides zusammenführen und die "
                         "Personen wiedererkennen.",

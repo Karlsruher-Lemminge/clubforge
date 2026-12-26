@@ -483,7 +483,7 @@
   "Diese Sitzung gilt hier nicht oder ist abgelaufen": "This session is not valid here or has expired",
   "Die Anmeldung gilt nur in der App selbst": "The login is only valid in the app itself",
   "Dieses Recht hat das Plugin nicht oder es braucht keine Zustimmung": "The plugin does not have this permission or it needs no consent",
-  "Im Hintergrund gibt es nur Handeln und das Lesen von Zusagen": "Only acting and reading responses are possible in the background",
+  "Im Hintergrund gibt es nur Handeln und das Lesen von Zusagen und Anwesenheit": "In the background, only acting and reading responses and attendance are possible",
   "Diese Seite gibt es im Plugin nicht": "The plugin has no such page",
   "Das geht nur aus der App": "This only works from the app",
   "Dieses Plugin arbeitet mit deiner Anmeldung": "This plugin uses your login",

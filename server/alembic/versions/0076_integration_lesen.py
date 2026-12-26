@@ -6,6 +6,8 @@
   und nennt nur, wen das Konto auch über `/members` liest.
 - `cf_integration_news`: veröffentlichte Neuigkeiten mit Text, eigenes Recht `news:read:text`. Ohne die verfassende
   Person; ging sie auch an private Gruppen, steht nur das übrige Ziel da.
+- `cf_integration_attendance`: wer beim Termin war, nur für Plugins und nur Personen, die genau dem zugestimmt haben
+  (`attendance:read`). Wer in Frage kommt, sagt `cf_integration_agreed`, dieselbe Regel wie für die Zusagen (0066).
 
 Revision ID: 0076
 """
@@ -47,16 +49,67 @@ $$
 $$;
 """
 
-API = ["cf_integration_occurrence_start(uuid)", "cf_integration_group_members(uuid)",
-       "cf_integration_news(timestamptz, uuid, integer)"]
+OLD_WHO = """
+    SELECT m.id FROM plugin p JOIN service_account a ON a.id = p.account_id
+    JOIN member m ON m.listed AND cf_may_use('plugin', p.id, m.id)
+     AND cf_plugin_consent(p.id, m.id, 'identity', false) AND cf_plugin_consent(p.id, m.id, {scope}, true)
+    WHERE a.id = cf_integration() AND a.disabled_at IS NULL AND p.status = 'enabled'
+      AND {scope} = ANY (a.scopes) AND {scope} = ANY (p.scopes)
+      AND EXISTS (SELECT 1 FROM plugin_group g JOIN rudel r ON r.id = g.rudel_id
+                  JOIN rudel_membership rm ON rm.rudel_id = r.id AND rm.member_id = m.id
+                  WHERE g.plugin_id = p.id AND r.visibility <> 'private' AND r.archived_at IS NULL)"""
+
+AGREED = f"""
+CREATE FUNCTION cf_integration_agreed(p_scope text) RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$${OLD_WHO.format(scope="p_scope")}
+$$;
+
+CREATE FUNCTION cf_integration_attendance(p_from timestamptz, p_to timestamptz)
+RETURNS TABLE (id uuid, occurrence_id uuid, event_id uuid, start_at timestamptz, member_id uuid, present boolean,
+               updated_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  WITH who AS MATERIALIZED (SELECT cf_integration_agreed('attendance:read') AS id)
+  SELECT t.id, t.occurrence_id, x.event_id, x.start_at, t.member_id, t.present, t.updated_at
+  FROM cf_integration_occurrences(p_from, p_to) x
+  JOIN cf_integration_occurrence_details(p_from, p_to) d ON d.id = x.id AND NOT d.restricted
+  JOIN attendance t ON t.occurrence_id = x.id JOIN who ON who.id = t.member_id
+$$;
+"""
+
+
+def commitments(who: str) -> str:
+    return f"""
+CREATE OR REPLACE FUNCTION cf_integration_commitments(p_from timestamptz, p_to timestamptz)
+RETURNS TABLE (id uuid, occurrence_id uuid, event_id uuid, start_at timestamptz, member_id uuid, status text,
+               updated_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  WITH who AS MATERIALIZED ({who})
+  SELECT c.id, c.occurrence_id, x.event_id, x.start_at, c.member_id, c.status, c.updated_at
+  FROM cf_integration_occurrences(p_from, p_to) x
+  JOIN cf_integration_occurrence_details(p_from, p_to) d ON d.id = x.id AND NOT d.restricted
+  JOIN commitment c ON c.occurrence_id = x.id JOIN who ON who.id = c.member_id
+$$;
+"""
+
+
+INTERNAL = "cf_integration_agreed(text)"
+API = ["cf_integration_attendance(timestamptz, timestamptz)", "cf_integration_occurrence_start(uuid)", 
+       "cf_integration_group_members(uuid)", "cf_integration_news(timestamptz, uuid, integer)"]
 
 
 def upgrade() -> None:
     op.execute(FUNCTIONS)
+    op.execute(AGREED)
+    op.execute(commitments("SELECT cf_integration_agreed('commitments:read') AS id"))
+    op.execute(f"REVOKE ALL ON FUNCTION {INTERNAL} FROM PUBLIC, cf_api, cf_worker")
     for f in API:
         op.execute(f"REVOKE ALL ON FUNCTION {f} FROM PUBLIC, cf_api, cf_worker")
         op.execute(f"GRANT EXECUTE ON FUNCTION {f} TO cf_api")
 
 
 def downgrade() -> None:
-    op.execute("DROP FUNCTION " + ", ".join(API))
+    op.execute(commitments(OLD_WHO.format(scope="'commitments:read'")))
+    op.execute("DROP FUNCTION " + ", ".join([*API, INTERNAL]))

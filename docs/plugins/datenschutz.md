@@ -28,6 +28,7 @@ Löschwünsche beantwortet und wer das übernimmt, wenn jemand aufhört.
 | Adressen für die Anmeldung | gibt clubforge Plugins nicht |
 | Nummer aus der Mitgliederverwaltung | Recht `members:external_id` und Zustimmung |
 | wer zu- oder absagt | Recht `commitments:read`, eine freigegebene Gruppe und eine eigene Zustimmung der Person, die höchstens ein Jahr gilt. Nur der Dienst; nie bei Terminen, deren Teilnehmerliste nur Verantwortliche sehen oder die auch an eine private Gruppe gehen |
+| wer beim Termin war | Recht `attendance:read` und eine eigene Zustimmung; sonst wie bei den Zusagen. In der App sehen das nur die Person selbst, Verantwortliche und Vereins-Admins |
 
 **Benachrichtigungen:** Einzelne Personen erreicht ein Plugin nur nach ihrer Zustimmung, eine Rolle auch ohne. Wer etwas bekommen hat, erfährt es nicht. Jede Person kann ein
 Plugin unter „Ich › Plugins“ stummschalten; auch das erfährt es nicht. Wen ein Plugin benachrichtigt hat, merkt sich clubforge zwei Tage lang, um die Grenzen zu zählen.

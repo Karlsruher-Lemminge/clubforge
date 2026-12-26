@@ -69,6 +69,31 @@
       "in_manifest": true
     },
     {
+      "key": "attendance:read",
+      "kind": "read",
+      "label": {
+        "de": "Lesen, wer beim Termin war",
+        "en": "Read who attended events"
+      },
+      "allows": {
+        "de": "Eingetragene Anwesenheit je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder freigegebener {other}, die genau dem zugestimmt haben. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen.",
+        "en": "Recorded attendance per person and event with an ID per plugin instead of the name, only for members of the {other} you allow who agreed to exactly this. Without private events and events whose participant list only the responsible people can see."
+      },
+      "requires": [
+        "events:read"
+      ],
+      "excludes": [],
+      "identity": true,
+      "service": true,
+      "module": "attendance",
+      "groups": true,
+      "warning": {
+        "de": "Anwesenheit sehen in der App nur die Person selbst, Verantwortliche und Vereins-Admins. Mit diesem Recht verlässt sie clubforge.",
+        "en": "In the app, only the person, the responsible people and club admins see attendance. With this permission it leaves clubforge."
+      },
+      "in_manifest": true
+    },
+    {
       "key": "members:read",
       "kind": "read",
       "label": {
@@ -406,6 +431,7 @@
       "requires": [],
       "excludes": [
         "commitments:read",
+        "attendance:read",
         "act:commitment.set"
       ],
       "identity": false,

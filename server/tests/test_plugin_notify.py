@@ -20,7 +20,7 @@ from clubforge.plugins import notices
 from clubforge.plugins.bridge import make_cursor
 from clubforge.plugins.manifest import parse_manifest
 
-from .test_integrations import one
+from .test_integrations import one, set_modules
 from .test_plugin_bridge import agree, api, code, web  # noqa: F401
 from .test_plugin_preview import module
 from .test_plugins_registry import (  # noqa: F401
@@ -552,6 +552,42 @@ def test_zusagen_enden_mit_jeder_voraussetzung(owner, plugin, service, zusagen, 
     assert who(service, termin)[0]
     execute(owner, sql, p=plugin.id)
     assert who(service, termin) == ([], False)
+
+
+def test_anwesenheit_braucht_eigene_zustimmung(owner, api, plugin, service, zusagen, termin):  # noqa: F811
+    scopes = [*SCOPES, "commitments:read", "attendance:read"]
+    before = one(owner, "SELECT coalesce((SELECT value FROM club_setting WHERE key = 'modules'), '{}') AS v").v
+    rows = [{"i": uuid7(), "o": termin.id, "m": m, "p": m == MIA} for m in (MIA, OLE)]
+    with owner.begin() as c:
+        c.execute(text("""UPDATE plugin_version SET manifest = jsonb_set(manifest, '{scopes}', CAST(:s AS jsonb))
+                          WHERE plugin_id = :p"""), {"p": plugin.id, "s": json.dumps(scopes)})
+        c.execute(text("UPDATE plugin SET scopes = :s, scopes_ever = :s WHERE id = :p"), {"p": plugin.id, "s": scopes})
+        c.execute(text("UPDATE service_account SET scopes = :s WHERE id = :a"), {"a": plugin.account, "s": scopes})
+        c.execute(text("""INSERT INTO attendance (id, occurrence_id, member_id, present, set_by, marked_at)
+                          VALUES (:i, :o, :m, :p, :m, now())"""), rows)
+
+    def read() -> list:
+        r = service("GET", "/attendance", params={"from": termin.start_at.isoformat(), "occurrence_id": str(termin.id)})
+        assert r.status_code == 200, r.text
+        assert str(MIA) not in r.text
+        return [(x["person"], x["present"]) for x in r.json()["attendance"]]
+
+    try:
+        set_modules(owner, {**before, "attendance": False})
+        assert code(service("GET", "/attendance")) == (403, "module_disabled")
+        set_modules(owner, {**before, "attendance": True})
+        assert read() == [], "die Zustimmung zu den Zusagen reicht nicht"
+        agree(api, "attendance:read")
+        assert read() == [(zusagen.mia, True)]
+        execute(owner, "UPDATE event SET participants_visibility = 'responsible' WHERE id = :e", e=termin.event_id)
+        assert read() == []
+        execute(owner, "UPDATE event SET participants_visibility = 'all' WHERE id = :e", e=termin.event_id)
+        assert read()
+        assert api("DELETE", "/consent", params={"scope": "attendance:read"}).status_code < 300
+        assert read() == [] and who(service, termin)[0], "die andere Zustimmung bleibt"
+    finally:
+        set_modules(owner, before)
+        execute(owner, "DELETE FROM attendance WHERE occurrence_id = :o", o=termin.id)
 
 
 def test_eingeschraenkte_teilnehmerliste_nur_als_termin(owner, service, zusagen, termin):

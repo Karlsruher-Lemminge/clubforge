@@ -26,6 +26,7 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | GET | `/events` | Termine in einem Zeitraum (`events:read`) | `from`, `to` |
 | GET | `/occurrences/{occurrence_id}` | Ein einzelner Termin (`events:read`) | – |
 | GET | `/commitments` | Zu- und Absagen von Personen, die zugestimmt haben (`commitments:read`) | `from`, `to`, `occurrence_id`, `cursor` |
+| GET | `/attendance` | Anwesenheit von Personen, die zugestimmt haben (`attendance:read`) | `from`, `to`, `occurrence_id`, `cursor` |
 | GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
 | PUT | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten anlegen oder ersetzen (`ext:write:<namespace>`) | – |
 | DELETE | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten löschen (`ext:write:<namespace>`) | – |
@@ -213,6 +214,25 @@ Statt `audience` nennst du `to`, mit genau einer der beiden Angaben:
 - Einmal je Stunde steht der Abruf im Protokoll des Vereins.
 
 Der Webhook [`CommitmentChanged`](webhooks.md#commitmentchanged) nennt auch mit diesem Recht keine Person. Er sagt dir, wann sich ein Abruf lohnt.
+
+## Anwesenheit lesen
+
+`GET /attendance` mit dem Recht `attendance:read` (dazu `events:read`) nennt, wer beim Termin war, etwa für eine Aufwandsentschädigung oder ein Abzeichen. Der Verein muss
+das Modul Anwesenheit nutzen, sonst kommt `403 module_disabled`.
+
+```json
+{
+  "attendance": [
+    { "occurrence_id": "01990000-0000-7000-8000-00000000000d", "event_id": "01990000-0000-7000-8000-00000000000e", "person": "01990000-0000-7000-8000-00000000000c", "present": true, "updated_at": "2026-12-22T20:05:00Z" }
+  ],
+  "next_cursor": null
+}
+```
+
+- Es gelten dieselben Regeln wie bei den [Zusagen](#zusagen-lesen): eigene Zustimmung, freigegebene Gruppe, nie bei eingeschränkter Teilnehmerliste, höchstens 62 Tage je Anfrage.
+- Ohne Angabe bekommst du die letzten 30 Tage.
+- **Wer fehlt, war nicht unbedingt abwesend.** Die Person kann auch nicht eingetragen sein oder nicht zugestimmt haben. Die Antwort unterscheidet das nicht.
+- In der App sehen die Anwesenheit nur die Person selbst, Verantwortliche und Vereins-Admins. Zeig sie auch bei dir nicht mehr Leuten.
 
 ## Verantwortliche eines Termins
 
