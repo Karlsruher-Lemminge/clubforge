@@ -24,6 +24,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   abgemeldet. Anleitung mit Beispielen: [docs/apps](docs/apps/README.md).
 - **Einmalige Termine ganz bearbeiten:** Unter „Weitere Angaben“ lassen sich auch nach dem Anlegen Ort, Gruppen, Plätze,
   Anmeldeschluss und Beginn der Zusagen ändern. Bisher ging das nur bei Serien.
+- **Dienste lesen mehr:** ein einzelner Termin, die Mitglieder einer nicht privaten Gruppe und, mit eigenem Recht, veröffentlichte
+  Neuigkeiten mit Text. Auch einfache Dienstkonten bekommen dafür das Recht, Gruppen zu lesen ([docs/api](docs/api/integration.md#lesen)).
 
 ## [0.8.3] - 2026-12-26
 

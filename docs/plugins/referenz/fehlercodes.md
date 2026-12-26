@@ -109,7 +109,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 403 | `missing_scope` | „Dem Dienstkonto fehlt das Recht …“, „Dem Plugin fehlt das Recht …“ |
 | 403 | `namespace_taken` | „Dieser Namespace gehört einem anderen Dienstkonto oder Plugin“ |
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
-| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Datensatz nicht gefunden“ |
+| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“ |
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
 | 409 | `event_past` | „Der Termin ist schon vorbei und lässt sich nicht mehr ändern“ |
 | 409 | `limit_reached` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |

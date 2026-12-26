@@ -21,8 +21,9 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `commitments:read` | Lesen, wer zu- oder abgesagt hat | Aktueller Stand je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder freigegebener Gruppen, die dem Plugin eine dauerhafte Nutzung erlaubt haben. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen. | `events:read`, Dienst, `identity: required` |
 | `members:read` | Mitglieder lesen | Das Plugin kann die Namen aus dem Mitgliederverzeichnis lesen, dazu Felder mit Freigabe „alle Mitglieder“ und die Mitglieds-ID, ohne App-gesperrte Personen. | – |
 | `members:external_id` | Kennung aus der Mitgliederverwaltung lesen | Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen. | `identity: required` |
-| `groups:read` | Gruppen lesen | Namen und IDs der nicht privaten Gruppen, ohne deren Mitglieder. | – |
+| `groups:read` | Gruppen lesen | Namen und IDs der nicht privaten Gruppen. Zusammen mit „Mitglieder lesen“ auch, wer dazugehört. | – |
 | `news:read` | Ereignisse zu Neuigkeiten empfangen | Meldung, dass eine Neuigkeit veröffentlicht wurde, ohne deren Text. | Dienst, Modul `news` |
+| `news:read:text` | Neuigkeiten lesen | Veröffentlichte Neuigkeiten an den Verein und an nicht private Gruppen mit Titel und Text, ohne die verfassende Person, Anhänge und Kommentare. | Dienst, Modul `news` |
 | `notify:send` | Benachrichtigungen an den Verein oder an Gruppen senden | Glocke und Push mit dem Namen des Plugins; höchstens 6 je Stunde, an den ganzen Verein 2 je Tag. | Dienst |
 | `notify:member` | Einzelne Personen benachrichtigen | Glocke und Push an Personen, die dem Plugin zugestimmt haben, oder an die Person, die es gerade benutzt; eigenes Kontingent, je Person abschaltbar. | `identity: required` |
 | `notify:roles` | Rollen des Plugins benachrichtigen | Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer das ist; eigenes Kontingent, je Person abschaltbar. | – |
