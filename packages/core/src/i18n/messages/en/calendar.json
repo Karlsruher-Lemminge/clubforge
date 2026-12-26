@@ -448,5 +448,19 @@
     "news": "New",
     "allNews": "All",
     "fromClub": "From your club"
+  },
+  "video": {
+    "name": "Video meeting",
+    "join": "Join",
+    "joinA11y": "Join the video meeting: {title}",
+    "dial": "Dial in by phone",
+    "id": "Meeting ID {id}",
+    "pin": "PIN {pin}",
+    "code": "Passcode {pin}",
+    "help": "Paste the link or the whole invitation, for example from Google Meet, Teams or Zoom.",
+    "found": "Recognised: {parts}",
+    "withPhone": "phone dial-in",
+    "withPin": "PIN or passcode",
+    "noLink": "The link to the video meeting is missing. It starts with https://"
   }
 }

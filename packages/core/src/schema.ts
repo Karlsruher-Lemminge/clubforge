@@ -108,6 +108,8 @@ const event = new Table({
   title: column.text,
   description: column.text,
   location: column.text,
+  /** Videotreffen als JSON (`meeting.ts`) */
+  meeting: column.text,
   all_day: column.integer,
   local_start: column.text,
   duration_min: column.integer,
@@ -156,6 +158,8 @@ const occurrence = new Table(
     cancel_reason: column.text,
     /** Abweichungen einzelner Termine (F-EVT-04); leer heißt: Wert des Events */
     location_override: column.text,
+    /** `{}`: dieses Mal kein Videotreffen */
+    meeting_override: column.text,
     description_override: column.text,
     capacity_override: column.integer,
     /** Gäste abweichend vom Event (A4); leer heißt: Wert des Events */

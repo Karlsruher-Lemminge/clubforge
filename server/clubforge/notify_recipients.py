@@ -12,7 +12,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from . import club_config
+from . import club_config, meeting
 from .config import settings
 from .i18n import member_locale, t
 from .markdown import to_plain
@@ -127,7 +127,8 @@ def occurrence_info(conn: Connection, occ_id: UUID):
     return conn.execute(
         text("""SELECT o.id, o.event_id, o.start_at, o.cancelled_at, o.rsvp_opens_at,
                        coalesce(o.title_override, e.title) AS title,
-                       coalesce(o.location_override, e.location) AS location
+                       coalesce(o.location_override, e.location) AS location,
+                       coalesce(o.meeting_override, e.meeting) AS meeting
                 FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = :o"""), {"o": occ_id}).one_or_none()
 
 
@@ -161,13 +162,14 @@ def occurrence_changed(ctx: Ctx) -> Iterable[Notice]:
     occ = occurrence_info(ctx.conn, ctx.aggregate_id)
     if not fields or occ is None or occ.cancelled_at is not None:
         return
+    place = meeting.label(occ.meeting, occ.location)
     for m in attendees(ctx.conn, occ.id):
         loc = _loc(ctx, m)
         parts = []
         if "time" in fields:
             parts.append(_L(loc, "notify.new_time", "neue Zeit {when}", when=_when(occ.start_at, loc)))
         if "location" in fields:
-            parts.append(_L(loc, "notify.place", "Ort: {place}", place=occ.location) if occ.location
+            parts.append(_L(loc, "notify.place", "Ort: {place}", place=place) if place
                          else _L(loc, "notify.place_gone", "Ort entfällt"))
         body = _L(loc, "notify.changed_body", "{title}: {parts}", title=occ.title, parts=", ".join(parts))
         yield Notice(m, _L(loc, "notify.event_changed", "Termin geändert"), body, f"/termin/{occ.id}",
@@ -178,7 +180,8 @@ def _series_location_changed(ctx: Ctx) -> Iterable[Notice]:
     """Neuer Ort über `event.update`: gilt für die künftigen Termine ohne eigenen Ort. Eine Meldung je Person, mit dem
     nächsten Termin, für den sie zugesagt hat (nicht eine je Termin)."""
     rows = ctx.conn.execute(
-        text(f"""SELECT o.id, o.start_at, coalesce(o.title_override, e.title) AS title, e.location, c.member_id
+        text(f"""SELECT o.id, o.start_at, coalesce(o.title_override, e.title) AS title, e.location,
+                       coalesce(o.meeting_override, e.meeting) AS meeting, c.member_id
                 FROM occurrence o JOIN event e ON e.id = o.event_id AND e.deleted_at IS NULL
                 JOIN ({ATTENDEES}) c ON c.occurrence_id = o.id
                 WHERE o.event_id = :e AND o.start_at > :now AND o.cancelled_at IS NULL
@@ -190,7 +193,8 @@ def _series_location_changed(ctx: Ctx) -> Iterable[Notice]:
     for m, occs in sorted(per_member.items(), key=lambda kv: str(kv[0])):
         first = occs[0]
         loc = _loc(ctx, m)
-        where = (_L(loc, "notify.place", "Ort: {place}", place=first.location) if first.location
+        place = meeting.label(first.meeting, first.location)
+        where = (_L(loc, "notify.place", "Ort: {place}", place=place) if place
                  else _L(loc, "notify.place_gone", "Ort entfällt"))
         when = _when(first.start_at, loc)
         if len(occs) > 1:

@@ -332,6 +332,14 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
   - danach Adressen über einen Geocoder ohne Google-Pflicht (Photon/Nominatim, § 8.6).
 - AK3: Freitext ohne Adresse ist erlaubt („Treffpunkt wie immer“).
 
+**F-EVT-19: Videotreffen** (ab 0.8.7)
+
+- AK1: Eigenes Feld neben „Ort“, beides geht zusammen. Eingefügt wird ein Link oder die ganze Einladung; übernommen werden Link, Telefonnummer, Meeting-ID und PIN, der übrige Text nicht. Nur `https`.
+- AK2: Der Dienst folgt aus dem Host (Google Meet, Teams, Zoom, Jitsi, Webex), sonst „Videotreffen“ mit dem Host. Ein Link eines bekannten Dienstes im Feld „Ort“ zählt ohne Umstellung als Videotreffen.
+- AK3: „Teilnehmen“ steht am Termin, ab 15 Minuten vor Beginn bis zum Ende hervorgehoben und auf „Heute“, bei Absage gar nicht.
+- AK4: Ein einzelner Termin einer Serie kann ein anderes oder kein Videotreffen haben.
+- AK5: Den Link bekommt, wer den Termin sieht (App, Kalender-Abo, eigener API-Key). Mitteilungen und Bildschirme nennen nur den Dienst, der gemeinsame Google-Kalender den Link nur mit Schalter (Standard aus).
+
 **F-EVT-10: Anhänge an Events**
 - AK1: Dateien wie Ausschreibungen, Startlisten oder GPX-Tracks können am Event (für alle Termine) oder an einem einzelnen Termin hängen. Erlaubt sind bis zu 10 Dateien mit je ≤ 20 MB. Bilder warten nach dem Auswählen auf „Anhängen“, damit sich vorher „Originalgröße“ einschalten lässt (F-CHAT-03 AK7); andere Dateien hängen sofort an.
 - AK2: GPX-Dateien werden zusätzlich als **Strecke** ausgewertet und dargestellt (F-EVT-11).

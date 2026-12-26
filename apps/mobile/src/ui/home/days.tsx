@@ -13,10 +13,13 @@ import {
   type DaySectionKind,
   fmtDay,
   fmtTime,
-  HOME_ANSWERS,
   holdAnswer,
+  HOME_ANSWERS,
   isFull,
   localDate,
+  meetingAndPlace,
+  meetingIsOn,
+  placeLabel,
   undoAnswer,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
@@ -30,6 +33,7 @@ import { useI18n } from '../../i18n';
 import { attendanceLabel, DAY, pressed, untilText } from '../calendar/parts';
 import { dayParts } from '../dates';
 import { FAMILY, FS } from '../fonts';
+import { openLink } from '../club-links';
 import { AnswerBar, AnswerMark, Button, Group, Section, Tag, Text } from '../kit';
 import { useTheme } from '../theme';
 
@@ -113,6 +117,7 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
   };
 
   const asking = mark === 'open';
+  const join = o.my_status !== 'declined' && held !== 'declined' && meetingIsOn(o, nowIso) ? meetingAndPlace(o).meeting : null;
   const deadline = answerDeadline(o);
   const soon = !!o.rsvp_deadline_min && Date.parse(deadline) - Date.parse(nowIso) < 3 * DAY;
   const note = !asking ? '' : full ? tr('home.days.fullWait') : soon ? tr('home.answers.until', { day: fmtDay(deadline, loc), time: fmtTime(deadline, loc) }) : '';
@@ -123,7 +128,7 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
     // Begonnen an einem anderen Tag: Die Uhrzeit links allein führte in die Irre
     kind === 'today' && localDate(o.start_at) < localDate(nowIso) ? tr('home.days.since', { day: fmtDay(o.start_at, loc) }) : null,
     item.lastDay ? tr('home.days.until', { day: fmtDay(o.end_at, loc) }) : null,
-    next ? o.location : null,
+    next ? placeLabel(o, tr('calendar.video.name')) : null,
   ].filter((x): x is string => !!x);
   const count = (o.going ?? 0) + (o.guests ?? 0);
   const bar = asking ? (
@@ -180,6 +185,11 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
             {side}
           </View>
           {big && !held ? bar : null}
+          {join ? (
+            <View style={{ alignSelf: 'flex-start' }}>
+              <Button testID={`home-join-${o.id}`} label={tr('calendar.video.join')} a11yLabel={tr('calendar.video.joinA11y', { title: o.title })} onPress={() => openLink(join.url)} />
+            </View>
+          ) : null}
         </View>
       </View>
     </View>

@@ -4,10 +4,11 @@
  * Weitere. Am Desktop stehen Personen, Anhänge und Erinnerung in einer zweiten Spalte.
  */
 import {
-  eventDefaultsOf,
   eventChatId,
+  eventDefaultsOf,
   fmtTerms,
   markdownToPlain,
+  meetingAndPlace,
   REMINDER_OPTIONS,
   setEventNotificationPref,
 } from '@clubforge/core';
@@ -46,7 +47,7 @@ import { MyGuests } from '../../src/ui/guests';
 import { OccurrenceAnswer, useStickyAnswer } from '../../src/ui/occurrence/answer';
 import { OccurrenceHero } from '../../src/ui/occurrence/hero';
 import { PeopleSection, responsibleIds } from '../../src/ui/occurrence/people';
-import { PlaceRow } from '../../src/ui/occurrence/rows';
+import { MeetingRow, PlaceRow } from '../../src/ui/occurrence/rows';
 import { useDetailWidth } from '../../src/ui/split';
 import { focusRing, useSectionSurface, useTheme } from '../../src/ui/theme';
 
@@ -113,8 +114,8 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
   const sticky = useStickyAnswer(o);
   const answer = <OccurrenceAnswer o={o} sticky={sticky} />;
   const place = useMemo(
-    () => (o.place_lat !== null && o.place_lon !== null ? { name: o.place_name || o.location || o.title, at: [o.place_lon, o.place_lat] as [number, number] } : null),
-    [o.place_lat, o.place_lon, o.place_name, o.location, o.title],
+    () => (o.place_lat !== null && o.place_lon !== null ? { name: o.place_name || meetingAndPlace(o).place || o.title, at: [o.place_lon, o.place_lat] as [number, number] } : null),
+    [o.place_lat, o.place_lon, o.place_name, o.location, o.meeting, o.title],
   );
   const facts = (
     <>
@@ -152,6 +153,7 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 28 }}>
             <View style={{ flex: 3, minWidth: 0, gap: 16 }}>
               {facts}
+              <MeetingRow o={o} />
               <PlaceRow o={o} />
               {content}
             </View>
@@ -164,6 +166,7 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
           <>
             {facts}
             <View>
+              <MeetingRow o={o} />
               <PlaceRow o={o} />
               {people}
             </View>

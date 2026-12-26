@@ -15,6 +15,7 @@ import {
   joinRide,
   leaveRide,
   offerRide,
+  placeLabel,
   removePassenger,
   rideChatId,
   rideFormTimes,
@@ -326,9 +327,9 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
             <Text numberOfLines={2} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>
               {o.title}
             </Text>
-            {o.location || o.place_name ? (
+            {placeLabel(o, tr('calendar.video.name')) || o.place_name ? (
               <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
-                {o.location || o.place_name}
+                {placeLabel(o, tr('calendar.video.name')) || o.place_name}
               </Text>
             ) : null}
           </View>

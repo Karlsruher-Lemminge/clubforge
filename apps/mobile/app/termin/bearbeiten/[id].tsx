@@ -2,7 +2,7 @@
  * Termin bearbeiten (F-EVT-04/05): „Nur dieser Termin“, „Dieser und alle folgenden“ oder „Alle Termine“.
  * Vor dem Speichern einer Serienänderung zeigt der Dialog die Folgen, die der Server berechnet (AK4).
  */
-import { cap, dateLocale, fmtDay, fmtDuration, fmtTime, isDateValue, isTime, minutesBetween, opensChoice, type RsvpOpens, shiftWall } from '@clubforge/core';
+import { cap, dateLocale, fmtDay, fmtDuration, fmtTime, isDateValue, isTime, type Meeting, meetingAndPlace, meetingText, minutesBetween, opensChoice, readInvitation, type RsvpOpens, shiftWall } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -13,7 +13,7 @@ import { type OccurrenceRow, useOccurrence } from '../../../src/data';
 import { useErrorText, useI18n } from '../../../src/i18n';
 import { runOnline, useIntent } from '../../../src/online';
 import { useSession } from '../../../src/session';
-import { Choice, DurationChips, EndsAtLabel, EventForm, type EventValues, fromRRule, RadioCard, shortDate, StepHeading, SubLabel, toFields } from '../../../src/ui/event-form';
+import { Choice, DurationChips, EndsAtLabel, EventForm, type EventValues, fromRRule, RadioCard, shortDate, StepHeading, SubLabel, toFields, VideoField } from '../../../src/ui/event-form';
 import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Loading, Tag, Text } from '../../../src/ui/kit';
 import { FS } from '../../../src/ui/fonts';
 import { ChevronRight } from '../../../src/ui/icons';
@@ -26,6 +26,8 @@ interface EventFull {
   title: string;
   description: string | null;
   location: string | null;
+  /** fehlt bei Servern vor 0.8.7 */
+  meeting?: Meeting | null;
   place_id: string | null;
   local_start: string;
   duration_min: number;
@@ -66,6 +68,8 @@ type Scope = 'this' | 'this_and_following' | 'all';
 const SUGGESTIONS = ['holiday', 'hall', 'weather', 'coach'] as const;
 type GuestMode = 'event' | 'on' | 'off';
 const guestMode = (o: OccurrenceRow): GuestMode => (o.allow_guests_override == null ? 'event' : o.allow_guests_override ? 'on' : 'off');
+
+const seriesWhere = (ev: EventFull) => meetingAndPlace({ meeting: ev.meeting ? JSON.stringify(ev.meeting) : null, location: ev.location });
 
 /** Was ein Termin bei den Gästen sendet (A4): `null` heißt wieder wie das Event. */
 function guestPayload(mode: GuestMode, max: string) {
@@ -163,14 +167,15 @@ export default function EditOccurrence() {
       </DetailScreen>
     );
 
-  if (scope === 'this') return <EditSingle id={o.id} start={o.start_at} end={o.end_at} title={o.title} cancelled={!!o.cancelled_at} single={!ev.rrule} occ={o} summary={<>{summary}{ev.rrule ? null : source}</>} onDone={back} onDetails={ev.rrule ? undefined : () => setScope('all')} />;
+  if (scope === 'this') return <EditSingle id={o.id} start={o.start_at} end={o.end_at} title={o.title} cancelled={!!o.cancelled_at} single={!ev.rrule} occ={o} seriesVideo={ev.rrule && ev.meeting !== undefined ? meetingText(seriesWhere(ev).meeting) : undefined} summary={<>{summary}{ev.rrule ? null : source}</>} onDone={back} onDetails={ev.rrule ? undefined : () => setScope('all')} />;
   const once = !ev.rrule;
+  const where = seriesWhere(ev);
 
   const start = scope === 'all' && !once ? ev.local_start : `${berlin(o.start_at, { year: 'numeric', month: '2-digit', day: '2-digit' })}T${once ? berlin(o.start_at, { hour: '2-digit', minute: '2-digit' }) : ev.local_start.slice(11, 16)}`;
   const initial: EventValues = {
     title: ev.title,
     description: ev.description ?? '',
-    location: ev.location ?? '',
+    ...(ev.meeting === undefined ? { location: ev.location ?? '' } : { location: where.place ?? '', video: meetingText(where.meeting) }),
     place_id: ev.place_id,
     date: start.slice(0, 10),
     time: start.slice(11, 16),
@@ -303,6 +308,7 @@ function EditSingle({
   cancelled,
   single,
   occ,
+  seriesVideo,
   summary,
   onDone,
   onDetails,
@@ -314,6 +320,8 @@ function EditSingle({
   cancelled: boolean;
   single: boolean;
   occ: OccurrenceRow;
+  /** Videotreffen der Serie als Text; ohne Wert kein eigenes Feld hier (einmaliger Termin, älterer Server) */
+  seriesVideo?: string;
   summary: React.ReactNode;
   onDone: () => void;
   /** Einmaliger Termin: Ort, Gruppen, Plätze und Zusagen im ganzen Formular */
@@ -330,6 +338,11 @@ function EditSingle({
   const [duration, setDuration] = useState(Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000));
   const [name, setName] = useState(title);
   const [reason, setReason] = useState('');
+  const [origVideo] = useState(() => meetingText(meetingAndPlace(occ).meeting));
+  const [video, setVideo] = useState(origVideo);
+  const newVideo = readInvitation(video);
+  const videoChanged = seriesVideo !== undefined && meetingText(newVideo) !== origVideo;
+  const videoBad = !!video.trim() && !newVideo;
   const [error, setError] = useState<string | null>(null);
   // Gäste nur dieses Termins (F-RSVP-04, A4): wie das Event, erlaubt mit eigener Höchstzahl oder keine
   const guestsOn = useModule('guests');
@@ -381,6 +394,7 @@ function EditSingle({
             <TimeField label={tr('calendar.end')} value={endAt.time} onChange={(h) => setEnd(endAt.date, h)} testID="occ-end-time" help={endError ? undefined : tr('calendar.duration', { duration: fmtDuration(duration, locale) })} error={endError} />
           </View>
         </View>
+        {seriesVideo === undefined ? null : <VideoField testID="occ-video" value={video} onChange={setVideo} />}
         {guestsOn ? (
           <View testID="occ-guests" style={{ gap: 6 }}>
             <SubLabel>{tr('calendar.form.guestsThis', { thisDat: E.this.dat })}</SubLabel>
@@ -408,10 +422,12 @@ function EditSingle({
           testID="occ-save"
           label={tr('common.save')}
           style={{ minHeight: 52 }}
-          disabled={!startOk || !!endError}
+          disabled={!startOk || !!endError || videoBad}
           onPress={() =>
             run('occurrence.update', {
               ...(name !== title ? { title: name } : {}),
+              // wie die Serie: Abweichung aufheben; leer: dieses Mal keins
+              ...(videoChanged ? { meeting: meetingText(newVideo) === seriesVideo ? null : (newVideo ?? false) } : {}),
               ...(guestsChanged ? guestPayload(guests, maxGuests) : {}),
               // Zeit nur senden, wenn geändert: sonst gälte der Termin als einzeln verschoben (F-EVT-04 AK1)
               ...(date !== orig.date || time !== orig.time || duration !== orig.duration

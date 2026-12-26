@@ -46,7 +46,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 from sqlalchemy import Connection, text
 
-from . import audit, authz, club_config
+from . import audit, authz, club_config, meeting
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
@@ -116,6 +116,7 @@ class Config:
     default_calendar_id: str | None
     by_rudel: dict[UUID, str] = field(default_factory=dict)
     by_department: dict[UUID, str] = field(default_factory=dict)
+    meeting_links: bool = False
     module: bool = True  # Schalter der Verwaltung (Modul `gcal`)
 
     @property
@@ -133,7 +134,7 @@ def load_config(conn: Connection) -> Config | None:
     if row is None:
         return None
     sa = json.loads(_fernet().decrypt(row.service_account_enc.encode())) if row.service_account_enc else None
-    cfg = Config(row.enabled, sa, row.default_calendar_id, module=module_on(conn))
+    cfg = Config(row.enabled, sa, row.default_calendar_id, module=module_on(conn), meeting_links=row.meeting_links)
     for t in conn.execute(text("SELECT rudel_id, department_id, calendar_id FROM gcal_target")):
         if t.rudel_id:
             cfg.by_rudel[t.rudel_id] = t.calendar_id
@@ -237,14 +238,17 @@ def resolve_targets(visibility: str, rudel: list[tuple[UUID, str, UUID | None]],
     return out
 
 
-def payload(o: Any) -> dict:
+def payload(o: Any, links: bool = False) -> dict:
+    """`links`: ob der Link eines Videotreffens in den Kalender darf"""
     title = (PREFIX_CANCELLED if o.cancelled_at else "") + o.title
     desc = (o.description or "").strip()
     if len(desc) > DESCRIPTION_MAX:
         desc = desc[:DESCRIPTION_MAX].rstrip() + " …"
     link = f"{settings.public_url}/termin/{o.id}"
-    parts = [p for p in (desc, f"Abgesagt: {o.cancel_reason}" if o.cancelled_at and o.cancel_reason else None,
-                         f"In der App: {link}", NOTICE) if p]
+    video, place = meeting.split(o.meeting, o.location)
+    video_text = None if not video else "\n".join(meeting.lines(video)) if links else "Videotreffen, Link in der App"
+    reason = f"Abgesagt: {o.cancel_reason}" if o.cancelled_at and o.cancel_reason else None
+    parts = [p for p in (desc, video_text, reason, f"In der App: {link}", NOTICE) if p]
     if o.all_day:
         start, end = ({"date": d.isoformat()} for d in day_range(o.start_at, o.end_at, o.tzid))
     else:
@@ -253,8 +257,8 @@ def payload(o: Any) -> dict:
     body = {"summary": title[:300], "description": "\n\n".join(parts), "start": start, "end": end,
             "status": "confirmed", "source": {"title": "Vereins-App", "url": link},
             "extendedProperties": {"private": {"clubforge_occurrence": str(o.id)}}}
-    if o.location:
-        body["location"] = o.location[:500]
+    if place or (video and links):
+        body["location"] = (place or video["url"])[:500]
     return body
 
 
@@ -284,7 +288,8 @@ def plan(conn: Connection, cfg: Config, occurrence_id: UUID, force: bool = False
     o = conn.execute(text("""
         SELECT o.id, o.event_id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason, o.in_window,
                coalesce(o.title_override, e.title) AS title, coalesce(o.description_override, e.description)
-                 AS description, coalesce(o.location_override, e.location) AS location, e.all_day, e.tzid,
+                 AS description, coalesce(o.location_override, e.location) AS location,
+               coalesce(o.meeting_override, e.meeting) AS meeting, e.all_day, e.tzid,
                e.visibility, e.deleted_at
         FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = :o"""), {"o": occurrence_id}).one_or_none()
     desired: set[str] = set()
@@ -299,7 +304,7 @@ def plan(conn: Connection, cfg: Config, occurrence_id: UUID, force: bool = False
                                     for c in sorted(set(existing) - desired)])
     if not desired or not o.in_window:
         return p
-    p.event_id, p.body = o.event_id, payload(o)
+    p.event_id, p.body = o.event_id, payload(o, cfg.meeting_links)
     p.digest = _hash(p.body)
     for cal in sorted(desired):
         m = existing.get(cal)
@@ -508,6 +513,7 @@ class ConfigIn(BaseModel):
     enabled: bool | None = None
     service_account: Annotated[str, StringConstraints(max_length=20_000)] | None = None
     remove_service_account: bool = False
+    meeting_links: bool | None = None
     default_calendar_id: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
 
 
@@ -557,6 +563,7 @@ def status(p: CurrentPrincipal) -> dict:
     return {
         "configured": bool(c and c.service_account_enc), "enabled": bool(c and c.enabled),
         "client_email": c.client_email if c else None, "default_calendar_id": c.default_calendar_id if c else None,
+        "meeting_links": bool(c and c.meeting_links),
         "last_sync_at": _iso(c.last_sync_at) if c else None, "last_error": c.last_error if c else None,
         "queue": counts.queue, "mapped": counts.mapped,
         "purge_pending": bool(c and c.purge_requested_at),
@@ -579,8 +586,8 @@ def put_config(body: ConfigIn, p: CurrentPrincipal) -> dict:
     with _admin(p) as conn:
         conn.execute(text("INSERT INTO gcal_config (id, updated_by) VALUES (:i, :m) ON CONFLICT (id) DO NOTHING"),
                      {"i": CONFIG_ID, "m": p.member_id})
-        before = conn.execute(text("SELECT enabled, client_email, default_calendar_id FROM gcal_config WHERE id = :i"),
-                              {"i": CONFIG_ID}).one()
+        before = conn.execute(text("""SELECT enabled, client_email, default_calendar_id, meeting_links
+                                      FROM gcal_config WHERE id = :i"""), {"i": CONFIG_ID}).one()
         sets, params = ["updated_by = :m", "updated_at = now()", "last_error = NULL"], {"i": CONFIG_ID,
                                                                                          "m": p.member_id}
         if body.enabled is not None:
@@ -594,8 +601,12 @@ def put_config(body: ConfigIn, p: CurrentPrincipal) -> dict:
         if body.default_calendar_id is not None:
             sets.append("default_calendar_id = :dc")
             params["dc"] = body.default_calendar_id or None
+        if body.meeting_links is not None:
+            sets.append("meeting_links = :ml")
+            params["ml"] = body.meeting_links
         conn.execute(text(f"UPDATE gcal_config SET {', '.join(sets)} WHERE id = :i"), params)
-        after = conn.execute(text("""SELECT enabled, client_email, default_calendar_id, service_account_enc IS NOT NULL
+        after = conn.execute(text("""SELECT enabled, client_email, default_calendar_id, meeting_links,
+                                            service_account_enc IS NOT NULL
                                        AS configured FROM gcal_config WHERE id = :i"""), {"i": CONFIG_ID}).one()
         if after.enabled and not after.configured:
             raise Problem(422, "invalid_service_account", "Zum Einschalten fehlt der Service-Account-Schlüssel")

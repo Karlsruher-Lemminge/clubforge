@@ -202,6 +202,20 @@ Ohne Object Storage gibt es keine Anhänge, dann entfällt dieser Abschnitt. Die
 ein Anhang hängt; gelöschte Anhänge bleiben bei aktivierter Versionierung am Bucket bis zum Ablauf der Lebenszyklus-Regel erhalten
 (in die Datenschutzerklärung aufnehmen).
 
+## Videotreffen
+
+Der Link zu einem Videotreffen ist der Zugang dazu: Wer ihn hat, kann meist teilnehmen, je nach Einstellung des Dienstes auch ohne Konto.
+
+| Wo | Was dort steht |
+| --- | --- |
+| Termin in der App, eigenes Kalender-Abo, eigener API-Key | Link, Telefonnummer, Meeting-ID und PIN, für alle, die den Termin sehen |
+| Mitteilungen auf dem Sperrbildschirm und per Mail | nur der Name des Dienstes |
+| Bildschirm im Vereinsheim | nur der Name des Dienstes |
+| Google-Kalender des Vereins | „Videotreffen, Link in der App“; den Link nur, wenn ihr das einschaltet |
+
+Die App bettet kein Video ein und ruft den Dienst nicht ab. Erst „Teilnehmen“ öffnet ihn; ab dann gelten seine Regeln. Wer teilgenommen hat,
+erfährt clubforge nicht.
+
 ## Geheime Wahl
 
 Bei einer anonymen Umfrage sehen andere nur Zahlen, in der Datenbank steht die Stimme aber mit der Person. Bei einer **geheimen

@@ -8,7 +8,7 @@
  * Beginn und Dauer als Schnellwahl, die Felder des Systems erst über „Anderer Tag“, „Andere Zeit“, „Ende wählen“.
  * Zusammenfassung und „Anlegen“ stehen im festen Fuß der Seite (`ScreenFooter`).
  */
-import { dateLocale, fmtDateValue, fmtDuration, fmtTime, isDateValue, isTime, localDate, MAX_OPEN_DAYS, minutesBetween, OPENS_NOW, opensChoice, type OpensChoice, opensTooLate, opensWall, rsvpOpensOf, shiftWall, todayValue, toRsvpOpens } from '@clubforge/core';
+import { dateLocale, fmtDateValue, fmtDuration, fmtTime, isDateValue, isTime, localDate, MAX_OPEN_DAYS, meetingAndPlace, meetingService, meetingText, minutesBetween, OPENS_NOW, type OpensChoice, opensChoice, opensTooLate, opensWall, placeLabel, readInvitation, rsvpOpensOf, shiftWall, todayValue, toRsvpOpens } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
@@ -57,6 +57,8 @@ export interface EventValues {
   title: string;
   description: string;
   location: string;
+  /** Videotreffen als Text (Link, Telefon, ID, PIN); fehlt bei Servern vor 0.8.7, dann bleibt ein Link im Ort */
+  video?: string;
   /** Vereinsort (F-EVT-09): Karte und „Route planen“ am Termin; der Freitext „Ort“ bleibt daneben möglich */
   place_id?: string | null;
   date: string; // YYYY-MM-DD (Wandzeit Europe/Berlin)
@@ -126,12 +128,20 @@ export function fromRRule(rrule: string | null, until: string | null): Repeat {
   }
 }
 
+/** Ort und Treffen beim Speichern; ein Link, der im Feld „Ort“ gelandet ist, zieht um */
+function whereFields(v: EventValues) {
+  const location = v.location.trim() || null;
+  if (v.video === undefined) return { location };
+  const typed = meetingAndPlace({ location });
+  return { location: typed.place, meeting: readInvitation(v.video) ?? typed.meeting };
+}
+
 /** Nutzlast für event.create bzw. event.update (`fields`). */
 export function toFields(v: EventValues) {
   return {
     title: v.title.trim(),
     description: v.description.trim() || null,
-    location: v.location.trim() || null,
+    ...whereFields(v),
     place_id: v.place_id ?? null,
     local_start: `${v.date}T${v.time}:00`,
     duration_min: v.duration_min,
@@ -166,6 +176,27 @@ const weekdayLabel = (date: string, locale: string) => new Intl.DateTimeFormat(l
 /** „Fr., 23.10.“ */
 export const shortDate = (date: string, locale: string) =>
   isDateValue(date) ? new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(noon(date)) : '';
+
+/** Link oder ganze Einladung; beim Verlassen des Feldes bleibt nur, was erkannt wurde. */
+export function VideoField({ value, onChange, testID }: { value: string; onChange: (v: string) => void; testID: string }) {
+  const { t: tr } = useI18n();
+  const found = value.trim() ? readInvitation(value) : null;
+  const parts = found ? [meetingService(found.url) ?? tr('calendar.video.name'), found.phone ? tr('calendar.video.withPhone') : null, found.pin ? tr('calendar.video.withPin') : null].filter(Boolean).join(', ') : '';
+  return (
+    <TextField
+      testID={testID}
+      label={tr('calendar.video.name')}
+      value={value}
+      onChangeText={onChange}
+      onBlur={() => found && onChange(meetingText(found))}
+      multiline
+      autoCapitalize="none"
+      autoCorrect={false}
+      help={found ? tr('calendar.video.found', { parts }) : tr('calendar.video.help')}
+      error={value.trim() && !found ? tr('calendar.video.noLink') : undefined}
+    />
+  );
+}
 
 /** Überschrift eines Abschnitts („Was steht an?“): Titel-Schrift, groß, nicht in Großbuchstaben. */
 export function StepHeading({ children }: { children: string }) {
@@ -484,7 +515,7 @@ function TemplateList({ selected, onPick }: { selected: string | null; onPick: (
           const anchor = tp.last_at ?? tp.next_at;
           const time = tp.local_start.slice(11, 16);
           const wd = weekdayLabel(anchor ? localDate(anchor) : tp.local_start.slice(0, 10), dl);
-          const meta = [`${wd} ${time}`, tp.location?.trim()].filter(Boolean).join(' · ');
+          const meta = [`${wd} ${time}`, placeLabel(tp, tr('calendar.video.name'))].filter(Boolean).join(' · ');
           const firstRudel = jsonIds(tp.rudel_ids)
             .map((id) => myRudel.find((r) => r.id === id)?.color)
             .find((c) => HEX.test(c ?? ''));
@@ -590,6 +621,8 @@ export function EventForm({
   else if (v.visibility === 'rudel' && v.rudel_ids.length === 0) {
     blockReason = myRudel.length === 0 ? tr('calendar.groupsPending', { other: g.other }) : tr('calendar.needGroup', { group: g.a.acc });
   }
+  const video = v.video?.trim() ? readInvitation(v.video) : null;
+  if (!blockReason && v.video?.trim() && !video) blockReason = tr('calendar.video.noLink');
   const opens = v.rsvp_opens ?? OPENS_NOW;
   const opensRule = toRsvpOpens(opens, v.duration_min);
   const setOpens = (patch: Partial<OpensChoice>) => set('rsvp_opens', { ...opens, ...patch });
@@ -638,7 +671,7 @@ export function EventForm({
       ...p,
       title: tp.title,
       description,
-      location: tp.location ?? '',
+      ...(p.video === undefined ? { location: tp.location ?? '' } : { location: meetingAndPlace(tp).place ?? '', video: meetingText(meetingAndPlace(tp).meeting) }),
       place_id: tp.place_id,
       date,
       time,
@@ -674,7 +707,7 @@ export function EventForm({
   // Offen ist, was zum Anlegen fehlt; „Wann“ immer (häufigste Änderung)
   const [open, setOpen] = useState<Record<string, boolean>>(() => ({
     when: true,
-    where: !initial.location.trim() && !initial.place_id,
+    where: !initial.location.trim() && !initial.place_id && !initial.video,
     who: (initial.visibility === 'rudel' && initial.rudel_ids.length === 0) || (initial.visibility === 'private' && initial.invitee_ids.length === 0),
   }));
   const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
@@ -825,8 +858,9 @@ export function EventForm({
     </FormRow>
   );
 
+  const whereText = [v.location.trim() || placeName, video ? (meetingService(video.url) ?? tr('calendar.video.name')) : null].filter(Boolean).join(', ');
   const whereRow = (
-    <FormRow id="where" label={tr('calendar.form.rowWhere')} value={v.location.trim() || placeName || tr('calendar.form.noPlace')} quiet={!v.location.trim() && !placeName} open={!!open.where} onToggle={() => toggle('where')}>
+    <FormRow id="where" label={tr('calendar.form.rowWhere')} value={whereText || tr('calendar.form.noPlace')} quiet={!whereText} open={!!open.where} onToggle={() => toggle('where')}>
       <Field label={tr('calendar.place')} value={v.location} onChange={(x) => set('location', x)} testID="ev-location" />
       {places.length ? (
         <View style={{ gap: 6 }}>
@@ -847,6 +881,7 @@ export function EventForm({
           </View>
         </View>
       ) : null}
+      {v.video === undefined ? null : <VideoField testID="ev-video" value={v.video} onChange={(x) => set('video', x)} />}
     </FormRow>
   );
 

@@ -100,6 +100,8 @@ export interface UpcomingRow extends RideSummary {
   cancelled_at: string | null;
   title: string;
   location: string | null;
+  /** Videotreffen als JSON; lesen über `meetingAndPlace` */
+  meeting?: string | null;
   capacity: number | null;
   event_id: string;
   visibility: string;

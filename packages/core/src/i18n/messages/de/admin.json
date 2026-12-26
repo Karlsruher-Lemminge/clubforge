@@ -1011,7 +1011,10 @@
     "statMapped": "{events} in Google",
     "statQueue": "Warten auf Übertragung",
     "serviceAccount": "Service Account:",
-    "today": "heute {time}"
+    "today": "heute {time}",
+    "meetingLinks": "Links zu Videotreffen übertragen",
+    "meetingLinksHelp": "Aus: Im Kalender steht nur „Videotreffen, Link in der App“. An: Wer den Kalender lesen darf, kann auch teilnehmen.",
+    "meetingLinksSaved": "Gespeichert. Der Kalender wird neu abgeglichen."
   },
   "integrations": {
     "eventsBlocked": "Dieses Programm darf vorerst keine Termine ändern: In einer Stunde kamen zu viele Absagen, Verschiebungen oder Löschungen. Prüfe erst, was es geändert hat.",

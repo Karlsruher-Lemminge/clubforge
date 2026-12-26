@@ -22,6 +22,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   eigenen Profil, unter „Verein“ und auf eigenen Seiten, auf allen Geräten und auf Wunsch auch ohne Netz ([Rezept](docs/plugins/rezepte/formular-ohne-code.md)).
 - **Geheime Wahl:** Eine Umfrage kann geheim sein. Dann steht auch auf dem Server nicht, wer was gewählt hat; jede Person hat eine endgültige
   Stimme, und das Ergebnis erscheint am Ende, ab drei Stimmen ([Grenzen](docs/betrieb/datenschutz.md#geheime-wahl)).
+- **Videotreffen am Termin:** Link oder ganze Einladung von Google Meet, Teams, Zoom, Jitsi, Webex oder einem eigenen Server einfügen, die App
+  liest Link, Telefonnummer und PIN heraus. Am Termin steht „Teilnehmen“, kurz vor Beginn auch auf „Heute“. Links, die bisher im Feld „Ort“
+  stehen, erkennt die App von selbst ([wer den Link sieht](docs/betrieb/datenschutz.md#videotreffen)).
 
 ## [0.8.5] - 2026-12-26
 

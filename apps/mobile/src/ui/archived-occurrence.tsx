@@ -3,7 +3,7 @@
  * (archive.ts) und nur zum Nachlesen gezeigt, ohne Zusage, Chat und Anhänge. Gibt es ihn nicht oder darf ich ihn nicht
  * sehen, bleibt es bei der allgemeinen Erklärung (`NotVisibleEvent`).
  */
-import { dateLocale, fmtDay, fmtDayLong, fmtTime, localDate, statusLabel } from '@clubforge/core';
+import { dateLocale, fmtDay, fmtDayLong, fmtTime, localDate, placeLabel, statusLabel } from '@clubforge/core';
 import { View } from 'react-native';
 
 import { type ArchivedOccurrence, useArchivedOccurrence } from '../archive';
@@ -31,6 +31,7 @@ export function ArchivedOccurrenceView({ id }: { id: string }) {
   const until = sameDay ? tr('calendar.detail.until', { time: fmtTime(o.end_at, dl) }) : tr('calendar.detail.untilDay', { day: fmtDay(o.end_at, dl), time: fmtTime(o.end_at, dl) });
   const groups = eventGroups({ groups: JSON.stringify(o.groups ?? []) });
   const count = o.going + o.guests;
+  const place = placeLabel(o, tr('calendar.video.name'));
   return (
     <Screen>
       <View testID="archived-occurrence" style={{ gap: 8 }}>
@@ -67,10 +68,10 @@ export function ArchivedOccurrenceView({ id }: { id: string }) {
             <StatusPill label={o.cancel_reason ? tr('calendar.cancelledReason', { reason: o.cancel_reason }) : tr('calendar.cancelled')} color={t.danger} />
           </View>
         ) : null}
-        {o.location ? (
+        {place ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 }}>
             <MapPin size={18} color={t.muted} strokeWidth={2} />
-            <Text style={{ flex: 1, fontSize: FS.md, color: t.text }}>{o.location}</Text>
+            <Text style={{ flex: 1, fontSize: FS.md, color: t.text }}>{place}</Text>
           </View>
         ) : null}
         {o.description ? <Body style={{ marginTop: 4 }}>{o.description}</Body> : null}

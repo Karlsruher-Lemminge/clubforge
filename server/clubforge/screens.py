@@ -18,7 +18,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection, text
 
-from . import audit, authz, login_email
+from . import audit, authz, login_email, meeting
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import tx
@@ -74,7 +74,8 @@ def days(loc: str, events: list[dict], now: datetime) -> list[dict]:
         if not out or out[-1]["label"] != label:
             out.append({"label": label, "events": []})
         until = f"{end:%H:%M}" if end - start < timedelta(days=1) else f"{end.day}.{end.month}."
-        out[-1]["events"].append({**e, "time": "" if e["all_day"] else f"{start:%H:%M}",
+        place = meeting.label(e.pop("meeting", None), e["location"])  # hier liest jede Person mit: nie den Link
+        out[-1]["events"].append({**e, "location": place, "time": "" if e["all_day"] else f"{start:%H:%M}",
                                   "until": "" if e["all_day"] else until})
     return out
 

@@ -1,5 +1,5 @@
 /** Wochenansicht ab Tablet-Breite (F-EVT-01 AK2, Entwurf 0.8.3). */
-import { addDays, dateLocale, dayEntries, fmtDateValue, fmtTime, isoWeek, localDate, weekBlocks, weekRange } from '@clubforge/core';
+import { addDays, dateLocale, dayEntries, fmtDateValue, fmtTime, isoWeek, localDate, placeLabel, weekBlocks, weekRange } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type Dispatch, type ReactNode, type SetStateAction, useCallback, useMemo, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
@@ -227,8 +227,9 @@ function DayColumn({ day, todayKey, now, items, previews, focused }: { day: stri
 
 function Tile({ o, now }: { o: UpcomingRow; now: string }) {
   const t = useTheme();
-  const { locale } = useI18n();
+  const { t: tr, locale } = useI18n();
   const tone = useGroupTone();
+  const place = placeLabel(o, tr('calendar.video.name'));
   const cancelled = !!o.cancelled_at;
   return (
     <Pressable
@@ -241,9 +242,9 @@ function Tile({ o, now }: { o: UpcomingRow; now: string }) {
       <Text numberOfLines={4} style={{ color: cancelled ? t.muted : t.text, fontSize: FS.sm, lineHeight: 18, fontWeight: '700', textDecorationLine: cancelled ? 'line-through' : 'none' }}>
         {o.title}
       </Text>
-      {o.location ? (
+      {place ? (
         <Text numberOfLines={2} style={{ color: t.muted, fontSize: FS.xs + 1, lineHeight: 17 }}>
-          {o.location}
+          {place}
         </Text>
       ) : null}
       <MyStatus o={o} now={now} size={FS.xs + 1} />

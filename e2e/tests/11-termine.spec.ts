@@ -116,6 +116,60 @@ test('Termine: Zusagen erst ab einem Zeitpunkt, absagen geht vorher', async ({ b
   await mia.ctx.close();
 });
 
+test('Termine: Videotreffen aus einer eingefügten Einladung, teilnehmen vom Termin und von „Heute“ (F-EVT-19)', async ({ browser }) => {
+  const tom = await openApp(browser, 'tom');
+  const mia = await openApp(browser, 'mia');
+  await mia.ctx.route('https://meet.google.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'Treffen' }));
+  const title = `E2E Video ${Date.now()}`;
+  const [date, time] = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Berlin' }).format(new Date(Date.now() + 8 * 60_000)).split(' ');
+
+  const t = tom.page;
+  await gotoCalendar(t);
+  await t.getByTestId('event-new-btn').click();
+  await t.getByTestId('ev-title').fill(title);
+  await t.getByTestId('ev-timechip-other').click();
+  await t.getByTestId('ev-date').fill(date);
+  await t.getByTestId('ev-time').fill(time);
+  await t.locator('[data-testid^="ev-rudel-"]', { hasText: 'Schwimmen' }).first().click();
+  // Ohne Link kein Anlegen, der Hinweis nennt den Grund
+  await t.getByTestId('ev-video').fill('Treffen am Dienstag');
+  await expect(t.getByTestId('ev-block')).toContainText('fehlt der Link');
+  await t.getByTestId('ev-video').fill('Orgatreffen\nLink zum Videoanruf: https://meet.google.com/abc-defg-hij\nOder wählen Sie: (DE) +49 30 555 0100 PIN: 555 010#\nWeitere Einwahlnummern: https://tel.meet/abc-defg-hij');
+  await t.getByTestId('ev-title').click();
+  await expect(t.getByTestId('ev-video')).toHaveValue('https://meet.google.com/abc-defg-hij\n+49 30 555 0100\nPIN: 555 010#');
+  await t.getByTestId('ev-submit').click();
+  await expect(t.getByTestId('calendar')).toBeVisible();
+
+  const m = mia.page;
+  const join = m.locator('[data-testid^="home-occ-"]', { hasText: title }).locator('[data-testid^="home-join-"]');
+  await expect(join).toBeVisible({ timeout: 60_000 });
+  const [tab] = await Promise.all([mia.ctx.waitForEvent('page'), join.click()]);
+  expect(tab.url()).toBe('https://meet.google.com/abc-defg-hij');
+  await tab.close();
+
+  await gotoCalendar(m);
+  const id = await firstOccurrence(m, title);
+  await expect(m.getByTestId(`occ-${id}`)).not.toContainText('meet.google.com');
+  await m.getByTestId(`occ-${id}`).click();
+  const row = m.getByTestId('occurrence-video');
+  await expect(row).toContainText('Google Meet');
+  await expect(row.getByTestId('video-join')).toBeVisible();
+  await expect(row).not.toContainText('+49 30');
+  await row.getByTestId('video-dial').click();
+  await expect(row).toContainText('+49 30 555 0100');
+  await expect(row).toContainText('PIN 555 010#');
+
+  // Abgesagt: keine Schaltfläche mehr
+  await t.getByTestId(`occ-${await firstOccurrence(t, title)}`).click();
+  await t.getByTestId('occ-edit').click();
+  await t.getByTestId('occ-reason').fill('Fällt aus');
+  await t.getByTestId('occ-cancel').click();
+  await expect(row.getByTestId('video-join')).toHaveCount(0, { timeout: 30_000 });
+
+  await tom.ctx.close();
+  await mia.ctx.close();
+});
+
 test('Termine: ohne EVENT_CREATE gibt es keinen Anlegen-Knopf (F-EVT-07 AK4)', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'eva');
   await gotoCalendar(page);

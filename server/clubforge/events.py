@@ -15,12 +15,13 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import Connection, text
 
-from . import audit, authz, club_config
+from . import audit, authz, club_config, meeting
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import tx
 from .errors import Problem
 from .ids import stable
+from .meeting import Meeting
 from .outbox import emit
 from .recurrence import to_utc
 from .series import SERIES_CHANGED, Existing, Plan, Rule, reconcile, split_rules
@@ -208,6 +209,7 @@ class SharedFields(BaseModel):
 
 class EventFields(SharedFields):
     place_id: UUID | None = None
+    meeting: Meeting | None = None  # fehlt bei Apps vor 0.8.7: dann bleibt es, wie es ist
     invitee_ids: list[UUID] = Field(default_factory=list, max_length=500)
 
     def rule(self) -> Rule:
@@ -235,6 +237,8 @@ class OccurrenceUpdate(BaseModel):
     title: str | None = Field(default=None, max_length=120)
     location: str | None = Field(default=None, max_length=200)
     description: str | None = Field(default=None, max_length=10_000)
+    # null: wie die Serie; false: dieses Mal kein Videotreffen
+    meeting: Meeting | Literal[False] | None = None
     capacity: int | None = Field(default=None, ge=1, le=10_000)
     # Gäste abweichend vom Event (F-RSVP-04, A4); ausdrücklich null = wieder wie das Event
     allow_guests: bool | None = None
@@ -454,7 +458,8 @@ def emit_responsible(conn: Connection, actor: UUID | None, event_id: UUID, membe
 def _emit_location_change(conn: Connection, actor: UUID | None, event_id: UUID, old: str | None,
                           new: str | None) -> None:
     """Neuer Ort für die künftigen Termine einer Serie: ein Ereignis je Änderung, nicht je Termin (gebündelt)."""
-    old, new = (old or "").strip() or None, (new or "").strip() or None
+    # Zieht ein Link aus „Ort“ in sein eigenes Feld um, hat sich für niemanden der Ort geändert
+    old, new = meeting.split(None, old).location, meeting.split(None, new).location
     if old != new:
         emit(conn, "EventLocationChanged", "event", event_id, actor, {"old": old, "new": new})
 
@@ -492,7 +497,8 @@ def write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID]
           allow_decline_after_deadline = :allow_decline_after_deadline,
           participants_visibility = :participants_visibility, color = :color,
           allow_guests = :allow_guests, max_guests = :max_guests, updated_at = now()
-        WHERE id = :id"""), {**f.model_dump(exclude={"rudel_ids", "invitee_ids", "responsible_ids", "rsvp_opens"}),
+        WHERE id = :id"""), {**f.model_dump(exclude={"rudel_ids", "invitee_ids", "responsible_ids", "rsvp_opens",
+                                                     "meeting"}),
                              "id": event_id, "rsvp_deadline_min": deadline})
     if done.rowcount != 1:  # unter RLS unsichtbar: lieber ablehnen als still nichts schreiben
         raise Problem(404, "not_found", "Termin nicht gefunden")
@@ -501,6 +507,9 @@ def write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID]
         conn.execute(text("""UPDATE event SET rsvp_open_min = :m, rsvp_open_days = :d, rsvp_open_time = :t
                              WHERE id = :id"""),
                      {"m": o.minutes_before, "d": o.days_before, "t": o.time, "id": event_id})
+    if isinstance(f, EventFields) and "meeting" in f.model_fields_set:
+        conn.execute(text("UPDATE event SET meeting = CAST(:v AS jsonb) WHERE id = :id"),
+                     {"v": meeting.to_db(f.meeting), "id": event_id})
     return _write_links(conn, event_id, f)
 
 
@@ -657,8 +666,9 @@ def event_update(conn: Connection, actor: UUID, cmd: EventUpdate) -> dict:
     # Neue Serie anlegen, bestehende Termine ab `at` wechseln dorthin (Identität bleibt, F-EVT-05 AK3)
     conn.execute(text("""INSERT INTO event
                              (id, title, local_start, duration_min, visibility, created_by, series_parent_id,
-                              rsvp_open_min, rsvp_open_days, rsvp_open_time)
-                         SELECT :id, :t, :s, :d, :v, :by, :parent, rsvp_open_min, rsvp_open_days, rsvp_open_time
+                              rsvp_open_min, rsvp_open_days, rsvp_open_time, meeting)
+                         SELECT :id, :t, :s, :d, :v, :by, :parent, rsvp_open_min, rsvp_open_days, rsvp_open_time,
+                                meeting
                          FROM event WHERE id = :e"""),
                  {"id": new_id, "t": cmd.fields.title, "s": new_rule.local_start, "d": cmd.fields.duration_min,
                   "v": cmd.fields.visibility, "by": ev.created_by, "parent": ev.series_parent_id or ev.id, "e": ev.id})
@@ -716,7 +726,7 @@ def event_delete(conn: Connection, actor: UUID, cmd: EventRef) -> dict:
 
 OVERRIDES = {"title": "title_override", "location": "location_override", "description": "description_override",
              "capacity": "capacity_override", "allow_guests": "allow_guests_override",
-             "max_guests": "max_guests_override"}
+             "max_guests": "max_guests_override", "meeting": "meeting_override"}
 
 
 def change_occurrence(conn: Connection, actor: UUID | None, ev, occurrence_id: UUID,
@@ -732,7 +742,7 @@ def change_occurrence(conn: Connection, actor: UUID | None, ev, occurrence_id: U
                      "in_window = (:s >= now() - interval '30 days' AND :s < now() + interval '12 months')"]
             params |= dict(zip(("s", "e", "ov"), value, strict=True))
         else:
-            sets.append(f"{OVERRIDES[f]} = :{f}")
+            sets.append(f"{OVERRIDES[f]} = CAST(:{f} AS jsonb)" if f == "meeting" else f"{OVERRIDES[f]} = :{f}")
             params[f] = value
     conn.execute(text(f"UPDATE occurrence SET {', '.join(sets)} WHERE id = :o"), params)
     changed = list(change)
@@ -770,6 +780,8 @@ def occurrence_update(conn: Connection, actor: UUID, cmd: OccurrenceUpdate) -> d
     if not can_edit_occurrence(conn, actor, ev, occ.id):
         raise Problem(403, "forbidden", "Du darfst diesen Termin nicht bearbeiten")
     change: dict[str, Any] = {f: getattr(cmd, f) for f in OVERRIDES if f in cmd.model_fields_set}
+    if "meeting" in change:
+        change["meeting"] = "{}" if cmd.meeting is False else meeting.to_db(cmd.meeting)
     if cmd.local_start is not None or cmd.duration_min is not None:
         tz = ZoneInfo(ev.tzid)
         local = (cmd.local_start or occ.start_at.astimezone(tz).replace(tzinfo=None)).replace(second=0, microsecond=0)
@@ -879,7 +891,8 @@ HANDLERS = {
 def get_event(event_id: UUID, p: CurrentPrincipal) -> dict:
     """Vollständige Stammdaten zum Bearbeiten (Rudel, Eingeladene und Verantwortliche werden nicht synchronisiert)."""
     with tx(p.member_id) as conn:  # RLS: nur sichtbare Events
-        ev = conn.execute(text("""SELECT id, title, description, location, place_id, all_day, local_start, duration_min,
+        ev = conn.execute(text("""SELECT id, title, description, location, place_id, meeting, all_day, local_start,
+                                         duration_min,
                                          rrule, until_local, visibility, capacity, waitlist, allow_maybe,
                                          rsvp_deadline_min, allow_decline_after_deadline, participants_visibility,
                                          min_participants, color, generation, created_by, series_parent_id,

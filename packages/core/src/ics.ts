@@ -1,5 +1,6 @@
 /** Ein einzelner Termin als .ics-Datei. UID und Tage wie im Kalender-Abo (`server/clubforge/ical.py`). */
 import { localDate } from './format';
+import { meetingAndPlace, meetingLines } from './meeting';
 
 export interface IcsOccurrence {
   id: string;
@@ -8,6 +9,7 @@ export interface IcsOccurrence {
   end_at: string;
   all_day: number | boolean | null;
   location: string | null;
+  meeting?: string | null;
   description: string | null;
   cancelled_at: string | null;
 }
@@ -28,6 +30,8 @@ function icsDays(start: string, end: string): [string, string] {
 
 export function occurrenceIcs(o: IcsOccurrence, link: string): string {
   const [first, until] = icsDays(o.start_at, o.end_at);
+  const { meeting, place } = meetingAndPlace(o);
+  const text = [o.description, meeting ? meetingLines(meeting).join('\n') : null].filter(Boolean).join('\n\n');
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -38,8 +42,9 @@ export function occurrenceIcs(o: IcsOccurrence, link: string): string {
     o.all_day ? `DTSTART;VALUE=DATE:${first}` : `DTSTART:${icsTime(o.start_at)}`,
     o.all_day ? `DTEND;VALUE=DATE:${until}` : `DTEND:${icsTime(o.end_at)}`,
     `SUMMARY:${icsText(o.title)}`,
-    o.location ? `LOCATION:${icsText(o.location)}` : null,
-    o.description ? `DESCRIPTION:${icsText(o.description)}` : null,
+    // Ohne Ort steht der Link dort, wo Kalender ihn für ihren Knopf zum Teilnehmen suchen
+    place || meeting ? `LOCATION:${icsText(place ?? meeting!.url)}` : null,
+    text ? `DESCRIPTION:${icsText(text)}` : null,
     `URL:${link}`,
     o.cancelled_at ? 'STATUS:CANCELLED' : null,
     'END:VEVENT',

@@ -1011,7 +1011,10 @@
     "statMapped": "{events} in Google",
     "statQueue": "Waiting to transfer",
     "serviceAccount": "Service account:",
-    "today": "today {time}"
+    "today": "today {time}",
+    "meetingLinks": "Include links to video meetings",
+    "meetingLinksHelp": "Off: the calendar only says that there is a video meeting and the link is in the app. On: everyone who can read the calendar can also join.",
+    "meetingLinksSaved": "Saved. The calendar is being synced again."
   },
   "integrations": {
     "eventsBlocked": "This program may not change events for now: too many cancellations, moves or deletions within an hour. Check first what it changed.",

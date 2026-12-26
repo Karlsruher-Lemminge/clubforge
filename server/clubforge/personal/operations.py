@@ -20,7 +20,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import Connection, text
 
-from .. import club_config, news
+from .. import club_config, meeting, news
 from ..db import tx
 from ..errors import Problem, current_locale, say
 from ..markdown import to_plain
@@ -95,6 +95,7 @@ class Group(BaseModel):
 class EventContent(BaseModel):
     title: str
     location: str | None
+    meeting_url: str | None = Field(description="Link zum Videotreffen")
     cancel_reason: str | None
 
 
@@ -271,7 +272,8 @@ EVENT_COLS = f"""
   o.start_at - make_interval(mins => e.rsvp_deadline_min) AS answer_until,
   o.rsvp_opens_at AS answer_from, c.status AS my_answer,
   {RESPONSIBLE} AS responsible, coalesce(o.title_override, e.title) AS title,
-  coalesce(o.location_override, e.location) AS location, o.cancel_reason,
+  coalesce(o.location_override, e.location) AS location, coalesce(o.meeting_override, e.meeting) AS meeting,
+  o.cancel_reason,
   coalesce(o.description_override, e.description) AS description"""
 # Fehlt eine Antwort? Dieselbe Regel wie auf „Heute“ (packages/core/src/open-answers.ts)
 UNANSWERED = f"""(c.status IS NULL AND o.cancelled_at IS NULL
@@ -297,6 +299,8 @@ def _event(r: Any, model: type[Event] = Event) -> Any:
     x = dict(r)
     for k in ("start_at", "end_at", "answer_until", "answer_from"):
         x[k] = x[k] and x[k].astimezone(TZ)
+    video, x["location"] = meeting.split(x.pop("meeting"), x["location"])
+    x["meeting_url"] = video and video["url"]
     club = x.pop("visibility") == "club"
     fields = model.model_fields["content"].annotation.model_fields  # type: ignore[union-attr]
     return model(**{**x, "groups": [] if club else x["groups"]}, audience="club" if club else "groups",

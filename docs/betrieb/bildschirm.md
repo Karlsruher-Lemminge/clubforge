@@ -20,6 +20,7 @@ was auf einem kleinen Bildschirm nicht mehr passt, fällt hinten weg.
 | Termine für den ganzen Verein | Termine privater Gruppen und solche nur für Eingeladene |
 | Termine der angekreuzten Gruppen | Namen, Zusagen, Gäste, Teilnehmerzahlen |
 | Titel, Zeit, Gruppe; Ort abschaltbar | Beschreibungen, Anhänge, Gründe einer Absage |
+| bei einem Videotreffen der Dienst, etwa „Google Meet“ | Link, Telefonnummer und PIN |
 | auf Wunsch die Überschriften der letzten drei Neuigkeiten für den ganzen Verein (14 Tage) | Texte der Neuigkeiten |
 
 Wird eine Gruppe später privat, verschwinden ihre Termine beim nächsten Abruf. Abgesagte Termine bleiben durchgestrichen stehen, damit

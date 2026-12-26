@@ -1,5 +1,5 @@
 /** Terminliste nach Tagen (F-EVT-01, Entwurf 0.8.3): Tagesüberschrift, Zeile eines Termins; „Minimalistisch“ zeigt `CalmDays`. */
-import { addDays, type CalendarDay, dateLocale, type DayEntry, fmtDayLong, fmtTime, listDays, localDate } from '@clubforge/core';
+import { addDays, type CalendarDay, dateLocale, type DayEntry, fmtDayLong, fmtTime, listDays, localDate, placeLabel } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -225,7 +225,7 @@ export function OccurrenceRow({ o, now, prefix = 'occ', opened }: { o: UpcomingR
   const groups = eventGroups(o);
   const meta = [
     roomy ? tr('calendar.home.until', { time: fmtTime(o.end_at, dateLocale(locale)) }) : '',
-    roomy || !groups.length ? (o.location ?? '') : '',
+    roomy || !groups.length ? (placeLabel(o, tr('calendar.video.name')) ?? '') : '',
   ]
     .filter(Boolean)
     .join(', ');

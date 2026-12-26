@@ -114,7 +114,7 @@ def test_keine_personen(client, owner):
         data = c.execute(text("SELECT cf_screen(token_hash) FROM screen WHERE id = :i"),
                          {"i": UUID(s["id"])}).scalar_one()
     assert set(data) == {"name", "days", "events", "news"}
-    assert all(set(e) == {"title", "start_at", "end_at", "all_day", "location", "cancelled", "groups"}
+    assert all(set(e) == {"title", "start_at", "end_at", "all_day", "location", "meeting", "cancelled", "groups"}
                for e in data["events"])
     assert all(set(n) == {"title", "published_at"} for n in data["news"])
 

@@ -1,5 +1,5 @@
 /** Kalender in der Ansicht „Minimalistisch“ (F-DAR-04): Liste nach Tagen, Zeile, Kachel der Woche und Vorschau. */
-import { dateLocale, fmtTime, isoWeek, localDate, statusLabel } from '@clubforge/core';
+import { dateLocale, fmtTime, isoWeek, localDate, placeLabel, statusLabel } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -105,7 +105,7 @@ export function CalmOccurrence({ o, nowIso, prefix = 'occ', opened }: { o: Upcom
       ? untilText(tr, o, nowIso)
       : '';
   const seats = !cancelled && (o.capacity || o.waitlist) ? attendanceLabel(tr, o) : '';
-  const sub = [soon, o.location ?? '', seats].filter(Boolean).join(', ');
+  const sub = [soon, placeLabel(o, tr('calendar.video.name')) ?? '', seats].filter(Boolean).join(', ');
   return (
     <CalmLine
       testID={`${prefix}-${o.id}`}
@@ -128,12 +128,13 @@ export function CalmOccurrence({ o, nowIso, prefix = 'occ', opened }: { o: Upcom
  */
 export function CalmWeekItem({ o }: { o: UpcomingRow }) {
   const tone = useGroupTone();
-  const { locale } = useI18n();
+  const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const cancelled = !!o.cancelled_at;
   const time = fmtTime(o.start_at, fmtLocale);
   const status = cancelled ? null : o.my_status;
-  const label = [time, o.title, o.location, status ? statusLabel(status, locale) : null].filter(Boolean).join(', ');
+  const place = placeLabel(o, tr('calendar.video.name'));
+  const label = [time, o.title, place, status ? statusLabel(status, locale) : null].filter(Boolean).join(', ');
   return (
     <CalmTile
       testID={`week-item-${o.id}`}
@@ -142,7 +143,7 @@ export function CalmWeekItem({ o }: { o: UpcomingRow }) {
       accessibilityLabel={label}
       time={time}
       title={o.title}
-      sub={o.location}
+      sub={place}
       struck={cancelled}
       onPress={() => router.push(`/termin/${o.id}`)}
       mark={status && status !== 'declined' ? (ink, fill) => <CalmMark status={status} waitlistPos={o.my_waitlist_pos} ink={ink} fill={fill} /> : undefined}

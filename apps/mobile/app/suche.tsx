@@ -28,14 +28,15 @@ import {
   highlightParts,
   isHeld,
   localDate,
+  placeLabel,
   rangeLabel,
   routeSummary,
   type SearchFilters,
   searchWords,
   setCommitment,
   statusLabel,
-  type Suggestion,
   suggest,
+  type Suggestion,
   todayValue,
 } from '@clubforge/core';
 import { usePowerSync, useStatus } from '@powersync/react';
@@ -196,6 +197,7 @@ function BestHit({ h, o, words }: { h: Hit; o: SearchOccurrenceRow; words: strin
   const s = useTextStyles();
   const groups = eventGroups(o);
   const route = routeStats(o.route_badge);
+  const place = placeLabel(o, tr('calendar.video.name'));
   const closed = Date.now() >= new Date(o.start_at).getTime() - o.rsvp_deadline_min * 60_000;
   const early = useNotYetOpen(o.rsvp_opens_at);
   const options: CommitmentStatus[] = o.allow_maybe ? ['going', 'maybe', 'declined'] : ['going', 'declined'];
@@ -231,7 +233,7 @@ function BestHit({ h, o, words }: { h: Hit; o: SearchOccurrenceRow; words: strin
         <View style={{ paddingHorizontal: 14, paddingTop: 12, gap: 4 }}>
           <Marked text={o.title} words={words} style={{ fontSize: FS.xl, lineHeight: 25, fontWeight: '700', color: t.text }} />
           {groups.length ? <GroupChips groups={groups} /> : null}
-          {o.location ? <Marked text={o.location} words={words} style={s.sub} lines={1} /> : null}
+          {place ? <Marked text={place} words={words} style={s.sub} lines={1} /> : null}
           {!hasMark(o.title, words) && h.snippet ? <Marked text={h.snippet} words={words} style={s.sub} lines={2} /> : null}
         </View>
       </Pressable>
@@ -293,7 +295,7 @@ function EventHit({ h, o, words, nowIso }: { h: Hit; o?: SearchOccurrenceRow; wo
   const past = o.end_at < nowIso;
   const groups = eventGroups(o);
   const square = groups[0]?.color && HEX.test(groups[0].color) ? groups[0].color : HEX.test(o.color ?? '') ? (o.color as string) : null;
-  const where = groups.length ? groups.map((g) => g.name).join(', ') : (o.location ?? '');
+  const where = groups.length ? groups.map((g) => g.name).join(', ') : (placeLabel(o, tr('calendar.video.name')) ?? '');
   const meta = past ? [tr('search.past'), attendance(tr, o)] : [where, fmtTime(o.start_at, dl)];
   return (
     <HitRow testID="search-hit" to={`/termin/${o.id}`} dim={past}>

@@ -27,6 +27,11 @@ die Gruppe privat wird), wird auch in Google gelöscht, auch wenn er schon vorbe
 werden die Termine im Planungsfenster der App (etwa ein Jahr voraus); vergangene Termine bleiben sonst in Google, wie
 sie sind.
 
+Hat ein Termin ein **Videotreffen**, steht im Kalender nur „Videotreffen, Link in der App“: Wer den Link kennt, kann
+teilnehmen, und den Kalender lesen oft mehr Leute als den Termin. Mit dem Schalter „Links zu Videotreffen übertragen“
+kommen Link, Telefonnummer und PIN mit. Was jemand selbst in die Beschreibung geschrieben hat, wird in jedem Fall
+übertragen, auch eine dort eingefügte Einladung.
+
 Gruppen-Termine landen **nie automatisch** im gemeinsamen Kalender: In der App sehen sie nur die Mitglieder der Gruppe.
 Wer sie in Google haben möchte, ordnet der Gruppe oder ihrer Abteilung ausdrücklich einen Kalender zu.
 

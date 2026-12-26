@@ -49,7 +49,7 @@ export const ROUTE_BADGE = (occ: string, ev: string) => `
 /** Kommende Termine mit eigener Zusage, Belegung, Mitfahrten und offenen Commands. */
 export const Q_UPCOMING = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason,
-         coalesce(o.title_override, e.title) AS title, coalesce(o.location_override, e.location) AS location,
+         coalesce(o.title_override, e.title) AS title, coalesce(o.location_override, e.location) AS location, coalesce(o.meeting_override, e.meeting) AS meeting,
          coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id,
          e.visibility, e.rrule, o.modified,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
@@ -116,7 +116,7 @@ export const Q_EVENT_PREVIEW = `
 export const Q_OCCURRENCE = `
   SELECT o.id, o.start_at, o.end_at, e.all_day, o.cancelled_at, o.cancel_reason,
          coalesce(o.title_override, e.title) AS title, coalesce(o.description_override, e.description) AS description,
-         coalesce(o.location_override, e.location) AS location, coalesce(o.capacity_override, e.capacity) AS capacity,
+         coalesce(o.location_override, e.location) AS location, coalesce(o.meeting_override, e.meeting) AS meeting, coalesce(o.capacity_override, e.capacity) AS capacity,
          e.allow_maybe, e.rsvp_deadline_min, o.rsvp_opens_at, e.source_name, e.participants_visibility, e.rrule, e.id AS event_id, o.modified, e.min_participants,
          -- Vereinsort des Events mit Koordinaten für die kleine Karte (F-EVT-09, SPEC.md § 8.8)
          pl.name AS place_name, pl.address AS place_address, pl.lat AS place_lat, pl.lon AS place_lon,
@@ -883,7 +883,7 @@ export const Q_NEWS_THUMBS = `
 /** Einzeltermine der Treffer wie im Kalender, dazu Antwortregeln und die Linie der Strecke; ?1 = ich, ?2 = IDs. */
 export const Q_SEARCH_OCCURRENCES = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at,
-         coalesce(o.title_override, e.title) AS title, coalesce(o.location_override, e.location) AS location,
+         coalesce(o.title_override, e.title) AS title, coalesce(o.location_override, e.location) AS location, coalesce(o.meeting_override, e.meeting) AS meeting,
          coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id, e.allow_maybe, e.rsvp_deadline_min, o.rsvp_opens_at,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
          s.going, s.maybe, s.waitlist, s.guests,
