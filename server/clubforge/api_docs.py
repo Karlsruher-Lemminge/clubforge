@@ -71,6 +71,13 @@ NOTES = {
     "OccurrenceOut.cancel_reason": "Grund der Absage",
     "OccurrenceOut.responsibles": "Verantwortliche des Termins und seiner Reihe; `null` ohne das Recht `members:read`",
     "NotifyIn.rudel_ids": "Gruppen, genau bei `audience: rudel`",
+    "GroupMembers.member_ids": "Mitglieds-IDs wie in `GET /members`",
+    "GET /groups/{rudel_id}/members.rudel_id": "Gruppe",
+    "NewsPage.news": "Neuigkeiten, die neueste zuerst", "NewsOut.title": "Überschrift",
+    "NewsOut.body": "Text mit einfacher Formatierung (Markdown-light)",
+    "NewsOut.audience": "`club`: ganzer Verein, `rudel`: Gruppen",
+    "NewsOut.rudel_ids": "Nicht private Gruppen, an die sie geht", "NewsOut.important": "Als „Wichtig“ markiert",
+    "NewsOut.published_at": "Veröffentlicht", "NewsOut.edited_at": "Zuletzt bearbeitet",
     # Eigene Termine (service_events)
     "local_start": "Beginn in Ortszeit (Europe/Berlin), ohne Zeitzone",
     "rrule": "Wiederholung nach RFC 5545; ohne: ein Termin",
@@ -338,10 +345,8 @@ def endpoints() -> dict[str, APIRoute]:
 
 
 def only_plugins(name: str) -> bool:
-    """`groups:read` bekommt kein einfaches Dienstkonto (`integrations.FIXED_SCOPES`)"""
     path = name.split(" ")[1]
-    return (path.startswith(("/plugin", "/commitments"))
-            or path == "/groups" and "groups:read" not in integrations.FIXED_SCOPES)
+    return path.startswith(("/plugin", "/commitments"))
 
 
 def _summary(r: APIRoute) -> tuple[str, str]:
@@ -395,7 +400,9 @@ SCOPES = {
     "events:read": "Termine an den Verein und an nicht private Gruppen lesen; Webhooks zu Terminen und Zusagen",
     "members:read": "Mitglieder lesen, nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; "
                     "Webhooks zu Gruppen-Mitgliedschaften",
+    "groups:read": "Namen und IDs der nicht privaten Gruppen; mit `members:read` auch, wer dazugehört",
     "news:read": "Webhook, dass eine Neuigkeit veröffentlicht wurde, ohne ihren Text",
+    "news:read:text": "Veröffentlichte Neuigkeiten an den Verein und an nicht private Gruppen mit Text lesen",
     "notify:send": "Benachrichtigungen an den Verein oder an Gruppen senden",
     "events:write": "Eigene Termine in nicht privaten Gruppen anlegen und pflegen; Verantwortliche nur zusammen mit "
                     "`members:read`",

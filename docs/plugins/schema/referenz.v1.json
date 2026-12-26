@@ -906,6 +906,7 @@
         "texts": [
           "Integrationen sind nicht eingeschaltet",
           "Termin nicht gefunden",
+          "Gruppe nicht gefunden",
           "Datensatz nicht gefunden"
         ]
       },
@@ -1363,6 +1364,12 @@
     },
     {
       "method": "GET",
+      "path": "/occurrences/{occurrence_id}",
+      "summary": "Ein einzelner Termin (events:read)",
+      "query": []
+    },
+    {
+      "method": "GET",
       "path": "/commitments",
       "summary": "Zu- und Absagen von Personen, die zugestimmt haben (commitments:read)",
       "query": [
@@ -1472,6 +1479,27 @@
       "path": "/groups",
       "summary": "Nicht private Gruppen (groups:read)",
       "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/groups/{rudel_id}/members",
+      "summary": "Mitglieder einer nicht privaten Gruppe, dazu groups:read (members:read)",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/news",
+      "summary": "Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text)",
+      "query": [
+        {
+          "name": "limit",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "required": false
+        }
+      ]
     },
     {
       "method": "GET",

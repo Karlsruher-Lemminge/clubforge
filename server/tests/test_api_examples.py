@@ -244,7 +244,8 @@ def test_personal_api(rec, club, owner, client):
 
 @pytest.fixture(scope="module")
 def service(client, owner, club) -> tuple[UUID, str]:
-    yield integration.account(client, ["events:read", "members:read", "news:read", "notify:send", f"ext:write:{NS}"],
+    yield integration.account(client, ["events:read", "members:read", "groups:read", "news:read", "news:read:text",
+                                               "notify:send", f"ext:write:{NS}"],
                               name="Hallenplan")
     with owner.begin() as c:
         c.execute(text("DELETE FROM extension_record WHERE namespace = :n"), {"n": NS})
@@ -291,6 +292,17 @@ def test_integration_api(rec, club, owner, client, service):
         out["members"] = [*own, next(m for m in out["members"] if m["fields"])]
 
     run("GET /members", "/members", trim=two)
+    run("GET /occurrences/{occurrence_id}", f"/occurrences/{oid}")
+
+    def named(out: dict) -> None:
+        out["groups"] = [g for g in out["groups"] if g["id"] == str(club.open)]
+
+    def few(out: dict) -> None:
+        out["member_ids"] = out["member_ids"][:2]
+
+    run("GET /groups", "/groups", trim=named)
+    run("GET /groups/{rudel_id}/members", f"/groups/{club.open}/members", trim=few)
+    run("GET /news", "/news?limit=1")
 
     planner = integration.account(client, ["events:write", "members:read"], name="Wettkampfkalender")[1]
     race = {"title": "Seelauf Musterstadt", "location": "Seepark", "local_start": tuesday(4).isoformat(),

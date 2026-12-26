@@ -72,12 +72,15 @@ from .terms import fmt
 TOKEN_PREFIX = "cfi_"
 NAMESPACE = r"^[a-z][a-z0-9-]{1,39}$"
 TYPE = r"^[a-z][a-z0-9_.-]{0,39}$"
-FIXED_SCOPES = ("events:read", "members:read", "news:read", "notify:send", "events:write", "events:write:club")
+FIXED_SCOPES = ("events:read", "members:read", "groups:read", "news:read", "news:read:text", "notify:send",
+                "events:write", "events:write:club")
 # Mit Platzhaltern für den Begriff des Vereins (terms.fmt), eingesetzt in der Übersicht
 SCOPE_LABEL = {
     "events:read": "Termine lesen (an den Verein und an nicht private {other}; keine privaten Termine und {other})",
     "members:read": "Mitglieder lesen (nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen)",
+    "groups:read": "Namen und IDs der nicht privaten {other} lesen; mit „Mitglieder lesen“ auch, wer dazugehört",
     "news:read": "Ereignisse zu Neuigkeiten empfangen",
+    "news:read:text": "Veröffentlichte Neuigkeiten mit Text lesen (an den Verein und an nicht private {other})",
     "notify:send": "Benachrichtigungen an Mitglieder senden (Glocke und Push, Absender „Integration …“; höchstens 6 je "
                    "Stunde, an den ganzen Verein 2 je Tag)",
     "events:write": "Eigene Termine anlegen und ändern, in allen nicht privaten {other} oder nur in der gewählten; "
@@ -364,24 +367,40 @@ def events(i: CurrentIntegration, from_: Annotated[datetime | None, Query(alias=
     if not timedelta(0) < end - start <= timedelta(days=400):
         raise Problem(422, "invalid_query", "Zeitraum zwischen 0 und 400 Tagen")
     with itx(i) as conn:
-        rows = conn.execute(text("SELECT * FROM cf_integration_occurrences(:f, :t)"),
-                            {"f": start, "t": end}).mappings().all()
-        details = {r.id: r for r in conn.execute(text("SELECT * FROM cf_integration_occurrence_details(:f, :t)"),
-                                                 {"f": start, "t": end})}
-        plugin = registry.by_account(conn, i.account_id)
-        named: dict[str, str] = {}
-        if plugin is not None and plugin.manifest.identity != "none":
-            people = {x["id"] for d in details.values() for x in d.responsibles or ()}
-            named = {m: str(registry.subject(conn, plugin.id, UUID(m))) for m in sorted(people)
-                     if consent.granted(conn, plugin.id, UUID(m), consent.IDENTITY)}
-        out = []
-        for r in rows:
-            d = details.get(r["id"])
-            if d is None:  # zwischen beiden Abfragen verschwunden
-                continue
-            who = None if d.responsibles is None else [{**x, "person": named.get(x["id"])} for x in d.responsibles]
-            out.append(OccurrenceOut.model_validate({**r, "cancel_reason": d.cancel_reason, "responsibles": who}))
-        return {"occurrences": out}
+        return {"occurrences": _occurrences(conn, i, start, end)}
+
+
+@api.get("/occurrences/{occurrence_id}", summary="Ein einzelner Termin (events:read)")
+def occurrence(occurrence_id: UUID, i: CurrentIntegration) -> OccurrenceOut:
+    """Dieselben Felder wie in der Liste, zum Nachlesen nach einem Webhook."""
+    i.need("events:read")
+    with itx(i) as conn:
+        start = conn.execute(text("SELECT cf_integration_occurrence_start(:o)"), {"o": occurrence_id}).scalar_one()
+        found = [] if start is None else _occurrences(conn, i, start, start + timedelta(microseconds=1))
+    for o in found:
+        if o.id == occurrence_id:
+            return o
+    raise Problem(404, "not_found", "Termin nicht gefunden")
+
+
+def _occurrences(conn: Connection, i: Integration, start: datetime, end: datetime) -> list[OccurrenceOut]:
+    p = {"f": start, "t": end}
+    rows = conn.execute(text("SELECT * FROM cf_integration_occurrences(:f, :t)"), p).mappings().all()
+    details = {r.id: r for r in conn.execute(text("SELECT * FROM cf_integration_occurrence_details(:f, :t)"), p)}
+    plugin = registry.by_account(conn, i.account_id)
+    named: dict[str, str] = {}
+    if plugin is not None and plugin.manifest.identity != "none":
+        people = {x["id"] for d in details.values() for x in d.responsibles or ()}
+        named = {m: str(registry.subject(conn, plugin.id, UUID(m))) for m in sorted(people)
+                 if consent.granted(conn, plugin.id, UUID(m), consent.IDENTITY)}
+    out = []
+    for r in rows:
+        d = details.get(r["id"])
+        if d is None:  # zwischen beiden Abfragen verschwunden
+            continue
+        who = None if d.responsibles is None else [{**x, "person": named.get(x["id"])} for x in d.responsibles]
+        out.append(OccurrenceOut.model_validate({**r, "cancel_reason": d.cancel_reason, "responsibles": who}))
+    return out
 
 
 COMMITMENTS_DAYS = 62
@@ -438,7 +457,8 @@ def commitments(i: CurrentIntegration, from_: Annotated[datetime | None, Query(a
             audit.write(conn, None, "integration.commitments_read", "service_account", i.account_id,
                         after={"from": start, "to": end}, note=i.label)
     return CommitmentPage(commitments=[CommitmentOut(**{**r._mapping, "person": person[r.member_id]}) for r in rows],
-                          restricted=list(restricted), next_cursor=make_cursor(rows[-1]) if more else None)
+                          restricted=list(restricted),
+                          next_cursor=make_cursor(rows[-1].start_at, rows[-1].id) if more else None)
 
 
 class MemberOut(BaseModel):
@@ -738,6 +758,54 @@ def groups(i: CurrentIntegration) -> dict:
     with itx(i) as conn:
         rows = conn.execute(text("SELECT id, name FROM cf_integration_groups()")).all()
     return {"groups": [{"id": str(r.id), "name": r.name} for r in rows]}
+
+
+class GroupMembers(BaseModel):
+    member_ids: list[UUID]
+
+
+@api.get("/groups/{rudel_id}/members",
+         summary="Mitglieder einer nicht privaten Gruppe, dazu groups:read (members:read)")
+def group_members(rudel_id: UUID, i: CurrentIntegration) -> GroupMembers:
+    """IDs wie in `/members`. Eine private oder unbekannte Gruppe ist `404`."""
+    i.need("groups:read")
+    i.need("members:read")
+    with itx(i) as conn:
+        if not conn.execute(text("SELECT 1 FROM cf_integration_groups() WHERE id = :r"), {"r": rudel_id}).first():
+            raise Problem(404, "not_found", say_group("detail.integration_group_missing", "{one} nicht gefunden"))
+        rows = conn.execute(text("SELECT cf_integration_group_members(:r)"), {"r": rudel_id}).scalars().all()
+    return GroupMembers(member_ids=list(rows))
+
+
+class NewsOut(BaseModel):
+    id: UUID
+    title: str
+    body: str
+    audience: Literal["club", "rudel"]
+    rudel_ids: list[UUID]
+    important: bool
+    published_at: datetime
+    edited_at: datetime | None
+
+
+class NewsPage(BaseModel):
+    news: list[NewsOut]
+    next_cursor: str | None
+
+
+@api.get("/news", summary="Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text)")
+def news(i: CurrentIntegration, limit: Annotated[int, Query(ge=1, le=100)] = 20,
+         cursor: Annotated[str | None, Query(max_length=500)] = None) -> NewsPage:
+    """Ohne die verfassende Person, Anhänge und Kommentare."""
+    i.need("news:read:text")
+    before = parse_cursor(cursor) if cursor else (None, None)
+    with itx(i) as conn:
+        club_config.require_module(conn, "news")
+        rows = conn.execute(text("SELECT * FROM cf_integration_news(:b, :i, :n)"),
+                            {"b": before[0], "i": before[1], "n": limit + 1}).all()
+    page = rows[:limit]
+    return NewsPage(news=[NewsOut.model_validate(dict(r._mapping)) for r in page],
+                    next_cursor=make_cursor(page[-1].published_at, page[-1].id) if len(rows) > limit else None)
 
 
 @api.get("/plugin", summary="Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen")

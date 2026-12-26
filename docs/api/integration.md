@@ -207,6 +207,34 @@ Antwort `422`:
 
 Die Liste enthält auch abgesagte Einzeltermine. `from` zählt mit, `to` nicht; entscheidend ist der Beginn. Private Termine fehlen.
 
+### GET /occurrences/{occurrence_id}
+
+Nach einem Webhook nachlesen, was jetzt gilt, ohne den Zeitraum zu kennen. Ein Termin, den das Konto nicht sehen darf, antwortet
+wie ein unbekannter mit `404`.
+
+<!-- erzeugt: endpunkt GET /occurrences/{occurrence_id} -->
+<!-- Ende erzeugt -->
+
+### GET /groups
+
+<!-- erzeugt: endpunkt GET /groups -->
+<!-- Ende erzeugt -->
+
+### GET /groups/{rudel_id}/members
+
+Braucht zusätzlich `groups:read`. Namen und Felder zu den IDs stehen in `GET /members`.
+
+<!-- erzeugt: endpunkt GET /groups/{rudel_id}/members -->
+<!-- Ende erzeugt -->
+
+### GET /news
+
+Ist das Modul Neuigkeiten aus, antwortet die API mit `403 module_disabled`. Wird eine Neuigkeit gelöscht oder zurückgezogen, fehlt
+sie beim nächsten Abruf: Wer sie woanders anzeigt, sollte den Abruf wiederholen und Fehlendes entfernen.
+
+<!-- erzeugt: endpunkt GET /news -->
+<!-- Ende erzeugt -->
+
 ### GET /members
 
 <!-- erzeugt: endpunkt GET /members -->

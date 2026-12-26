@@ -101,12 +101,20 @@ _TABLE = (
           identity=True),
     Scope("groups:read", "read",
           Label("{other} lesen", "Read {other}"),
-          Label("Namen und IDs der nicht privaten {other}, ohne deren Mitglieder.",
-                "Names and IDs of the non-private {other}, without their members.")),
+          Label("Namen und IDs der nicht privaten {other}. Zusammen mit „Mitglieder lesen“ auch, wer dazugehört.",
+                "Names and IDs of the non-private {other}. Together with “Read members” also who belongs to "
+                "them.")),
     Scope("news:read", "read",
           Label("Ereignisse zu Neuigkeiten empfangen", "Receive news events"),
           Label("Meldung, dass eine Neuigkeit veröffentlicht wurde, ohne deren Text.",
                 "A notice that a news post was published, without its text."),
+          service=True, module="news"),
+    Scope("news:read:text", "read",
+          Label("Neuigkeiten lesen", "Read news posts"),
+          Label("Veröffentlichte Neuigkeiten an den Verein und an nicht private {other} mit Titel und Text, ohne die "
+                "verfassende Person, Anhänge und Kommentare.",
+                "Published news posts for the club and for non-private {other} with title and text, without the "
+                "author, attachments and comments."),
           service=True, module="news"),
     Scope("notify:send", "write",
           Label("Benachrichtigungen an den Verein oder an {other} senden", "Notify the club or {other}"),

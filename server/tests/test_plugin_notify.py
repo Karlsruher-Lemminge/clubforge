@@ -530,7 +530,7 @@ def test_dienst_liest_zusagen_nur_mit_zustimmung(owner, api, plugin, service, zu
     assert who(service, termin, occurrence_id=str(uuid7())) == ([], False)
     mine = one(owner, "SELECT id, :s AS start_at FROM commitment WHERE occurrence_id = :o AND member_id = :m",
                o=termin.id, m=MIA, s=termin.start_at)
-    assert who(service, termin, cursor=make_cursor(mine)) == ([], False)  # nach der letzten Zeile geht es weiter
+    assert who(service, termin, cursor=make_cursor(mine.start_at, mine.id)) == ([], False), "nach der letzten Zeile"
     log = "SELECT count(*) AS n FROM audit_log WHERE action = 'integration.commitments_read' AND target_id = :a"
     assert one(owner, log, a=plugin.account).n == 1  # höchstens einmal je Stunde
     agree(api, "commitments:read", member=OLE)

@@ -116,8 +116,8 @@
         "en": "Read {other}"
       },
       "allows": {
-        "de": "Namen und IDs der nicht privaten {other}, ohne deren Mitglieder.",
-        "en": "Names and IDs of the non-private {other}, without their members."
+        "de": "Namen und IDs der nicht privaten {other}. Zusammen mit „Mitglieder lesen“ auch, wer dazugehört.",
+        "en": "Names and IDs of the non-private {other}. Together with “Read members” also who belongs to them."
       },
       "requires": [],
       "excludes": [],
@@ -138,6 +138,26 @@
       "allows": {
         "de": "Meldung, dass eine Neuigkeit veröffentlicht wurde, ohne deren Text.",
         "en": "A notice that a news post was published, without its text."
+      },
+      "requires": [],
+      "excludes": [],
+      "identity": false,
+      "service": true,
+      "module": "news",
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "news:read:text",
+      "kind": "read",
+      "label": {
+        "de": "Neuigkeiten lesen",
+        "en": "Read news posts"
+      },
+      "allows": {
+        "de": "Veröffentlichte Neuigkeiten an den Verein und an nicht private {other} mit Titel und Text, ohne die verfassende Person, Anhänge und Kommentare.",
+        "en": "Published news posts for the club and for non-private {other} with title and text, without the author, attachments and comments."
       },
       "requires": [],
       "excludes": [],

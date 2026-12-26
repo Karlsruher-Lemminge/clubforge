@@ -840,6 +840,73 @@ def test_rudel_turned_private_closes_the_restricted_account(client, owner, recei
     assert deliveries(owner, sid) == []
 
 
+def test_single_occurrence_like_the_list(client, owner):
+    _, token = account(client, ["events:read"])
+    span = {"from": STARTED.isoformat(), "to": (STARTED + timedelta(days=90)).isoformat()}
+    for o in api(client, token, "GET", "/events", params=span).json()["occurrences"][:5]:
+        assert api(client, token, "GET", f"/occurrences/{o['id']}").json() == o
+    private = one(owner, """SELECT o.id FROM occurrence o JOIN event e ON e.id = o.event_id
+                            WHERE e.visibility = 'private' LIMIT 1""")[0]
+    for oid in (private, uuid7()):
+        assert api(client, token, "GET", f"/occurrences/{oid}").status_code == 404
+    assert api(client, account(client, [])[1], "GET", f"/occurrences/{private}").status_code == 403
+
+
+def test_group_members_only_of_open_groups(client, owner):
+    _, token = account(client, ["groups:read", "members:read"])
+    groups = {g["id"] for g in api(client, token, "GET", "/groups").json()["groups"]}
+    with owner.connect() as c:
+        rows = c.execute(text("""SELECT r.id, r.visibility = 'private' AS private,
+                                   array(SELECT rm.member_id FROM rudel_membership rm JOIN sync_member_public p
+                                           ON p.id = rm.member_id JOIN member m ON m.id = p.id
+                                         WHERE rm.rudel_id = r.id AND m.app_blocked_at IS NULL) AS people
+                                 FROM rudel r WHERE r.archived_at IS NULL""")).all()
+    assert {r.private for r in rows} == {True, False}
+    for r in rows:
+        got = api(client, token, "GET", f"/groups/{r.id}/members")
+        assert (str(r.id) in groups) is not r.private
+        assert got.status_code == (404 if r.private else 200)
+        if not r.private:
+            assert set(got.json()["member_ids"]) == {str(m) for m in r.people}
+    open_, other = [r.id for r in rows if not r.private][:2]
+    _, bound = account(client, ["groups:read", "members:read"], rudel_id=open_)
+    assert api(client, bound, "GET", f"/groups/{open_}/members").status_code == 200
+    assert api(client, bound, "GET", f"/groups/{other}/members").status_code == 404
+    for scopes in (["groups:read"], ["members:read"]):
+        assert api(client, account(client, scopes)[1], "GET", f"/groups/{open_}/members").status_code == 403
+
+
+def test_news_with_text(client, owner):
+    open_, private = (one(owner, """SELECT id FROM rudel WHERE archived_at IS NULL AND (visibility = 'private') = :p
+                                    LIMIT 1""", p=p)[0] for p in (False, True))
+    posts = {k: uuid7() for k in ("club", "open", "private", "both", "draft")}
+    with owner.begin() as c:
+        for n, (k, i) in enumerate(posts.items()):
+            at = None if k == "draft" else datetime.now(UTC) + timedelta(seconds=n)
+            c.execute(text("""INSERT INTO news_post (id, title, body, audience, author_id, published, published_at)
+                              VALUES (:i, :t, 'Text', :a, :m, :p, :at)"""),
+                      {"i": i, "t": f"Pytest {k}", "a": "club" if k in ("club", "draft") else "rudel", "m": ADA,
+                       "p": at is not None, "at": at})
+            for r in {"open": [open_], "private": [private], "both": [open_, private]}.get(k, []):
+                c.execute(text("INSERT INTO news_post_rudel (id, news_post_id, rudel_id) VALUES (:i, :n, :r)"),
+                          {"i": uuid7(), "n": i, "r": r})
+    try:
+        _, token = account(client, ["news:read:text"])
+        page = api(client, token, "GET", "/news", params={"limit": 2}).json()
+        rest = api(client, token, "GET", "/news", params={"limit": 100, "cursor": page["next_cursor"]}).json()
+        seen = {n["id"]: n for n in page["news"] + rest["news"]}
+        mine = {k for k, i in posts.items() if str(i) in seen}
+        assert mine == {"club", "open", "both"} and [n["id"] for n in page["news"]] == [str(posts["both"]),
+                                                                                         str(posts["open"])]
+        assert seen[str(posts["both"])]["rudel_ids"] == [str(open_)], "die private Gruppe bleibt ungenannt"
+        assert str(ADA) not in str(seen[str(posts["club"])])
+        assert api(client, account(client, ["news:read"])[1], "GET", "/news").status_code == 403
+        assert api(client, token, "GET", "/news", params={"cursor": "quatsch"}).status_code == 422
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM news_post WHERE id = ANY(:i)"), {"i": list(posts.values())})
+
+
 def test_members_read_skips_app_blocked(client, owner):
     _, token = account(client, ["members:read"])
     assert str(PIA) in {m["id"] for m in api(client, token, "GET", "/members").json()["members"]}

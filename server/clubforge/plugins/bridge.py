@@ -378,8 +378,8 @@ class OccurrencePage(BaseModel):
     next_cursor: str | None
 
 
-def make_cursor(row) -> str:
-    return base64.urlsafe_b64encode(json.dumps([row.start_at.isoformat(), str(row.id)]).encode()).decode()
+def make_cursor(at: datetime, id_: UUID) -> str:
+    return base64.urlsafe_b64encode(json.dumps([at.isoformat(), str(id_)]).encode()).decode()
 
 
 def parse_cursor(value: str) -> tuple[datetime, UUID]:
@@ -444,7 +444,7 @@ def events(u: CurrentPluginUser, from_: Annotated[datetime, Query(alias="from")]
             o["responsibles"] = [{"person": known.get(x["id"]), "display_name": x["display_name"][:200]}
                                  for x in details.get(o["id"], ())]
     return OccurrencePage(occurrences=[OccurrenceOut.model_validate(o) for o in out],
-                          next_cursor=make_cursor(rows[-1]) if more else None)
+                          next_cursor=make_cursor(rows[-1].start_at, rows[-1].id) if more else None)
 
 
 @router.get("/members", summary="Mitglieder nach Namen suchen (members.search)")

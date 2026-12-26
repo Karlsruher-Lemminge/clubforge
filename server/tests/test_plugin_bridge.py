@@ -673,11 +673,8 @@ def test_termine_seitenweise(owner, api, slug, monkeypatch):  # noqa: F811
 
     row = api("GET", "/events", params=span(300)).json()["occurrences"][2]
 
-    class Row:
-        start_at = datetime.fromisoformat(row["start_at"])
-        id = row["id"]
-
-    rest = api("GET", "/events", params={**span(300), "cursor": bridge.make_cursor(Row)}).json()["occurrences"]
+    cursor = bridge.make_cursor(datetime.fromisoformat(row["start_at"]), row["id"])
+    rest = api("GET", "/events", params={**span(300), "cursor": cursor}).json()["occurrences"]
     # Nach vielen anderen Tests liegen mehr Termine da, als auf eine Seite passen; dann reicht die zweite weiter
     assert [o["id"] for o in rest][:len(everything) - 3] == everything[3:]
     assert len(rest) == len(everything) - 3 or len(everything) == bridge.EVENTS_LIMIT
