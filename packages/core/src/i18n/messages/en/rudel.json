@@ -2,8 +2,6 @@
   "admin": "Admin",
   "clubAdmin": "Club admin",
   "hidden": "Hidden",
-  "mine": "My {other}",
-  "discover": "Discover",
   "discoverHint": "“{open}”: you are in right away. “{request}”: a {compound} admin decides.",
   "archived": "Archived",
   "readOnly": "Read only",
@@ -15,7 +13,7 @@
   "create": "Create {one}",
   "createOnlyAdmins": "Only club admins can create {other}.",
   "createHint": "The app also creates the channel and default permissions. You become a {compound} admin and can adjust permissions later under “Info”.",
-  "emptyMine": "You are not in {a.dat} yet. Below you will find open {other} to join.",
+  "emptyMine": "You are not in {a.dat} yet. Open {other} to join are under “Discover”.",
   "emptyDiscover": "No other {other} to join.",
   "lastAt": ", last {day} {time}",
   "notFound": "{^this.nom} does not exist (for you).",
@@ -104,5 +102,8 @@
   "leave": "Leave {one}",
   "leaveConfirm": "Really leave",
   "archive": "Archive {one}",
-  "archiveConfirm": "Really archive"
+  "archiveConfirm": "Really archive",
+  "tabMine": "Mine {count}",
+  "tabDiscover": "Discover {count}",
+  "adminOf": "you are an admin"
 }

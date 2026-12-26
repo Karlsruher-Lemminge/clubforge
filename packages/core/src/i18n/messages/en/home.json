@@ -53,9 +53,15 @@
     "mine": "Your {groups}",
     "none": "You are in {noneDat} so far.",
     "allGroups": "All {groups}",
-    "members": "All {members} with search",
     "news": "News",
-    "newsHint": "Read and write"
+    "people": {
+      "one": "{count} person",
+      "other": "{count} people"
+    },
+    "unread": "{count} unread",
+    "lastNews": "latest {day}",
+    "noNews": "none yet",
+    "next": "Next: {when}"
   },
   "hello": "Hello {name}"
 }

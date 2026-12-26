@@ -216,6 +216,26 @@ export const Q_MY_RUDEL = `
   LEFT JOIN conversation cv ON cv.rudel_id = r.id AND cv.kind = 'channel'
   ORDER BY r.archived_at IS NOT NULL, r.kind = 'all_members' DESC, cv.last_message_at DESC`;
 
+/**
+ * Nächster Termin je Gruppe für „Verein“, nur was auf dem Gerät steht; ?1 = jetzt. Vereinsweite Termine zählen für „Alle
+ * Mitglieder“.
+ */
+export const Q_RUDEL_NEXT = `
+  WITH up AS (SELECT o.start_at, o.event_id, e.rudel_ids, e.visibility FROM occurrence o JOIN event e ON e.id = o.event_id
+              WHERE o.start_at >= ?1 AND o.cancelled_at IS NULL)
+  SELECT rudel_id, min(start_at) AS start_at FROM (
+    SELECT j.value AS rudel_id, up.start_at FROM up, json_each(coalesce(up.rudel_ids, '[]')) j
+    UNION ALL SELECT er.rudel_id, up.start_at FROM event_rudel er JOIN up ON up.event_id = er.event_id
+    UNION ALL SELECT r.id, up.start_at FROM rudel r JOIN up ON up.visibility = 'club' WHERE r.kind = 'all_members')
+  GROUP BY rudel_id`;
+
+/** Zahlen für die Kacheln unter „Verein“: Mitglieder, ungelesene Neuigkeiten aus der Glocke, letzte Veröffentlichung. */
+export const Q_CLUB_COUNTS = `
+  SELECT (SELECT count(*) FROM sync_member_public) AS members,
+         (SELECT count(*) FROM news_post n WHERE n.published = 1
+            AND EXISTS (SELECT 1 FROM notification b WHERE b.read_at IS NULL AND b.target_url = '/neuigkeiten/' || n.id)) AS unread_news,
+         (SELECT max(published_at) FROM news_post WHERE published = 1) AS last_news`;
+
 /** „Entdecken“: offene und „auf Anfrage“-Rudel, in denen ich nicht bin (private stehen nicht in der Synchronisation). */
 export const Q_DISCOVER_RUDEL = `
   SELECT ${RUDEL_COLS}, q.status AS request_status
@@ -537,8 +557,7 @@ export const Q_DIRECTORY = `
          OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = ?2 AND rm.member_id = p.id))
     AND (?3 = '' OR EXISTS (SELECT 1 FROM json_each(p.department_ids) j WHERE j.value = ?3))
     AND (?4 = '' OR EXISTS (SELECT 1 FROM json_each(p.role_ids) j WHERE j.value = ?4))
-  ORDER BY p.last_name COLLATE NOCASE, p.first_name COLLATE NOCASE
-  LIMIT 200`;
+  ORDER BY p.last_name COLLATE NOCASE, p.first_name COLLATE NOCASE`;
 
 /** Rudel zum Filtern: alle, die ich kenne (offene und „auf Anfrage“ sowie meine), ohne „Alle Mitglieder“ und Archiviertes. */
 export const Q_DIRECTORY_RUDEL = `SELECT id, name FROM rudel WHERE kind <> 'all_members' AND archived_at IS NULL ORDER BY name`;

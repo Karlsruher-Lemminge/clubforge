@@ -25,9 +25,9 @@ export const HOME_BLOCKS = [
 ] as const satisfies readonly LayoutBlock[];
 
 export const CLUB_BLOCKS = [
-  { id: 'groups', required: true },
   { id: 'members', required: true },
   { id: 'news' },
+  { id: 'groups', required: true },
   { id: 'apps' },
   { id: 'pages', required: true },
   { id: 'admin', required: true },

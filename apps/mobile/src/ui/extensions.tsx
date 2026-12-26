@@ -128,15 +128,16 @@ function blockSummary(b: Shown): string {
 }
 
 /**
- * Baustein in der Ansicht „Minimalistisch“ (SPEC-darstellung F-DAR-04 AK9): eine Zeile mit Titel und dem Wichtigsten, ein Tipp
- * klappt den ganzen Inhalt mit Knöpfen auf.
+ * Baustein als Zeile mit Titel und dem Wichtigsten, ein Tipp klappt den ganzen Inhalt mit Knöpfen auf: unter „Verein“ und
+ * überall in der Ansicht „Minimalistisch“ (SPEC-darstellung F-DAR-04 AK9).
  */
-function CalmBlock({ b, testID }: { b: Shown; testID: string }) {
+function FoldedBlock({ b, testID }: { b: Shown; testID: string }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
+  const calm = useCalm();
   const summary = blockSummary(b);
   return (
-    <View testID={testID} style={{ borderBottomWidth: 1, borderColor: t.divider, paddingBottom: open ? 14 : 0, gap: 8 }}>
+    <View testID={testID} style={[{ paddingBottom: open ? 14 : 0, gap: 8 }, calm ? { borderBottomWidth: 1, borderColor: t.divider } : { paddingHorizontal: 14 }]}>
       <Pressable
         testID={`${testID}-toggle`}
         accessibilityRole="button"
@@ -187,9 +188,20 @@ export function ExtCards({ limit, title, now }: { limit?: number; title?: string
       <Section testID="ext-cards" title={title}>
         <View style={{ borderTopWidth: 1, borderColor: t.divider }}>
           {cards.map((b) => (
-            <CalmBlock key={b.id} b={b} testID={`ext-card-${b.id}`} />
+            <FoldedBlock key={b.id} b={b} testID={`ext-card-${b.id}`} />
           ))}
         </View>
+        {more}
+      </Section>
+    );
+  if (!now)
+    return (
+      <Section testID="ext-cards" title={title}>
+        <Group>
+          {cards.map((b) => (
+            <FoldedBlock key={b.id} b={b} testID={`ext-card-${b.id}`} />
+          ))}
+        </Group>
         {more}
       </Section>
     );

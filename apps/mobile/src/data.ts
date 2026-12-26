@@ -23,7 +23,9 @@ import {
   Q_MY_CONSENT_LOG,
   Q_MY_PROFILE_FIELDS,
   Q_DEPARTMENTS,
+  Q_CLUB_COUNTS,
   Q_DIRECTORY,
+  Q_RUDEL_NEXT,
   Q_DIRECTORY_RUDEL,
   Q_DISCOVER_RUDEL,
   Q_JOIN_REQUESTS,
@@ -493,6 +495,14 @@ export function useMyRudel() {
   const me = useMe();
   return useQuery<RudelRow>(Q_MY_RUDEL, [me]);
 }
+
+/** Nächster Termin je Gruppe (ID → Beginn), minutengenau genug für „Verein“ */
+export function useRudelNext(): ReadonlyMap<string, string> {
+  const { data } = useQuery<{ rudel_id: string; start_at: string }>(Q_RUDEL_NEXT, [useNowIso(60_000)]);
+  return useMemo(() => new Map(data.map((r) => [r.rudel_id, r.start_at])), [data]);
+}
+
+export const useClubCounts = () => useQuery<{ members: number; unread_news: number; last_news: string | null }>(Q_CLUB_COUNTS).data[0];
 
 export function useDiscoverRudel() {
   const me = useMe();

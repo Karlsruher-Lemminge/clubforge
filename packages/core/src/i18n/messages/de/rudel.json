@@ -2,8 +2,6 @@
   "admin": "Admin",
   "clubAdmin": "Vereins-Admin",
   "hidden": "Ausgeblendet",
-  "mine": "Meine {other}",
-  "discover": "Entdecken",
   "discoverHint": "„{open}“: Du bist sofort dabei. „{request}“: Ein {compound}-Admin entscheidet.",
   "archived": "Archiviert",
   "readOnly": "Nur noch lesbar",
@@ -15,7 +13,7 @@
   "create": "{one} anlegen",
   "createOnlyAdmins": "{^other} legen nur Vereins-Admins an.",
   "createHint": "Kanal und Standardrechte legt die App mit an. Du wirst {compound}-Admin und kannst die Rechte danach unter „Infos“ anpassen.",
-  "emptyMine": "Du bist noch in {none.dat}. Unten findest du offene {other} zum Beitreten.",
+  "emptyMine": "Du bist noch in {none.dat}. Unter „Entdecken“ findest du offene {other} zum Beitreten.",
   "emptyDiscover": "Keine weiteren {other} zum Beitreten.",
   "lastAt": ", zuletzt {day} {time}",
   "notFound": "{^this.nom} gibt es (für dich) nicht.",
@@ -104,5 +102,8 @@
   "leave": "{one} verlassen",
   "leaveConfirm": "Wirklich verlassen",
   "archive": "{one} archivieren",
-  "archiveConfirm": "Wirklich archivieren"
+  "archiveConfirm": "Wirklich archivieren",
+  "tabMine": "Meine {count}",
+  "tabDiscover": "Entdecken {count}",
+  "adminOf": "du bist Admin"
 }
