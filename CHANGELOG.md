@@ -6,6 +6,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Beispiel-Plugin Materialausleihe:** Mitglieder leihen Vereinsmaterial mit einem Tipp aus, der Zeugwart verwaltet es und sieht, wer was hat.
+  Zum Benutzen und Kopieren unter `plugins/beispiele/materialausleihe`.
+
 ### Sicherheit
 
 - **Grenze je Person:** höchstens 600 Anfragen, 120 Suchen und 60 Nachrichten pro Minute (`CF_APP_RATE_LIMIT`). Das bremst Skripte und gekaperte

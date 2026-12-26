@@ -265,6 +265,7 @@ Abhängigkeiten. Kopiere sie in dein Paket und importiere sie mit `./clubforge-p
 |---|---|
 | Schritt für Schritt bis zum laufenden Plugin | [Schnellstart](schnellstart/README.md) |
 | Fertige Lösungen für häufige Aufgaben | [Rezepte](rezepte/README.md) |
+| Ein ganzes Plugin zum Ansehen und Kopieren | [Materialausleihe](../../plugins/beispiele/materialausleihe/README.md), [weitere Beispiele](../../plugins/beispiele/README.md) |
 | Wie die Teile zusammenspielen: Rechte, Zustimmung, Abschottung, Updates | [Konzepte](konzepte.md) |
 | Jedes Feld, jede Methode, jede Grenze | [Referenz](referenz/README.md) |
 | Installieren, freigeben, aktualisieren, entfernen | [Betrieb](betrieb.md) |

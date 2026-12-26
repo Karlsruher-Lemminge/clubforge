@@ -271,6 +271,7 @@ Abhängigkeiten. Kopiere sie in dein Paket und importiere sie mit `./clubforge-p
 |---|---|
 | Schritt für Schritt bis zum laufenden Plugin | [Schnellstart](schnellstart/README.md) |
 | Fertige Lösungen für häufige Aufgaben | [Rezepte](rezepte/README.md) |
+| Ein ganzes Plugin zum Ansehen und Kopieren | [Materialausleihe](../../plugins/beispiele/materialausleihe/README.md), [weitere Beispiele](../../plugins/beispiele/README.md) |
 | Wie die Teile zusammenspielen: Rechte, Zustimmung, Abschottung, Updates | [Konzepte](konzepte.md) |
 | Jedes Feld, jede Methode, jede Grenze | [Referenz](referenz/README.md) |
 | Installieren, freigeben, aktualisieren, entfernen | [Betrieb](betrieb.md) |
@@ -1966,6 +1967,8 @@ run(async () => {
 - **Der Name ist nur getippt.** Mehr dazu unter [Namen anzeigen](rezepte/namen-anzeigen.md).
 
 **Für mehrere Tage** nimm zwei Felder `von` und `bis` und in der Regel [`overlap`](referenz/sammlungen.md#zeiträume) statt `by`.
+
+**Ausgebaut** mit Zeiträumen, Stückzahl, Bildern und Verwaltung: das Beispiel [`materialausleihe`](../../plugins/beispiele/materialausleihe/README.md).
 
 **Du brauchst einen eigenen [Dienst](schnellstart/dienst.md),** wenn es um Geld geht, wenn es eine Warteliste geben soll oder wenn niemand Buchungen derselben Person verbinden darf.
 Er führt die Buchungen in seiner eigenen Datenbank und nennt der Seite nur Zahlen.

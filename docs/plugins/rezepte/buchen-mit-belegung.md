@@ -296,5 +296,7 @@ run(async () => {
 
 **Für mehrere Tage** nimm zwei Felder `von` und `bis` und in der Regel [`overlap`](../referenz/sammlungen.md#zeiträume) statt `by`.
 
+**Ausgebaut** mit Zeiträumen, Stückzahl, Bildern und Verwaltung: das Beispiel [`materialausleihe`](../../../plugins/beispiele/materialausleihe/README.md).
+
 **Du brauchst einen eigenen [Dienst](../schnellstart/dienst.md),** wenn es um Geld geht, wenn es eine Warteliste geben soll oder wenn niemand Buchungen derselben Person verbinden darf.
 Er führt die Buchungen in seiner eigenen Datenbank und nennt der Seite nur Zahlen.

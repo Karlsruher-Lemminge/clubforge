@@ -1,0 +1,78 @@
+{
+  "manifest": 1,
+  "id": "materialausleihe",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.3",
+  "name": { "de": "Materialausleihe", "en": "Equipment loans" },
+  "description": {
+    "de": "Material des Vereins ausleihen und zurückgeben. Alle sehen, wann etwas vergeben ist. Wer es hat, lesen nur die Person selbst und der Zeugwart.",
+    "en": "Borrow and return club equipment. Everyone sees when something is taken. Only the borrower and the equipment manager can read who has it."
+  },
+  "publisher": { "name": "Beispielverein" },
+  "scopes": ["identity:name"],
+  "roles": [{ "id": "zeugwart", "label": { "de": "Zeugwart", "en": "Equipment manager" } }],
+  "pages": [
+    { "id": "start", "title": { "de": "Materialausleihe", "en": "Equipment loans" }, "kind": "app", "path": "index.html" },
+    { "id": "verwaltung", "title": { "de": "Material verwalten", "en": "Manage equipment" }, "kind": "app", "path": "index.html" }
+  ],
+  "slots": [
+    { "slot": "nav.more", "page": "start", "icon": "clipboard" },
+    { "slot": "nav.more", "page": "verwaltung", "icon": "wrench", "visible_to": ["zeugwart"] }
+  ],
+  "collections": {
+    "material": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "bild", "anzahl"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "bild": { "type": "string", "enum": ["kajak", "zelt", "neopren", "radtraeger", "zeitmessung", "pavillon", "boje", "musik", "kiste"] },
+          "anzahl": { "type": "integer", "minimum": 1, "maximum": 99 },
+          "ort": { "type": "string", "maxLength": 60 }
+        }
+      },
+      "owner": "club",
+      "read": ["viewers"],
+      "write": ["role:zeugwart"]
+    },
+    "ausleihen": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["stueck", "von", "bis"],
+        "properties": {
+          "stueck": { "type": "string", "format": "uuid" },
+          "von": { "type": "string", "format": "date" },
+          "bis": { "type": "string", "format": "date" }
+        }
+      },
+      "owner": "club",
+      "read": ["viewers"],
+      "write": ["author", "role:zeugwart"],
+      "limits": [
+        {
+          "id": "vergeben",
+          "within": "collection",
+          "by": ["stueck"],
+          "overlap": { "from": "von", "to": "bis" },
+          "max": { "collection": "material", "id": "stueck", "field": "anzahl" }
+        }
+      ]
+    },
+    "namen": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ausleihe", "name"],
+        "properties": {
+          "ausleihe": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 }
+        }
+      },
+      "owner": "member",
+      "read": ["author", "role:zeugwart"],
+      "write": ["author", "role:zeugwart"]
+    }
+  }
+}

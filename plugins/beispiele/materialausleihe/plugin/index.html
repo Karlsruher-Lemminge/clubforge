@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Materialausleihe</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body data-view="material">
+    <div id="meldung" role="alert" hidden><p></p><button id="nochmal"></button></div>
+
+    <nav id="ansichten" hidden>
+      <button data-view="material" data-t="material"></button>
+      <button data-view="ausleihen"><span id="reiter"></span><b id="zahl"></b></button>
+    </nav>
+
+    <main>
+      <section id="material">
+        <div id="zeit" hidden>
+          <div id="tage" role="group"></div>
+          <p><strong id="zeitraum" aria-live="polite"></strong> <span id="dauer"></span></p>
+        </div>
+        <ul id="kacheln"></ul>
+        <div id="leer" hidden>
+          <svg class="bild" aria-hidden="true"><use href="#kiste"></use></svg>
+          <h2 data-t="emptyTitle"></h2>
+          <p></p>
+          <button id="beispiele" data-t="addSamples"></button>
+          <button id="erstes" class="leise" data-t="add"></button>
+        </div>
+      </section>
+
+      <section id="ausleihen">
+        <h2 tabindex="-1"></h2>
+        <ul id="liste"></ul>
+        <div id="hinweis" hidden><p></p><button id="zeigen" data-t="showMine"></button></div>
+      </section>
+    </main>
+
+    <dialog id="bearbeiten" aria-labelledby="bearbeiten-titel">
+      <form>
+        <h2 id="bearbeiten-titel"></h2>
+        <label><span data-t="name"></span> <input name="name" required maxlength="60" autocomplete="off"></label>
+        <fieldset><legend data-t="picture"></legend><div id="bilder"></div></fieldset>
+        <div class="paar">
+          <label for="anzahl" data-t="count"></label>
+          <div class="zaehler">
+            <button type="button" class="leise" data-step="-1">−</button>
+            <input id="anzahl" name="anzahl" type="number" inputmode="numeric" min="1" max="99" required>
+            <button type="button" class="leise" data-step="1">+</button>
+          </div>
+        </div>
+        <label><span data-t="place"></span> <input name="ort" maxlength="60" autocomplete="off"></label>
+        <p id="dialogfehler" role="alert"></p>
+        <div class="knoepfe">
+          <button data-t="save"></button>
+          <button type="button" id="abbrechen" class="leise" data-t="close"></button>
+        </div>
+        <button type="button" id="entfernen" class="leise gefahr"></button>
+        <p id="nochweg" class="klein" data-t="stillOut"></p>
+      </form>
+    </dialog>
+
+    <!-- Zeichnungen, 96 × 64. Farben kommen aus style.css (a: Vereinsfarbe, b: dunkler, c: Akzent, d: hell), so passen sie immer -->
+    <svg hidden>
+      <symbol id="kajak" viewBox="0 0 96 64">
+        <path class="wasser" d="M4 55q7-5 14 0t14 0 14 0 14 0 14 0 14 0"/>
+        <path class="a" d="M4 32c22 5 66 5 88 0-6 14-22 18-44 18S10 46 4 32Z"/>
+        <path class="c" d="M11 41c22 5 52 5 74 0l-4 4c-20 4-46 4-66 0Z"/>
+        <path class="b" d="M34 35.4c2-6 26-6 28 0-9 .8-19 .8-28 0Z"/>
+        <path class="strich b" d="M24 12 74 46"/>
+        <path class="c" d="M13 3c5-2 13 3 14 9 0 3-3 4-6 3C15 13 10 6 13 3ZM85 55c-5 2-13-3-14-9 0-3 3-4 6-3 6 2 11 9 8 12Z"/>
+      </symbol>
+      <symbol id="zelt" viewBox="0 0 96 64">
+        <path class="faden" d="M30 20 6 56M66 20l24 36"/>
+        <path class="a" d="M48 8 84 56H12Z"/>
+        <path class="b" d="M48 8 64 56H32Z"/>
+        <path class="d" d="M48 24 56 56H40Z"/>
+        <path class="c" d="M48 24 40 56h-8Z"/>
+        <path class="strich b" d="M48 9V3"/><path class="c" d="M48 2h11l-3 3 3 3H48Z"/>
+        <path class="wasser" d="M4 57h88"/>
+      </symbol>
+      <symbol id="neopren" viewBox="0 0 96 64">
+        <path class="a rund" d="M40 5q8 5 16 0l10 5 8 21-8 3-6-12-1 14 3 24H52l-4-19-4 19H34l3-24-1-14-6 12-8-3 8-21Z"/>
+        <path class="c" d="M38 15 37 36l-1.500 11L40 48l3-14ZM58 15l1 21 1.500 11L56 48l-3-14Z"/>
+        <path class="b" d="M40 5q8 5 16 0v3q-8 5-16 0Z"/>
+        <path class="faden hell" d="M48 11v18"/>
+      </symbol>
+      <symbol id="radtraeger" viewBox="0 0 96 64">
+        <circle class="ring b" cx="25" cy="33" r="15"/><circle class="ring b" cx="71" cy="33" r="15"/>
+        <path class="strich a" d="M25 33 37 14h23l11 19M37 14l11 19 12-19M25 33h23M34 10h7M60 14l-2-6h8"/>
+        <path class="b" d="M10 50h76v6H10Z"/>
+        <path class="c" d="M4 47h9v12H4ZM83 47h9v12h-9Z"/>
+        <path class="strich b" d="M25 50v-3M71 50v-3"/>
+      </symbol>
+      <symbol id="zeitmessung" viewBox="0 0 96 64">
+        <path class="b" d="M43 2h10v9H43Z"/><path class="strich b" d="m68 13 4 4"/>
+        <circle class="a" cx="48" cy="36" r="26"/><circle class="d" cx="48" cy="36" r="19"/>
+        <path class="c" d="M48 36V17a19 19 0 0 1 16.500 28.500Z"/>
+        <path class="strich b" d="M48 36V23M48 36l8 5"/><circle class="b" cx="48" cy="36" r="3"/>
+      </symbol>
+      <symbol id="pavillon" viewBox="0 0 96 64">
+        <path class="strich b" d="M14 28v30M82 28v30M36 28v24M60 28v24"/>
+        <path class="a" d="M48 5 88 25H8Z"/><path class="c" d="M48 5 62 25H34Z"/>
+        <path class="b" d="M8 25h80v5q-5 6-10 0q-5 6-10 0q-5 6-10 0q-5 6-10 0q-5 6-10 0q-5 6-10 0q-5 6-10 0q-5 6-10 0Z"/>
+        <path class="wasser" d="M4 59h88"/>
+      </symbol>
+      <symbol id="boje" viewBox="0 0 96 64">
+        <path class="strich b" d="M48 12V5"/><circle class="c" cx="48" cy="6" r="4"/>
+        <path class="a" d="M42 12h12l13 38H29Z"/><path class="d" d="m38.500 22-4 12h27l-4-12Z"/>
+        <path class="b" d="M24 46h48l-5 9H29Z"/>
+        <path class="wasser" d="M4 56q7-5 14 0t14 0 14 0 14 0 14 0 14 0"/>
+      </symbol>
+      <symbol id="musik" viewBox="0 0 96 64">
+        <rect class="a" x="29" y="4" width="38" height="56" rx="6"/>
+        <circle class="d" cx="48" cy="18" r="7"/><circle class="b" cx="48" cy="18" r="3"/>
+        <circle class="d" cx="48" cy="42" r="13"/><circle class="c" cx="48" cy="42" r="8"/><circle class="b" cx="48" cy="42" r="3"/>
+        <path class="ring c-linie" d="M77 24q6 8 0 16M85 18q11 14 0 28M19 24q-6 8 0 16M11 18Q0 32 11 46"/>
+      </symbol>
+      <symbol id="kiste" viewBox="0 0 96 64">
+        <path class="b" d="M14 14h68v10H14Z"/><path class="a" d="M18 24h60v34H18Z"/>
+        <path class="b" d="M18 40h60v3H18Z"/><path class="c" d="M40 14h16v18l-8-5-8 5Z"/>
+        <path class="d" d="M26 48h16v4H26Z"/>
+      </symbol>
+    </svg>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
