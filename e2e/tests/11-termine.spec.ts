@@ -99,7 +99,7 @@ test('Termine: Zusagen erst ab einem Zeitpunkt, absagen geht vorher', async ({ b
   await expect(mia.page.getByTestId('answer-note')).toContainText('Zusagen möglich ab');
   await expect(mia.page.getByTestId('rsvp-going')).toBeDisabled();
   await mia.page.getByTestId('rsvp-declined').click();
-  await expect(mia.page.getByTestId('rsvp-declined')).toHaveAttribute('aria-selected', 'true');
+  await expect(mia.page.getByTestId('rsvp-declined')).toHaveAttribute('aria-pressed', 'true');
 
   // ab sofort: Der Knopf geht auf, ohne die Seite neu zu laden
   await t.getByTestId(`occ-${await firstOccurrence(t, title)}`).click();

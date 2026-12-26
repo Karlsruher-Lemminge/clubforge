@@ -13,7 +13,7 @@ test('Termine eines Dienstkontos: erscheinen mit Namen, eine Änderung von Hand 
   await page.getByTestId('admin-integrations').click();
   await page.getByTestId('integration-name').fill(name);
   await page.getByTestId('integration-scope-events:write').click();
-  const chip = page.locator('[data-testid^="integration-rudel-"]', { hasText: 'Schwimmen' }).first();
+  const chip = page.locator('[data-testid^="integration-rudel-"]', { hasText: 'Triathlon Wettkampf' }).first();
   const group = (await chip.getAttribute('data-testid'))!.replace('integration-rudel-', '');
   await page.getByTestId('integration-create').click();
   const account = page.locator('[data-testid^="account-"]', { hasText: name }).first();
