@@ -59,13 +59,6 @@ clubforge meldet deinem [Dienst](dienst.md), wenn etwas geschieht. Dazu schickt 
 
 „Kommt ohne Eintrag“ heißt: Der Dienst bekommt es immer, denn er muss darauf Daten löschen oder neu laden. `person` ist die Kennung oder `null`, wenn die Person nicht zugestimmt hat.
 
-Noch nicht verfügbar, im Manifest aber erlaubt:
-
-<!-- erzeugt: webhooks-ohne-funktion -->
-| Ereignis | Vorgesehen für |
-| --- | --- |
-<!-- Ende erzeugt -->
-
 Hat der Dienst die Änderung selbst ausgelöst, etwa mit [`PUT /events/{key}`](dienst.md#eigene-termine), steht in `data` zusätzlich `by_self: true`.
 Übergehe diese Meldungen, sonst antwortet er endlos auf sich selbst.
 

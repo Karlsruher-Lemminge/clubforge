@@ -595,12 +595,6 @@ class Blocks:
             )
         return table(["Ereignis", "Wann", "Recht", "Kommt ohne Eintrag", "`data`"], rows)
 
-    def b_webhooks_ohne_funktion(self) -> str:
-        return table(
-            ["Ereignis", "Vorgesehen für"],
-            [[f"`{w['type']}`", w["label"]] for w in self.facts["webhooks"] if not w["sent"]],
-        )
-
     def b_endpunkte(self) -> str:
         return table(
             ["Methode", "Pfad", "Zweck", "Abfrage"],

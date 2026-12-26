@@ -34,6 +34,12 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | eigene Termine anlegen und pflegen | ja, mit Dienst | [`PUT /events/{key}`](referenz/dienst.md#eigene-termine) |
 | den Verein oder Gruppen benachrichtigen | ja, mit Dienst | [`POST /notify`](referenz/dienst.md#benachrichtigung-senden) |
 | einzelne Personen oder eine Rolle benachrichtigen | ja, von einer Seite nur mit festem Text | [`notify.send`](referenz/bruecke.md#notifysend), [`POST /notify`](referenz/dienst.md#an-personen-oder-eine-rolle) |
+| im Kanal einer Gruppe schreiben und auf @Name antworten | ja, mit Dienst | [`POST /messages`](referenz/dienst.md#im-kanal-einer-gruppe-schreiben) |
+| zu festen Zeiten etwas tun | ja, mit Dienst | [Zeitplan](referenz/manifest.md#schedule) |
+| Statistik über Zu- und Absagen zeigen | ja, ohne Namen | [`stats.series`](referenz/bruecke.md#statsseries) |
+| Assistenten wie Claude Fragen zu den Daten des Plugins beantworten | ja, nur lesend | [`AssistantTool`](referenz/manifest.md#assistanttool) |
+| die Mitgliederliste aus einer anderen Verwaltung liefern | ja, mit Dienst | [Mitgliederliste](referenz/dienst.md#mitgliederliste-liefern) |
+| den Dienst direkt neben clubforge laufen lassen | ja, als Container | [Dienst neben clubforge](betrieb.md#dienst-neben-clubforge) |
 | lesen, wer zu- oder absagt | ja, mit Dienst und nur mit Zustimmung | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) |
 | lesen, wer beim Termin war | ja, mit Dienst und nur mit Zustimmung | [`GET /attendance`](referenz/dienst.md#anwesenheit-lesen) |
 | Fotos und PDFs annehmen | ja | [Dateien](referenz/sammlungen.md#dateien) |
@@ -60,12 +66,19 @@ Was davon in welcher App ankommt:
 „Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Formulare und
 Tabellen aus dem Manifest gibt es ab clubforge 0.8.7: [Rezept ohne Programmieren](rezepte/formular-ohne-code.md).
 
-- **Seiten direkt in den Apps für iOS, Android und Desktop:** Dort öffnet ein Knopf die Seite im [Browser des Geräts](#am-handy).
-- **Seiten mit `kind: external_app`.**
-- **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich) und
-  [öffentlichen Formularen](referenz/oeffentlich.md).
-- **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat.
-- **Mails senden.** Dafür gibt es keine Schnittstelle.
+Diese Funktionen fehlen noch:
+
+- **Handeln im Namen einer Person** (`act.run` und die Rechte `act:…`), etwa für sie zusagen. Eine eigene App mit
+  clubforge-Anmeldung kann das schon: [Im Namen der Person handeln](../apps/README.md#im-namen-der-person-handeln).
+- **Eigene Neuigkeiten** (`news:write`).
+- **Eingebettete fremde Anwendungen** (`kind: external_app`). Nimm `kind: link` oder eine [eigene App](../apps/README.md).
+
+Das ist Absicht und bleibt so:
+
+- **In den Apps für iOS, Android und Desktop laufen keine Plugin-Seiten.** Dort öffnet ein Knopf sie im [Browser des Geräts](#am-handy).
+- **Menschen ohne Konto** sehen nur [öffentliche Plugins ohne Identität](betrieb.md#öffentlich) und
+  [öffentliche Formulare](referenz/oeffentlich.md).
+- **Mails sendet clubforge nicht für Plugins.** Nimm [Benachrichtigungen](referenz/dienst.md#benachrichtigung-senden).
 
 Rechte ohne Funktion:
 
@@ -89,13 +102,6 @@ Methoden der Brücke, die mit `unavailable` antworten:
 | Methode | Recht |
 | --- | --- |
 | `act.run` | `act:<command>` |
-<!-- Ende erzeugt -->
-
-Webhooks, die nie kommen:
-
-<!-- erzeugt: webhooks-ohne-funktion -->
-| Ereignis | Vorgesehen für |
-| --- | --- |
 <!-- Ende erzeugt -->
 
 ## Bauarten
