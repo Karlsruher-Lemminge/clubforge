@@ -121,6 +121,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
 | Anwesenheit (`attendance`, nur mit eingeschaltetem Modul: Person, da oder nicht da, wer es wann eingetragen hat) | 24 Monate nach dem Termin gelöscht, bei der Anonymisierung und beim Löschen des ganzen Events sofort; es bleibt eine Zahl je Termin (`attendance_total`), nur für Verantwortliche und Vereins-Admins (nach dem Löschen des Events für niemanden) und nie auf Geräten | `lifecycle.retention`, `lifecycle.anonymize_due`, Trigger `event_attendance` |
 | Zurückgenommene Anwesenheit (`attendance_withdrawn`: Termin, Person, Zeitpunkt; nur auf dem Server) | 21 Tage nach dem Ende des Termins, bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
+| Teilnahme an geheimen Wahlen (`poll_ballot`: Person und Umfrage, ohne Zeitpunkt und ohne Wahl; `poll_tally`: Summen je Option) | mit der Nachricht der Umfrage; die Teilnahme auch bei der Anonymisierung, die Summe bleibt. Die Teilnahme steht im Export | `lifecycle.OWN_ROWS` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
 | Gelöschte Nachrichten (vorgehaltener Text) | 30 Tage | `worker.refresh_windows` |
 | Frühere Fassungen bearbeiteter Nachrichten (`message_edit`, nur für Prüfende einer Meldung lesbar) | mit der Nachricht; gelöschte und entfernte Nachrichten 30 Tage; bei der Anonymisierung mit dem Wunsch „ohne Inhalt“ sofort | Fremdschlüssel, `worker.refresh_windows`, `lifecycle.anonymize_due` |
@@ -200,6 +201,21 @@ welchen Ort ansieht. Erst „Route planen“ übergibt die Koordinaten des Ziels
 Ohne Object Storage gibt es keine Anhänge, dann entfällt dieser Abschnitt. Die Speicherdauer richtet sich nach dem Beitrag, an dem
 ein Anhang hängt; gelöschte Anhänge bleiben bei aktivierter Versionierung am Bucket bis zum Ablauf der Lebenszyklus-Regel erhalten
 (in die Datenschutzerklärung aufnehmen).
+
+## Geheime Wahl
+
+Bei einer anonymen Umfrage sehen andere nur Zahlen, in der Datenbank steht die Stimme aber mit der Person. Bei einer **geheimen
+Wahl** (Umfrage › Einstellungen) gibt es diese Zeile nicht: Der Server merkt sich getrennt, wer abgestimmt hat und wie viele
+Stimmen jede Option hat. Eine Stimme lässt sich deshalb nicht ändern, zurückziehen oder nachträglich zuordnen.
+
+- Zahlen gibt es erst nach dem Ende und nur ab drei Stimmen. Bis dahin sieht niemand etwas, auch nicht die Beteiligung.
+- Beendet ist beendet: Wieder öffnen und neue Optionen gibt es nicht.
+- Abstimmen braucht eine Verbindung und die App ab 0.8.7. Ältere Apps zeigen die Umfrage und bitten um das Update.
+
+**Was sie nicht leistet:** Wer den Server betreibt und während der Wahl die Datenbank, ihre Sicherungen oder den Datenverkehr
+beobachtet, kann Stimmen zuordnen, etwa wenn sich eine Summe genau dann ändert, wenn eine Person abstimmt. Bei einem
+einstimmigen Ergebnis weiß jede Person, wie die anderen gestimmt haben. Und wer dabei zusieht, sieht den Bildschirm. Ob
+eure Satzung für Wahlen und Beschlüsse eine elektronische Abstimmung zulässt, müsst ihr selbst prüfen.
 
 ## Linkvorschau im Chat
 

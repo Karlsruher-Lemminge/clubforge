@@ -69,7 +69,7 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "rudel_capability_grant", "place", "occurrence_responsible", "conversation_participant", "member_block",
           "member_profile_field", "consent_log", "sync_member_public", "sync_member_rudel_field", "member_department",
           "notification_pref", "member_setting", "rudel_notification_pref", "event_notification_pref",
-          "notification_delivery", "poll", "poll_option", "poll_vote", "poll_result", "ride",
+          "notification_delivery", "poll", "poll_option", "poll_vote", "poll_result", "poll_ballot", "ride",
           "ride_passenger",
           # Neuigkeiten (Migration 0016)
           "news_post", "news_post_rudel", "news_reaction",
@@ -706,6 +706,7 @@ class Visibility:
             "poll_option": {i for i, x in r["poll_option"].items() if self.message(m, x["poll_id"])},
             "poll_vote": {i for i in r["poll_vote"] if self.poll_vote(m, i)},
             "poll_result": {i for i in r["poll_result"] if self.poll_revealed(i) and self.message(m, i)},
+            "poll_ballot": {i for i, x in r["poll_ballot"].items() if x["member_id"] == m},
             # Moderation (Migration 0021): Meldungen nur, wer sie prüft (die eigenen kommen über den Stream `me`, nicht
             # per RLS, Migration 0043); Sanktionen dazu die des eigenen Admin-Bereichs; das Audit-Log nur Vereins-Admins
             "report": {i for i, x in r["report"].items()
@@ -803,6 +804,7 @@ class Visibility:
             "poll_vote": {i for i in vis["poll_vote"]
                           if r["poll_vote"][i]["member_id"] == m or r["poll_vote"][i]["poll_id"] in msgs},
             "poll_result": {i for i in vis["poll_result"] if i in msgs},
+            "poll_ballot": vis["poll_ballot"],
             # Moderation: nur die eigenen Meldungen (ohne Entscheidungsdetails) und eigenen nicht aufgehobenen
             # Sanktionen (Stream `me`); Warteschlange und Prüfansicht gehen über REST (SPEC-v2 § 2.3)
             "report": {i for i, x in r["report"].items() if x["reporter_id"] == m},

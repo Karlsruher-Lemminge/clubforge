@@ -724,12 +724,14 @@ export interface PollRow {
   deadline: string | null;
   closed_at: string | null;
   remind_before_deadline: number;
+  secret: number | null;
   /** null, solange das Ergebnis nicht freigegeben ist („nach Ende“) */
   counts: string | null;
   voters: number | null;
   conv_kind: ChatKind | null;
   rudel_id: string | null;
   my_votes: number;
+  my_ballot: number;
   option_count: number;
   pending: number;
 }

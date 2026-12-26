@@ -18,6 +18,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   (Verwaltung › Profil und Sportarten). Jede Person füllt sie selbst aus und entscheidet, wer sie sieht.
 - **Bildschirm im Vereinsheim:** Ein Link zeigt die kommenden Termine auf einem Fernseher oder Tablet, ohne Konto und ohne Namen
   (Verwaltung › Bildschirme, [docs/betrieb](docs/betrieb/bildschirm.md)).
+- **Geheime Wahl:** Eine Umfrage kann geheim sein. Dann steht auch auf dem Server nicht, wer was gewählt hat; jede Person hat eine endgültige
+  Stimme, und das Ergebnis erscheint am Ende, ab drei Stimmen ([Grenzen](docs/betrieb/datenschutz.md#geheime-wahl)).
 
 ## [0.8.5] - 2026-12-26
 

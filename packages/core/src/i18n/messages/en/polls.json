@@ -94,5 +94,11 @@
   "deadlineHead": "Deadline, optional",
   "deadlineToday": "Today, {time}",
   "deadlineCustom": "Custom deadline",
-  "endsAt": "ends {day}, {time}"
+  "endsAt": "ends {day}, {time}",
+  "secret": "Secret ballot",
+  "secretHelp": "Not even the server records who chose what. Everyone has one final vote; results appear at the end, from three votes on.",
+  "secretFinal": "Your vote is final. Your choice is never stored with your name.",
+  "cast": "Cast vote",
+  "castDone": "You have voted.",
+  "tooFew": "No result: fewer than {count} votes"
 }

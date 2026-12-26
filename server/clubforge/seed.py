@@ -1137,8 +1137,8 @@ def polls_fixture() -> None:
     """Ergänzt Umfragen (F-POLL): jede Regel der Sichtbarkeit soll im Contract-Test unterscheidbar sein – sofort und
     nicht anonym (Stimmen an alle), anonym (Stimmen nur an die Person selbst), „nach Ende“ offen (noch nichts an
     andere) und beendet, in Kanal, Thema, Gruppen-Direktnachricht und Event-Chat, dazu eine Terminfindung mit
-    Ja/Wenn nötig/Nein. Abstimmen dürfen nur Personen, die die Unterhaltung lesen. Idempotent: vorhandene Umfragen
-    bleiben unangetastet."""
+    Ja/Wenn nötig/Nein und eine geheime Wahl. Abstimmen dürfen nur Personen, die die Unterhaltung lesen.
+    Idempotent: vorhandene Umfragen bleiben unangetastet."""
     p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
     ada, tom, mia, pia, ole = (p[k] for k in ("ada", "tom", "mia", "pia", "ole"))
     now = datetime.now(UTC)
@@ -1169,11 +1169,12 @@ def polls_fixture() -> None:
                          (at, conv))
             conn.execute(
                 """INSERT INTO poll (id, created_by, kind, question, multi, allow_add_options, anonymous,
-                                     results_visibility, deadline, closed_at, remind_before_deadline, created_at)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                                     results_visibility, deadline, closed_at, remind_before_deadline, created_at,
+                                     secret)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                 (mid, author, opts.get("kind", "choice"), question, opts.get("multi", False),
                  opts.get("allow_add", False), opts.get("anonymous", False), opts.get("visibility", "immediate"),
-                 opts.get("deadline"), opts.get("closed_at"), opts.get("remind", False), at))
+                 opts.get("deadline"), opts.get("closed_at"), opts.get("remind", False), at, opts.get("secret", False)))
             readers = {r[0] for r in conn.execute("SELECT cf_conversation_readers(%s)", (conv,))}
             for i, o in enumerate(options):
                 label, starts, ends, all_day = (o, None, None, False) if isinstance(o, str) else o
@@ -1186,6 +1187,13 @@ def polls_fixture() -> None:
                     picked = answers if isinstance(answers, tuple) else (answers,)
                     answer = answers[i] if isinstance(answers, str) else ("y" if i in picked else None)
                     if who not in readers or answer is None:
+                        continue
+                    if opts.get("secret"):
+                        conn.execute("INSERT INTO poll_ballot (id, poll_id, member_id) VALUES (%s, %s, %s)",
+                                     (stable("poll_ballot", mid, who), mid, who))
+                        conn.execute("""INSERT INTO poll_tally (option_id, poll_id, votes) VALUES (%s, %s, 1)
+                                        ON CONFLICT (option_id) DO UPDATE SET votes = poll_tally.votes + 1""",
+                                     (oid, mid))
                         continue
                     conn.execute("""INSERT INTO poll_vote (id, poll_id, option_id, member_id, answer)
                                     VALUES (%s, %s, %s, %s, %s)""",
@@ -1206,6 +1214,9 @@ def polls_fixture() -> None:
              deadline=now - timedelta(days=1), closed_at=now - timedelta(days=1))
         poll("geheim", channel("kasse"), ada, "Neuer Kassenwart: Vorschlag annehmen?", ["Ja", "Nein", "Enthaltung"],
              {ada: 0, pia: 2}, 900, anonymous=True, visibility="after_close")
+        poll("wahl", stable("topic", "trainingslager"), tom, "Wer spricht für das Trainingslager?",
+             ["Vorschlag A", "Vorschlag B"], {mia: 0, ole: 0, tom: 1}, 2900, anonymous=True, visibility="after_close",
+             closed_at=now - timedelta(days=1), secret=True)
         poll("abfahrt", stable("dm-group", "fahrgemeinschaft"), mia, "Wann fahren wir los?", ["7:30 Uhr", "8:00 Uhr"],
              {mia: 0, ole: 0, tom: 1}, 600)
         poll("pullbuoys", event_chat("schwimmtraining"), tom, "Wer bringt Pullbuoys mit?", ["Ich", "Ich nicht"],

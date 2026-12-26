@@ -146,7 +146,11 @@ export interface CommandPayloads {
     results_visibility: PollResultsVisibility;
     deadline: string | null;
     remind_before_deadline: boolean;
+    /** Geheime Wahl; nur mitschicken, wenn an: Server vor 0.8.7 kennen das Feld nicht */
+    secret?: true;
   };
+  /** Online-only: endgültige Stimme einer geheimen Wahl. Nie in die Warteschlange: Dort stünde die Wahl neben der Person. */
+  'poll.ballot': { poll_id: string; option_id: string };
   /** Vollständige Auswahl, ersetzt die bisherige; leer = Stimme zurückziehen */
   'poll.vote': { poll_id: string; choices: { option_id: string; answer: PollAnswer }[] };
   'poll.add_option': { poll_id: string; option: PollOptionInput };
@@ -1158,8 +1162,8 @@ export async function createPoll(db: AbstractPowerSyncDatabase, me: string, conv
     );
     await tx.execute('UPDATE conversation SET last_message_at = ? WHERE id = ?', [now, conversationId]);
     await tx.execute(
-      'INSERT INTO poll (id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)',
-      [id, conversationId, me, input.kind, question, input.multi ? 1 : 0, input.allow_add_options ? 1 : 0, input.anonymous ? 1 : 0, input.results_visibility, input.deadline, input.remind_before_deadline ? 1 : 0, now],
+      'INSERT INTO poll (id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, secret, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)',
+      [id, conversationId, me, input.kind, question, input.multi ? 1 : 0, input.allow_add_options ? 1 : 0, input.anonymous ? 1 : 0, input.results_visibility, input.deadline, input.remind_before_deadline ? 1 : 0, input.secret ? 1 : 0, now],
     );
     for (const [i, o] of options.entries()) await insertOption(tx, id, me, o, i);
     await enqueue(tx, 'poll.create', { ...input, question, options, id, conversation_id: conversationId, ...(occurrenceId ? { occurrence_id: occurrenceId } : {}), ...(rideId ? { ride_id: rideId } : {}) }, id);

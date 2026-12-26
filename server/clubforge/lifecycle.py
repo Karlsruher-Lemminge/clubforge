@@ -59,7 +59,8 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
             "command_log", "plugin_role", "plugin_consent", "plugin_session", "problem_report", "attendance_withdrawn",
             "access_grant", "personal_key", "personal_change", "oauth_code", "oauth_connection",
-            "plugin_mute", "plugin_notice", "plugin_notice_to", "oidc_code", "oidc_login", "oidc_subject"]
+            "plugin_mute", "plugin_notice", "plugin_notice_to", "oidc_code", "oidc_login", "oidc_subject",
+            "poll_ballot"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -581,6 +582,10 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         SELECT v.poll_id, p.kind, o.label AS option, o.starts_at, v.answer, v.anonymous, v.created_at, v.updated_at
         FROM poll_vote v JOIN poll p ON p.id = v.poll_id JOIN poll_option o ON o.id = v.option_id
         WHERE v.member_id = :member_id ORDER BY v.created_at""", **m)
+    # nur dass, nicht wie: Die Wahl kennt der Server nicht
+    files["geheime-wahlen.json"] = _rows(conn, """
+        SELECT b.poll_id, p.question FROM poll_ballot b JOIN poll p ON p.id = b.poll_id
+        WHERE b.member_id = :member_id ORDER BY p.created_at""", **m)
     files["mitfahrten.json"] = {
         "als_fahrer": _rows(conn, """SELECT r.depart_at, r.meeting_point, r.seats, r.note, r.return_at, r.status,
                                             r.cancel_reason, r.created_at FROM ride r WHERE r.driver_id = :member_id

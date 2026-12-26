@@ -2,6 +2,7 @@
  * Umfragen und Terminfindung (F-POLL): die Umfrage in der Nachricht, die Ergebnis-Matrix und der Abschnitt
  * „Offene Umfragen“ der Startseite. Abstimmen ist optimistisch und offline möglich; beenden, wieder öffnen und
  * „Termin anlegen“ brauchen eine Verbindung. „Ergebnis nach eigener Stimme“ setzt nur die App durch (AGENTS.md).
+ * Bei einer geheimen Wahl liegt die Auswahl nur in diesem Bildschirm, bis sie abgeschickt ist; danach kennt sie niemand mehr.
  */
 import {
   addPollOption,
@@ -20,6 +21,7 @@ import {
   type PollCounts,
   POLL_MAX_OPTIONS,
   resultsShown,
+  SECRET_MIN_VOTES,
   todayValue,
   votePoll,
 } from '@clubforge/core';
@@ -29,10 +31,11 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useCalm } from '../display';
+import { ApiError } from '../auth/types';
 import { useAllTerms } from '../club-config';
 import { type OpenPollRow, type PollOptionRow, type PollRow, type PollVoteRow, useOpenPolls, usePoll, usePollOptions, usePollVotes } from '../data';
 import { useErrorText, useI18n } from '../i18n';
-import { runOnline } from '../online';
+import { runOnline, useIntent } from '../online';
 import { useMe, useSession } from '../session';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
@@ -66,18 +69,23 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [matrix, setMatrix] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [cast, setCast] = useState(false);
+  const intent = useIntent();
 
   const mine = useMemo(() => Object.fromEntries(votes.filter((v) => v.member_id === me).map((v) => [v.option_id, v.answer])) as Record<string, PollAnswer>, [votes, me]);
   if (!poll) return <Muted>{tr('polls.loading')}</Muted>;
 
   const phase = pollPhase(poll, new Date().toISOString());
   const closed = phase !== 'open';
-  const frozen = closed || readOnly;
-  const voted = Object.keys(mine).length > 0;
+  const secret = !!poll.secret;
+  const voted = secret ? cast || poll.my_ballot > 0 : Object.keys(mine).length > 0;
+  const frozen = closed || readOnly || (secret && voted);
   // Frist vorbei, Worker hat noch nicht beendet: „nach Ende“ ist noch nicht freigegeben, auf dem Gerät läge nur die
   // eigene Stimme (die wäre kein Ergebnis)
   const evaluating = phase === 'closing' && poll.results_visibility === 'after_close';
-  const shown = !evaluating && resultsShown(poll.results_visibility, voted, closed);
+  const tooFew = secret && phase === 'closed' && poll.voters !== null && poll.voters < SECRET_MIN_VOTES;
+  const shown = !evaluating && !tooFew && resultsShown(poll.results_visibility, voted, closed);
   const counts = poll.counts !== null ? parseCounts(poll.counts) : countVotes(votes);
   const voters = poll.voters ?? new Set(votes.map((v) => v.member_id)).size;
   const creator = poll.created_by === me;
@@ -90,7 +98,11 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
     void votePoll(db, me, poll.id, Object.entries(next).map(([option_id, answer]) => ({ option_id, answer })));
   };
   const pick = (optionId: string) => {
-    if (poll.multi) {
+    if (secret) {
+      // Andere Wahl, anderer Schlüssel: Sonst meldete der Server für die neue Wahl den Erfolg der ersten
+      if (optionId !== draft) intent.key = null;
+      setDraft(optionId);
+    } else if (poll.multi) {
       const next = { ...mine };
       if (next[optionId]) delete next[optionId];
       else next[optionId] = 'yes';
@@ -105,6 +117,22 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
     else next[optionId] = a;
     vote(next);
   };
+  const castBallot = async () => {
+    if (!draft) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await runOnline(auth, 'poll.ballot', { poll_id: poll.id, option_id: draft }, intent);
+      setCast(true);
+      setDraft(null);
+    } catch (e) {
+      // Die Antwort des ersten Versuchs kam nicht an, oder die Stimme kam von einem anderen Gerät
+      if (e instanceof ApiError && e.code === 'already_voted') setCast(true);
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const toggleClosed = async () => {
     setBusy(true);
     setError(null);
@@ -118,13 +146,14 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
   };
 
   const dl = dateLocale(locale);
-  const kindLabel = scheduling ? tr('polls.scheduling') : poll.multi ? tr('polls.multi') : tr('polls.title');
+  const kindLabel = secret ? tr('polls.secret') : scheduling ? tr('polls.scheduling') : poll.multi ? tr('polls.multi') : tr('polls.title');
   let until = '';
   if (closed) until = tr('polls.ended');
   else if (poll.deadline) until = tr('polls.endsAt', { day: fmtDay(poll.deadline, dl), time: fmtTime(poll.deadline, dl) });
-  const meta = [kindLabel, poll.anonymous ? tr('polls.anon') : '', until].filter(Boolean);
+  const meta = [kindLabel, poll.anonymous && !secret ? tr('polls.anon') : '', until].filter(Boolean);
   let hidden: string | null = null;
   if (evaluating) hidden = tr('polls.evaluating');
+  else if (tooFew) hidden = tr('polls.tooFew', { count: SECRET_MIN_VOTES });
   else if (!shown) hidden = poll.results_visibility === 'after_vote' ? tr('polls.afterYourVote') : tr('polls.afterEnd');
 
   return (
@@ -147,7 +176,7 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
               i={i}
               t={t}
               multi={!!poll.multi}
-              selected={!!mine[o.id]}
+              selected={secret ? draft === o.id : !!mine[o.id]}
               count={counts[o.id]?.yes ?? 0}
               voters={voters}
               shown={shown}
@@ -158,18 +187,25 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
           ),
         )}
       </View>
+      {secret && !frozen ? (
+        <View style={{ gap: 6 }}>
+          <Muted>{tr('polls.secretFinal')}</Muted>
+          <Button testID="poll-cast" label={tr('polls.cast')} disabled={!draft || busy} onPress={() => void castBallot()} />
+        </View>
+      ) : null}
+      {secret && voted ? <Muted testID="poll-cast-done">{tr('polls.castDone')}</Muted> : null}
       {scheduling && shown && voters > 0 ? (
         <Button testID="poll-matrix-toggle" kind="ghost" label={matrix ? tr('polls.hideMatrix') : tr('polls.showMatrix')} onPress={() => setMatrix(!matrix)} />
       ) : null}
       {matrix && shown ? <Matrix options={options} votes={votes} best={best} t={t} /> : null}
-      {!frozen && (creator || poll.allow_add_options) && poll.option_count < POLL_MAX_OPTIONS ? <AddOption pollId={poll.id} scheduling={scheduling} /> : null}
+      {!frozen && !secret && (creator || poll.allow_add_options) && poll.option_count < POLL_MAX_OPTIONS ? <AddOption pollId={poll.id} scheduling={scheduling} /> : null}
       <Row style={{ flexWrap: 'wrap', gap: 8 }}>
         <Muted testID="poll-voters" style={{ flex: 1 }}>
           {shown ? tr('polls.votes', { count: voters }) : hidden}
           {poll.pending > 0 ? tr('polls.sending') : ''}
         </Muted>
         {/* „Wieder öffnen“ erst, wenn der Server beendet hat (closed_at) */}
-        {creator && phase !== 'closing' ? (
+        {creator && phase !== 'closing' && !(secret && closed) ? (
           <Button testID={phase === 'closed' ? 'poll-reopen' : 'poll-close'} kind={calm ? 'ghost' : 'secondary'} label={phase === 'closed' ? tr('polls.reopen') : tr('polls.close')} disabled={busy} onPress={() => void toggleClosed()} />
         ) : null}
       </Row>

@@ -12,6 +12,8 @@ export type PollCounts = Record<string, Record<PollAnswer, number>>;
 
 export const POLL_MAX_OPTIONS = 20;
 export const POLL_QUESTION_MAX = 200;
+/** Geheime Wahl: darunter gibt der Server kein Ergebnis heraus (`cf_poll_recount`). */
+export const SECRET_MIN_VOTES = 3;
 
 export const RESULTS_VISIBILITY_LABEL: Record<PollResultsVisibility, string> = {
   immediate: 'Sofort',

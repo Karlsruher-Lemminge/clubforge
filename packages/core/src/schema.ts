@@ -344,6 +344,7 @@ const poll = new Table(
     deadline: column.text,
     closed_at: column.text,
     remind_before_deadline: column.integer,
+    secret: column.integer,
     created_at: column.text,
   },
   { indexes: { conv: ['conversation_id'] } },
@@ -360,6 +361,9 @@ const poll_vote = new Table(
   { poll_id: column.text, option_id: column.text, member_id: column.text, answer: column.text, updated_at: column.text },
   { indexes: { poll: ['poll_id', 'member_id'] } },
 );
+
+/** Geheime Wahl: nur die eigene Zeile und nur, dass man abgestimmt hat. Was, steht nirgends (Migration 0082). */
+const poll_ballot = new Table({ poll_id: column.text, member_id: column.text }, { indexes: { poll: ['poll_id'] } });
 
 /** Zahlen je Umfrage, vom Server gepflegt (`id` = Umfrage): counts = JSON {option_id: {yes, maybe, no}}, voters = Personen. */
 const poll_result = new Table({ counts: column.text, voters: column.integer, updated_at: column.text });
@@ -598,6 +602,7 @@ export const AppSchema = new Schema({
   poll,
   poll_option,
   poll_vote,
+  poll_ballot,
   poll_result,
   report,
   member_sanction,

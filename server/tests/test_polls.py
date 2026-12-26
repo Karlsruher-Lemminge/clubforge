@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
 
 from clubforge.chats import dm_id, event_chat_id, ride_chat_id
 from clubforge.ids import stable, uuid7
@@ -440,6 +441,126 @@ def test_after_close_hidden_until_closed(client, owner, api_engine, channel):
     ok(cmd(client, TOM, "poll.reopen", {"poll_id": str(pid)}))
     eventually_synced(OLE, "poll_vote", set(), {mia_vote})
     eventually_synced(OLE, "poll_result", set(), {str(pid)})
+
+
+# ---------------------------------------------------------------- Geheime Wahl (Migration 0082)
+
+
+def ballot(client, who: UUID, pid: UUID, option: UUID, key: UUID | None = None):
+    return cmd(client, who, "poll.ballot", {"poll_id": str(pid), "option_id": str(option)}, key)
+
+
+def test_geheime_wahl_zaehlt_erst_am_ende(client, owner, channel, api_engine):
+    pid, (ja, nein, _) = poll_in(client, TOM, channel, secret=True)
+    p = one(owner, "SELECT * FROM poll WHERE id = :p", p=pid)
+    assert (p.secret, p.anonymous, p.results_visibility, p.multi) == (True, True, "after_close", False)
+    key = uuid7()
+    first = ok(ballot(client, MIA, pid, ja, key))
+    assert first == {"poll_id": str(pid)} == ok(ballot(client, MIA, pid, ja, key))  # Wiederholung, keine zweite Stimme
+    for other in (ja, nein):  # auch vom zweiten Gerät und auch für dieselbe Option
+        assert code(ballot(client, MIA, pid, other)) == "already_voted"
+    ok(ballot(client, OLE, pid, ja))
+    ok(ballot(client, TOM, pid, nein))
+    # Während der Wahl kennt niemand Zahlen, auch die Beteiligung nicht
+    assert counts(owner, pid) == ({}, 0)
+    assert as_member(api_engine, TOM, "SELECT id FROM poll_result WHERE id = :p", p=pid) == set()
+    assert as_member(api_engine, TOM, "SELECT member_id FROM poll_ballot WHERE poll_id = :p", p=pid) == {TOM}
+    ok(cmd(client, TOM, "poll.close", {"poll_id": str(pid)}))
+    assert counts(owner, pid) == ({ja: {"yes": 2, "maybe": 0, "no": 0}, nein: {"yes": 1, "maybe": 0, "no": 0}}, 3)
+    eventually_synced(OLE, "poll_result", {str(pid)})
+    eventually_synced(OLE, "poll_ballot", {str(stable("poll_ballot", pid, OLE))},
+                      {str(stable("poll_ballot", pid, m)) for m in (MIA, TOM)})
+
+
+def test_geheime_wahl_steht_nirgends_mit_person(client, owner, channel):
+    """Jede Zeile jeder Tabelle: nie die Person und ihre Wahl zusammen, auch nicht im Protokoll der Commands"""
+    pid, (ja, nein, _) = poll_in(client, TOM, channel, secret=True)
+    since = one(owner, "SELECT now() AS t").t
+    ok(ballot(client, MIA, pid, ja))
+    ok(ballot(client, OLE, pid, nein))
+    assert code(ballot(client, OLE, pid, ja)) == "already_voted"
+    tables = [r.t for r in rows(owner, """SELECT format('%I.%I', schemaname, tablename) AS t FROM pg_tables
+                                          WHERE schemaname NOT IN ('pg_catalog', 'information_schema')""")]
+    assert "public.poll_tally" in tables
+    seen = set()
+    with owner.connect() as c:
+        for t in tables:
+            for (row,) in c.execute(text(f"SELECT x::text FROM {t} x WHERE x::text LIKE :a OR x::text LIKE :b"),
+                                    {"a": f"%{ja}%", "b": f"%{nein}%"}):
+                seen.add(t)
+                assert str(MIA) not in row and str(OLE) not in row, (t, row)
+    assert seen == {"public.poll_option", "public.poll_tally"}
+    assert not rows(owner, """SELECT 1 FROM domain_event WHERE occurred_at >= :s
+                              AND payload::text LIKE :p AND actor_id = :m""", s=since, p=f"%{pid}%", m=MIA)
+    # Summen ohne Zeitpunkt, Zettel ohne Zeitpunkt
+    cols = {r.column_name for r in rows(owner, """SELECT column_name FROM information_schema.columns
+                                                  WHERE table_name IN ('poll_ballot', 'poll_tally')""")}
+    assert cols == {"id", "poll_id", "member_id", "option_id", "votes"}
+
+
+def test_geheime_wahl_unter_drei_stimmen_ohne_ergebnis(client, owner, channel):
+    pid, (ja, _, _) = poll_in(client, TOM, channel, secret=True)
+    ok(ballot(client, MIA, pid, ja))
+    ok(ballot(client, OLE, pid, ja))
+    ok(cmd(client, TOM, "poll.close", {"poll_id": str(pid)}))
+    assert counts(owner, pid) == ({}, 2)
+
+
+def test_geheime_wahl_verbotene_wege(client, owner, channel, api_engine):
+    pid, (ja, nein, _) = poll_in(client, TOM, channel, secret=True, deadline=(
+        datetime.now(UTC) + timedelta(hours=1)).isoformat())
+    # Apps vor 0.8.7: Ihre Stimme stünde mit Person in `poll_vote`
+    assert code(vote(client, MIA, pid, ja)) == "secret_ballot"
+    for who in (MIA, TOM):
+        neu = {"poll_id": str(pid), "option": options("Neu")[0]}
+        assert cmd(client, who, "poll.add_option", neu).status_code == 403
+    assert ballot(client, EVA, pid, ja).status_code == 404  # sieht die Unterhaltung nicht
+    assert ballot(client, MIA, pid, uuid7()).status_code == 422
+    with api_engine.begin() as c:  # die Funktion prüft selbst, nicht nur der Command
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(EVA)})
+        got = c.execute(text("SELECT cf_poll_cast(:i, :p, :o)"), {"i": uuid7(), "p": pid, "o": ja}).scalar()
+        assert got == "invalid"
+    for sql in ("SELECT 1 FROM poll_tally", "INSERT INTO poll_ballot (id, poll_id, member_id) VALUES (:p, :p, :m)"):
+        with pytest.raises(ProgrammingError, match="permission denied"), api_engine.begin() as c:
+            c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
+            c.execute(text(sql), {"p": pid, "m": MIA} if ":p" in sql else {})
+    ok(ballot(client, MIA, pid, ja))
+    with owner.begin() as c:
+        c.execute(text("UPDATE poll SET deadline = now() - interval '1 second' WHERE id = :p"), {"p": pid})
+    assert code(ballot(client, OLE, pid, nein)) == "poll_closed"  # zu spät
+    with owner.begin() as c:
+        close_due_polls(c, datetime.now(UTC), only=[pid])
+    assert code(ballot(client, OLE, pid, nein)) == "poll_closed"
+    # Wieder öffnen verriete über den Unterschied die nächste Stimme
+    assert code(cmd(client, TOM, "poll.reopen", {"poll_id": str(pid)})) == "secret_ballot"
+    normal, (x, _, _) = poll_in(client, TOM, channel, anonymous=True)
+    assert ballot(client, MIA, normal, x).status_code == 422
+    for extra in ({"multi": True}, {"allow_add_options": True}, {"kind": "scheduling"}):
+        assert create(client, TOM, channel, secret=True, **extra)[2].status_code == 422
+
+
+def test_geheime_wahl_gleichzeitig_nur_eine_stimme(client, owner, channel):
+    pid, (ja, nein, _) = poll_in(client, TOM, channel, secret=True)
+    out: list[int] = []
+    threads = [threading.Thread(target=lambda o=o: out.append(ballot(client, MIA, pid, o).status_code))
+               for o in (ja, nein, ja, nein)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(out) == [202, 409, 409, 409]
+    assert one(owner, "SELECT sum(votes) AS n FROM poll_tally WHERE poll_id = :p", p=pid).n == 1
+
+
+def test_geheime_wahl_erinnert_nur_wer_fehlt(client, owner, channel):
+    now = datetime.now(UTC)
+    pid, (ja, _, _) = poll_in(client, TOM, channel, secret=True, remind_before_deadline=True,
+                              deadline=(now + timedelta(days=3)).isoformat())
+    ok(ballot(client, MIA, pid, ja))
+    with owner.begin() as c:
+        create_poll_reminders(c, now + timedelta(days=2, hours=1), only=[pid])
+    told = {r.member_id for r in rows(owner, "SELECT member_id FROM notification WHERE message_id = :p", p=pid)}
+    assert OLE in told and MIA not in told
 
 
 # ---------------------------------------------------------------- Benachrichtigungen

@@ -577,8 +577,9 @@ export const Q_MY_CONSENT_LOG = `
 /** Eine Umfrage mit Zahlen (falls freigegeben) und eigener Stimme; ?2 = ich. */
 export const Q_POLL = `
   SELECT p.id, p.conversation_id, p.created_by, p.kind, p.question, p.multi, p.allow_add_options, p.anonymous, p.results_visibility,
-         p.deadline, p.closed_at, p.remind_before_deadline, r.counts, r.voters, c.kind AS conv_kind, c.rudel_id,
+         p.deadline, p.closed_at, p.remind_before_deadline, p.secret, r.counts, r.voters, c.kind AS conv_kind, c.rudel_id,
          (SELECT count(*) FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = ?2) AS my_votes,
+         (SELECT count(*) FROM poll_ballot b WHERE b.poll_id = p.id AND b.member_id = ?2) AS my_ballot,
          (SELECT count(*) FROM poll_option o WHERE o.poll_id = p.id) AS option_count,
          (SELECT count(*) FROM pending_command pc WHERE pc.target_id = p.id) AS pending
   FROM poll p LEFT JOIN poll_result r ON r.id = p.id LEFT JOIN conversation c ON c.id = p.conversation_id
@@ -622,6 +623,7 @@ export const Q_OPEN_POLLS = `
     AND (p.deadline IS NOT NULL OR p.created_at > ?3)
     AND coalesce(cp.archived, 0) = 0
     AND NOT EXISTS (SELECT 1 FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = ?1)
+    AND NOT EXISTS (SELECT 1 FROM poll_ballot b WHERE b.poll_id = p.id AND b.member_id = ?1)
   ORDER BY (p.deadline IS NOT NULL AND p.deadline < ?4) DESC,
            CASE WHEN p.deadline < ?4 THEN p.deadline END, p.created_at DESC
   LIMIT ${OPEN_POLLS_MAX}`;

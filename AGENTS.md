@@ -607,6 +607,9 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
   ausgestiegen ist, bekommt bei Umfragen aus seiner Zeit weiter neue Zahlen (`poll_result` trägt die Beteiligten der
   Nachricht), wie neue Reaktionen auf alte Nachrichten (`message_reaction`). Erinnerungen gehen nur an Personen, die die
   Umfrage sehen. `poll.vote` sperrt die Umfrage (`FOR UPDATE`), damit gleichzeitige Stimmen und Beenden richtig zählen.
+- Geheime Wahl (Migration `0082`, `poll.secret`): Person und Wahl stehen nie zusammen, auch nicht in Log, Ereignis, Antwort oder
+  Warteschlange. `poll_ballot` sagt nur, wer abgestimmt hat (ohne Zeit), `poll_tally` hält Summen und ist für keine Rolle lesbar;
+  beides schreibt nur `cf_poll_cast`. Wer nach „hat abgestimmt“ fragt, liest `poll_vote` **und** `poll_ballot`.
 - Gruppen-DMs (Migration `0044`): Jede Nachricht trägt die Beteiligten beim Schreiben (wie im Fahrt-Chat). Wer verlässt,
   verliert alle Nachrichten der DM auf dem Gerät; wer hinzukommt, sieht die bisherigen nur mit der Vereinseinstellung
   `chats.dm_history_for_new` (Standard aus, `cf_dm_history_for_new`). Sie wirkt beim Hinzufügen, nicht rückwirkend.

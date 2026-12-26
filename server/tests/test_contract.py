@@ -30,7 +30,7 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "conversation_participant", "member_block", "member_profile_field", "consent_log",
               "sync_member_public", "sync_member_rudel_field", "member_department", "notification_pref",
               "member_setting", "rudel_notification_pref", "event_notification_pref", "notification_delivery",
-              "poll", "poll_option", "poll_vote", "poll_result", "ride", "ride_passenger",
+              "poll", "poll_option", "poll_vote", "poll_result", "poll_ballot", "ride", "ride_passenger",
               "news_post", "news_post_rudel", "news_reaction",
               "maintenance_window", "system_notice", "commitment_guest", "report",
               "member_sanction", "club_rules", "rules_acceptance", "audit_log", "attachment", "route",
@@ -320,6 +320,10 @@ def test_polls_sanity(vis):
     hidden = [i for i, p in rows["poll"].items() if p["results_visibility"] == "after_close" and p["closed_at"] is None]
     assert hidden and all(i not in vis.synced(m)["poll_result"] for i in hidden for m in PERSONAS.values())
     assert any(votes[v]["member_id"] == mia and rows["poll"][votes[v]["poll_id"]]["anonymous"] for v in s["poll_vote"])
+    # geheime Wahl: jede Person bekommt höchstens die eigene Zeile, und eine Stimme mit Person gibt es dort nie
+    assert s["poll_ballot"] and all(rows["poll_ballot"][b]["member_id"] == m for m in PERSONAS.values()
+                                    for b in vis.synced(m)["poll_ballot"])
+    assert not any(rows["poll"][v["poll_id"]]["secret"] for v in votes.values())
 
 
 def test_attendance_sanity(vis):

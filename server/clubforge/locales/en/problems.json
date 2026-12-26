@@ -630,5 +630,10 @@
   "Eigene Felder: jede ID nur einmal": "Custom fields: each ID only once",
   "Diesen Bildschirm gibt es nicht mehr": "This screen no longer exists",
   "Ein Bildschirm zeigt nur Gruppen, die nicht privat oder archiviert sind": "A screen only shows groups that aren't private or archived",
-  "Mehr als 20 Bildschirme gehen nicht": "You can't have more than 20 screens"
+  "Mehr als 20 Bildschirme gehen nicht": "You can't have more than 20 screens",
+  "Das ist eine geheime Wahl. Zum Abstimmen brauchst du eine neuere App.": "This is a secret ballot. You need a newer app to vote.",
+  "Das ist keine geheime Wahl": "This is not a secret ballot",
+  "Du hast schon abgestimmt. Die Stimme ist endgültig.": "You have already voted. Votes are final.",
+  "Eine geheime Wahl lässt sich nicht wieder öffnen": "A secret ballot can't be reopened",
+  "Bei einer geheimen Wahl gibt es genau eine Stimme und feste Optionen": "A secret ballot has exactly one vote per person and fixed options"
 }

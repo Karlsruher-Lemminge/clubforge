@@ -5,6 +5,10 @@ Transaktion und meldet `PollCreated` statt `MessagePosted`, damit Abonnent:innen
 Rechte: anlegen, wer in der Unterhaltung schreiben darf, in Kanal und Thema zusätzlich mit `POLL_CREATE`
 (Rudel-Admins implizit); beenden und wieder öffnen nur die anlegende Person. Rudel-Admins entfernen eine Umfrage nur
 über das Löschen der Nachricht. Abstimmen darf, wer die Unterhaltung lesen kann (RLS).
+
+Geheime Wahl (`secret`, Migration 0082): eine endgültige Stimme über `poll.ballot`, und nirgends stehen Person und Wahl
+zusammen. Deshalb nennen weder Antwort noch Ereignis noch Log die Option, und wieder öffnen geht nicht: Aus dem
+Unterschied zweier Ergebnisse ließe sich die nächste Stimme ablesen.
 """
 
 import logging
@@ -48,6 +52,10 @@ def vote_id(poll_id: UUID, member_id: UUID, option_id: UUID) -> UUID:
     return stable("poll_vote", poll_id, member_id, option_id)
 
 
+def ballot_id(poll_id: UUID, member_id: UUID) -> UUID:
+    return stable("poll_ballot", poll_id, member_id)
+
+
 class OptionIn(BaseModel):
     id: UUID
     label: str = Field(default="", max_length=100)
@@ -84,6 +92,7 @@ class PollCreate(BaseModel):
     results_visibility: Literal["immediate", "after_vote", "after_close"] = "immediate"
     deadline: AwareDatetime | None = None
     remind_before_deadline: bool = False
+    secret: bool = False
 
     @model_validator(mode="after")
     def _rules(self) -> "PollCreate":
@@ -93,6 +102,10 @@ class PollCreate(BaseModel):
             raise ValueError("Terminfindungen sind nicht anonym")  # die Matrix zeigt Personen × Optionen
         if self.remind_before_deadline and self.deadline is None:
             raise ValueError("Erinnerung nur mit Frist")
+        if self.secret:
+            if self.kind != "choice" or self.multi or self.allow_add_options:
+                raise ValueError("Bei einer geheimen Wahl gibt es genau eine Stimme und feste Optionen")
+            self.anonymous, self.results_visibility = True, "after_close"
         return self
 
 
@@ -112,6 +125,13 @@ class PollVote(BaseModel):
         if len({c.option_id for c in self.choices}) != len(self.choices):
             raise ValueError("Option doppelt angegeben")
         return self
+
+
+class PollBallot(BaseModel):
+    """Stimme einer geheimen Wahl: genau eine Option, endgültig"""
+
+    poll_id: UUID
+    option_id: UUID
 
 
 class PollAddOption(BaseModel):
@@ -139,7 +159,7 @@ def _poll(conn: Connection, poll_id: UUID, lock: bool = False):
     """Die Umfrage samt Nachricht, soweit sichtbar (RLS), sonst 404."""
     row = conn.execute(
         text(f"""SELECT p.id, p.kind, p.question, p.multi, p.allow_add_options, p.anonymous, p.results_visibility,
-                        p.deadline, p.closed_at, p.created_by, p.conversation_id, m.deleted_at
+                        p.deadline, p.closed_at, p.created_by, p.conversation_id, p.secret, m.deleted_at
                  FROM poll p JOIN message m ON m.id = p.id WHERE p.id = :p {'FOR UPDATE OF p' if lock else ''}"""),
         {"p": poll_id}).one_or_none()
     if row is None or row.deleted_at is not None:
@@ -214,11 +234,11 @@ def poll_create(conn: Connection, actor: UUID, cmd: PollCreate) -> dict:
                  {"c": conv.id})
     conn.execute(
         text("""INSERT INTO poll (id, created_by, kind, question, multi, allow_add_options, anonymous,
-                                  results_visibility, deadline, remind_before_deadline, conversation_id)
-                VALUES (:id, :a, :k, :q, :mu, :add, :anon, :vis, :dl, :rem, :c)"""),
+                                  results_visibility, deadline, remind_before_deadline, conversation_id, secret)
+                VALUES (:id, :a, :k, :q, :mu, :add, :anon, :vis, :dl, :rem, :c, :secret)"""),
         {"id": cmd.id, "a": actor, "k": cmd.kind, "q": question, "mu": cmd.multi and cmd.kind == "choice",
          "add": cmd.allow_add_options, "anon": cmd.anonymous, "vis": cmd.results_visibility, "dl": cmd.deadline,
-         "rem": cmd.remind_before_deadline, "c": conv.id})
+         "rem": cmd.remind_before_deadline, "c": conv.id, "secret": cmd.secret})
     for i, o in enumerate(cmd.options):
         _insert_option(conn, cmd.id, o, i, actor)
     conn.execute(text("SELECT cf_poll_recount(:p)"), {"p": cmd.id})
@@ -232,6 +252,8 @@ def poll_vote(conn: Connection, actor: UUID, cmd: PollVote) -> dict:
     # Sperre: gleichzeitige Stimmen (auch derselben Person von zwei Geräten) und Beenden laufen nacheinander, sonst
     # zählt cf_poll_recount mit veraltetem Stand oder eine Stimme bleibt beim Beenden unfreigegeben
     poll = _poll(conn, cmd.poll_id, lock=True)
+    if poll.secret:  # Apps vor 0.8.7 kennen `poll.ballot` nicht; hier stünde die Wahl neben der Person
+        raise Problem(409, "secret_ballot", "Das ist eine geheime Wahl. Zum Abstimmen brauchst du eine neuere App.")
     _check_open(conn, actor, poll)
     options = {r[0] for r in conn.execute(text("SELECT id FROM poll_option WHERE poll_id = :p"), {"p": poll.id})}
     if any(c.option_id not in options for c in cmd.choices):
@@ -262,10 +284,26 @@ def poll_vote(conn: Connection, actor: UUID, cmd: PollVote) -> dict:
     return {"poll_id": str(poll.id), "choices": len(wanted)}
 
 
+def poll_ballot(conn: Connection, actor: UUID, cmd: PollBallot) -> dict:
+    poll = _poll(conn, cmd.poll_id, lock=True)
+    if not poll.secret:
+        raise Problem(422, "invalid_command", "Das ist keine geheime Wahl")
+    _check_open(conn, actor, poll)
+    match conn.execute(text("SELECT cf_poll_cast(:i, :p, :o)"),
+                       {"i": ballot_id(poll.id, actor), "p": poll.id, "o": cmd.option_id}).scalar_one():
+        case "again":
+            raise Problem(409, "already_voted", "Du hast schon abgestimmt. Die Stimme ist endgültig.")
+        case "closed":
+            raise Problem(409, "poll_closed", "Die Frist ist abgelaufen")
+        case "invalid":
+            raise Problem(422, "invalid_command", "Option gehört nicht zur Umfrage")
+    return {"poll_id": str(poll.id)}
+
+
 def poll_add_option(conn: Connection, actor: UUID, cmd: PollAddOption) -> dict:
     """F-POLL-01 AK1: nur mit „Mitglieder dürfen Optionen ergänzen“ (die anlegende Person immer), höchstens 20."""
     poll = _poll(conn, cmd.poll_id, lock=True)
-    if poll.created_by != actor and not poll.allow_add_options:
+    if poll.secret or (poll.created_by != actor and not poll.allow_add_options):
         raise Problem(403, "forbidden", "In dieser Umfrage lassen sich keine Optionen ergänzen")
     existing = conn.execute(text("SELECT poll_id FROM poll_option WHERE id = :id"), {"id": cmd.option.id}).first()
     if existing is not None:
@@ -313,6 +351,8 @@ def poll_reopen(conn: Connection, actor: UUID, cmd: PollRef) -> dict:
     poll = _own_poll(conn, actor, cmd.poll_id)
     if poll.closed_at is None:
         return {"poll_id": str(poll.id), "duplicate": True}
+    if poll.secret:
+        raise Problem(409, "secret_ballot", "Eine geheime Wahl lässt sich nicht wieder öffnen")
     conn.execute(text("""UPDATE poll SET closed_at = NULL, updated_at = now(),
                            remind_before_deadline = CASE WHEN deadline <= now() THEN false
                                                          ELSE remind_before_deadline END,
@@ -389,6 +429,7 @@ def poll_create_event(conn: Connection, actor: UUID, cmd: PollCreateEvent) -> di
 HANDLERS: dict = {
     "poll.create": (PollCreate, poll_create),
     "poll.vote": (PollVote, poll_vote),
+    "poll.ballot": (PollBallot, poll_ballot),
     "poll.add_option": (PollAddOption, poll_add_option),
     "poll.close": (PollRef, poll_close),
     "poll.reopen": (PollRef, poll_reopen),
@@ -432,8 +473,9 @@ def create_poll_reminders(conn: Connection, now: datetime, only: list[UUID] | No
         readers = {r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": p.conversation_id})}
         if p.participant_ids:  # Fahrt-Chat: nur, wer die Umfrage sieht (nicht, wer erst später wieder eingestiegen ist)
             readers &= {UUID(m) for m in p.participant_ids}
-        voted = {r[0] for r in conn.execute(text("SELECT DISTINCT member_id FROM poll_vote WHERE poll_id = :p"),
-                                            {"p": p.id})}
+        voted = {r[0] for r in conn.execute(text(
+            """SELECT member_id FROM poll_vote WHERE poll_id = :p
+               UNION SELECT member_id FROM poll_ballot WHERE poll_id = :p"""), {"p": p.id})}
         # Wie „Neue Umfrage“: an der Nachricht hängen (läuft sie ab, verschwindet auch die Glocke), bei Frist in der
         # Unterhaltung ohne Frage in Push und Mail
         notices = []

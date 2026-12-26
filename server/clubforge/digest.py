@@ -203,6 +203,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
           AND p.created_at < :e
           AND msg.deleted_at IS NULL AND NOT (c.kind = ANY(:off))
           AND NOT EXISTS (SELECT 1 FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = :m)
+          AND NOT EXISTS (SELECT 1 FROM poll_ballot b WHERE b.poll_id = p.id AND b.member_id = :m)
           AND {VISIBLE_MESSAGE.format(m="msg")}
         ORDER BY p.created_at DESC LIMIT :n"""), p).all()
     # selbstlöschend: auch die Frage nicht in die Mail (wie der Text von Nachrichten)
