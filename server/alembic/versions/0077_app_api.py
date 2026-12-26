@@ -8,7 +8,8 @@
 - Er gehört zu einer Anmeldung bei der App (`login_id`), endet mit ihr und nach 30 Tagen. Dann räumt auch die
   Aufbewahrung die Anmeldung weg.
 - Bei jeder Anfrage zählt der Stand der App (`cf_oidc_api_open`), nicht erst, wenn der Worker nachgesehen hat.
-- Sperren: `oidc_app`, `oidc_subject`, `oidc_login`, `oauth_connection`, in dieser Reihenfolge.
+- Sperren: `oidc_app`, `oidc_subject`, `oidc_login`, `oauth_connection`, in dieser Reihenfolge. Die Anmeldung in
+  `cf_oidc_api_connect` ist eben erst in derselben Transaktion entstanden, auf sie wartet niemand.
 
 Revision ID: 0077
 """

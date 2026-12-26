@@ -120,7 +120,7 @@ curl https://verein.example.org/api/v1/oidc/token -u "$CLIENT_ID:$CLIENT_SECRET"
 
 - Jedes Erneuerungstoken gilt **einmal**. Speichere das neue, bevor du weiterarbeitest, und erneuere nie zweimal gleichzeitig: Ein
   zweiter Gebrauch gilt als Diebstahl und beendet den Zugriff. Nur wenn die Antwort verloren ging, darfst du es binnen
-  30 Sekunden noch einmal versuchen.
+  30 Sekunden ein einziges Mal wiederholen, solange vom neuen Paar nichts benutzt ist.
 - `invalid_grant` heißt: Der Zugriff ist vorbei. Schicke die Person neu zur Anmeldung.
 - Bewahre beide Token nur auf deinem Server auf, nie im Browser.
 - `userinfo` nimmt nur das erste Zugangstoken, und nur 5 Minuten lang.
