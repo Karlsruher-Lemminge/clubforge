@@ -139,6 +139,7 @@ Antwort `200`:
       "content": {
         "title": "Tempotraining",
         "location": "Seerundweg, Parkplatz Nord",
+        "meeting_url": null,
         "cancel_reason": null
       }
     }
@@ -236,6 +237,7 @@ Antwort `200`:
       "content": {
         "title": "Tempotraining",
         "location": "Seerundweg, Parkplatz Nord",
+        "meeting_url": null,
         "cancel_reason": null
       }
     }
@@ -303,6 +305,7 @@ Antwort `200`:
   "content": {
     "title": "Tempotraining",
     "location": "Seerundweg, Parkplatz Nord",
+    "meeting_url": null,
     "cancel_reason": null,
     "description": null
   }

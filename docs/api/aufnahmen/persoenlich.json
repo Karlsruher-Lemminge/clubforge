@@ -163,6 +163,7 @@
           "content": {
             "title": "Tempotraining",
             "location": "Seerundweg, Parkplatz Nord",
+            "meeting_url": null,
             "cancel_reason": null
           }
         }
@@ -246,6 +247,7 @@
       "content": {
         "title": "Tempotraining",
         "location": "Seerundweg, Parkplatz Nord",
+        "meeting_url": null,
         "cancel_reason": null,
         "description": null
       }
@@ -305,6 +307,7 @@
           "content": {
             "title": "Tempotraining",
             "location": "Seerundweg, Parkplatz Nord",
+            "meeting_url": null,
             "cancel_reason": null
           }
         }
