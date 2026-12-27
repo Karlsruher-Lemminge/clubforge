@@ -36,6 +36,7 @@ test('Rudel: offenes Rudel entdecken, beitreten, schreiben, verlassen', async ({
 
   await page.getByTestId('tab-info').click();
   await expect(page.getByTestId('cap-CHANNEL_POST')).toContainText('alle Mitglieder');
+  await page.getByTestId('rudel-menu').click();
   await page.getByTestId('rudel-leave').click();
   await page.getByTestId('rudel-leave-confirm').click(); // Rückfrage bestätigen
   await expect(page.getByTestId('rudel-list')).toBeVisible();

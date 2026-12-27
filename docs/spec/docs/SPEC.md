@@ -219,13 +219,13 @@ Als Mitglied entscheide ich, was andere über mich sehen.
 
 **F-RUD-01: Rudel-Übersicht**
 - AK1: Die Übersicht zeigt „Meine Rudel“ und darunter „Entdecken“: alle offenen bzw. „auf Anfrage“-Rudel, in denen ich nicht bin.
-- AK2: Beide Listen sind nach Abteilungen gruppiert (Triathlon, Radsport, Skilanglauf, abteilungsübergreifend). Jedes Rudel zeigt Icon, Farbe, Name, Mitgliederzahl, den nächsten Termin und eine Markierung für Ungelesenes.
+- AK2: Beide Listen sind nach Abteilungen gruppiert (Triathlon, Radsport, Skilanglauf, abteilungsübergreifend). Jedes Rudel zeigt Icon, Farbe, Name, Beschreibung, Mitgliederzahl und den nächsten Termin, unter „Entdecken“ nur mit freigegebener Terminvorschau. Letzte Nachrichten und Ungelesenes stehen nur in den Chats. Sortieren nach Abteilung, Name, Mitgliederzahl oder nächstem Termin.
 - AK3: Ein Rudel lässt sich in „Meine Rudel“ ausblenden, ohne auszutreten.
 
 **F-RUD-02: Rudel-Seite**
 - AK1: Kopf mit Name, Beschreibung, Abteilung, Sichtbarkeit, Mitgliederzahl und Beitreten- bzw. Verlassen-Knopf.
-- AK2: Tabs: **Kanal** (Standard), **Themen**, **Termine** (kommende, mit Zusage-Status), **Mitglieder**, **Infos** (Beschreibung, Admins, angepinnte Nachrichten).
-- AK3: Neuigkeiten, die an dieses Rudel gerichtet sind, erscheinen oben im Kanal als Karte.
+- AK2: Tabs: **Kanal** (Standard), **Themen**, **Termine** (kommende, mit Zusage-Status), **Mitglieder**, **Infos** (Beschreibung, Admins, angepinnte Nachrichten). Der Kanal eines Rudels öffnet überall diese Seite: aus Chats, Suche, Mitteilungen und Links (`/chats/<Kanal>`) wie aus dem Verein (`/rudel/<id>`). Zurück und aktiver Menüpunkt richten sich nach der Herkunft. Ein Menü „…“ sammelt Benachrichtigungen, Archivieren, Ausblenden und Verlassen.
+- AK3: Neuigkeiten, die an dieses Rudel gerichtet sind, erscheinen oben im Kanal als Karte. Darunter steht der nächste Termin in einer schmalen Zeile mit Ort und Zusagen; ohne anstehenden Termin und am Handy quer fehlt sie.
 
 **F-RUD-03: Sichtbarkeit und Beitritt**
 
@@ -478,6 +478,9 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 - AK1: Alle Unterhaltungen mit Ungelesenem stehen oben, danach alle anderen nach letzter Aktivität. Filter-Chips: Alle, Ungelesen, Direkt, Rudel, Termine, Fahrten.
 - AK2: Jede Zeile zeigt Icon bzw. Avatar, Titel (Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats), die letzte Nachricht gekürzt mit Autor, Zeit, Ungelesen-Zähler und eine @-Markierung, wenn ich erwähnt wurde.
 - AK3: Wisch-Aktionen: als gelesen markieren, stummschalten, archivieren (nur für mich).
+- AK4: Ruhige Gruppen stehen in einer aufklappbaren Zeile am Ende von „Alle“ und „Rudel“: Kanäle ohne neue Nachricht seit drei Monaten (92 Tage). Gab es nie eine Nachricht, zählt der spätere Zeitpunkt aus Beitritt und Anlegen. Ungelesenes klappt nie zu, die Zeile erscheint erst ab drei solchen Gruppen, und eine neue Nachricht holt die Gruppe sofort zurück (`quietGroups`).
+- AK5: Unter dem Filter „Rudel“ führt eine Zeile am Ende zu „Entdecken“, „+“ bietet Direktnachricht und Beitreten an. Beides fehlt, wenn es nichts beizutreten gibt.
+- AK6: Ein Thema bleibt ein eigenes Gespräch; eine Zeile unter seinem Kopf führt zum Rudel.
 
 **F-CHAT-03: Nachrichten**
 - AK1: Text bis 4000 Zeichen mit **Markdown-light**, Zeichen wie in WhatsApp: `*fett*` (auch `**fett**`), `_kursiv_`, `~durchgestrichen~`, `` `Inline-Code` ``, Listen (`- `, `* `, `1. `), Zitat (`> `) und automatisch erkannte Links. Kein HTML, keine Überschriften und keine Links mit eigenem Text (sie könnten ein falsches Ziel vortäuschen). Zeichen gelten nur als Paar und am Wortrand, sonst bleiben sie stehen („Läufer\*innen“, `2*3*4`, „5 €\*“); getippte Nummern bleiben („3. Januar“). Gespeichert wird der getippte Text; Chat-Liste, Antwort-Zitate, Suche, Push, Glocke und Mail zeigen ihn ohne Zeichen, Meldungen und Datenexport unverändert. Beim Schreiben helfen Strg/⌘+B und Strg/⌘+I sowie eine Leiste („Aa“) mit fett, kursiv, durchgestrichen, Liste und Zitat. Links bekommen eine Vorschau (Titel und Bild, serverseitig abgerufen, abschaltbar).

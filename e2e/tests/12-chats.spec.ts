@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { chatByTitle, chatRow, fixtureId, fromHeader, openApp, openChannel, openChat, openChats, openOccurrence, ownerSql, PERSONAS, say } from './helpers';
+import { chatByTitle, chatRow, fixtureId, fromHeader, newDirect, openApp, openChannel, openChat, openChats, openOccurrence, ownerSql, PERSONAS, say } from './helpers';
 import { expectNotInBell } from './notify-helpers';
 
 const stamp = () => String(Date.now());
@@ -54,7 +54,7 @@ test('Direktnachricht: Mia schreibt Pia, Pia sieht Zähler und Glocke; Eva wird 
   const mia = await openApp(browser, 'mia');
   const pia = await openApp(browser, 'pia');
   await openChats(mia.page);
-  await mia.page.getByTestId('chat-new').click();
+  await newDirect(mia.page);
   await mia.page.getByTestId('dm-search').fill('Pia');
   await person(mia.page, 'dm-person-', 'Pia').click();
   await mia.page.getByTestId('dm-start').click();
@@ -92,7 +92,7 @@ test('Direktnachricht: Mia schreibt Pia, Pia sieht Zähler und Glocke; Eva wird 
   // Blockade (Seed: Ole blockiert Eva): der Server lehnt die Unterhaltung ab, die App nimmt sie zurück
   const eva = await openApp(browser, 'eva');
   await openChats(eva.page);
-  await eva.page.getByTestId('chat-new').click();
+  await newDirect(eva.page);
   await eva.page.getByTestId('dm-search').fill('Ole');
   await person(eva.page, 'dm-person-', 'Ole').click();
   await eva.page.getByTestId('dm-start').click();
@@ -110,7 +110,7 @@ test('Gruppen-DM: Titel, Beteiligte sehen sie, Verlassen entfernt sie vom Gerät
   const ole = await openApp(browser, 'ole');
   const title = `E2E Gruppe ${stamp()}`;
   await openChats(mia.page);
-  await mia.page.getByTestId('chat-new').click();
+  await newDirect(mia.page);
   for (const name of ['Ole', 'Pia']) {
     await mia.page.getByTestId('dm-search').fill(name);
     await person(mia.page, 'dm-person-', name).click();
