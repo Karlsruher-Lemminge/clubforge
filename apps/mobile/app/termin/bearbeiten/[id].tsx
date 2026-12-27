@@ -2,7 +2,7 @@
  * Termin bearbeiten (F-EVT-04/05): „Nur dieser Termin“, „Dieser und alle folgenden“ oder „Alle Termine“.
  * Vor dem Speichern einer Serienänderung zeigt der Dialog die Folgen, die der Server berechnet (AK4).
  */
-import { cap, dateLocale, fmtTime, fmtWhen, isDateValue, isTime, type Meeting, meetingAndPlace, meetingText, opensChoice, readInvitation, type RsvpOpens } from '@clubforge/core';
+import { cap, dateLocale, fmtTime, fmtWhen, isDateValue, isTime, type Meeting, meetingAndPlace, meetingText, opensChoice, readInvitation, type RsvpOpens, softHyphens } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -91,7 +91,7 @@ function EventSummary({ title, start, end, series, cancelled, color }: { title: 
     <View testID="edit-summary" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>
       <View style={{ width: 10, height: 36, borderRadius: 2, flexShrink: 0, backgroundColor: HEX.test(color ?? '') ? (color as string) : t.border }} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{title}</Text>
+        <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{softHyphens(title)}</Text>
         <Text style={{ fontSize: FS.sm, color: t.muted, fontVariant: ['tabular-nums'] }}>{line}</Text>
       </View>
       {cancelled ? <Tag tone="signal" label={tr('calendar.cancelled')} /> : null}

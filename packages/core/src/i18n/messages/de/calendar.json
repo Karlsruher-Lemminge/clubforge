@@ -424,7 +424,7 @@
     "details": "Weitere Angaben",
     "detailsHelp": "Ort, {groups}, Plätze und Zusagen. Ungespeichertes auf dieser Seite geht dabei verloren.",
     "hours": "{n} Std.",
-    "otherEndDay": "Endet an einem anderen Tag",
+    "otherEndDay": "Anderer Endtag",
     "template": "Vorlage",
     "rowExtras": "Mehr",
     "extrasHint": "Wiederholung, Limit, Beschreibung",

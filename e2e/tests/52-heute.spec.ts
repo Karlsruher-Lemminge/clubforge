@@ -97,11 +97,9 @@ test('Heute: zusagen in der Zeile, „Rückgängig“ hinterlässt nichts auf de
     await expect(page.getByTestId(`answer-${f.occ}-said`)).toHaveText('Du bist dabei');
     await expect(row).toHaveCount(0, { timeout: 20_000 });
     await expect.poll(() => status(f), { timeout: 30_000 }).toEqual(['going']);
-    // Je nach Uhrzeit liegt ein Termin des Testvereins mit Mias Zusage noch davor
-    const [next] = await ownerSql<{ title: string }>(
-      `SELECT coalesce(o.title_override, e.title) AS title FROM commitment c JOIN occurrence o ON o.id = c.occurrence_id JOIN event e ON e.id = o.event_id
-       WHERE c.member_id = $1 AND c.status = 'going' AND o.start_at > now() AND o.cancelled_at IS NULL ORDER BY o.start_at LIMIT 1`, [await memberId(PERSONAS.mia)]);
-    await expect(page.getByTestId('home-next')).toContainText(next.title);
+    // Je nach Uhrzeit liegt ein Termin des Testvereins davor, zugesagt oder noch offen: Der nächste steht nie darunter
+    const y = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
+    expect(await y('home-next')).toBeLessThanOrEqual((await y(`home-occ-${f.occ}`)) + 1);
     await expect(page.getByTestId(`home-occ-${f.occ}`)).toContainText('Dabei');
   } finally {
     await ctx.close();

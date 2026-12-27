@@ -49,7 +49,7 @@ test('Erster Start: Darstellung wählen, „Gut lesbar“ bleibt und lässt sich
     await gotoCalendar(page);
     await expectLayout(page, 'Kalender mit „Gut lesbar“');
     await page.locator('[data-testid^="occ-"]').first().click();
-    await expect(page.getByTestId('occ-hero')).toBeVisible();
+    await expect(page.getByTestId('occ-when')).toBeVisible();
     await expectLayout(page, 'Termin mit „Gut lesbar“');
     await page.getByTestId('back').click();
 

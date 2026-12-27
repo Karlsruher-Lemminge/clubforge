@@ -424,7 +424,7 @@
     "details": "More details",
     "detailsHelp": "Place, {groups}, seats and responses. Unsaved changes on this page are lost.",
     "hours": "{n} h",
-    "otherEndDay": "Ends on another day",
+    "otherEndDay": "Different end day",
     "template": "Template",
     "rowExtras": "More",
     "extrasHint": "Repeat, limit, description",

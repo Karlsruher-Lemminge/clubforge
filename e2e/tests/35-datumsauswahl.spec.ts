@@ -37,7 +37,7 @@ test('Datum und Uhrzeit: Auswahl statt Textfeld, mit Wochentag, Ende nach dem Be
   const picked = await date.inputValue();
   expect(picked).not.toBe('2026-10-17');
   await expect(t.getByTestId('ev-date-label')).toHaveText(weekdayLabel(picked));
-  // das Ende wandert mit dem Beginn, sein Tag steht hinter „Endet an einem anderen Tag“
+  // das Ende wandert mit dem Beginn, sein Tag steht hinter „Anderer Endtag“
   await t.getByTestId('ev-end-day').click();
   await expect(t.getByTestId('ev-end-date')).toHaveValue(picked);
 
