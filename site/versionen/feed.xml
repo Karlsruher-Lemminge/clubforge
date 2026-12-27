@@ -8,6 +8,41 @@
   <updated>2026-12-27T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
+    <title>clubforge 0.8.15</title>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.15</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.15"/>
+    <updated>2026-12-27T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Lesebestätigung mit Namen:&lt;/strong&gt; Unter deiner letzten Nachricht steht „Gelesen von …“, ein Tipp zeigt die Namen. Bei älteren steht es im Menü der Nachricht. Alle übrigen sind nur eine gemeinsame Zahl, Uhrzeiten gibt es nicht, und zu fremden Nachrichten sieht niemand etwas. Unter Ich schaltest du es für dich aus und siehst dann auch die der anderen nicht. Der Verein kann es unter Verwaltung › Standardwerte ganz abschalten. Es gilt für Nachrichten ab dem Update.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Live-Standort im Chat:&lt;/strong&gt; In Termin-, Fahrt- und Direktchats teilst du für 15 Minuten, eine Stunde oder bis zum Ende des Termins, wo du bist. Oben im Chat stehen Karte, Restzeit und „Beenden“. Gespeichert wird nur der letzte Punkt, nie der Weg, und die App sendet nur, solange sie offen ist. Der Verein schaltet es unter Verwaltung › Module ein. Die Apps brauchen dafür ein Update.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Späte Absagen:&lt;/strong&gt; Sagt jemand in den letzten 24 Stunden vor Beginn ab, bekommen die Verantwortlichen eine Nachricht. Mehrere Absagen zum selben Termin werden gebündelt, „Rückgängig“ löst nichts aus. Abschalten lässt es sich unter Ich › Benachrichtigungen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Änderungsverlauf am Termin:&lt;/strong&gt; Wer einen Termin bearbeiten darf, sieht unten auf seiner Seite, wer wann Zeit, Ort, Titel oder Limit geändert, abgesagt oder die Absage zurückgenommen hat, mit vorher und nachher. Er reicht 13 Monate zurück.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Alle Umfragen auf einen Blick:&lt;/strong&gt; In den Chats und auf „Heute“ führt „Umfragen“ zu einer Seite mit den offenen und beendeten Umfragen. Wer eine angelegt hat, sieht im Chat „Wer fehlt noch?“ und speichert das Ergebnis als CSV. Anonyme Umfragen und geheime Wahlen nennen nie Namen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Feiertage im Kalender:&lt;/strong&gt; Unter Verwaltung › Standardwerte wählt der Verein sein Bundesland. Dann stehen die gesetzlichen Feiertage dezent in Liste, Woche und Monat. Ohne Auswahl bleibt der Kalender wie bisher.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Mehrere Personen auf einmal einer Gruppe hinzufügen (Verwaltung › Mitglieder):&lt;/strong&gt; Die Reiter „Ohne Gruppe“, „Noch nie angemeldet“ und „Alle“ zeigen, wie viele es sind. Personen ankreuzen, Gruppe wählen, hinzufügen; wer schon drin ist, wird übersprungen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Mehrere Gruppen auf einmal einer Abteilung zuordnen (Verwaltung › Struktur),&lt;/strong&gt; mit eigenem Reiter für Gruppen ohne Abteilung.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Noch einzurichten:&lt;/strong&gt; Die Übersicht der Verwaltung nennt, was vor dem Start fehlt: zweiter Admin, Pflichtangaben im Datenschutz, Logo und Mailversand. Ist alles erledigt, verschwindet die Liste.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Google und Microsoft Schritt für Schritt:&lt;/strong&gt; Unter „Anmeldung“ stehen alle Wege in einer Liste mit Schalter. „Einrichten“ führt durch die vier Schritte, die Adresse für Google lässt sich kopieren.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Vorschau für Bildschirme&lt;/strong&gt; beim Anlegen und Bearbeiten.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Info-Seiten mit Knöpfen&lt;/strong&gt; für fett, Liste und Link.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Protokoll:&lt;/strong&gt; Filter nach Person; gleiche Einträge hintereinander stehen als eine Zeile mit Anzahl.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Wartung:&lt;/strong&gt; Schnellwahl „Heute Abend“ und „Morgen früh“.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Eigenes Bild für Gruppen:&lt;/strong&gt; Statt eines Symbols lässt sich beim Anlegen und Bearbeiten einer Gruppe ein Bild hochladen und passend zuschneiden. Es erscheint überall, wo die Gruppe steht: in der Liste, in den Chats, in der Suche. Ändern können es Gruppen-Admins und Vereins-Admins; das Bild einer privaten Gruppe sehen nur ihre Mitglieder. Unter „Infos“ lässt sich ein unpassendes Bild melden.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Geändert&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Verwaltung übersichtlicher:&lt;/strong&gt; Die Leiste am unteren Rand sagt, ob etwas noch nicht gespeichert ist, mit „Speichern“ und „Verwerfen“. Schalter gelten sofort. Neues legst du erst auf Knopfdruck an, Vorhandenes steht oben. Gruppen wählst du überall gleich: suchen und ankreuzen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Module:&lt;/strong&gt; Die Liste ist nach Thema geordnet und führt nach dem Einschalten zu den Einstellungen. Wer die Seite eines ausgeschalteten Moduls über einen Link öffnet, schaltet es gleich dort ein.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Standardwerte, Verein und Marke, Meldungen:&lt;/strong&gt; kurze Zeilen statt langer Formulare; „Ändern“ klappt nur das eine Thema auf. Bei den Meldungen sind Prüfen und Regeln getrennt.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Datenschutz:&lt;/strong&gt; Oben steht, welche Pflichtangaben auf der öffentlichen Seite noch fehlen.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Chatliste bei großer Schrift:&lt;/strong&gt; Der Name des Chats hat eine eigene Zeile und bleibt lesbar, Datum und Uhrzeit stehen darunter.&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
     <title>clubforge 0.8.14</title>
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.14</id>
     <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.14"/>
@@ -248,26 +283,6 @@
 &lt;li&gt;&lt;strong&gt;Formulare für Leute ohne Konto:&lt;/strong&gt; Ein Plugin kann ein öffentliches Formular mitbringen, etwa für ein Probetraining. Vereins-Admins schalten es ein und bekommen einen Link; jede Einsendung wartet, bis jemand sie übernimmt (docs/plugins).&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Eigene Profilfelder:&lt;/strong&gt; Der Verein ergänzt Felder wie „Schwimmabzeichen“ oder „Lizenz gültig bis“ als Text, Auswahl oder Datum (Verwaltung › Profil und Sportarten). Jede Person füllt sie selbst aus und entscheidet, wer sie sieht.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Bildschirm im Vereinsheim:&lt;/strong&gt; Ein Link zeigt die kommenden Termine auf einem Fernseher oder Tablet, ohne Konto und ohne Namen (Verwaltung › Bildschirme, docs/betrieb).&lt;/li&gt;
-&lt;/ul&gt;</content>
-  </entry>
-  <entry>
-    <title>clubforge 0.8.5</title>
-    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.5</id>
-    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.5"/>
-    <updated>2026-12-26T12:00:00Z</updated>
-    <content type="html">&lt;p&gt;Nicht einzeln veröffentlicht, enthalten in 0.8.8.&lt;/p&gt;
-&lt;h2&gt;Neu&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Dienste lesen mehr:&lt;/strong&gt; ein einzelner Termin, die Mitglieder einer nicht privaten Gruppe und, mit eigenem Recht, veröffentlichte Neuigkeiten mit Text. Auch einfache Dienstkonten bekommen dafür das Recht, Gruppen zu lesen (docs/api).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Daten der Plugins sichern und einlesen:&lt;/strong&gt; Vereins-Admins laden unter „Plugins“ jede Sammlung als CSV oder JSON herunter und lesen Dateien wieder ein, erst zur Probe, dann alles oder nichts (docs/plugins).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Plugins für Assistenten:&lt;/strong&gt; Ein Plugin kann Sammlungen als Werkzeug für Assistenten (MCP) anbieten, nur zum Lesen. Vereins-Admins schalten es je Plugin ein (docs/mcp).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Updates für Plugins:&lt;/strong&gt; Nennt ein Plugin im Manifest eine Adresse (&lt;code&gt;update_url&lt;/code&gt;), sucht clubforge dort auf Wunsch täglich nach einer neuen Fassung. Vereins-Admins holen sie auf Knopfdruck, geprüft gegen die Prüfsumme (docs/plugins).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Apps handeln im Namen der Person:&lt;/strong&gt; Apps mit clubforge-Anmeldung können für die angemeldete Person Termine lesen, zusagen und mehr. Der Verein legt je App fest, was sie höchstens darf (Standard: nichts), jede Person stimmt selbst zu und beendet den Zugriff unter Ich › Apps. Er endet mit der Anmeldung, spätestens nach 30 Tagen (docs/apps).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Zeitplan für Plugins:&lt;/strong&gt; clubforge weckt den Dienst eines Plugins stündlich, täglich, wöchentlich oder monatlich, etwa für einen Abgleich am Morgen. Einen eigenen Zeitgeber braucht er nicht (docs/plugins).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Änderungen abholen statt empfangen:&lt;/strong&gt; &lt;code&gt;GET /changes&lt;/code&gt; liefert dieselben Meldungen wie die Webhooks, für Programme ohne öffentliche Adresse (docs/api).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Webhooks zur Mitgliederliste:&lt;/strong&gt; Dienstkonten erfahren, wenn jemand in der Mitgliederliste erscheint oder daraus verschwindet (&lt;code&gt;MemberListed&lt;/code&gt;, &lt;code&gt;MemberUnlisted&lt;/code&gt;), etwa für einen Mailverteiler.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Webhooks ausprobieren und nachholen:&lt;/strong&gt; Vereins-Admins schicken eine Probemeldung und senden im Zustell-Log einzelne Meldungen noch einmal (docs/api).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Plugins lesen Anwesenheit&lt;/strong&gt;, etwa für eine Aufwandsentschädigung: nur von Mitgliedern freigegebener Gruppen, die genau dem zugestimmt haben.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
 </feed>

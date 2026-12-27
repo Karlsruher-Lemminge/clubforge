@@ -1,6 +1,6 @@
 [package]
 name = "clubforge-desktop"
-version = "0.8.14"
+version = "0.8.15"
 description = "clubforge Desktop-App"
 license = "AGPL-3.0-or-later"
 edition = "2021"
