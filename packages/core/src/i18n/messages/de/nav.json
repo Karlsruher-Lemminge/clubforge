@@ -16,6 +16,12 @@
     "discard": "Trotzdem abmelden",
     "stay": "Angemeldet bleiben"
   },
+  "leave": {
+    "title": "Entwurf verwerfen?",
+    "body": "Was du eingegeben hast, ist noch nicht gespeichert und geht verloren.",
+    "stay": "Weiter bearbeiten",
+    "discard": "Verwerfen"
+  },
   "offline": "offline",
   "syncing": "synchronisiert …",
   "sending": "sendet {count}",

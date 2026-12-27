@@ -21,6 +21,7 @@ import { activeLocale } from '../locale-active';
 import { useMaySendImportant, useNewsTargets } from '../news';
 import { useSession } from '../session';
 import { AttachButton, AttachmentBlock, StagedList } from './attachments';
+import { leave, useDraftGuard } from './back';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { FormattedField } from './format';
@@ -132,6 +133,7 @@ export function NewsForm({
   const [busy, setBusy] = useState(false);
   const attachEnabled = useAttachmentsEnabled();
   const uploads = useUploads();
+  useDraftGuard(v, uploads.items.length > 0);
   const existing = useOwnerAttachments('news_post', postId ?? '').data;
   const kindOf = (i: (typeof uploads.items)[number]) => i.result?.kind ?? (looksLikeImage(i.name) ? 'image' : 'file');
   const live = uploads.items.filter((i) => i.status !== 'error');
@@ -233,7 +235,7 @@ export function NewsForm({
         </Text>
       ) : null}
       <View style={wrap}>
-        <Button kind="ghost" label={tr('common.cancel')} onPress={() => onCancelRef.current()} style={{ minHeight: 48 }} />
+        <Button kind="ghost" label={tr('common.cancel')} onPress={() => leave(() => onCancelRef.current())} style={{ minHeight: 48 }} />
         <Button testID="news-submit" label={buttonText} disabled={blocked} onPress={() => onSubmitRef.current()} style={{ minHeight: 48, flexGrow: 1 }} />
       </View>
     </>

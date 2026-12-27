@@ -21,6 +21,7 @@ import { AttachmentsProvider } from '../src/attachments-provider';
 import { listenForOpen } from '../src/push';
 import { startShell } from '../src/pwa';
 import { SessionProvider, useSession } from '../src/session';
+import { leave } from '../src/ui/back';
 import { EdgeBack } from '../src/ui/edge-back';
 import { ConnectClubScreen } from '../src/ui/connect-club';
 import { CrashBoundary } from '../src/ui/crash';
@@ -46,7 +47,7 @@ const SPLIT_LISTS = { '/chats': <ChatsList />, '/rudel': <RudelList />, '/verzei
 
 /** Tippen auf eine Push-Benachrichtigung bei geöffneter App: zur Ziel-Seite wechseln (Service Worker, public/sw.js). */
 function PushNavigation() {
-  useEffect(() => listenForOpen((url) => router.push(url as never)), []);
+  useEffect(() => listenForOpen((url) => leave(() => router.push(url as never))), []);
   return null;
 }
 

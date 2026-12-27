@@ -15,6 +15,7 @@ import { type ChatRow, useChats } from '../../src/data';
 import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
+import { leave } from '../../src/ui/back';
 import { conversationTitle } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { CalendarDays, Car, Hash, Newspaper, Plus, Users } from '../../src/ui/icons';
@@ -138,7 +139,7 @@ export function ChatsList() {
   };
   // Fahrten nur, wenn es sie gibt: Modul an oder noch Fahrt-Chats auf dem Gerät
   const filters = FILTERS.filter((f) => f !== 'ride' || rides || data.some((c) => c.kind === 'ride'));
-  const create = () => router.push('/chats/neu');
+  const create = () => leave(() => router.push('/chats/neu'));
   return (
     <Screen testID="chats" remember={`chats.${me}`}>
       <ScreenHeader
@@ -244,7 +245,7 @@ function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
   return (
     <Pressable
       testID={`chat-${c.id}`}
-      onPress={() => router.push(`/chats/${c.id}`)}
+      onPress={() => leave(() => router.push(`/chats/${c.id}`))}
       accessibilityRole="button"
       accessibilityState={on ? { selected: true } : undefined}
       {...(on ? ({ 'aria-current': 'true' } as object) : null)}

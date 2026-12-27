@@ -16,6 +16,7 @@ import { useI18n } from '../i18n';
 import { PluginForm, PluginTable } from '../plugin-data';
 import { usePluginsOff } from '../plugins-off';
 import { useMe } from '../session';
+import { leave } from './back';
 import { FAMILY, FS } from './fonts';
 import { CalendarDays, ChartColumn, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Clock, FileText, Flag, type IconType, ImageIcon, Info, KeyRound, ListIcon, Mail, MapPin, MessageCircle, Plug, Receipt, Settings, Shield, Users, Wrench } from './icons';
 import { Button, Card, Group, ListRow, Section, Text } from './kit';
@@ -41,7 +42,7 @@ export function usePluginEntries() {
   return useMemo(() => ({ ...readPluginEntries(data), isLoading }), [data, isLoading]);
 }
 
-const openEntry = (e: PluginEntry) => (e.url ? void Linking.openURL(e.url) : router.push((e.submissions ? `/einsendungen/${e.slug}` : pluginPagePath(e.slug, e.page)) as never));
+const openEntry = (e: PluginEntry) => (e.url ? void Linking.openURL(e.url) : leave(() => router.push((e.submissions ? `/einsendungen/${e.slug}` : pluginPagePath(e.slug, e.page)) as never)));
 
 /** `target`: Termin, an dem die Karte steht */
 function fixedCard(c: PluginCard, locale: Locale, target?: string): Shown {

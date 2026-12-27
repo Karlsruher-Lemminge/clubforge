@@ -6,6 +6,19 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Zurückwischen am iPhone und iPad:** Vom linken Rand nach rechts wischen führt zurück, wie der Pfeil oben links.
+- **Blätter herunterziehen:** Vereinswechsel, Melden, Mitfahrt, Datum und die anderen Blätter von unten schließen in der App auch durch
+  Herunterziehen. Jedes hat jetzt oben rechts „Schließen“.
+
+### Behoben
+
+- **Angefangene Formulare:** Wer „Neuer Termin“, eine Neuigkeit oder eine Umfrage mit Eingaben verlässt oder das Bearbeiten abbricht, wird
+  erst gefragt, ob der Entwurf weg soll. Vorher ging er beim Tippen auf die untere Leiste verloren.
+- **Chats, Gruppen und Mitglieder:** Nach „Zurück“ steht die Liste wieder an derselben Stelle, mit derselben Auswahl und Suche.
+- **iPhone quer:** Dialoge und Blätter liegen nicht mehr um 90° gedreht.
+
 ## [0.8.12] - 2026-12-27
 
 ### Behoben

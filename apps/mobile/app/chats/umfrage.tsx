@@ -27,6 +27,7 @@ import { useTerms } from '../../src/clubs/branding';
 import { useConversation } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
+import { useDraftGuard } from '../../src/ui/back';
 import { conversationTitle } from '../../src/ui/chat';
 import { DateField, TimeField } from '../../src/ui/date-field';
 import { FAMILY, FS } from '../../src/ui/fonts';
@@ -85,6 +86,8 @@ export default function PollNew() {
   const [deadlineDate, setDeadlineDate] = useState('');
   const [deadlineTime, setDeadlineTime] = useState('18:00');
   const [remind, setRemind] = useState(false);
+
+  useDraftGuard({ kind, question, choices, dates, multi, allowAdd, anonymous, secretOn, visibility, deadlineMode, deadlineDate, deadlineTime, remind });
 
   const scheduling = kind === 'scheduling';
   const secret = secretOn && !scheduling;

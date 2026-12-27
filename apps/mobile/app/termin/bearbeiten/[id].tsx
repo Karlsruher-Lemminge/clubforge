@@ -13,6 +13,7 @@ import { type OccurrenceRow, useOccurrence } from '../../../src/data';
 import { useErrorText, useI18n } from '../../../src/i18n';
 import { runOnline, useIntent } from '../../../src/online';
 import { useSession } from '../../../src/session';
+import { leave, useDraftGuard, useLeaveGuard } from '../../../src/ui/back';
 import { Choice, DurationChips, EndsAtLabel, EventForm, type EventValues, fromRRule, RadioCard, shortDate, StepHeading, SubLabel, toFields, VideoField } from '../../../src/ui/event-form';
 import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Loading, Tag, Text } from '../../../src/ui/kit';
 import { FS } from '../../../src/ui/fonts';
@@ -110,6 +111,8 @@ export default function EditOccurrence() {
   const [pending, setPending] = useState<{ fields: ReturnType<typeof toFields>; preview: Preview } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const intent = useIntent();
+  // Auf der Seite mit den Folgen ist die Änderung noch nicht gespeichert
+  useLeaveGuard(!!pending);
 
   useEffect(() => {
     if (!o) return;
@@ -350,6 +353,7 @@ function EditSingle({
   const [maxGuests, setMaxGuests] = useState(String(occ.max_guests_override ?? occ.event_max_guests ?? 1));
   const [origGuests] = useState({ mode: guests, max: maxGuests });
   const guestsChanged = guests !== origGuests.mode || (guests === 'on' && maxGuests !== origGuests.max);
+  useDraftGuard({ date, time, duration, name, reason, video, guests, maxGuests });
   const inherited = occ.event_allow_guests
     ? tr('calendar.form.guestsStateOn', { count: occ.event_max_guests ?? 1 })
     : tr('calendar.form.guestsStateOff');
@@ -437,7 +441,7 @@ function EditSingle({
           }
         />
         {onDetails ? (
-          <RadioCard testID="occ-details" radio={false} trailing={<ChevronRight size={18} color={t.muted} strokeWidth={2.2} />} title={tr('calendar.form.details')} help={tr('calendar.form.detailsHelp', { groups })} selected={false} onPress={onDetails} />
+          <RadioCard testID="occ-details" radio={false} trailing={<ChevronRight size={18} color={t.muted} strokeWidth={2.2} />} title={tr('calendar.form.details')} help={tr('calendar.form.detailsHelp', { groups })} selected={false} onPress={() => leave(onDetails)} />
         ) : null}
         <View testID="occ-cancel-section" style={divided}>
           <Text accessibilityRole="header" style={{ fontSize: FS.lg + 1, fontWeight: '700', color: t.text }}>
@@ -461,7 +465,7 @@ function EditSingle({
         </View>
         <View style={[divided, { alignItems: 'flex-start' }]}>
           <ConfirmButton testID="occ-delete" label={tr('calendar.deleteOnly', { one: E.one })} confirm={tr('calendar.deleteForever', { one: E.one })} onPress={() => run('occurrence.delete', {}, () => router.replace('/kalender'))} />
-          <Button kind="ghost" label={tr('common.cancel')} onPress={onDone} />
+          <Button kind="ghost" label={tr('common.cancel')} onPress={() => leave(onDone)} />
         </View>
       </View>
     </DetailScreen>

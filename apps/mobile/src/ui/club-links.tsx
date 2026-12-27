@@ -8,6 +8,7 @@ import { Linking, Pressable, View } from 'react-native';
 import { useClubConfig, useModule } from '../club-config';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
+import { leave } from './back';
 import { AppWindow, ExternalLink, FileText } from './icons';
 import { Group, ListRow, Section, Text } from './kit';
 import { focusRing, INPUT_RADIUS, useTheme } from './theme';
@@ -23,8 +24,8 @@ export function ClubLinks({ variant }: { variant: 'sidebar' | 'profile' }) {
   const apps = useModule('apps');
   if (!apps && !pages.length && !links.length) return null;
   const items = [
-    ...(apps ? [{ key: 'open-apps', title: tr('apps.title'), icon: AppWindow, onPress: () => router.navigate('/profil/apps' as never) }] : []),
-    ...pages.map((p) => ({ key: `info-${p.id}`, title: p.title, icon: FileText, onPress: () => router.navigate(`/info/${p.id}` as never) })),
+    ...(apps ? [{ key: 'open-apps', title: tr('apps.title'), icon: AppWindow, onPress: () => leave(() => router.navigate('/profil/apps' as never)) }] : []),
+    ...pages.map((p) => ({ key: `info-${p.id}`, title: p.title, icon: FileText, onPress: () => leave(() => router.navigate(`/info/${p.id}` as never)) })),
     ...links.map((l, i) => ({ key: `link-${i}`, title: l.title, icon: ExternalLink, onPress: () => openLink(l.url) })),
   ];
   if (variant === 'profile')

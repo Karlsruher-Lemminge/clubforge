@@ -125,6 +125,15 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Icon, Splash und Gerätename „clubforge“ kommen aus `app.config.ts` (nur Mehrvereins-Build); Grafiken: `assets/brand/*.svg`,
   PNGs mit `apps/mobile/scripts/build-brand-assets.sh`. Web und Einzel-Vereins-Builds bleiben im Vereinsdesign.
 
+### Dialoge, Zurück und Entwürfe in der App
+
+- `Modal` aus react-native nur über `AppModal` (`ui/modal.tsx`, `app-modal.test.ts` prüft es), Blätter von unten über `Sheet` (`ui/sheet.tsx`:
+  Griff, Herunterziehen, „Schließen“ als `<testID>-close`, Fuß). Zieht der Inhalt selbst senkrecht (Uhrzeit-Rad): `dragContent={false}`.
+- Zurück: Ein eigener Kopf mit Pfeil meldet sein Ziel mit `useBackTarget` (`ui/back.ts`), sonst fehlt dort das Zurückwischen (`ui/edge-back.tsx`);
+  `NavyHeader` tut es selbst. Formulare mit Eingaben, die verloren gehen können, rufen `useDraftGuard(werte)`. Wer von überall aus die Seite
+  wechselt (Leisten, Kopf, Mitteilungen), tut es in `leave(() => …)`; nach dem Speichern geht es ohne `leave` weiter.
+- Listen, zu denen man zurückkehrt: `<Screen remember=…>`, Filter dazu mit `useRemembered`. Hängen sie an IDs, gehört die Person in den Schlüssel.
+
 ### Benachrichtigungen (Migration `0010`)
 
 - Wer wann was bekommt, steht als Tabelle in `server/clubforge/notify_rules.py` (Regel-Matrix, SPEC.md § 5): auslösende

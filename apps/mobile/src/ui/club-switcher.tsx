@@ -10,6 +10,7 @@ import { brandingOf, ClubforgeScope } from '../clubs/branding';
 import { useClubs } from '../clubs/context';
 import { useI18n } from '../i18n';
 import { stalePush } from '../push';
+import { leaveFromSheet } from './back';
 import { ClubforgeMark, LogoImage } from './brand';
 import { FAMILY, FS, SERIF } from './fonts';
 import { Check, Plus } from './icons';
@@ -68,7 +69,7 @@ function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void
           accessibilityRole="button"
           onPress={() => {
             onClose();
-            startAdd();
+            leaveFromSheet(() => startAdd());
           }}
           style={({ pressed, ...s }) => [styles.row, { paddingHorizontal: 0 }, (s as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
         >
@@ -94,7 +95,7 @@ function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void
             accessibilityLabel={label}
             onPress={() => {
               onClose();
-              if (!isActive) switchTo(c.host);
+              if (!isActive) leaveFromSheet(() => switchTo(c.host));
             }}
             style={({ pressed, ...s }) => [styles.row, isActive && { backgroundColor: t.surface2 }, (s as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
           >

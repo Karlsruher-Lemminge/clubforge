@@ -38,6 +38,7 @@ import { useI18n } from '../i18n';
 import { deviceHits, type Hit, hitTarget, useServerSearch } from '../search';
 import { useMe } from '../session';
 import { useAdminAreas } from './admin';
+import { leaveFromSheet } from './back';
 import { openLink } from './club-links';
 import { FS } from './fonts';
 import { CalendarDays, Car, ChevronRight, ExternalLink, FileText, type IconType, MessageCircle, Newspaper, Plug, Search, Settings, User, Users, X } from './icons';
@@ -201,8 +202,7 @@ export function QuickSearchDialog({ onClose }: { onClose: () => void }) {
     onClose();
     if (r.url) openLink(r.url);
     // Bereiche wie über die Seitenleiste, Treffer mit eigenem Schritt im Verlauf
-    else if (r.kind === 'page' && r.key !== ALL) router.navigate(r.href as never);
-    else router.push(r.href as never);
+    else leaveFromSheet(() => (r.kind === 'page' && r.key !== ALL ? router.navigate(r.href as never) : router.push(r.href as never)));
   };
 
   useEffect(() => {

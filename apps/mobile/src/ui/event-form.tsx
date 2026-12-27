@@ -20,6 +20,7 @@ import { type EventTemplate, jsonIds, useMyEventTemplates } from '../event-templ
 import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
 import { useAllTerms, useModule } from '../club-config';
+import { leave, useDraftGuard } from './back';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { ChevronDown, ChevronUp } from './icons';
@@ -607,6 +608,7 @@ export function EventForm({
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
   const [v, setV] = useState(initial);
+  useDraftGuard(v);
   const [preview, setPreview] = useState<string[]>([]);
   const [tpl, setTpl] = useState<string | null>(null);
   const [dateTouched, setDateTouched] = useState(!!datePinned);
@@ -796,7 +798,7 @@ export function EventForm({
         </View>
       )}
       <View style={[wrap, { gap: 8 }]}>
-        <Button kind="secondary" label={tr('common.cancel')} onPress={() => cancelRef.current()} style={{ minHeight: 48, paddingHorizontal: 18 }} />
+        <Button kind="secondary" label={tr('common.cancel')} onPress={() => leave(() => cancelRef.current())} style={{ minHeight: 48, paddingHorizontal: 18 }} />
         <Button testID="ev-submit" label={submitLabel} disabled={!valid} grey onPress={() => submitRef.current(vRef.current)} style={{ minHeight: 48, flexGrow: 1 }} />
       </View>
     </>

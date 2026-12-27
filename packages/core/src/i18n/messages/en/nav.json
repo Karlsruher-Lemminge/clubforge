@@ -16,6 +16,12 @@
     "discard": "Sign out anyway",
     "stay": "Stay signed in"
   },
+  "leave": {
+    "title": "Discard draft?",
+    "body": "What you entered has not been saved and will be lost.",
+    "stay": "Keep editing",
+    "discard": "Discard"
+  },
   "offline": "offline",
   "syncing": "syncing …",
   "sending": "sending {count}",

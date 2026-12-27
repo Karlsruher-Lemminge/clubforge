@@ -22,6 +22,7 @@ import { useI18n } from '../i18n';
 import { useIsClubAdmin, useUnreadNotifications, useUnreadTotal } from '../data';
 import { setAppBadge, useShellUpdate } from '../pwa';
 import { useSession } from '../session';
+import { leave } from './back';
 import { Logo, LogoTile } from './brand';
 import { ClubLinks } from './club-links';
 import { ClubSwitcher } from './club-switcher';
@@ -30,6 +31,7 @@ import { Bell, Building, CalendarDays, ChevronDown, Contact, House, type IconTyp
 import { SidebarApps } from './extensions';
 import { FAMILY, FS } from './fonts';
 import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, HeaderSearch, HeaderSync, IconButton, KeyboardRoom, Text } from './kit';
+import { LeaveGuard } from './leave-guard';
 import { LogoutGuard } from './logout-guard';
 import { useClaimedResults } from './report';
 import { QuickSearchButton } from './quick-search';
@@ -147,6 +149,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <ResultToasts />
           <AnswerKeeper />
           <LogoutGuard />
+          <LeaveGuard />
         </KeyboardRoom>
       </View>
     );
@@ -176,6 +179,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <ResultToasts />
         <AnswerKeeper />
         <LogoutGuard />
+        <LeaveGuard />
       </KeyboardRoom>
       <View
         style={[styles.tabbar, { backgroundColor: navBg(t), borderTopColor: t.dark ? t.divider : navBg(t), paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: Math.max(insets.bottom, 6) }]}
@@ -198,8 +202,8 @@ function MobileHeaderActions({ t, path, bell, onNavy }: { t: Theme; path: string
   return (
     <>
       <SyncStatus t={t} compact />
-      <IconButton testID={SEARCH.testID} icon={Search} label={tr('nav.search')} onNavy={onNavy} onPress={() => router.push(SEARCH.href)} active={SEARCH.match(path)} />
-      <IconButton testID={BELL.testID} icon={Bell} label={tr('nav.notifications')} onNavy={onNavy} count={bell} onPress={() => router.push(BELL.href)} active={BELL.match(path)} />
+      <IconButton testID={SEARCH.testID} icon={Search} label={tr('nav.search')} onNavy={onNavy} onPress={() => leave(() => router.push(SEARCH.href))} active={SEARCH.match(path)} />
+      <IconButton testID={BELL.testID} icon={Bell} label={tr('nav.notifications')} onNavy={onNavy} count={bell} onPress={() => leave(() => router.push(BELL.href))} active={BELL.match(path)} />
     </>
   );
 }
@@ -277,7 +281,7 @@ function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | 
       accessibilityRole="link"
       accessibilityState={{ selected: active }}
       {...{ 'aria-current': active ? 'page' : undefined }}
-      onPress={() => router.navigate(item.href)}
+      onPress={() => leave(() => router.navigate(item.href))}
       style={({ pressed, ...s }) => [
         styles.sideItem,
         active && { backgroundColor: 'rgba(255,255,255,0.08)' },
@@ -308,7 +312,7 @@ function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t
       accessibilityLabel={count ? tr('nav.unread', { label: item.label, count }) : item.label}
       // react-native-web gibt accessibilityState nicht als aria-selected aus
       aria-selected={active}
-      onPress={() => router.navigate(item.href)}
+      onPress={() => leave(() => router.navigate(item.href))}
       style={({ pressed, ...s }) => [styles.tabItem, (s as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
     >
       <View>
@@ -514,7 +518,7 @@ function ResultToasts() {
     // Der Termin kann seit dem Hinweis vom Gerät verschwunden sein: Dann weiß nur noch die Glocke davon
     const there = m.open !== 'bell' && (await db.getOptional('SELECT id FROM occurrence WHERE id = ?', [m.open.occurrence]));
     const href = m.open !== 'bell' && there ? `/termin/${m.open.occurrence}` : BELL.href;
-    if (path !== href) router.push(href as never);
+    if (path !== href) leave(() => router.push(href as never));
   };
 
   // Hinweis zu einer Zusage bei geöffneter App angezeigt: dem Server melden, damit Push und Mail dazu entfallen
