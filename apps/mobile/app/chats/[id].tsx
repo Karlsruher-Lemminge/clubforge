@@ -5,7 +5,7 @@
  */
 import {
   addParticipants,
-  archiveForMe,
+  canArchiveChat,
   cap,
   dmHistoryForNew,
   fmtTerms,
@@ -24,6 +24,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
+import { useArchiveChat } from '../../src/archive-chat';
 import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type ConversationRow, useConversation, useMemberNames, useMemberSearch, useMyBlocks, useProfile, useRudel } from '../../src/data';
@@ -188,7 +189,7 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
         </View>
       </View>
       </PatchTheme>
-      {menu && c ? <Details c={c} people={people} group={group} other={other} folds={folds} setFolds={setFolds} onClose={() => setMenu(false)} onLeave={back} /> : null}
+      {menu && c ? <Details c={c} title={title} people={people} group={group} other={other} folds={folds} setFolds={setFolds} onClose={() => setMenu(false)} onLeave={back} /> : null}
       <Chat conversationId={id} occurrenceId={occ} rideId={ride} newsPostId={news} focusId={m} resting={resting} />
     </View>
   );
@@ -241,6 +242,7 @@ function Fold({ testID, title, value, open, onToggle, children }: { testID: stri
  */
 function Details({
   c,
+  title,
   people,
   group,
   other,
@@ -250,6 +252,7 @@ function Details({
   onLeave,
 }: {
   c: ConversationRow;
+  title: string;
   people: string[];
   group: boolean;
   other?: string;
@@ -264,6 +267,7 @@ function Details({
   const terms = useAllTerms();
   const db = usePowerSync();
   const me = useMe();
+  const archive = useArchiveChat();
   const { height } = useWindowDimensions();
   const blocks = useMyBlocks();
   const iBlocked = !!other && blocks.data.some((b) => b.member_id === other);
@@ -369,17 +373,21 @@ function Details({
         ) : null}
 
         <View style={{ gap: 8 }}>
-          <Button
-            testID="chat-archive"
-            kind="secondary"
-            label={tr('chat.menu.archive')}
-            style={{ minHeight: 52 }}
-            onPress={() => {
-              void archiveForMe(db, me, c.id, true);
-              onLeave();
-            }}
-          />
-          <Muted>{tr('chat.menu.archiveHelp')}</Muted>
+          {canArchiveChat(c) ? (
+            <>
+              <Button
+                testID={c.archived ? 'chat-unarchive' : 'chat-archive'}
+                kind="secondary"
+                label={tr(c.archived ? 'chat.menu.unarchive' : 'chat.menu.archive')}
+                style={{ minHeight: 52 }}
+                onPress={() => {
+                  archive(c.id, title, !c.archived);
+                  if (!c.archived) onLeave(); // zurückgeholt bleibt sie offen
+                }}
+              />
+              <Muted>{tr(c.archived ? 'chat.menu.unarchiveHelp' : 'chat.menu.archiveHelp')}</Muted>
+            </>
+          ) : null}
           {other ? (
             <Button
               testID="chat-block"

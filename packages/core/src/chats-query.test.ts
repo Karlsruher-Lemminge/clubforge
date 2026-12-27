@@ -2,7 +2,8 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { describe, expect, it } from 'vitest';
 
-import { Q_CHATS, Q_UNSENT } from './queries';
+import { canArchiveChat, CHATS_ARCHIVE, showsArchive } from './chat-list';
+import { Q_CHATS, Q_CHATS_ARCHIVED, Q_CHATS_ARCHIVED_COUNT, Q_CONVERSATION, Q_UNREAD_TOTAL, Q_UNSENT } from './queries';
 import { AppSchema } from './schema';
 
 const ME = 'ich';
@@ -64,6 +65,59 @@ describe('Q_CHATS: Farbe der Direktnachricht', () => {
   it('ist die gewählte der anderen Person, bei mehreren keine', () => {
     expect(chat([ME, 'ole'])).toMatchObject({ dm_names: 'Ole', dm_color: '#123456' });
     expect(chat([ME, 'ole', 'tom']).dm_color).toBeNull();
+  });
+});
+
+describe('Archivierte Unterhaltungen', () => {
+  const CUTOFF = '2026-12-18T00:00:00.000Z';
+  const world = () => {
+    const { add, say, db } = setup();
+    const chat = (id: string, kind: string, archived: number, more = {}) => {
+      add('conversation', { id, kind, created_at: '2026-12-01T00:00:00.000Z', ...more });
+      add('conversation_participant', { id: `p-${id}`, conversation_id: id, member_id: ME, archived });
+    };
+    const ids = (q: string) => (db.prepare(q).all(...([ME, CUTOFF, NOW] as never[])) as { id: string }[]).map((r) => r.id).sort();
+    const count = () => (db.prepare(Q_CHATS_ARCHIVED_COUNT).get(...([ME, CUTOFF] as never[])) as { n: number }).n;
+    return { add, say, db, chat, ids, count };
+  };
+
+  it('stehen nur in ihrer Liste, und die Zahl darunter passt dazu', () => {
+    const { add, chat, ids, count } = world();
+    expect(count()).toBe(0);
+    chat('dm', 'dm', 1);
+    chat('news', 'news', 1); // steht bei der Neuigkeit
+    add('occurrence', { id: 'o', start_at: '2026-12-01T10:00:00.000Z', end_at: '2026-12-01T12:00:00.000Z' });
+    chat('alt', 'event', 1, { occurrence_id: 'o' }); // vergangener Termin ohne Aktivität
+    add('conversation_participant', { id: 'fremd', conversation_id: 'c', member_id: 'tom', archived: 1 });
+    expect(ids(Q_CHATS)).toEqual(['c']);
+    expect(ids(Q_CHATS_ARCHIVED)).toEqual(['dm']);
+    expect(count()).toBe(1);
+  });
+
+  it('kommen zurück, und solange zählt ihr Ungelesenes nicht am Reiter', () => {
+    const { say, db, ids } = world();
+    say('m1', 'tom', 1, 'neu');
+    const total = () => (db.prepare(Q_UNREAD_TOTAL).get(...([ME, NOW] as never[])) as { n: number }).n;
+    const flag = () => (db.prepare(Q_CONVERSATION).get(...(['c', ME] as never[])) as { archived: number }).archived;
+    expect([total(), flag()]).toEqual([1, 0]);
+    db.exec(`UPDATE conversation_participant SET archived = 1 WHERE id = 'p'`);
+    expect([total(), flag()]).toEqual([0, 1]);
+    db.exec(`UPDATE conversation_participant SET archived = 0 WHERE id = 'p'`);
+    expect(ids(Q_CHATS)).toEqual(['c']);
+    expect(ids(Q_CHATS_ARCHIVED)).toEqual([]);
+  });
+
+  it('bleiben links stehen, während rechts eine Unterhaltung offen ist', () => {
+    expect(showsArchive(false, CHATS_ARCHIVE)).toBe(true);
+    expect(showsArchive(true, '/chats/abc')).toBe(true);
+    expect(showsArchive(false, '/chats/abc')).toBe(false);
+    expect(showsArchive(true, '/chats')).toBe(false);
+  });
+
+  it('Kommentare zu Neuigkeiten lassen sich nicht archivieren, nur zurückholen', () => {
+    expect(canArchiveChat({ kind: 'dm', archived: 0 })).toBe(true);
+    expect(canArchiveChat({ kind: 'news', archived: 0 })).toBe(false);
+    expect(canArchiveChat({ kind: 'news', archived: 1 })).toBe(true);
   });
 });
 

@@ -35,6 +35,7 @@ export const WifiOff = i(L.WifiOff);
 export const X = i(L.X);
 export const Plus = i(L.Plus);
 export const CornerUpLeft = i(L.CornerUpLeft);
+export const Archive = i(L.Archive);
 export const Timer = i(L.Timer);
 export const SmilePlus = i(L.SmilePlus);
 export const MoreHorizontal = i(L.Ellipsis);

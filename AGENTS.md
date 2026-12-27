@@ -132,6 +132,13 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Zurück: Ein eigener Kopf mit Pfeil meldet sein Ziel mit `useBackTarget` (`ui/back.ts`), sonst fehlt dort das Zurückwischen (`ui/edge-back.tsx`);
   `NavyHeader` tut es selbst. Formulare mit Eingaben, die verloren gehen können, rufen `useDraftGuard(werte)`. Wer von überall aus die Seite
   wechselt (Leisten, Kopf, Mitteilungen), tut es in `leave(() => …)`; nach dem Speichern geht es ohne `leave` weiter.
+- Gesten in den Chats (nur App, Schwellen und Bedingungen in `core/chat-gestures.ts`): Chatzeile wischen `ui/chat-row-swipe.tsx`, Nachricht zum
+  Antworten ziehen `ui/reply-drag.tsx`. Je Liste ein `PanResponder` außen herum, die Zeile meldet sich mit `onTouchStart`; nie einer je Zeile (Kosten,
+  und bei offener Tastatur fragt React Native die Zeilen nicht mehr). Jede Geste braucht einen Knopf und eine `accessibilityAction` mit derselben Wirkung.
+  Was in einer Nachricht selbst waagrecht scrollt, hält das Ziehen mit `useKeepReplyDragOff` fern.
+- Archivierte Chats: `/chats/archiv` ist dieselbe Liste (`ChatsList`) mit `Q_CHATS_ARCHIVED`; Bedingungen dort, in `Q_CHATS` und in
+  `Q_CHATS_ARCHIVED_COUNT` gemeinsam ändern. Neben der Unterhaltung entscheidet `showsArchive`, welche Liste links steht. Archivieren und
+  Zurückholen nur über `useArchiveChat` (Command, Hinweis und „Rückgängig“ in `ui/undo-hint.tsx`).
 - Listen, zu denen man zurückkehrt: `<Screen remember=…>`, Filter dazu mit `useRemembered`. Hängen sie an IDs, gehört die Person in den Schlüssel.
 - Gesten an Terminzeilen, Monat und Leiste (nur App, im Web nur Knöpfe): Schwellen, Richtung und was erlaubt ist stehen in `row-gestures.ts` (core).
   Jede ist nur eine Abkürzung zu Knöpfen und beginnt nie vor der Zurück-Geste vom Rand. Eine Terminzeile nimmt `useRowGestures` und `SwipeRow`

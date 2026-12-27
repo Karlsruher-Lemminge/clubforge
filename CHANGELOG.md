@@ -13,6 +13,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Termine gedrückt halten (App):** Auf „Heute“, in Liste und Woche öffnet sich ein Blatt mit Antworten, Chat, Teilen und dem eigenen Kalender.
 - **Monatsansicht (App):** Seitlich wischen blättert. Ein Tag, länger gedrückt, bietet „Neuer Termin an diesem Tag“ und „Diese Woche zeigen“.
 - **Reiter noch einmal antippen (App):** Die Liste springt nach oben, der Kalender zurück zu heute.
+- **Chats aufräumen (App):** Eine Zeile in den Chats nach links wischen zeigt „Stumm“ und „Archivieren“. Erst der Tipp darauf gilt, und
+  „Rückgängig“ nimmt es kurz danach zurück.
+- **Archivierte Chats wiederfinden:** Unter der Chat-Liste steht „Archiviert“ mit der Anzahl. Dort lassen sie sich öffnen und zurückholen, auch im
+  Browser. Bisher waren sie nach dem Archivieren aus der Liste verschwunden.
+- **Antworten durch Ziehen (App):** Eine Nachricht nach rechts ziehen, bis der Pfeil voll zu sehen ist, und loslassen: Das Zitat steht über der Eingabe.
 
 ## [0.8.13] - 2026-12-27
 

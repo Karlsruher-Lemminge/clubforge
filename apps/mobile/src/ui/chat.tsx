@@ -7,6 +7,7 @@ import {
   activeMute,
   type AllTerms,
   ATTACH_LIMITS,
+  canDragReply,
   cap,
   dateLocale,
   deleteMessage,
@@ -63,6 +64,7 @@ import { LinkCard } from './link-card';
 import { MessageText } from './markdown';
 import { PollCard } from './poll';
 import { BlockDialog, type BlockRequest } from './block';
+import { ReplyDragArea, ReplyDragRow } from './reply-drag';
 import { ReportDialog, type ReportTarget } from './report';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, type Theme, useTheme } from './theme';
 
@@ -790,6 +792,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
       {browsing ? <ChatImages key={conversationId} list={imageList} conversationId={conversationId} older={older} attachments={attachments} blocked={blockedIds} reported={reported} revealed={shown} goTo={goTo} /> : null}
       <ImageListContext.Provider value={imageList}>
         <BubbleRoom.Provider value={bubbleRoom(listWidth || windowWidth)}>
+          <ReplyDragArea>
           <FlatList
             ref={list}
             onLayout={(e) => setListWidth(Math.round(e.nativeEvent.layout.width))}
@@ -837,6 +840,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
               ) : null
             }
           />
+          </ReplyDragArea>
         </BubbleRoom.Provider>
       </ImageListContext.Provider>
       {copied ? (
@@ -1170,6 +1174,12 @@ const MessageItem = memo(
     }
     const alreadyBlocked = !!m.author_id && ctx.blockedIds.has(m.author_id);
     const poll = !!m.poll_kind && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden';
+    const draggable = canDragReply(m, ctx.canReply);
+    // Ziehen zum Antworten gibt es nur in der App; VoiceOver und TalkBack bieten es als Aktion an
+    const replyAction =
+      draggable && Platform.OS !== 'web'
+        ? { accessibilityActions: [{ name: 'reply', label: tr('chat.message.reply') }], onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => e.nativeEvent.actionName === 'reply' && a.reply(m) }
+        : null;
     const bubbleBg = mine ? t.primary : t.surface;
     // Erwähnt mich (oder @alle): Rahmen im Akzent und Hinweis am Namen (Entwurf Gruppenchat)
     const mentionsMe = !mine && !m.deleted_at && parseIds(m.mention_ids).some((x) => x === me || x === '*');
@@ -1196,6 +1206,7 @@ const MessageItem = memo(
             <View style={[styles.line, { backgroundColor: accentText(t) }]} />
           </View>
         ) : null}
+        <ReplyDragRow enabled={draggable} onReply={() => a.reply(m)}>
         <View testID="msg-row" style={[styles.msgRow, mine && { flexDirection: 'row-reverse' }]}>
           {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} icon={m.source_name ? Plug : undefined} />}</View> : null}
           <View style={{ maxWidth: poll ? '92%' : `${BUBBLE_MAX * 100}%`, flexShrink: 1, gap: 3, alignItems: mine ? 'flex-end' : 'flex-start' }}>
@@ -1214,6 +1225,7 @@ const MessageItem = memo(
                   onPress={() => a.toggle(m.id)}
                   accessibilityRole="button"
                   accessibilityLabel={tr('chat.message.pollActions')}
+                  {...replyAction}
                   style={({ pressed, ...st }) => [{ minHeight: 44, minWidth: 44, justifyContent: 'center' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
                 >
                   {meta}
@@ -1227,6 +1239,7 @@ const MessageItem = memo(
                 onPress={() => a.toggle(m.id)}
                 accessibilityRole="button"
                 accessibilityHint={tr('chat.message.actions')}
+                {...replyAction}
                 style={({ pressed, ...st }) => [{ gap: 3, minWidth: 44, minHeight: 44, alignItems: mine ? 'flex-end' : 'flex-start', borderRadius: RADIUS }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
               >
                 <View
@@ -1308,6 +1321,7 @@ const MessageItem = memo(
             ) : null}
           </View>
         </View>
+        </ReplyDragRow>
       </View>
     );
   },

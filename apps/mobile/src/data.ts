@@ -11,6 +11,8 @@ import {
   Q_CAPABILITY_GRANTS,
   Q_CAN_CREATE_EVENT,
   Q_CHATS,
+  Q_CHATS_ARCHIVED,
+  Q_CHATS_ARCHIVED_COUNT,
   Q_CLUB_ROLES,
   Q_CONVERSATION,
   Q_EVENT_CHAT_PREVIEW,
@@ -424,6 +426,7 @@ export interface ConversationRow {
   mention_all: number;
   muted: number;
   notify_level: 'all' | 'mentions' | 'muted' | null;
+  archived: number;
   last_read_at: string | null;
   draft: string | null;
   news_title?: string | null;
@@ -590,11 +593,17 @@ export function useCanCreateEvent() {
   return !!useQuery<{ can_create: number }>(Q_CAN_CREATE_EVENT, [me]).data[0]?.can_create;
 }
 
-export function useChats() {
+// Grenze fest beim ersten Rendern, sonst startet die Abfrage bei jedem Rendern neu
+const useOldChatsCutoff = () => useMemo(() => new Date(Date.now() - 7 * 86_400_000).toISOString(), []);
+
+export function useChats(archived = false) {
   const me = useMe();
-  // Grenze fest beim ersten Rendern, sonst startet die Abfrage bei jedem Rendern neu
-  const cutoff = useMemo(() => new Date(Date.now() - 7 * 86_400_000).toISOString(), []);
-  return useQuery<ChatRow>(Q_CHATS, [me, cutoff, useNowIso()]);
+  return useQuery<ChatRow>(archived ? Q_CHATS_ARCHIVED : Q_CHATS, [me, useOldChatsCutoff(), useNowIso()]);
+}
+
+export function useArchivedChatCount(): number {
+  const me = useMe();
+  return useQuery<{ n: number }>(Q_CHATS_ARCHIVED_COUNT, [me, useOldChatsCutoff()]).data[0]?.n ?? 0;
 }
 
 export function useConversation(id: string) {

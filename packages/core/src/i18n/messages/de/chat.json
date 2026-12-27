@@ -114,7 +114,23 @@
     "lockTopic": "{^topic} sperren",
     "everyoneWrites": "Alle dürfen schreiben",
     "adminsWrite": "Nur Admins schreiben lassen",
-    "archiveHelp": "Verschwindet aus deiner Liste. Die anderen merken nichts."
+    "archiveHelp": "Liegt danach unter „Archiviert“ am Ende der Chats. Die anderen merken nichts.",
+    "unarchive": "Zurückholen",
+    "unarchiveHelp": "Steht danach wieder in deinen Chats."
+  },
+  "archive": {
+    "title": "Archiviert",
+    "row": "Archiviert ({count})",
+    "empty": "Nichts archiviert."
+  },
+  "swipe": {
+    "mute": "Stumm",
+    "unmute": "Laut",
+    "muted": "„{title}“ ist stumm",
+    "unmuted": "„{title}“ ist wieder laut",
+    "archived": "„{title}“ liegt jetzt unter „Archiviert“, am Ende der Chats",
+    "restored": "„{title}“ steht wieder in deinen Chats",
+    "undo": "Rückgängig"
   },
   "notify": {
     "default": "Standard",
