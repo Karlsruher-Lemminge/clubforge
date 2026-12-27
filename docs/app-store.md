@@ -59,8 +59,8 @@ es hier. Kommt eine neue Art von Daten dazu, gehört sie in `COLLECTED_DATA`, in
 ## Teilen-Erweiterung
 
 „Teilen“ aus anderen Apps (F-CHAT-12) baut `apps/mobile/plugins/with-share.js`: Share Extension `<App>.share` und App-Gruppe `group.<App>`, die App und
-Extension brauchen. Mit automatischer Signatur legt Xcode beides an, auch mit kostenlosem Team (dort zählt die Extension als weitere App-ID).
-`CF_SHARE_EXTENSION=0` baut ohne.
+Extension brauchen. Mit automatischer Signatur legt Xcode beides an. Mit kostenlosem Team scheiterte das über `xcodebuild` (0.8.17: „Provisioning
+profile … doesn't match“ für die App-Gruppe); `CF_SHARE_EXTENSION=0` baut ohne.
 
 - **Angaben zu Daten:** keine zusätzlichen. Die Extension sendet nichts, sie legt den Inhalt nur in der App-Gruppe ab. Die App löscht ihn beim
   Senden, beim Abbrechen oder Verlassen des Chats, Liegengebliebenes beim nächsten Öffnen nach einer Stunde.

@@ -3,7 +3,7 @@
  * SEND_MULTIPLE. Beide legen den Inhalt nur in `share-inbox` ab und holen die App nach vorn; Auswahl und Senden macht die App
  * (src/share-inbox.native.ts). Quelltext: plugins/share.
  *
- * App-Gruppen gehen auch mit kostenlosem Apple-Team, zählen dort aber als weitere App-ID. `CF_SHARE_EXTENSION=0` baut ohne.
+ * Mit kostenlosem Apple-Team ließ sich die App-Gruppe nicht signieren (docs/app-store.md). `CF_SHARE_EXTENSION=0` baut ohne.
  */
 const fs = require('node:fs');
 const path = require('node:path');
