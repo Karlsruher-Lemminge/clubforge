@@ -52,10 +52,6 @@
     "adminsOnly": "nur Admins schreiben",
     "channelOf": "{^channel.one} {the.gen}",
     "groupWith": "Mit {names}",
-    "members": {
-      "one": "1 {member.one}",
-      "other": "{count} {member.other}"
-    },
     "withYou": "{names} und du"
   },
   "eventChat": "Chat {event.to}",
@@ -328,5 +324,19 @@
     "title": "Sortieren",
     "activity": "Letzte Nachricht",
     "name": "Name, A bis Z"
+  },
+  "start": {
+    "title": "Neu",
+    "direct": "An eine Person oder mehrere",
+    "join": "{^one} beitreten",
+    "discover": "Weitere {other} entdecken",
+    "more": {
+      "one": "Noch {count} {one} zur Auswahl",
+      "other": "Noch {count} {other} zur Auswahl"
+    }
+  },
+  "quiet": {
+    "title": "{count} ruhige {other}",
+    "help": "Seit über 3 Monaten nichts Neues"
   }
 }

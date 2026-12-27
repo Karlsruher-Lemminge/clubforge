@@ -52,10 +52,6 @@
     "adminsOnly": "only admins can write",
     "channelOf": "{^channel.one} of {the.nom}",
     "groupWith": "With {names}",
-    "members": {
-      "one": "1 {member.one}",
-      "other": "{count} {member.other}"
-    },
     "withYou": "{names} and you"
   },
   "eventChat": "Chat for {event.the.acc}",
@@ -328,5 +324,19 @@
     "title": "Sort",
     "activity": "Latest message",
     "name": "Name, A to Z"
+  },
+  "start": {
+    "title": "New",
+    "direct": "To one person or several",
+    "join": "Join {a.acc}",
+    "discover": "Discover more {other}",
+    "more": {
+      "one": "{count} more {one} to choose from",
+      "other": "{count} more {other} to choose from"
+    }
+  },
+  "quiet": {
+    "title": "{count} quiet {other}",
+    "help": "Nothing new for over 3 months"
   }
 }

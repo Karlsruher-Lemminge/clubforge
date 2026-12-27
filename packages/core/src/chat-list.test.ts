@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { lastReadChat, placeChats, sortChats } from './chat-list';
+import { lastReadChat, placeChats, quietGroups, sortChats } from './chat-list';
 
 const c = (id: string, unread = 0) => ({ id, unread });
 
@@ -77,5 +77,39 @@ describe('lastReadChat', () => {
   it('nie eine nie gelesene Unterhaltung', () => {
     expect(lastReadChat([r('neu', null)])).toBeNull();
     expect(lastReadChat([])).toBeNull();
+  });
+});
+
+describe('quietGroups', () => {
+  const NOW = new Date('2026-12-27T12:00:00.000Z');
+  const OLD = '2026-08-01T10:00:00.000Z';
+  const NEW = '2026-12-01T10:00:00.000Z';
+  const g = (id: string, more: Partial<Parameters<typeof quietGroups>[0][number]> = {}) => ({ id, kind: 'channel', unread: 0, last_message_at: OLD, created_at: OLD, last_read_at: OLD, ...more });
+  const base = [g('a'), g('b'), g('c')];
+  const quiet = (...more: ReturnType<typeof g>[]) => [...quietGroups([...base, ...more], NOW)].join('');
+
+  it('klappt Kanäle ohne Nachricht seit drei Monaten zusammen, aber erst ab dreien', () => {
+    expect(quiet(g('x', { last_message_at: NEW }))).toBe('abc');
+    expect(quietGroups([g('a'), g('b'), g('x', { last_message_at: NEW })], NOW).size).toBe(0);
+  });
+
+  it('zählt genau 92 Tage', () => {
+    expect(quiet(g('x', { last_message_at: '2026-09-26T12:00:00.000Z' }))).toBe('abc');
+    expect(quiet(g('x', { last_message_at: '2026-09-26T11:59:59.999Z' }))).toBe('abcx');
+  });
+
+  it('nie eine Nachricht: ab dem späteren Zeitpunkt aus Anlegen und Beitritt', () => {
+    expect(quiet(g('x', { last_message_at: null }))).toBe('abcx');
+    expect(quiet(g('x', { last_message_at: null, created_at: NEW }))).toBe('abc');
+    expect(quiet(g('x', { last_message_at: null, last_read_at: NEW }))).toBe('abc');
+    expect(quiet(g('x', { last_message_at: null, last_read_at: null }))).toBe('abc');
+  });
+
+  it('nie Ungelesenes und nie Themen, Direktnachrichten oder Termin-Chats', () => {
+    expect(quiet(g('x', { unread: 1 }), ...['topic', 'dm', 'event', 'ride'].map((kind) => g(kind, { kind })))).toBe('abc');
+  });
+
+  it('eine neue Nachricht holt die Gruppe zurück, auch eine eigene', () => {
+    expect(quietGroups([g('a'), g('b'), g('c'), g('d', { last_message_at: NOW.toISOString() })], NOW).has('d')).toBe(false);
   });
 });
