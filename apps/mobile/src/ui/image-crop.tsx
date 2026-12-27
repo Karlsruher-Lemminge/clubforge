@@ -180,7 +180,10 @@ export function ImageCrop({ file, title, portrait, onDone, onClose }: Props) {
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel={tr('attachments.crop.frame')}
-            accessibilityValue={{ min: 100, max: ZOOM_MAX * 100, now: Math.round(zoom.scale * 100), text: `${Math.round(zoom.scale * 100)} %` }}
+            aria-valuemin={100}
+            aria-valuemax={ZOOM_MAX * 100}
+            aria-valuenow={Math.round(zoom.scale * 100)}
+            aria-valuetext={`${Math.round(zoom.scale * 100)} %`}
             accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
             onAccessibilityAction={(e) => by(e.nativeEvent.actionName === 'increment' ? STEP : 1 / STEP)}
             onLayout={(e) => {

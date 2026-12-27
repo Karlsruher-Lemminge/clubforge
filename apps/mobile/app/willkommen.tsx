@@ -144,7 +144,9 @@ export default function Welcome() {
           accessible
           accessibilityRole="progressbar"
           accessibilityLabel={tr('onboarding.progress', { step: at + 1, total: steps.length })}
-          accessibilityValue={{ min: 1, max: steps.length, now: at + 1 }}
+          aria-valuemin={1}
+          aria-valuemax={steps.length}
+          aria-valuenow={at + 1}
           style={styles.progress}
         >
           {steps.map((s, k) => (
