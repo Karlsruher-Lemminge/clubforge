@@ -9,7 +9,8 @@ test('Desktop: Wochenansicht und Seitenleiste', async ({ browser }) => {
   await page.getByTestId('mode-week').click();
   const week = page.getByTestId('week-view');
   await expect(week).toBeVisible();
-  await expect(week.getByText(/Schwimmtraining/).first()).toBeVisible();
+  // Die Woche trennt lange Wörter mit weichen Trennzeichen (core/hyphens.ts)
+  await expect(week.getByText(/Schwimm\u00AD?trai\u00AD?ning/).first()).toBeVisible();
   await ctx.close();
 });
 
