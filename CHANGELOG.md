@@ -19,7 +19,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   zu weiteren Gruppen.
 - **Ruhige Gruppen:** Gruppen ohne neue Nachricht seit über drei Monaten stehen zugeklappt am Ende der Chats.
 - **Kalender für die Website:** Kommende Termine lassen sich unter Verwaltung › Kalender für die Website auf der eigenen Vereinsseite einbetten oder
-  abonnieren, auf Wunsch nur die gewählter Gruppen. Gezeigt werden Titel, Zeit und Ort, nie Namen oder Zusagen.
+  abonnieren, auf Wunsch nur die gewählter Gruppen. Öffentlich sind Titel, Zeit, Ort (abschaltbar), Gruppe, Abteilung und Absage, nie Namen
+  oder Zusagen. Standard ist aus.
 - **Ansprechpersonen:** Unter „Verein“ steht, wer wofür da ist, etwa Vorstand und Trainer:innen, und wer bei der App hilft. Ein Tipp führt zum Profil.
 - **Vereins-Admins erkennen:** Im Verzeichnis und im Profil tragen sie ein eigenes Zeichen, im Rollenfilter gibt es sie als Eintrag. Ein Tipp auf
   eine Rolle im Profil erklärt sie und zeigt, wer sie noch hat.
@@ -35,6 +36,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Adressen auf Englisch:** Alle Seiten der App haben jetzt einheitliche englische Adressen, zum Beispiel `/calendar`, `/events/…` und `/groups/…`.
   Weiterleitungen von den alten gibt es nicht: Lesezeichen und Links in älteren Mails und Nachrichten führen auf „nicht gefunden“. Mitteilungen in der
   Glocke werden umgestellt, `/datenschutz` und `/konto-loeschen` gehen weiter. Native Apps brauchen dieselbe Fassung wie der Server.
+- **Bildschirme:** Mehrtägige ganztägige Termine zeigen, bis wann sie gehen. Die Vorschau weist darauf hin, wenn Termine von Gruppen fehlen, in
+  denen man selbst nicht ist.
+
+### Behoben
+
+- **Gruppen entdecken:** Lange Gruppennamen bleiben auf schmalen Bildschirmen und bei großer Schrift lesbar.
+- **Datenschutzseite:** Die Tabelle ragt am Handy nicht mehr aus der Karte.
 
 ## [0.8.16] - 2026-12-27
 

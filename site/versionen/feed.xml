@@ -19,7 +19,7 @@
 &lt;li&gt;&lt;strong&gt;Gruppenliste:&lt;/strong&gt; Unter „Verein“ zeigt sie Beschreibung, Mitglieder und nächsten Termin statt der letzten Nachricht. Sortieren geht wie bisher.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Gruppen aus den Chats finden:&lt;/strong&gt; Das „+“ bietet Direktnachricht, Thema starten und Gruppe beitreten. Am Ende des Filters „Gruppen“ steht der Weg zu weiteren Gruppen.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Ruhige Gruppen:&lt;/strong&gt; Gruppen ohne neue Nachricht seit über drei Monaten stehen zugeklappt am Ende der Chats.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Kalender für die Website:&lt;/strong&gt; Kommende Termine lassen sich unter Verwaltung › Kalender für die Website auf der eigenen Vereinsseite einbetten oder abonnieren, auf Wunsch nur die gewählter Gruppen. Gezeigt werden Titel, Zeit und Ort, nie Namen oder Zusagen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Kalender für die Website:&lt;/strong&gt; Kommende Termine lassen sich unter Verwaltung › Kalender für die Website auf der eigenen Vereinsseite einbetten oder abonnieren, auf Wunsch nur die gewählter Gruppen. Öffentlich sind Titel, Zeit, Ort (abschaltbar), Gruppe, Abteilung und Absage, nie Namen oder Zusagen. Standard ist aus.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Ansprechpersonen:&lt;/strong&gt; Unter „Verein“ steht, wer wofür da ist, etwa Vorstand und Trainer:innen, und wer bei der App hilft. Ein Tipp führt zum Profil.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Vereins-Admins erkennen:&lt;/strong&gt; Im Verzeichnis und im Profil tragen sie ein eigenes Zeichen, im Rollenfilter gibt es sie als Eintrag. Ein Tipp auf eine Rolle im Profil erklärt sie und zeigt, wer sie noch hat.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Rollen und Admins (Verwaltung):&lt;/strong&gt; Rollen haben eine eigene Seite mit Reihenfolge und Personen. „Was darf diese Rolle?“ sammelt ihre Rechte aus Gruppen, Apps und Plugins und führt dorthin, wo man sie ändert. Vereins-Admins stehen gesammelt da, und je Person lässt sich wählen, ob sie unter „Hilfe zur App“ erscheint. Bisher standen die Rollen unter „Struktur“.&lt;/li&gt;
@@ -28,6 +28,12 @@
 &lt;h2&gt;Geändert&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Adressen auf Englisch:&lt;/strong&gt; Alle Seiten der App haben jetzt einheitliche englische Adressen, zum Beispiel &lt;code&gt;/calendar&lt;/code&gt;, &lt;code&gt;/events/…&lt;/code&gt; und &lt;code&gt;/groups/…&lt;/code&gt;. Weiterleitungen von den alten gibt es nicht: Lesezeichen und Links in älteren Mails und Nachrichten führen auf „nicht gefunden“. Mitteilungen in der Glocke werden umgestellt, &lt;code&gt;/datenschutz&lt;/code&gt; und &lt;code&gt;/konto-loeschen&lt;/code&gt; gehen weiter. Native Apps brauchen dieselbe Fassung wie der Server.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Bildschirme:&lt;/strong&gt; Mehrtägige ganztägige Termine zeigen, bis wann sie gehen. Die Vorschau weist darauf hin, wenn Termine von Gruppen fehlen, in denen man selbst nicht ist.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Gruppen entdecken:&lt;/strong&gt; Lange Gruppennamen bleiben auf schmalen Bildschirmen und bei großer Schrift lesbar.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Datenschutzseite:&lt;/strong&gt; Die Tabelle ragt am Handy nicht mehr aus der Karte.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
   <entry>
