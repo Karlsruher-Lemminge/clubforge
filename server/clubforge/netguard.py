@@ -19,6 +19,7 @@ import httpx
 NAT64 = ipaddress.ip_network("64:ff9b::/96")
 BLOCKED_V6 = (ipaddress.ip_network("64:ff9b:1::/48"),  # NAT64 für lokale Netze
               ipaddress.ip_network("2002::/16"),  # 6to4
+              ipaddress.ip_network("fec0::/10"),  # alte lokale Adressen (veraltet; Python führt sie als global)
               ipaddress.ip_network("2001::/32"),  # Teredo
               ipaddress.ip_network("::/96"))  # IPv4-kompatibel (veraltet; Python führt sie als global)
 DNS_TIMEOUT = 5.0

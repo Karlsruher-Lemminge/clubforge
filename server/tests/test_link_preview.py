@@ -487,6 +487,23 @@ def test_reported_message_hides_card_and_image(client, owner, site, rudel):
             c.execute(text("DELETE FROM domain_event WHERE aggregate_id = ANY(:i)"), {"i": ids})
 
 
+@needs_s3
+def test_report_between_two_people_does_not_name_the_reporter(client, owner, site):
+    """Zu zweit käme nur eine Person als Meldende infrage: Nichts an der Nachricht verrät dort die Meldung"""
+    conv, _ = new_dm(client, MIA, [PIA])
+    site.routes["/a"] = (200, {}, page("<title>A</title>"))
+    mid = posted(client, owner, MIA, conv, f"{site.url}/a")
+    rid = ok(cmd(client, PIA, "report.create", {"target_type": "message", "target_id": str(mid),
+                                                "reason": "spam"}))["id"]
+    try:
+        assert "held" not in preview_of(owner, mid)
+        assert one(owner, "SELECT cf_image_reported(:m, 'message', :m, now()) AS r", m=mid).r is False
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM report WHERE id = :i"), {"i": rid})
+            c.execute(text("DELETE FROM domain_event WHERE aggregate_id = :i"), {"i": rid})
+
+
 @pytest.mark.parametrize("report_first", [True, False])
 def test_card_and_report_at_the_same_time(client, owner, site, rudel, report_first):
     """Karte und Meldung in zwei offenen Transaktionen: Die zweite wartet, danach trägt die Karte `held`."""

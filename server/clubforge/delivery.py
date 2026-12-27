@@ -47,6 +47,7 @@ log = logging.getLogger("clubforge.delivery")
 LEASE = timedelta(minutes=5)
 BACKOFF = (timedelta(seconds=30), timedelta(minutes=2), timedelta(minutes=10), timedelta(hours=1))
 MAX_ATTEMPTS = 5
+CANCEL_RULES = ("occurrence_cancelled", "occurrence_uncancelled")
 NEWS_RULES = ("news_new", "news_important")
 BUNDLE_WINDOW = timedelta(minutes=2)
 STALE = {"push": timedelta(hours=6), "mail": timedelta(days=3)}  # danach ist ein Hinweis nur noch Lärm
@@ -157,6 +158,14 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
                 text("""SELECT 1 FROM news_post n JOIN member_block b ON b.blocked_member_id = n.author_id
                         WHERE n.id::text = :n AND b.member_id = :m"""), {"n": nid, "m": d.member_id}).first():
             return "blocked"
+    if d.rule_key in CANCEL_RULES and d.target_url and d.target_url.startswith("/events/"):
+        # Inzwischen zurückgenommen oder wieder abgesagt: Diese Mitteilung stimmt nicht mehr
+        off = conn.execute(
+            text("SELECT cancelled_at IS NOT NULL FROM occurrence WHERE id::text = :o"),
+            {"o": d.target_url.removeprefix("/events/")},
+        ).scalar()
+        if off is None or off != (d.rule_key == "occurrence_cancelled"):
+            return "outdated"
     # Push fragt sonst nicht nach dem Lesestand; hat ein Gerät sie schon, kann sie dort gelesen sein
     check_read = d.only_if_unread or d.sent_at is not None
     if d.message_id is not None:

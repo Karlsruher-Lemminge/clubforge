@@ -43,6 +43,13 @@ MAX = 20
 ROWS = 500  # wie in cf_web_calendar
 HOST = re.compile(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]")
 LINK = re.compile(r"://|\bwww\.|\b[a-z][a-z0-9-]+\.[a-z]{2,}/\S", re.I)
+# Einwahl als Freitext: Rufnummer, Kennung in Gruppen, Kennwort oder ein bekannter Dienst ohne Pfad
+DIAL = re.compile(
+    r"\+\d[\d ()/-]{6,}|\b0\d{2,5}[ /-]\d{4,}|\b\d{3}[ -]\d{3,4}[ -]\d{3,4}\b"
+    r"|\b(?:pin|passcode|kenncode|meeting[ -]?id)\b|"
+    + "|".join(re.escape(h) for hosts in meeting.SERVICES.values() for h in hosts),
+    re.I,
+)
 COORDS = re.compile(r"[-+]?\d{1,3}[.,]\d{3,}\D{1,4}[-+]?\d{1,3}[.,]\d{3,}")
 CONTROL = re.compile(r"[\x00-\x1f\x7f\x85\u2028\u2029]+")
 
@@ -55,9 +62,9 @@ PER_PROXY = RateLimit(120 * login_email.SHARED_FACTOR, 60)  # interne Adresse: d
 
 
 def public_place(meet: dict | None, location: str | None) -> str | None:
-    """Ortsname für alle: ohne Treffen, ohne Links und ohne Koordinaten, auch wenn sie jemand ins Ortsfeld schrieb"""
+    """Ortsname für alle: ohne Treffen, Links, Einwahldaten und Koordinaten, auch wenn sie jemand in „Ort“ schrieb"""
     place = _line(meeting.split(meet, location).location or "")
-    return None if not place or LINK.search(place) or COORDS.search(place) else place
+    return None if not place or any(r.search(place) for r in (LINK, DIAL, COORDS)) else place
 
 
 def _line(v: str) -> str:

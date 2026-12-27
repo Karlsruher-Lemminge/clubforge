@@ -154,7 +154,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         diag.setOwner(null);
         diag.log(reason ? 'auth.ended' : 'auth.logout');
       } // sonst ist schon ein anderer Verein offen, dem das Protokoll jetzt gehört
-      if (how === 'clear') clearShares(); // selbst abgemeldet; endet die Sitzung von allein, geht es nach der Anmeldung weiter
+      if (how === 'clear') void clearShares(); // selbst abgemeldet; endet die Sitzung von allein, geht es nach der Anmeldung weiter
       const who = meRef.current;
       await release(how);
       setUnsent(false); // sonst bekäme die nächste Person die Rückfrage und löschte mit ihr das eigene Ungesendete
@@ -303,6 +303,8 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       const run = (async () => {
         const open = !!dbRef.current;
         if (open) noteReportDropped(me);
+        // Endete die Sitzung von allein, liegt Geteiltes noch da: für dieselbe Person, nicht für die nächste
+        if (meRef.current && meRef.current !== me) await clearShares();
         setConfirmed(false);
         setUnsent(false);
         await release(how);
@@ -452,6 +454,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       await leavePush(auth, club.host).catch(() => undefined);
       await auth.logout('me' in state ? state.me : undefined).catch(() => undefined);
       diag.setOwner(null);
+      void clearShares();
       await release('clear');
       await clubs.remove(club.host);
     },

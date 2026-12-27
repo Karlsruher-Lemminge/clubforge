@@ -38,8 +38,9 @@ import stat
 import threading
 import time
 import warnings
-from collections import deque
-from collections.abc import Callable, Iterable
+from collections import Counter, deque
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -94,6 +95,12 @@ _failed: dict[UUID, deque[float]] = {}
 # Gesichtsprüfungen je Person im selben Zeitraum: Sie hinterlassen nichts, woran das Kontingent sie zählen könnte
 FACE_MAX = 60
 _face_checks: dict[UUID, deque[float]] = {}
+# Gleichzeitige Uploads: Jeder hält bis zu 20 MB im Speicher, schon bevor ein Kontingent zählt (je API-Prozess)
+RECEIVE_PER_PERSON, RECEIVE_ALL = 3, 16
+_receiving: Counter[UUID] = Counter()
+# Alle Uploads je Person im selben Zeitraum: Verwerfen gibt das Kontingent frei, die Arbeit war trotzdem da
+RECEIVED_MAX = 150
+_received: dict[UUID, deque[float]] = {}
 CSP = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox"
 INLINE = ("image/webp", "video/mp4")  # erzeugt der Server selbst; alles andere nur als Download
 RANGE = re.compile(r"^bytes=(\d+-\d*|-\d+)$")
@@ -365,6 +372,22 @@ def _process_gpx(data: bytes, name: str) -> dict:
 # ---------------------------------------------------------------- REST
 
 
+@contextmanager
+def _receive_slot(member: UUID) -> Iterator[None]:
+    """Vor dem Lesen des Bodys belegen und erst nach dem Verarbeiten freigeben, so lange liegt der Puffer im Speicher"""
+    if _receiving[member] >= RECEIVE_PER_PERSON or _receiving.total() >= RECEIVE_ALL:
+        raise Problem(
+            503, "upload_busy", "Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen"
+        )
+    _receiving[member] += 1
+    try:
+        yield
+    finally:
+        _receiving[member] -= 1
+        if not _receiving[member]:
+            del _receiving[member]
+
+
 async def _read_body(request: Request) -> bytes:
     """Größe vor dem Puffern prüfen: Content-Length und gezählter Strom (nicht auf Proxy oder Uvicorn verlassen)."""
     try:
@@ -492,15 +515,19 @@ async def receive(request: Request, member: UUID, name: str, purpose: str, origi
     _need_s3()
     if _failed_recent(member) >= FAILED_MAX:
         raise Problem(429, "upload_quota", "Zu viele abgelehnte Uploads, bitte später noch einmal versuchen")
-    data = await _read_body(request)
-    await run_in_threadpool(_check_quota, member, len(data))
-    try:
-        info = await _process_limited(data, name, purpose, original)
-        accept(info)
-    except Problem as e:
-        if e.status in (413, 415, 422):
-            _note_failed(member)
-        raise
+    if _recent(_received, member) >= RECEIVED_MAX:
+        raise Problem(429, "rate_limited", "Zu viele Versuche. Bitte warte ein paar Minuten.")
+    with _receive_slot(member):
+        _received.setdefault(member, deque()).append(time.monotonic())
+        data = await _read_body(request)
+        await run_in_threadpool(_check_quota, member, len(data))
+        try:
+            info = await _process_limited(data, name, purpose, original)
+            accept(info)
+        except Problem as e:
+            if e.status in (413, 415, 422):
+                _note_failed(member)
+            raise
     return info
 
 
@@ -563,9 +590,9 @@ async def face_check(request: Request, p: CurrentPrincipal) -> dict:
     _face_checks.setdefault(p.member_id, deque()).append(time.monotonic())
     if not faces.available():
         return {"available": False, "face": None}
-    data = await _read_body(request)
     try:
-        return {"available": True, "face": await _in_slot(_face, data)}
+        with _receive_slot(p.member_id):
+            return {"available": True, "face": await _in_slot(_face, await _read_body(request))}
     except faces.Unavailable:
         return {"available": False, "face": None}
     except Problem as e:

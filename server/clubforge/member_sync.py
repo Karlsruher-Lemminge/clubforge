@@ -179,9 +179,16 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
     conflicts: list[dict] = []
     unmapped: set[str] = set()
     seen: set[UUID] = set()
+    claimed: set[UUID] = set()  # wartet auf Bestätigung: bleibt unverändert, auch nicht deaktiviert
     skipped_inactive = unchanged = suppressed = held_back = 0
     learned: dict[UUID, str] = {}
     returning: dict[UUID, UUID] = {}
+    # Mehrere neue Datensätze nennen dieselbe Person: Der erste bekäme sonst ihr Konto
+    claims: dict[UUID, int] = {}
+    for r in records:
+        if r.active and r.external_id not in by_ext:
+            for m in {m for _, a in r.emails for m in unlinked.get(a, ())}:
+                claims[m] = claims.get(m, 0) + 1
     hits, shared = match_blocks([r for r in records if r.active and r.external_id not in by_ext], blocks)
     # Ein alter Schlüssel (CF_SECRET_KEY gewechselt): Jede neue Person könnte ein gelöschtes Konto sein
     unreadable = sum(not b.readable for b in blocks)
@@ -223,6 +230,22 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
                                   "detail": f"{_name(rec.first_name, rec.last_name)} (externe ID {rec.external_id}) "
                                             f"passt auf {len(cands)} Mitglieder ohne externe ID"})
                 seen.update(cands)  # bleiben unverändert, auch nicht deaktiviert
+                continue
+            # Eine Adresse aus der Quelle belegt nicht, dass sie der Person gehört: Dort trägt sie sie oft selbst ein.
+            # Ein Admin-Konto geht deshalb nie von selbst über, ein Vereins-Admin bestätigt es (`resolve`)
+            if cands and (current[cands[0]].is_club_admin or claims.get(cands[0], 0) > 1):
+                target = current[cands[0]]
+                conflicts.append(
+                    {
+                        "kind": "ambiguous_match",
+                        "key": f"ext:{rec.external_id}",
+                        "member_ids": [str(target.id)],
+                        "email": rec.emails[0][1],
+                        "detail": f"{_name(rec.first_name, rec.last_name)} (externe ID {rec.external_id}) "
+                        f"nennt eine Adresse von {_name(target.first_name, target.last_name)}",
+                    }
+                )
+                claimed.add(target.id)
                 continue
             if cands:
                 cur, linked = current[cands[0]], True
@@ -269,7 +292,7 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
             final[cur.id] = (name, rec.emails, f"ext:{rec.external_id}")
 
     for c in current.values():
-        if c.id in seen or c.status != "active":
+        if c.id in seen or c.id in claimed or c.status != "active":
             continue
         name = _name(c.first_name, c.last_name)
         if c.is_club_admin:
@@ -393,6 +416,7 @@ def _apply_change(conn: Connection, c: Change, run_id: UUID) -> None:
     if "emails" in f:
         sets["email"] = f["emails"][1][0][1] if f["emails"][1] else None
         _set_emails(conn, c.member_id, f["emails"][1])
+        end_login_tickets(conn, c.member_id)  # ein Link an die alte Adresse gilt nicht weiter
     if "departments" in f:
         _set_departments(conn, c.member_id, f["departments"][1])
     if c.op == "deactivate":

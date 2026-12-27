@@ -737,6 +737,7 @@
       "gcal_resync": "Google Calendar synced again",
       "gcal_target_set": "Calendar assigned",
       "gcal_target_delete": "Calendar assignment removed",
+      "member_source_link": "Member linked to the source",
       "identity_override_set": "Sign-in mapped",
       "integration_account_create": "Service account created",
       "integration_account_update": "Service account changed",
@@ -1455,6 +1456,13 @@
     "runFailed": "Not applied: {error}",
     "csvName": "the source",
     "who": "Who is it?",
+    "link": {
+      "check": "Check",
+      "warning": "The source lists {email} as the first address. Once linked, this person signs in with it and gets the account with all its rights. Confirm only if you are sure it is the same person.",
+      "choose": "Choose a person",
+      "save": "Link with {name}",
+      "saved": "Linked. The next sync brings in the data."
+    },
     "noMember": "No member",
     "rejectedNote": "{why}, last on {day}",
     "lockedOut": {
@@ -1500,10 +1508,10 @@
       },
       "ambiguous_match": {
         "title": {
-          "one": "person matches several members",
-          "other": "people match several members"
+          "one": "person to check",
+          "other": "people to check"
         },
-        "why": "clubforge cannot tell which of the people listed is meant, so it changes none of them. Make the addresses in {source} unique."
+        "why": "An entry in {source} lists the address of someone clubforge already knows. It may be the same person, but does not have to be. clubforge changes nothing until you confirm it."
       },
       "admin_missing": {
         "title": {

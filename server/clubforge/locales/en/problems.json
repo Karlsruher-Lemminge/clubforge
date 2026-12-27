@@ -106,6 +106,8 @@
   "Diese Variante gibt es für den Anhang nicht": "That variant does not exist for the attachment",
   "Diese Änderung war zu lange nicht übertragen und wurde verworfen.": "This change was not synced in time and was discarded.",
   "Dieser Baustein hat keine solche Aktion": "This block has no such action",
+  "Diese Person passt nicht zu dem Datensatz": "This person does not match the record",
+  "Die Person oder der Datensatz ist schon verknüpft": "The person or the record is already linked",
   "Dieser Konflikt löst sich mit dem nächsten Abgleich, sobald die Daten in der Quelle stimmen": "This conflict clears on the next sync, once the source data is correct",
   "Dieser Push-Dienst wird nicht unterstützt": "This push service is not supported",
   "Dieses Profilfeld bietet der Verein nicht an": "The club does not offer this profile field",

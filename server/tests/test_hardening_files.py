@@ -7,6 +7,7 @@ import io
 import os
 import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 import anyio
@@ -131,6 +132,22 @@ def test_failed_uploads_are_counted_and_forgotten(monkeypatch):
     assert files._failed_recent(who) == 0 and who not in files._failed  # nichts wächst unbegrenzt
 
 
+def test_uploads_are_bounded_before_the_body_is_read(monkeypatch):
+    """Der Puffer eines Uploads zählt, bevor ein Kontingent greift: je Person und für alle"""
+    monkeypatch.setattr(files, "_receiving", Counter())
+    a = uuid7()
+    with files._receive_slot(a), files._receive_slot(a), files._receive_slot(a):
+        with pytest.raises(Problem) as e, files._receive_slot(a):
+            pass
+        assert (e.value.status, e.value.code) == (503, "upload_busy")
+        with files._receive_slot(uuid7()):  # andere dürfen weiter
+            pass
+    assert not files._receiving
+    files._receiving.update({uuid7(): 1 for _ in range(files.RECEIVE_ALL)})
+    with pytest.raises(Problem), files._receive_slot(a):
+        pass
+
+
 def test_busy_slots_answer_503_instead_of_blocking(monkeypatch):
     monkeypatch.setattr(files, "SLOT_WAIT_S", 0.05)
     monkeypatch.setattr(files, "_upload_slots", None)
@@ -249,7 +266,7 @@ def test_invalid_content_length_is_400():
 # ---------------------------------------------------------------- Webhooks und easyVerein
 
 
-@pytest.mark.parametrize("ip", ["::7f00:1", "::a00:1", "::1", "::"])
+@pytest.mark.parametrize("ip", ["::7f00:1", "::a00:1", "::1", "::", "fec0::1"])
 def test_ipv4_compatible_ipv6_is_blocked(ip):
     assert not netguard.ip_allowed(ip)
 

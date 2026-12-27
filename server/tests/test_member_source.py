@@ -396,6 +396,23 @@ def test_plan_links_by_unique_address_and_refuses_ambiguity():
     assert not [c for c in p.changes if c.member_id in (UUID(int=2), UUID(int=3))]
 
 
+def test_plan_never_hands_over_an_admin_or_a_person_claimed_twice():
+    """Adressen trägt in der Quelle oft jeder selbst ein: Wer dort die eines Admins nennt, bekommt nicht sein Konto"""
+    admin = cur(1, None, admin=True, emails=("vorstand@example.org",))
+    p = plan({admin.id: admin}, [rec("x9", emails=("neu@example.org", "vorstand@example.org"))], {})
+    assert p.changes == []
+    assert [(c["kind"], c["key"], c["member_ids"]) for c in p.conflicts] == [
+        ("ambiguous_match", "ext:x9", [str(admin.id)])
+    ]
+    solo = cur(2, None, emails=("familie@example.org",))
+    p = plan(
+        {solo.id: solo},
+        [rec("a", emails=("familie@example.org",)), rec("b", emails=("b@example.org", "familie@example.org"))],
+        {},
+    )
+    assert p.changes == [] and [c["key"] for c in p.conflicts] == ["ext:a", "ext:b"]
+
+
 def test_plan_address_conflicts_and_deletion_guard():
     current = {c.id: c for c in [cur(i, f"e{i}", emails=(f"m{i}@example.org",)) for i in range(1, 41)]}
     records = [rec(f"e{i}", emails=(f"m{i}@example.org",), n=i) for i in range(1, 39)]  # e39, e40 fehlen
@@ -1172,6 +1189,40 @@ def test_rest_new_easyverein_url_drops_the_token(client, restore_source):
     r = api(client, ADA, "PUT", "", {"kind": "easyverein", "token": "u" * 40,
                                       "config": {"easyverein_url": "https://ev.example.org/api/v2.0"}}).json()
     assert r["has_token"] is True
+
+
+def test_rest_link_record_to_admin(client, owner):
+    """Datensatz nennt die Adresse eines Admins: verknüpft wird erst nach Bestätigung, und nur mit den Genannten"""
+    who, cid, ext = uuid7(), uuid7(), f"pytest-{uuid.uuid4().hex}"
+    with owner.begin() as c:
+        c.execute(
+            text("""INSERT INTO member (id, display_name, first_name, last_name, status, is_club_admin)
+                          VALUES (:i, 'Vera Vorstand', 'Vera', 'Vorstand', 'active', true)"""),
+            {"i": who},
+        )
+        c.execute(
+            text("""INSERT INTO sync_conflict (id, kind, key, member_ids, email, detail)
+                          VALUES (:i, 'ambiguous_match', :k, :m, 'neu@example.org', 'x')"""),
+            {"i": cid, "k": f"ext:{ext}", "m": [who]},
+        )
+    try:
+        path = f"/conflicts/{cid}/resolve"
+        assert any(
+            c["id"] == str(cid) and c["resolvable"] for c in api(client, ADA, "GET", "/conflicts").json()["conflicts"]
+        )
+        assert api(client, MIA, "POST", path, {"member_id": str(who), "reason": "Test"}).status_code == 403
+        r = api(client, ADA, "POST", path, {"member_id": str(MIA), "reason": "Test"})
+        assert (r.status_code, r.json()["code"]) == (422, "not_a_candidate")
+        assert (
+            api(client, ADA, "POST", path, {"member_id": str(who), "reason": "persönlich gefragt"}).status_code == 200
+        )
+        with owner.connect() as c:
+            assert c.execute(text("SELECT external_id FROM member WHERE id = :i"), {"i": who}).scalar() == ext
+        assert api(client, ADA, "POST", path, {"member_id": str(who), "reason": "Test"}).status_code == 409
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM sync_conflict WHERE id = :i"), {"i": cid})
+            c.execute(text("DELETE FROM member WHERE id = :i"), {"i": who})
 
 
 def test_rest_resolve_login_conflict(client, owner):

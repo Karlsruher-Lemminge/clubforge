@@ -72,7 +72,7 @@ Mehrdeutiges wird nie automatisch aufgelöst. Es landet als Konflikt auf der Adm
 |---|---|---|
 | Adresse mehrfach vergeben | Zwei aktive Mitglieder haben dieselbe Adresse (z. B. Familienadresse). Mit ihr kann sich niemand anmelden. | In der Quelle eigene Adressen eintragen, oder auf der Seite festlegen, wer sie benutzt |
 | Ohne E-Mail-Adresse | Das Mitglied kann sich nicht anmelden | Adresse in der Quelle ergänzen |
-| Zuordnung nicht eindeutig | Ein neuer Datensatz passt über die Adresse auf mehrere Bestandsmitglieder | Externe ID beim richtigen Mitglied eintragen bzw. Dublette entfernen |
+| Person bitte prüfen | Ein neuer Datensatz nennt die Adresse von mehreren Bestandsmitgliedern oder eines Vereins-Admins, oder mehrere Datensätze nennen dieselbe Person. Es ändert sich nichts, bis ein Admin entscheidet: Eine Adresse in der Quelle belegt nicht, dass sie der Person gehört. | Auf der Admin-Seite prüfen und verknüpfen (wird protokolliert) oder die Adressen in der Quelle berichtigen |
 | Vereins-Admin nicht in der Quelle | Ein Admin fehlt in der Quelle und wird deshalb **nicht** deaktiviert, damit sich niemand aus der Verwaltung aussperrt. Ein Austritt in der Quelle wirkt trotzdem. | Person in der Quelle ergänzen oder Admin-Rolle entziehen |
 | Anmeldung abgelehnt | Jemand hat sich mit einem Zitadel-Konto angemeldet, dessen Adresse zu keinem oder mehreren Mitgliedern passt | Auf der Admin-Seite einem Mitglied zuordnen (wird protokolliert) oder die Quelle korrigieren |
 | Fehler bei der Anmeldung (Zitadel) | Ein Konto ließ sich nicht anlegen oder ändern | Meldung lesen; der nächste Lauf versucht es erneut |

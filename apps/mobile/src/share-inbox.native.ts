@@ -95,7 +95,7 @@ export const discardShare = (id: string): void => safely(() => inboxes().forEach
 /** Im Chat angekommen: Ohne `meta.json` bietet ein Neustart es nicht noch einmal an, die Dateien bleiben bis zum Senden. */
 export const settleShare = (id: string): void => safely(() => inboxes().forEach((box) => drop(inside(folder(box.uri, id), 'meta.json'))), undefined);
 
-export const clearShares = (): void => safely(() => inboxes().forEach(drop), undefined);
+export const clearShares = async (): Promise<void> => safely(() => inboxes().forEach(drop), undefined);
 
 /** Meldet Neues beim Start, bei der Rückkehr in die App und auf das Zeichen der Teilen-Erweiterung, jeden Vorgang einmal. */
 export function listenForShare(onShare: (id: string) => void): () => void {

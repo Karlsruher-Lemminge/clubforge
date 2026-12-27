@@ -737,6 +737,7 @@
       "gcal_resync": "Google-Kalender neu abgeglichen",
       "gcal_target_set": "Kalender zugeordnet",
       "gcal_target_delete": "Kalender-Zuordnung entfernt",
+      "member_source_link": "Mitglied mit der Quelle verknüpft",
       "identity_override_set": "Anmeldung zugeordnet",
       "integration_account_create": "Dienstkonto angelegt",
       "integration_account_update": "Dienstkonto geändert",
@@ -1455,6 +1456,13 @@
     "runFailed": "Nicht übernommen: {error}",
     "csvName": "der Quelle",
     "who": "Wer ist das?",
+    "link": {
+      "check": "Prüfen",
+      "warning": "In der Quelle steht als erste Adresse {email}. Nach dem Verknüpfen meldet sich diese Person damit an und bekommt das Konto mit allen Rechten. Bestätige nur, wenn du sicher bist, dass es dieselbe Person ist.",
+      "choose": "Person wählen",
+      "save": "Mit {name} verknüpfen",
+      "saved": "Verknüpft. Der nächste Abgleich übernimmt die Daten."
+    },
     "noMember": "Ohne Mitglied",
     "rejectedNote": "{why}, zuletzt {day}",
     "lockedOut": {
@@ -1500,10 +1508,10 @@
       },
       "ambiguous_match": {
         "title": {
-          "one": "Person passt auf mehrere",
-          "other": "Personen passen auf mehrere"
+          "one": "Person bitte prüfen",
+          "other": "Personen bitte prüfen"
         },
-        "why": "clubforge weiß nicht, welche der genannten Personen gemeint ist, und ändert deshalb keine davon. Mach die Adressen in {source} eindeutig."
+        "why": "Ein Eintrag in {source} nennt die Adresse von jemandem, den clubforge schon kennt. Das kann dieselbe Person sein, muss es aber nicht. Bis du das bestätigst, ändert clubforge nichts."
       },
       "admin_missing": {
         "title": {

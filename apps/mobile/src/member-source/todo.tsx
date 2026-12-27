@@ -171,6 +171,51 @@ function Rejected({ c, src }: { c: SyncConflict; src: SourceActions }) {
   );
 }
 
+/** Ein Datensatz der Quelle passt auf vorhandene Personen: Ein Admin bestätigt, wer gemeint ist. */
+function Ambiguous({ c, src }: { c: SyncConflict; src: SourceActions }) {
+  const { t: tr } = useI18n();
+  const { auth } = useSession();
+  const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState<string | null>(c.members.length === 1 ? c.members[0].id : null);
+  const [reason, setReason] = useState('');
+  const name = c.members.find((m) => m.id === pick)?.name ?? '';
+  const save = () =>
+    src.act(async () => {
+      await auth.apiSend('POST', `${BASE}/conflicts/${c.id}/resolve`, { member_id: pick, reason: reason.trim() });
+      await src.load();
+    }, tr('admin.ms.link.saved'));
+  return (
+    <Item
+      testID={`ms-conflict-${c.id}`}
+      title={c.members.map((m) => m.name).join(', ') || tr('admin.ms.noMember')}
+      note={c.detail ?? undefined}
+      action={c.resolvable ? <Button testID={`ms-link-open-${c.id}`} kind="secondary" label={tr(open ? 'admin.ms.hide' : 'admin.ms.link.check')} onPress={() => setOpen(!open)} /> : undefined}
+    >
+      {open ? (
+        <View style={{ gap: 10 }}>
+          <Hint>{tr('admin.ms.link.warning', { email: c.email ?? tr('admin.ms.noEmail') })}</Hint>
+          {c.members.length > 1 ? (
+            <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {c.members.map((m) => (
+                <Chip key={m.id} testID={`ms-link-pick-${m.id}`} label={m.name} selected={pick === m.id} onPress={() => setPick(m.id)} />
+              ))}
+            </View>
+          ) : null}
+          <TextField testID={`ms-link-reason-${c.id}`} label={tr('admin.ms.reason')} help={tr('admin.ms.reasonHelp')} value={reason} onChangeText={setReason} maxLength={300} />
+          <View style={{ alignItems: 'flex-start' }}>
+            <Button
+              testID={`ms-link-save-${c.id}`}
+              label={pick ? tr('admin.ms.link.save', { name }) : tr('admin.ms.link.choose')}
+              disabled={src.busy || !pick || reason.trim().length < 3}
+              onPress={() => void save()}
+            />
+          </View>
+        </View>
+      ) : null}
+    </Item>
+  );
+}
+
 /** Wer keine Adresse hat; die Namen lädt erst der Knopf. */
 function NoAddress({ src }: { src: SourceActions }) {
   const t = useTheme();
@@ -249,6 +294,8 @@ export function SourceTodo({ src, active, noEmail, source }: { src: SourceAction
                 <SharedAddress c={c} src={src} />
               ) : c.kind === 'login_rejected' ? (
                 <Rejected c={c} src={src} />
+              ) : c.kind === 'ambiguous_match' ? (
+                <Ambiguous c={c} src={src} />
               ) : (
                 <Item testID={`ms-conflict-${c.id}`} title={c.members.map((m) => m.name).join(', ') || tr('admin.ms.noMember')} note={c.kind === 'admin_missing' ? undefined : (c.detail ?? undefined)} />
               )}

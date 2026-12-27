@@ -88,7 +88,7 @@ API_MAY_EXECUTE = {
     "uuid,integer)",
     "cf_plugin_stats_restricted(uuid,timestamp with time zone,timestamp with time zone)",
     "cf_meet_credentials()", "cf_meet_note(text)",
-    "cf_admin_memberships()", "cf_add_rudel_members(uuid,uuid[],uuid[])",
+    "cf_admin_memberships()", "cf_link_external(uuid,text)", "cf_add_rudel_members(uuid,uuid[],uuid[])",
     "cf_admin_role_grants()",
     "cf_admin_member_roles()", "cf_audit(uuid,uuid,text,text,uuid,uuid,jsonb,jsonb,text)",
     "cf_blocked_by_any(uuid,uuid[])", "cf_club_asset(text)", "cf_club_settings()", "cf_consent_log_admin(uuid)",

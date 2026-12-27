@@ -83,6 +83,7 @@ self.addEventListener('activate', (event) => {
         const keys = await caches.keys();
         await Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)));
       }
+      if (await caches.has(SHARE_CACHE)) await pruneShares(await caches.open(SHARE_CACHE));
       await self.clients.claim();
     })(),
   );

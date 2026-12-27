@@ -99,6 +99,20 @@ def test_nur_gewaehlte_gruppen(client, owner):
         assert "Schirm-" not in out
 
 
+def test_archivierte_gruppe_bleibt_weg(client, owner):
+    with owner.begin() as c:
+        add_event(c, "Schirm-Schwimmen", "rudel", (SCHWIMMEN,))
+    cal = make(client, rudel_ids=[str(SCHWIMMEN)], groups_only=True)
+    try:
+        with owner.begin() as c:
+            c.execute(text("UPDATE rudel SET archived_at = now() WHERE id = :r"), {"r": SCHWIMMEN})
+        for out in both(client, cal):
+            assert "Schirm-" not in out
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE rudel SET archived_at = NULL WHERE id = :r"), {"r": SCHWIMMEN})
+
+
 def test_nur_was_nach_aussen_darf(client, owner):
     video = '{"url": "https://meet.example.org/geheim", "phone": "+49 721 000000", "pin": "Kennwort-x"}'
     with owner.begin() as c:
@@ -246,7 +260,11 @@ def test_verwalten_nur_admins_und_keine_privaten_gruppen(client):
 @pytest.mark.parametrize(("location", "shown"), [
     ("Beispielhalle, Musterweg 1", "Beispielhalle, Musterweg 1"), ("Halle 1.OG/links", "Halle 1.OG/links"),
     ("https://example.org/karte", None), ("Treffpunkt maps.example.org/x", None), ("www.example.org", None),
-    ("Parkplatz 49.01234, 8.40321", None), ("zoom.us/j/123", None), ("", None), (None, None)])
+    ("Parkplatz 49.01234, 8.40321", None), ("zoom.us/j/123", None),
+    ("Zoom.us, 123 456 7890", None), ("Telefon +49 69 1234567", None), ("0721 123456", None), ("PIN 4711", None),
+    ("Meeting-ID 99", None), ("Hauptstraße 12, 76133 Beispielstadt", "Hauptstraße 12, 76133 Beispielstadt"),
+    ("01067 Beispielstadt", "01067 Beispielstadt"), ("Halle 3, Bahn 1-4", "Halle 3, Bahn 1-4"), ("", None),
+    (None, None)])
 def test_ortsname_ohne_links_und_koordinaten(location, shown):
     assert web_calendars.public_place(None, location) == shown
 

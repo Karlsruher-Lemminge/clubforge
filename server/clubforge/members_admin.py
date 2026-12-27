@@ -309,9 +309,39 @@ def conflicts(p: CurrentPrincipal, resolved: bool = False) -> dict:
     return {"conflicts": [{"id": str(c.id), "kind": c.kind, "email": c.email, "zitadel_sub": c.zitadel_sub,
                            "detail": c.detail, "members": c.members, "first_seen_at": _iso(c.first_seen_at),
                            "last_seen_at": _iso(c.last_seen_at), "resolved_at": _iso(c.resolved_at),
-                           "resolution": c.resolution, "resolvable": c.kind == "login_rejected"} for c in rows],
+                           "resolution": c.resolution,
+                           "resolvable": c.kind == "login_rejected" or _linkable(c)} for c in rows],
             "owners": [{"email": o.email, "member": {"id": str(o.id), "name": o.display_name}, "others": o.others or []}
                        for o in owners if o.others]}
+
+
+def _linkable(c) -> bool:
+    """Ein Datensatz der Quelle, der auf vorhandene Personen passt und auf eine Bestätigung wartet"""
+    return c.kind == "ambiguous_match" and c.key.startswith("ext:") and bool(c.member_ids)
+
+
+def _link(conn: Connection, p, c, body: "ResolveIn") -> None:
+    """Datensatz und Person sind dieselbe: externe ID eintragen, den Rest übernimmt der nächste Abgleich"""
+    if body.member_id not in c.member_ids:
+        raise Problem(422, "not_a_candidate", "Diese Person passt nicht zu dem Datensatz")
+    ext = c.key.removeprefix("ext:")
+    if not conn.execute(text("SELECT cf_link_external(:m, :x)"), {"m": body.member_id, "x": ext}).scalar():
+        raise Problem(409, "external_id_taken", "Die Person oder der Datensatz ist schon verknüpft")
+    conn.execute(
+        text("""UPDATE sync_conflict SET resolved_at = now(), resolved_by = :a, resolution = 'verknüpft'
+                         WHERE id = :id"""),
+        {"a": p.member_id, "id": c.id},
+    )
+    audit.write(
+        conn,
+        p.member_id,
+        "member_source.link",
+        "member",
+        body.member_id,
+        before={"external_id": None},
+        after={"external_id": ext},
+        note=body.reason,
+    )
 
 
 def split_login_key(key: str) -> tuple[str, str]:
@@ -338,6 +368,9 @@ def resolve(conflict_id: UUID, body: ResolveIn, p: CurrentPrincipal) -> dict:
                          ).one_or_none()
         if c is None:
             raise Problem(404, "not_found", "Konflikt nicht gefunden")
+        if c.resolved_at is None and _linkable(c):
+            _link(conn, p, c, body)
+            return {"ok": True}
         if c.kind != "login_rejected" or not c.zitadel_sub:
             raise Problem(409, "not_resolvable", "Dieser Konflikt löst sich mit dem nächsten Abgleich, sobald die "
                                                  "Daten in der Quelle stimmen")

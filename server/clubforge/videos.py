@@ -206,7 +206,8 @@ def drop_sources(batch: int = 20) -> int:
 
 
 def _claim():
-    """Nächstes angehängtes Video, solange weniger laufen, als der Verein erlaubt."""
+    """Nächstes angehängtes Video, solange weniger laufen, als der Verein erlaubt. Zuerst, wer in der letzten Stunde
+    am wenigsten hatte: Viele Videos einer Person halten die anderen nicht auf."""
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('video_claim'))"))
         cfg = club_config.load(conn)
@@ -216,7 +217,9 @@ def _claim():
                           AND EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)
                           AND (f.video_started_at IS NULL OR f.video_started_at < now() - f.video_attempts * :r)
                           AND (SELECT count(*) FROM file c WHERE c.video_status = 'converting') < :n
-                        ORDER BY f.created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+                        ORDER BY (SELECT count(*) FROM file c WHERE c.uploaded_by = f.uploaded_by AND c.id <> f.id
+                                    AND c.video_started_at > now() - interval '1 hour'), f.created_at
+                        LIMIT 1 FOR UPDATE SKIP LOCKED)
             RETURNING id, size, video_attempts"""), {"n": club_config.video_parallel(cfg),
                                                        "r": RETRY_AFTER}).one_or_none()
         return f, club_config.video_seconds(cfg)

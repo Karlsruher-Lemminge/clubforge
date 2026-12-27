@@ -211,7 +211,7 @@ def update_provider(pid: str, body: ProviderIn, p: CurrentPrincipal) -> dict:
     with tx(p.member_id) as conn:
         _admin(conn, p)
         _lock_all(conn)
-        r = conn.execute(text("SELECT type, settings FROM auth_provider WHERE id = :id"), {"id": pid}).one_or_none()
+        r = conn.execute(text("SELECT type, issuer, settings FROM auth_provider WHERE id = :id"), {"id": pid}).one_or_none()
         if r is None:
             raise Problem(404, "not_found", "Anmeldeweg nicht gefunden")
         if r.type == "email" and (body.issuer or body.client_id or body.client_secret):
@@ -219,6 +219,8 @@ def update_provider(pid: str, body: ProviderIn, p: CurrentPrincipal) -> dict:
         before = _snapshot(conn, pid)
         was_missing = _mail_missing(load_providers(conn))
         cols = _columns(body, dict(r.settings or {}))
+        if "issuer" in cols and cols["issuer"] != r.issuer and body.client_secret is None:
+            cols["client_secret_enc"] = None  # gehört zum alten Aussteller; der neue bekäme es bei der ersten Anmeldung
         if cols:
             _write(conn, pid, cols)
         after = _snapshot(conn, pid)

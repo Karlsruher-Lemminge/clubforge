@@ -602,6 +602,22 @@ def test_expired_and_stale_deliveries_are_dropped(owner, member, receiver):
     assert dev.received() == []
 
 
+def test_outdated_cancellations_are_dropped(owner, member, receiver):
+    """Absagen und Zurücknehmen im Wechsel: Zugestellt wird nur, was beim Senden noch stimmt"""
+    Device(owner, member, receiver)
+    off = make_delivery(owner, member, rule_key="occurrence_cancelled")
+    on = make_delivery(owner, member, rule_key="occurrence_uncancelled")
+    with owner.begin() as c:
+        occ = c.execute(text("SELECT id FROM occurrence WHERE cancelled_at IS NULL LIMIT 1")).scalar_one()
+        c.execute(
+            text("UPDATE notification_delivery SET target_url = :u WHERE id = ANY(:i)"),
+            {"u": f"/events/{occ}", "i": [off, on]},
+        )
+    go(off, on)
+    assert (row(owner, off).status, row(owner, off).reason) == ("suppressed", "outdated")
+    assert row(owner, on).status == "sent"
+
+
 def test_inactive_member_gets_nothing(owner, receiver):
     with owner.connect() as c:
         gone = c.execute(text("SELECT id FROM member WHERE status <> 'active' LIMIT 1")).scalar()

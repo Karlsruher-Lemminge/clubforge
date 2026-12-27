@@ -41,7 +41,9 @@ export const discardShare = (id: string): void => void remove((p) => p.startsWit
 export const settleShare = (_id: string): void => undefined;
 
 /** Beim Abmelden: Die nächste Person soll nichts davon sehen. */
-export const clearShares = (): void => void (typeof caches === 'undefined' ? undefined : caches.delete(CACHE).catch(() => undefined));
+export const clearShares = async (): Promise<void> => {
+  if (typeof caches !== 'undefined') await caches.delete(CACHE).catch(() => undefined);
+};
 
 /** Im Web öffnet der Browser die Seite selbst. */
 export const listenForShare = (_onShare: (id: string) => void): (() => void) => () => undefined;
