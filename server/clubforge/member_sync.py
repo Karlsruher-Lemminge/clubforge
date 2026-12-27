@@ -16,7 +16,7 @@ import hashlib
 import json
 import logging
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -163,9 +163,11 @@ def match_blocks(records: list[SourceRecord], blocks: Sequence[Block]) -> tuple[
 
 
 def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dict[str, UUID],
-         blocks: Sequence[Block] = ()) -> Plan:
+         blocks: Sequence[Block] = (), owners: Mapping[str, UUID] | None = None) -> Plan:
     """Reine Funktion: Bestand + Quelle → Änderungen und Konflikte (SPEC.md § 8.2 Schritte 2–7). `blocks`: gelöschte
-    App-Konten; wer dazu passt, wird nicht angelegt, und im Zweifel niemand (Konflikt `account_block`)."""
+    App-Konten; wer dazu passt, wird nicht angelegt, und im Zweifel niemand (Konflikt `account_block`).
+    `owners`: festgelegt, wer eine geteilte Adresse benutzt (`email_owner`); dann ist sie kein Konflikt."""
+    owners = owners or {}
     lower_map = {k.strip().lower(): v for k, v in mapping.items()}
     by_ext = {c.external_id: c for c in current.values() if c.external_id}
     unlinked: dict[str, set[UUID]] = {}
@@ -287,7 +289,7 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
         for _, addr in emails:
             holders.setdefault(addr, []).append(mid)
     for addr, mids in sorted(holders.items()):
-        if len(mids) > 1:
+        if len(mids) > 1 and owners.get(addr) not in mids:
             names = ", ".join(sorted(final[m][0] for m in mids))
             conflicts.append({"kind": "duplicate_email", "key": addr, "member_ids": sorted(str(m) for m in mids),
                               "email": addr, "detail": f"Adresse gehört mehreren aktiven Mitgliedern: {names}"})
@@ -305,7 +307,8 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
     missing = [b.id for b in gone if b.id not in expired]
     return Plan(changes, conflicts, sorted(unmapped), skipped_inactive, active_before, unchanged, suppressed, held_back,
                 learned, returning, missing, sorted(present), expired, len(final),
-                sum(any(len(holders[a]) == 1 for _, a in emails) for _, emails, _ in final.values()))
+                sum(any(len(holders[a]) == 1 or owners.get(a) == mid for _, a in emails)
+                    for mid, (_, emails, _) in final.items()))
 
 
 # ---------------------------------------------------------------- Ausführen
@@ -592,7 +595,8 @@ def execute(run_id: UUID, transport=None) -> str:
         # ein Abgleich zur Zeit; Probeläufe und Abgleich sehen denselben Bestand
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync'))"))
         names = dict(conn.execute(text("SELECT id, name FROM department")).tuples().all())
-        p = plan(load_current(conn), records, cfg.departments, account_block.load(conn))
+        p = plan(load_current(conn), records, cfg.departments, account_block.load(conn),
+                 dict(conn.execute(text("SELECT email_normalized, member_id FROM email_owner")).tuples().all()))
         rep = report(p, names) | {"errors": errors, "warnings": warnings[:REPORT_LIMIT]}
         stats = p.stats() | {"records": len(records)}
         if errors:

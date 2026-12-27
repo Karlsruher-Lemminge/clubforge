@@ -381,6 +381,10 @@ def test_plan_address_conflicts_and_deletion_guard():
     kinds = sorted((c["kind"], c["key"]) for c in p.conflicts)
     assert kinds == [("duplicate_email", "familie@example.org"), ("no_email", "ext:e3")]
     assert p.deactivations == 2 and p.limit == 2 and not p.blocked()
+    owned = plan(current, records, {}, owners={"familie@example.org": UUID(int=2)})
+    assert [c["kind"] for c in owned.conflicts] == ["no_email"] and owned.can_login == p.can_login + 1
+    stale = plan(current, records, {}, owners={"familie@example.org": UUID(int=9)})  # hat die Adresse nicht (mehr)
+    assert sorted(c["kind"] for c in stale.conflicts) == ["duplicate_email", "no_email"]
     p = plan(current, records[:-1], {})  # drei von 40 > 5 %
     assert p.deactivations == 3 and p.blocked() and p.blocked(confirmed=2) and not p.blocked(confirmed=3)
     assert p.stats()["would_abort"] is True
@@ -1076,6 +1080,49 @@ def test_rest_resolve_login_conflict(client, owner):
             c.execute(text("DELETE FROM member_identity WHERE provider = 'zitadel' AND subject = 'seed-unbekannt'"))
             c.execute(text("""UPDATE sync_conflict SET resolved_at = NULL, resolved_by = NULL, resolution = NULL
                               WHERE id = :id"""), {"id": cid})
+
+
+def test_rest_shared_address_belongs_to_one_person(client, owner, cleanup_login):
+    """Festlegen, wer eine Familienadresse benutzt: Anmeldung und Mail-Link landen dort, Aufheben stellt zurück."""
+    sub, addr = f"pytest-{uuid.uuid4().hex}", "familie.beispiel@example.org"
+    cleanup_login.append(sub)
+    claims = {"sub": sub, "email": addr, "email_verified": True}
+    login = text("SELECT cf_email_login_member(:e, NULL)")
+
+    def put(who, member):
+        return api(client, who, "PUT", "/address-owner", {"email": addr, "member_id": member and str(member)})
+
+    def listed():
+        return api(client, ADA, "GET", "/conflicts").json()
+
+    row = next(c for c in listed()["conflicts"] if c["kind"] == "duplicate_email" and c["email"] == addr)
+    people = [UUID(m["id"]) for m in row["members"]]
+    assert len(people) == 2 and all(m["login_email"] != addr for m in row["members"])
+    try:
+        assert put(MIA, people[0]).status_code == 403
+        assert put(ADA, MIA).json()["code"] == "address_not_shared"
+        for who in people:  # auch umlegen
+            assert put(ADA, who).status_code == 200
+            with owner.connect() as c:
+                assert c.execute(login, {"e": addr}).scalar() == who
+            assert api(client, ADA, "POST", "/check-address", {"email": addr}).json()["state"] == "ok"
+        body = listed()
+        assert all(c["email"] != addr for c in body["conflicts"] if c["kind"] == "duplicate_email")
+        assert [o["member"]["id"] for o in body["owners"] if o["email"] == addr] == [str(people[1])]
+        with owner.begin() as c:  # nicht mehr aktiv: Die Festlegung ruht, die andere Person ist die einzige
+            c.execute(text("UPDATE member SET status = 'inactive' WHERE id = :m"), {"m": people[1]})
+            assert c.execute(login, {"e": addr}).scalar() == people[0]
+            c.execute(text("UPDATE member SET status = 'active' WHERE id = :m"), {"m": people[1]})
+        assert put(ADA, None).status_code == 200
+        assert any(c["email"] == addr for c in listed()["conflicts"] if c["kind"] == "duplicate_email")
+        with pytest.raises(Problem) as e:
+            match_member(claims)
+        assert e.value.code == "member_conflict"
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM email_owner WHERE email_normalized = :e"), {"e": addr})
+            c.execute(text("""UPDATE sync_conflict SET resolved_at = NULL, resolved_by = NULL, resolution = NULL
+                              WHERE id = :i"""), {"i": UUID(row["id"])})
 
 
 def test_cleanup_deletes_old_conflicts(owner):

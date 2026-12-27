@@ -1,14 +1,12 @@
-/** Mitgliederquelle: Bericht eines Laufs, Konflikte und Dateien (Verwaltung › Mitgliederquelle). */
-import { dateLocale, fmtDay, fmtReportValue, fmtTime, type Locale, runSummary, type SyncConflict, type SyncRun } from '@clubforge/core';
-import { useEffect, useState } from 'react';
+/** Mitgliederquelle: Bericht eines Laufs und Dateien (Verwaltung › Mitgliederquelle). */
+import { dateLocale, fmtDay, fmtReportValue, fmtTime, type Locale, runSummary, type SyncRun } from '@clubforge/core';
 import { View } from 'react-native';
 
 import { useAllTerms } from '../club-config';
 import { useI18n } from '../i18n';
-import { useSession } from '../session';
 import { BigNumber } from '../ui/admin';
 import { FS } from '../ui/fonts';
-import { Button, Chip, Group, ListRow, Section, Tag, Text, TextField } from '../ui/kit';
+import { Group, ListRow, Section, Tag, Text } from '../ui/kit';
 import { CARD_RADIUS, useTheme } from '../ui/theme';
 
 export const BASE = '/api/v1/admin/member-source';
@@ -154,77 +152,5 @@ export function RunReport({ run }: { run: SyncRun }) {
         </Text>
       ) : null}
     </Section>
-  );
-}
-
-function rejectionText(detail: string | null | undefined, tr: Tr): string {
-  if (detail === 'not_member' || detail === 'member_conflict' || detail === 'identity_conflict') return tr(`admin.ms.rejection.${detail}`);
-  return detail ?? '';
-}
-
-/** Suche für die Zuordnung über REST (Vereins-Admins): Wer sich noch nie angemeldet hat, ist mit
- * `members.hidden_until_login` nicht auf dem Gerät, gehört aber gerade hier zur Auswahl. */
-function useAdminMemberSearch(q: string): { id: string; display_name: string }[] {
-  const { auth } = useSession();
-  const [found, setFound] = useState<{ id: string; display_name: string }[]>([]);
-  useEffect(() => {
-    if (q.length < 2) return setFound([]);
-    let live = true;
-    const h = setTimeout(() => {
-      auth
-        .apiGet<{ members: { id: string; display_name: string; status: string }[] }>(`/api/v1/admin/members?q=${encodeURIComponent(q)}&limit=8`)
-        .then((r) => live && setFound(r.members.filter((m) => m.status === 'active')))
-        .catch(() => live && setFound([]));
-    }, 250);
-    return () => {
-      live = false;
-      clearTimeout(h);
-    };
-  }, [q, auth]);
-  return found;
-}
-
-export function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; onResolve: (member: string, reason: string) => Promise<void> }) {
-  const t = useTheme();
-  const { t: tr, locale } = useI18n();
-  const M = useAllTerms().member;
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  // Schon mit anderer Anmeldung verknüpft (#3): Das Mitglied steht fest, die Zuordnung ist vorgewählt
-  const [member, setMember] = useState<{ id: string; name: string } | null>(
-    c.detail === 'identity_conflict' && c.members.length === 1 ? { id: c.members[0].id, name: c.members[0].name } : null,
-  );
-  const [reason, setReason] = useState('');
-  const found = useAdminMemberSearch(search.trim());
-  const detail = c.kind === 'login_rejected' ? `${c.email ?? tr('admin.ms.noEmail')}: ${rejectionText(c.detail, tr)}` : (c.detail ?? '');
-  const names = c.members.map((m) => m.name).join(', ');
-  const when = whenUhr(c.first_seen_at, tr, locale);
-  const subtitle = names ? tr('admin.ms.sinceMembers', { detail, members: names, when }) : tr('admin.ms.since', { detail, when });
-  return (
-    <View style={{ gap: 8, borderRadius: CARD_RADIUS, backgroundColor: t.surface, paddingBottom: open ? 14 : 0 }} testID={`ms-conflict-${c.id}`}>
-      <ListRow
-        chevron={false}
-        title={tr(`admin.ms.kindLabel.${c.kind}`)}
-        subtitle={subtitle}
-        trailing={c.resolvable ? <Button testID={`ms-conflict-open-${c.id}`} kind="secondary" label={tr('admin.ms.assign')} onPress={() => setOpen(!open)} /> : undefined}
-      />
-      {open ? (
-        <View style={{ gap: 8, paddingHorizontal: 14 }}>
-          <TextField testID={`ms-conflict-search-${c.id}`} label={tr('admin.ms.searchMember', { member: M.one })} value={search} onChangeText={setSearch} maxLength={80} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {(search.trim().length >= 2 ? found.slice(0, 8) : []).map((m) => (
-              <Chip key={m.id} label={m.display_name} selected={member?.id === m.id} onPress={() => setMember({ id: m.id, name: m.display_name })} />
-            ))}
-          </View>
-          <TextField testID={`ms-conflict-reason-${c.id}`} label={tr('admin.ms.reason')} help={tr('admin.ms.reasonHelp')} value={reason} onChangeText={setReason} maxLength={300} />
-          <Button
-            testID={`ms-conflict-resolve-${c.id}`}
-            label={member ? tr('admin.ms.assignNamed', { name: member.name }) : tr('admin.ms.choose', { member: M.one })}
-            disabled={busy || !member || reason.trim().length < 3}
-            onPress={() => member && void onResolve(member.id, reason.trim())}
-          />
-        </View>
-      ) : null}
-    </View>
   );
 }

@@ -1,5 +1,5 @@
 /** Mitgliederquelle: Aufrufe der Verwaltung mit Rückmeldung. Läufe rechnet der Worker, die Seite fragt den Stand ab. */
-import { msg, MsgError, type SourceConfig, type SourceKind, type SourceState, type SyncConflict, type SyncRun } from '@clubforge/core';
+import { type AddressOwner, msg, MsgError, type SourceConfig, type SourceKind, type SourceState, type SyncConflict, type SyncRun } from '@clubforge/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useIsClubAdmin } from '../data';
@@ -10,6 +10,8 @@ import { BASE } from './report';
 export interface SourceActions {
   state: SourceState | null;
   conflicts: SyncConflict[];
+  /** Festgelegt, wer eine geteilte Adresse benutzt */
+  owners: AddressOwner[];
   busy: boolean;
   error: string | null;
   done: string | null;
@@ -29,6 +31,7 @@ export function useMemberSource(): SourceActions {
   const errorText = useErrorText();
   const [state, setState] = useState<SourceState | null>(null);
   const [conflicts, setConflicts] = useState<SyncConflict[]>([]);
+  const [owners, setOwners] = useState<AddressOwner[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -41,9 +44,10 @@ export function useMemberSource(): SourceActions {
   }, []);
 
   const load = useCallback(async () => {
-    const [s, c] = await Promise.all([auth.apiGet<SourceState>(BASE), auth.apiGet<{ conflicts: SyncConflict[] }>(`${BASE}/conflicts`)]);
+    const [s, c] = await Promise.all([auth.apiGet<SourceState>(BASE), auth.apiGet<{ conflicts: SyncConflict[]; owners?: AddressOwner[] }>(`${BASE}/conflicts`)]);
     setState(s);
     setConflicts(c.conflicts);
+    setOwners(c.owners ?? []);
     return s;
   }, [auth]);
 
@@ -87,7 +91,7 @@ export function useMemberSource(): SourceActions {
   };
 
   return {
-    state, conflicts, busy, error, done, load, act, save, run,
+    state, conflicts, owners, busy, error, done, load, act, save, run,
     clear: () => {
       setError(null);
       setDone(null);

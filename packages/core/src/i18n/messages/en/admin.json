@@ -31,14 +31,47 @@
   "resetStart": "Reset to the starting values",
   "nav": {
     "label": "Admin areas",
-    "overview": "Overview"
+    "overview": "Overview",
+    "search": "Find a setting",
+    "none": "Nothing found.",
+    "withOpen": "{label}, {count} open",
+    "allMembers": "All {members}",
+    "look": "Appearance",
+    "work": "{^groups} and {events}",
+    "extend": "Extend",
+    "tech": "Technical",
+    "words": {
+      "mitglieder": "admin rights role block sign out session",
+      "mitgliederquelle": "easyverein csv import sync email",
+      "anmeldung": "google microsoft login password mail link authentik",
+      "meldungen": "report rules word filter block moderation",
+      "loeschanfragen": "delete account gdpr",
+      "verein": "logo colour color font name terms favicon",
+      "inhalte": "page link statutes",
+      "bildschirme": "tv notice board monitor",
+      "datenschutz": "imprint address gdpr privacy",
+      "struktur": "department role board coach",
+      "profil": "phone birthday field sport",
+      "standards": "reminder notification deadline mail push",
+      "orte": "address map venue",
+      "videotreffen": "google meet zoom link",
+      "google-kalender": "gcal calendar",
+      "module": "enable disable rides polls chat",
+      "plugins": "extension",
+      "apps": "external app sign in oidc",
+      "integrationen": "webhook token interface api",
+      "programme": "api key mcp assistant claude",
+      "wartung": "notice outage announcement",
+      "system": "version update storage",
+      "fehlerberichte": "crash problem",
+      "suche": "rebuild index",
+      "protokoll": "audit history who changed"
+    }
   },
   "home": {
     "brandTitle": "Club and brand",
     "structure": "Structure",
     "structureHelp": "Assign {departments}, club roles, and {groups}",
-    "people": "Members and moderation",
-    "operations": "Operations",
     "waiting": "Waiting for you",
     "all": "All areas",
     "recent": "Recently changed",
@@ -64,7 +97,6 @@
       }
     },
     "subtitle": "Only for club admins. Changes apply immediately on every device.",
-    "setup": "Set up the club",
     "brand": "Name, colors, logos, font, and terms",
     "modules": "Modules",
     "modulesSub": "Turn features on and off, for example rides or polls",
@@ -594,7 +626,8 @@
       "assistant": "Assistants",
       "app": "Apps",
       "screen": "Screens",
-      "meet": "Video meetings"
+      "meet": "Video meetings",
+      "address_owner": "Shared addresses"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -724,7 +757,9 @@
       "screen_link": "New link for screen",
       "screen_delete": "Screen removed",
       "meet_connect": "Google account for video meetings connected",
-      "meet_disconnect": "Google account for video meetings disconnected"
+      "meet_disconnect": "Google account for video meetings disconnected",
+      "address_owner_set": "Shared address assigned",
+      "address_owner_unset": "Address assignment removed"
     },
     "field": {
       "name": "Name",
@@ -1133,8 +1168,6 @@
     "truncated": "Report shortened: {count} more changes",
     "provisioning": "Zitadel: {created} created, {linked} linked, {emailUpdated} addresses changed, {locked} locked, {unlocked} unlocked",
     "provisioningErrors": "Zitadel: {created} created, {linked} linked, {emailUpdated} addresses changed, {locked} locked, {unlocked} unlocked, {errors} errors",
-    "since": "{detail} · since {when}",
-    "sinceMembers": "{detail} · {members} · since {when}",
     "noEmail": "no address",
     "rejection": {
       "not_member": "no active member with this address",
@@ -1159,16 +1192,6 @@
       "update": "changed",
       "deactivate": "deactivated",
       "reactivate": "reactivated"
-    },
-    "kindLabel": {
-      "duplicate_email": "Address used more than once",
-      "no_email": "No email address",
-      "ambiguous_match": "Mapping is not clear",
-      "admin_missing": "Club admin not in the source",
-      "login_rejected": "Sign-in rejected",
-      "provisioning": "Sign-in error (Zitadel)",
-      "apply_error": "Not applied (error)",
-      "account_block": "Deleted app account"
     },
     "field": {
       "first_name": "First name",
@@ -1294,11 +1317,6 @@
     "cancelEdit": "Cancel",
     "todo": "Needs your attention",
     "todoNone": "Nothing to do.",
-    "noAddressTodo": {
-      "one": "{count} member has no email address",
-      "other": "{count} members have no email address"
-    },
-    "noAddressHelp": "Add it in the source, then they can sign in.",
     "show": "View",
     "hide": "Close",
     "access": "Who can get in?",
@@ -1318,7 +1336,88 @@
     "applyAnyway": "Apply with confirmation",
     "tooLong": "The sync is taking unusually long. Reload the page later.",
     "csvLine": "Line {line}: {error}",
-    "runFailed": "Not applied: {error}"
+    "runFailed": "Not applied: {error}",
+    "csvName": "the source",
+    "who": "Who is it?",
+    "noMember": "No member",
+    "rejectedNote": "{why}, last on {day}",
+    "lockedOut": {
+      "one": "{count} of {active} active people cannot sign in right now.",
+      "other": "{count} of {active} active people cannot sign in right now."
+    },
+    "shared": {
+      "decide": "Decide who uses it",
+      "who": "Who signs in with this address?",
+      "save": "Save",
+      "saved": "Saved. This person can sign in with it right away.",
+      "warning": "Anyone with access to the mailbox gets into this person’s account. The others need an address of their own.",
+      "calm": "Everyone gets in another way, so this is not urgent.",
+      "viaAddress": "gets in with {email}",
+      "viaLinked": "gets in, account is linked",
+      "out": "cannot get in",
+      "decided": "Decided addresses",
+      "belongs": "{name} signs in with it. Also listed for: {others}",
+      "undo": "Undo",
+      "undone": "Decision removed."
+    },
+    "todoKind": {
+      "login_rejected": {
+        "title": {
+          "one": "rejected sign-in",
+          "other": "rejected sign-ins"
+        },
+        "why": "Someone tried to sign in, but clubforge could not match them to anyone. If you know the person, map them. Otherwise there is nothing to do."
+      },
+      "duplicate_email": {
+        "title": {
+          "one": "address shared by several people",
+          "other": "addresses shared by several people"
+        },
+        "why": "With a shared address, clubforge cannot tell who is signing in, so nobody gets in with it. Enter separate addresses in {source}, or decide who uses this one."
+      },
+      "no_email": {
+        "title": {
+          "one": "person without an email address",
+          "other": "people without an email address"
+        },
+        "why": "They cannot sign in without an address. Add it in {source}, and they disappear from here after the next sync."
+      },
+      "ambiguous_match": {
+        "title": {
+          "one": "person matches several members",
+          "other": "people match several members"
+        },
+        "why": "clubforge cannot tell which of the people listed is meant, so it changes none of them. Make the addresses in {source} unique."
+      },
+      "admin_missing": {
+        "title": {
+          "one": "club admin missing in the source",
+          "other": "club admins missing in the source"
+        },
+        "why": "Admins stay active for safety, even if they are missing in {source}. If the person has left, remove their admin right under “{^members}”. Otherwise add them to {source}."
+      },
+      "account_block": {
+        "title": {
+          "one": "deleted app account affected",
+          "other": "deleted app accounts affected"
+        },
+        "why": "Someone here matches an app account that was deleted. clubforge does not recreate them without asking."
+      },
+      "provisioning": {
+        "title": {
+          "one": "sign-in error (Zitadel)",
+          "other": "sign-in errors (Zitadel)"
+        },
+        "why": "clubforge could not create or change these accounts in Zitadel. The next sync tries again."
+      },
+      "apply_error": {
+        "title": {
+          "one": "person not imported",
+          "other": "people not imported"
+        },
+        "why": "An error occurred during the import. The next sync tries again."
+      }
+    }
   },
   "toModules": "Turn on under Modules",
   "auth": {

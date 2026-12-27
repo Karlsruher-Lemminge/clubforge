@@ -3,7 +3,7 @@
  * Speichern eines Konfigurationsschlüssels und Hochladen von Logos. Der Server prüft das Recht selbst.
  */
 import { cap, type ConfigKey, hasSingleAdmin } from '@clubforge/core';
-import { router, usePathname } from 'expo-router';
+import { router, useFocusEffect, usePathname } from 'expo-router';
 import { type ReactNode, useCallback, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
@@ -14,8 +14,8 @@ import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useSession } from '../session';
 import { FAMILY, FS } from './fonts';
-import { AppWindow, CalendarDays, Contact, FileText, Flag, History, type IconType, KeyRound, MapPin, Monitor, Plug, Search, Settings, Shield, Trash2, TriangleAlert, Users, VideoIcon, Wrench } from './icons';
-import { DetailScreen, EmptyState, Text } from './kit';
+import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, type IconType, KeyRound, LayoutDashboard, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
+import { DetailScreen, EmptyState, Text, TextInput } from './kit';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, useTheme } from './theme';
 
 export interface AdminAction {
@@ -98,14 +98,58 @@ export interface AdminArea {
   help: string;
   testID: string;
   icon: IconType;
+  /** Was hier gerade wartet; 0 oder fehlend zeigt nichts. */
+  open?: number;
+  /** Weitere Suchwörter */
+  words: string;
+}
+
+export interface AdminGroup {
+  key: string;
+  title: string;
+  icon: IconType;
+  items: AdminArea[];
+}
+
+export interface AdminCounts {
+  reports?: number;
+  deletions?: number;
+  conflicts?: number;
+}
+
+// Die Leiste steht auf jeder Seite der Verwaltung: Zahlen höchstens einmal je Minute holen, dazwischen die letzten zeigen
+let counts: { at: number; of: unknown; value: AdminCounts } | null = null;
+
+/** Was in der Verwaltung wartet, nur online; was nicht lädt, fehlt still. `fresh`: ohne Zwischenstand (Übersicht). */
+export function useAdminCounts(on: boolean, fresh = false): AdminCounts {
+  const { auth } = useSession();
+  const [value, setValue] = useState<AdminCounts>(counts?.of === auth ? counts.value : {});
+  useFocusEffect(
+    useCallback(() => {
+      if (!on || (!fresh && counts?.of === auth && Date.now() - counts.at < 60_000)) return;
+      let live = true;
+      const get = <T,>(path: string, n: (r: T) => number) => auth.apiGet<T>(path).then(n, () => undefined);
+      void Promise.all([
+        get<{ reports: unknown[] }>('/api/v1/reports?status=pending', (r) => r.reports.length),
+        get<{ requests: unknown[] }>('/api/v1/admin/deletion-requests?status=open', (r) => r.requests.length),
+        get<{ kind: string; open_conflicts: number }>('/api/v1/admin/member-source', (r) => (r.kind === 'none' ? 0 : r.open_conflicts)),
+      ]).then(([reports, deletions, conflicts]) => {
+        counts = { at: Date.now(), of: auth, value: { reports, deletions, conflicts } };
+        if (live) setValue(counts.value);
+      });
+      return () => {
+        live = false;
+      };
+    }, [auth, on, fresh]),
+  );
+  return value;
 }
 
 /**
- * Alle Bereiche der Verwaltung in drei Gruppen (Entwurf „Startblock“: „Verein einstellen“, „Mitglieder und Moderation“,
- * „Betrieb“). Eine Liste für die Übersicht und die Seitenleiste am Desktop, damit beide nie auseinanderlaufen.
- * Module, die aus sind (Integrationen, Google-Kalender), fehlen.
+ * Alle Bereiche der Verwaltung, geordnet nach dem, was man vorhat. Eine Liste für die Übersicht und die Seitenleiste am
+ * Desktop, damit beide nie auseinanderlaufen. Module, die aus sind (Integrationen, Google-Kalender), fehlen.
  */
-export function useAdminAreas(openDeletions?: number | null): { title: string; items: AdminArea[] }[] {
+export function useAdminAreas(open: AdminCounts = {}): AdminGroup[] {
   const { t: tr } = useI18n();
   const terms = useAllTerms();
   const integrations = useModule('integrations');
@@ -113,105 +157,179 @@ export function useAdminAreas(openDeletions?: number | null): { title: string; i
   const programs = useModule('personal_api');
   const apps = useModule('apps');
   const events = terms.event.other;
+  const area = (path: string, testID: string, icon: IconType, label: string, help: string, count?: number): AdminArea => ({
+    href: `/admin/${path}`, testID, icon, label, help, open: count, words: tr(`admin.nav.words.${path}`, undefined, ''),
+  });
   return [
     {
-      title: tr('admin.home.setup'),
+      key: 'people',
+      title: cap(terms.member.other),
+      icon: Users,
       items: [
-        { href: '/admin/verein', testID: 'admin-verein', icon: Settings, label: tr('admin.home.brandTitle'), help: tr('admin.home.brand') },
-        { href: '/admin/module', testID: 'admin-module', icon: Settings, label: tr('admin.home.modules'), help: tr('admin.home.modulesSub') },
-        {
-          href: '/admin/struktur',
-          testID: 'admin-struktur',
-          icon: Users,
-          label: tr('admin.home.structure'),
-          help: tr('admin.home.structureHelp', { departments: terms.department.other, groups: terms.group.other }),
-        },
-        { href: '/admin/profil', testID: 'admin-profil', icon: Contact, label: tr('admin.home.profile'), help: tr('admin.home.profileSub') },
-        { href: '/admin/standards', testID: 'admin-standards', icon: CalendarDays, label: tr('admin.home.defaults'), help: tr('admin.home.defaultsSub', { events }) },
-        { href: '/admin/orte', testID: 'admin-orte', icon: MapPin, label: tr('admin.home.places'), help: tr('admin.home.placesSub', { events }) },
-        { href: '/admin/bildschirme', testID: 'admin-bildschirme', icon: Monitor, label: tr('admin.home.screens'), help: tr('admin.home.screensSub', { events }) },
-        { href: '/admin/videotreffen', testID: 'admin-videotreffen', icon: VideoIcon, label: tr('admin.home.meet'), help: tr('admin.home.meetSub', { event: terms.event.one }) },
-        { href: '/admin/inhalte', testID: 'admin-inhalte', icon: FileText, label: tr('admin.home.content'), help: tr('admin.home.contentSub') },
-        { href: '/admin/datenschutz', testID: 'admin-datenschutz', icon: Shield, label: tr('admin.home.legal'), help: tr('admin.home.legalSub') },
+        area('mitglieder', 'admin-mitglieder', Users, tr('admin.nav.allMembers', { members: terms.member.other }), tr('admin.home.membersSub')),
+        area('mitgliederquelle', 'admin-quelle', RefreshCw, tr('admin.home.source'), tr('admin.home.sourceSub'), open.conflicts),
+        area('anmeldung', 'admin-anmeldung', KeyRound, tr('admin.home.auth'), tr('admin.home.authSub')),
+        area('meldungen', 'admin-meldungen', Flag, tr('admin.home.reports'), tr('admin.home.reportsSub'), open.reports),
+        area('loeschanfragen', 'admin-deletions', UserX, tr('admin.home.deletions'), open.deletions ? tr('admin.home.deletionsOpen', { count: open.deletions }) : tr('admin.home.deletionsSub'), open.deletions),
       ],
     },
     {
-      title: tr('admin.home.people'),
+      key: 'look',
+      title: tr('admin.nav.look'),
+      icon: Palette,
       items: [
-        { href: '/admin/mitglieder', testID: 'admin-mitglieder', icon: Users, label: cap(terms.member.other), help: tr('admin.home.membersSub') },
-        { href: '/admin/mitgliederquelle', testID: 'admin-quelle', icon: Users, label: tr('admin.home.source'), help: tr('admin.home.sourceSub') },
-        { href: '/admin/anmeldung', testID: 'admin-anmeldung', icon: KeyRound, label: tr('admin.home.auth'), help: tr('admin.home.authSub') },
-        {
-          href: '/admin/loeschanfragen',
-          testID: 'admin-deletions',
-          icon: Trash2,
-          label: tr('admin.home.deletions'),
-          help: openDeletions ? tr('admin.home.deletionsOpen', { count: openDeletions }) : tr('admin.home.deletionsSub'),
-        },
-        { href: '/admin/meldungen', testID: 'admin-meldungen', icon: Flag, label: tr('admin.home.reports'), help: tr('admin.home.reportsSub') },
+        area('verein', 'admin-verein', Palette, tr('admin.home.brandTitle'), tr('admin.home.brand')),
+        area('inhalte', 'admin-inhalte', FileText, tr('admin.home.content'), tr('admin.home.contentSub')),
+        area('bildschirme', 'admin-bildschirme', Monitor, tr('admin.home.screens'), tr('admin.home.screensSub', { events })),
+        area('datenschutz', 'admin-datenschutz', Shield, tr('admin.home.legal'), tr('admin.home.legalSub')),
       ],
     },
     {
-      title: tr('admin.home.operations'),
+      key: 'work',
+      title: tr('admin.nav.work', { groups: terms.group.other, events }),
+      icon: CalendarDays,
       items: [
-        { href: '/admin/wartung', testID: 'admin-wartung', icon: Wrench, label: tr('admin.home.maintenance'), help: tr('admin.home.maintenanceSub') },
-        { href: '/admin/suche', testID: 'admin-suche', icon: Search, label: tr('nav.search'), help: tr('admin.home.searchSub') },
-        ...(integrations
-          ? [
-              { href: '/admin/plugins', testID: 'admin-plugins', icon: Plug, label: tr('admin.plugins.title'), help: tr('admin.plugins.sub') },
-              { href: '/admin/integrationen', testID: 'admin-integrations', icon: Plug, label: tr('admin.home.integrations'), help: tr('admin.home.integrationsSub') },
-            ]
-          : []),
-        ...(programs ? [{ href: '/admin/programme', testID: 'admin-programs', icon: KeyRound, label: tr('personal.title'), help: tr('personal.admin.sub') }] : []),
-        ...(apps ? [{ href: '/admin/apps', testID: 'admin-apps', icon: AppWindow, label: tr('apps.title'), help: tr('apps.admin.sub') }] : []),
-        ...(gcal ? [{ href: '/admin/google-kalender', testID: 'admin-gcal', icon: CalendarDays, label: tr('admin.home.gcal'), help: tr('admin.home.gcalSub', { events }) }] : []),
-        { href: '/admin/fehlerberichte', testID: 'admin-problem-reports', icon: TriangleAlert, label: tr('diag.admin.title'), help: tr('diag.admin.help') },
-        { href: '/admin/system', testID: 'admin-system', icon: Settings, label: tr('diag.system.title'), help: tr('diag.system.help') },
-        { href: '/admin/protokoll', testID: 'admin-audit', icon: History, label: tr('admin.home.audit'), help: tr('admin.home.auditSub') },
+        area('struktur', 'admin-struktur', NetworkIcon, tr('admin.home.structure'), tr('admin.home.structureHelp', { departments: terms.department.other, groups: terms.group.other })),
+        area('profil', 'admin-profil', Contact, tr('admin.home.profile'), tr('admin.home.profileSub')),
+        area('standards', 'admin-standards', SlidersHorizontal, tr('admin.home.defaults'), tr('admin.home.defaultsSub', { events })),
+        area('orte', 'admin-orte', MapPin, tr('admin.home.places'), tr('admin.home.placesSub', { events })),
+        area('videotreffen', 'admin-videotreffen', VideoIcon, tr('admin.home.meet'), tr('admin.home.meetSub', { event: terms.event.one })),
+        ...(gcal ? [area('google-kalender', 'admin-gcal', CalendarSync, tr('admin.home.gcal'), tr('admin.home.gcalSub', { events }))] : []),
+      ],
+    },
+    {
+      key: 'extend',
+      title: tr('admin.nav.extend'),
+      icon: Blocks,
+      items: [
+        area('module', 'admin-module', ToggleRight, tr('admin.home.modules'), tr('admin.home.modulesSub')),
+        ...(integrations ? [area('plugins', 'admin-plugins', Plug, tr('admin.plugins.title'), tr('admin.plugins.sub'))] : []),
+        ...(apps ? [area('apps', 'admin-apps', AppWindow, tr('apps.title'), tr('apps.admin.sub'))] : []),
+        ...(integrations ? [area('integrationen', 'admin-integrations', WebhookIcon, tr('admin.home.integrations'), tr('admin.home.integrationsSub'))] : []),
+        ...(programs ? [area('programme', 'admin-programs', CodeXml, tr('personal.title'), tr('personal.admin.sub'))] : []),
+      ],
+    },
+    {
+      key: 'tech',
+      title: tr('admin.nav.tech'),
+      icon: Wrench,
+      items: [
+        area('wartung', 'admin-wartung', Wrench, tr('admin.home.maintenance'), tr('admin.home.maintenanceSub')),
+        area('system', 'admin-system', ServerIcon, tr('diag.system.title'), tr('diag.system.help')),
+        area('fehlerberichte', 'admin-problem-reports', TriangleAlert, tr('diag.admin.title'), tr('diag.admin.help')),
+        area('suche', 'admin-suche', Search, tr('nav.search'), tr('admin.home.searchSub')),
+        area('protokoll', 'admin-audit', ScrollText, tr('admin.home.audit'), tr('admin.home.auditSub')),
       ],
     },
   ];
 }
 
+/** Bereiche zu einer Eingabe: jedes Wort muss in Name, Erklärung oder Suchwörtern vorkommen, Treffer im Namen zuerst. */
+export function findAreas(groups: AdminGroup[], query: string): AdminArea[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const all = groups.flatMap((g) => g.items);
+  const named = (a: AdminArea) => words.every((w) => a.label.toLowerCase().includes(w));
+  const hits = all.filter((a) => words.every((w) => `${a.label} ${a.help} ${a.words}`.toLowerCase().includes(w)));
+  return [...hits.filter(named), ...hits.filter((a) => !named(a))];
+}
+
+/** Zahl an einem Bereich, in dem etwas wartet. */
+export function OpenBadge({ count }: { count: number }) {
+  const t = useTheme();
+  return (
+    <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: t.signal }}>
+      <Text maxFontSizeMultiplier={1.3} style={{ fontSize: FS.sm - 1, fontWeight: '700', color: t.surface }}>{count > 99 ? '99+' : count}</Text>
+    </View>
+  );
+}
+
 /** Ab dieser Breite steht neben dem Inhalt die Seitenleiste der Verwaltung (neben der Seitenleiste der App). */
 export const NAV_MIN_WIDTH = 1180;
 
-/** Seitenleiste der Verwaltung am Desktop (Entwurf: Bereiche in Gruppen, der aktuelle hervorgehoben). */
+// Auf- und zugeklappte Gruppen überstehen den Seitenwechsel; ohne eigene Wahl ist nur die Gruppe der Seite offen
+const toggled = new Map<string, boolean>();
+
+/** Seitenleiste der Verwaltung am Desktop: Suche, Gruppen zum Aufklappen, der aktuelle Bereich hervorgehoben. */
 function AdminNav() {
   const t = useTheme();
   const { t: tr } = useI18n();
   const path = usePathname();
-  const groups = useAdminAreas();
-  const item = (href: string, label: string, testID: string) => {
-    const cur = href === '/admin' ? path === '/admin' : path === href || path.startsWith(`${href}/`);
+  const groups = useAdminAreas(useAdminCounts(true));
+  const [query, setQuery] = useState('');
+  const [, redraw] = useState(0);
+  const current = (href: string) => (href === '/admin' ? path === '/admin' : path === href || path.startsWith(`${href}/`));
+  const row = (p: { id: string; label: string; icon: IconType; onPress: () => void; cur?: boolean; head?: boolean; open?: number; expanded?: boolean }) => {
+    const color = p.cur ? accentText(t) : t.text;
+    const Chevron = p.expanded ? ChevronUp : ChevronDown;
     return (
       <Pressable
-        key={href}
-        testID={testID}
-        onPress={() => router.navigate(href as never)}
-        accessibilityRole="link"
-        accessibilityState={{ selected: cur }}
+        key={p.id}
+        testID={p.id}
+        onPress={p.onPress}
+        accessibilityRole={p.expanded === undefined ? 'link' : 'button'}
+        accessibilityLabel={p.open ? tr('admin.nav.withOpen', { label: p.label, count: p.open }) : p.label}
+        accessibilityState={p.expanded === undefined ? { selected: !!p.cur } : { expanded: p.expanded }}
+        aria-expanded={p.expanded}
         style={(s) => [
-          { minHeight: 44, paddingHorizontal: 12, borderRadius: INPUT_RADIUS, justifyContent: 'center', backgroundColor: cur ? t.surface2 : 'transparent', opacity: s.pressed ? 0.8 : 1 },
+          { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 6, paddingRight: 10, paddingLeft: p.head ? 10 : 20, borderRadius: INPUT_RADIUS, backgroundColor: p.cur ? t.surface2 : 'transparent', opacity: s.pressed ? 0.8 : 1 },
           (s as { focused?: boolean }).focused ? focusRing(t) : null,
         ]}
       >
-        <Text numberOfLines={2} style={{ fontSize: FS.md, fontWeight: cur ? '700' : '400', color: cur ? accentText(t) : t.text }}>
-          {label}
-        </Text>
+        <p.icon size={p.head ? 20 : 18} color={p.cur ? color : p.head ? t.text : t.muted} strokeWidth={2} />
+        <Text numberOfLines={2} style={{ flex: 1, fontSize: FS.md, fontWeight: p.cur || p.head ? '700' : '400', color }}>{p.label}</Text>
+        {p.open ? <OpenBadge count={p.open} /> : null}
+        {p.expanded === undefined ? null : <Chevron size={16} color={t.muted} strokeWidth={2.2} />}
       </Pressable>
     );
   };
+  const link = (a: AdminArea) =>
+    row({ id: `admin-nav-${a.href.slice('/admin/'.length)}`, label: a.label, icon: a.icon, cur: current(a.href), open: a.open, onPress: () => { setQuery(''); router.navigate(a.href as never); } });
+  const found = findAreas(groups, query);
   return (
-    <View role="navigation" accessibilityLabel={tr('admin.nav.label')} style={{ width: 210, gap: 14 }}>
-      {item('/admin', tr('admin.nav.overview'), 'admin-nav-home')}
-      {groups.map((g) => (
-        <View key={g.title} style={{ gap: 2 }}>
-          <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.muted, marginLeft: 12, marginBottom: 4 }}>{g.title}</Text>
-          {g.items.map((i) => item(i.href, i.label, `admin-nav-${i.href.slice('/admin/'.length)}`))}
+    <View role="navigation" accessibilityLabel={tr('admin.nav.label')} style={{ width: 252, gap: 8 }}>
+      <AreaSearch testID="admin-nav-search" value={query} onChange={setQuery} onSubmit={() => found[0] && (setQuery(''), router.navigate(found[0].href as never))} />
+      {query.trim() ? (
+        <View style={{ gap: 2 }}>{found.length ? found.map(link) : <Hint>{tr('admin.nav.none')}</Hint>}</View>
+      ) : (
+        <View style={{ gap: 4 }}>
+          {row({ id: 'admin-nav-home', label: tr('admin.nav.overview'), icon: LayoutDashboard, head: true, cur: current('/admin'), onPress: () => router.navigate('/admin' as never) })}
+          {groups.map((g) => {
+            const expanded = toggled.get(g.key) ?? g.items.some((a) => current(a.href));
+            const waiting = g.items.reduce((n, a) => n + (a.open ?? 0), 0);
+            return (
+              <View key={g.key} style={{ gap: 2 }}>
+                {row({
+                  id: `admin-nav-group-${g.key}`, label: g.title, icon: g.icon, head: true, expanded, open: expanded ? 0 : waiting,
+                  onPress: () => { toggled.set(g.key, !expanded); redraw((n) => n + 1); },
+                })}
+                {expanded ? g.items.map(link) : null}
+              </View>
+            );
+          })}
         </View>
-      ))}
+      )}
     </View>
+  );
+}
+
+/** Suchfeld über die Bereiche der Verwaltung (Seitenleiste und Übersicht). */
+export function AreaSearch({ value, onChange, onSubmit, testID }: { value: string; onChange: (v: string) => void; onSubmit?: () => void; testID: string }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <TextInput
+      testID={testID}
+      accessibilityLabel={tr('admin.nav.search')}
+      placeholder={tr('admin.nav.search')}
+      placeholderTextColor={t.muted}
+      value={value}
+      onChangeText={onChange}
+      onSubmitEditing={onSubmit}
+      autoCorrect={false}
+      autoCapitalize="none"
+      style={{ minHeight: 44, paddingHorizontal: 13, borderRadius: INPUT_RADIUS, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, color: t.text, fontSize: Math.max(16, FS.md), fontFamily: FAMILY.regular }}
+    />
   );
 }
 

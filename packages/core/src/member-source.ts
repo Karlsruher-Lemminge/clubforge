@@ -238,12 +238,42 @@ export interface SyncConflict {
   email: string | null;
   zitadel_sub: string | null;
   detail: string | null;
-  members: { id: string; name: string; status: string }[];
+  /** Bei geteilten Adressen: womit die Person trotzdem hineinkommt (Server ab 0.8.14) */
+  members: { id: string; name: string; status: string; login_email?: string | null; linked?: boolean }[];
   first_seen_at: string;
   last_seen_at: string;
   resolved_at: string | null;
   resolution: string | null;
   resolvable: boolean;
+}
+
+/** Festgelegt, wer eine Adresse benutzt, die mehrere Mitglieder haben. */
+export interface AddressOwner {
+  email: string;
+  member: { id: string; name: string };
+  others: string[];
+}
+
+export function memberGetsIn(m: SyncConflict['members'][number]): boolean {
+  return !!m.login_email || !!m.linked;
+}
+
+const TODO_ORDER: ConflictKind[] = ['login_rejected', 'duplicate_email', 'ambiguous_match', 'admin_missing', 'account_block', 'provisioning', 'apply_error'];
+
+/** Offene Aufgaben nach Problem; geteilte Adressen, die niemanden aussperren, stehen hinten. Fehlende Adressen kommen als
+ * Zahl vom Server (`access.no_email`) und stehen deshalb nicht dabei. */
+export function conflictGroups(conflicts: SyncConflict[]): { kind: ConflictKind; items: SyncConflict[] }[] {
+  const urgent = (c: SyncConflict) => c.kind !== 'duplicate_email' || !c.members.every(memberGetsIn);
+  return TODO_ORDER.map((kind) => {
+    const items = conflicts.filter((c) => c.kind === kind && !c.resolved_at);
+    return { kind, items: [...items.filter(urgent), ...items.filter((c) => !urgent(c))] };
+  }).filter((g) => g.items.length);
+}
+
+/** Wie viele Mitglieder gerade nicht hineinkommen: ohne Adresse oder nur mit einer geteilten. */
+export function lockedOut(conflicts: SyncConflict[], noEmail: number): number {
+  const ids = new Set(conflicts.filter((c) => c.kind === 'duplicate_email' && !c.resolved_at).flatMap((c) => c.members.filter((m) => m.status === 'active' && !memberGetsIn(m)).map((m) => m.id)));
+  return ids.size + noEmail;
 }
 
 /** Felder im Bericht eines Abgleichs (`admin.ms.field.*`); unbekannte zeigt die App mit ihrem Namen. */

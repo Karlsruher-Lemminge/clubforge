@@ -353,7 +353,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Jede Admin-Aktion schreibt in derselben Transaktion einen Eintrag ins Audit-Log (`audit.write`, im Admin-Bereich über
   `club_config.audit`): stabiler `action`-Schlüssel (`bereich.verb`), Ziel, Stand vorher und nachher. Neue Schlüssel
   bekommen im Katalog eine Beschriftung (`admin.audit.action.<bereich_verb>`, Bereich unter `admin.audit.area`).
-- Verwaltung im Web: `apps/mobile/app/admin/*`, Bausteine in `src/ui/admin.tsx` (`useAdminAction`, `AdminPage`).
+- Verwaltung im Web: `apps/mobile/app/admin/*`, Bausteine in `src/ui/admin.tsx` (`useAdminAction`, `AdminPage`). Eine neue
+  Seite kommt in `useAdminAreas` (Gruppe, Symbol, Suchwörter); daraus entstehen Menü, Übersicht und Suche.
   Was nicht in den Sync darf (E-Mail, Sitzungen), kommt online über `GET /api/v1/admin/…` (nur Vereins-Admins).
 
 ### Mitgliederquelle (Migration `0024`)
@@ -363,6 +364,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Adressen immer über `member_source.normalize_email` speichern und suchen. `member_email` lesen nur die Person selbst
   und Vereins-Admins; die Login-Zuordnung (ohne Mitglieds-Kontext) geht deshalb über `cf_match_identity` (SECURITY
   DEFINER, Migration `0046`: `member_identity`, dann Adresse). Ablehnungen notiert `cf_note_login_rejection` als Konflikt.
+  Wer eine geteilte Adresse benutzt, steht in `email_owner` (Migration `0089`, nur Vereins-Admins); das werten
+  `cf_match_identity`, `cf_email_login_member`, `member_sync.plan(owners=…)` und `check-address` gleich aus.
 - Der Abgleich (`member_sync.py`) ist `plan()` (rein, ohne DB) plus `apply()` in einer Transaktion. Er läuft im Worker
   in einem eigenen Thread (`member-sync`) unter dem Advisory Lock `cf_member_sync`; die API legt nur `sync_run`-Zeilen an
   (`queued`). Die Provisionierung nach Zitadel (`zitadel.provision`) läuft nach dem Commit und darf scheitern, ohne den

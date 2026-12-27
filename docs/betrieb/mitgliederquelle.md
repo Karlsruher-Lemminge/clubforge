@@ -53,7 +53,7 @@ Mehrdeutiges wird nie automatisch aufgelöst. Es landet als Konflikt auf der Adm
 
 | Konflikt | Bedeutung | Was tun |
 |---|---|---|
-| Adresse mehrfach vergeben | Zwei aktive Mitglieder haben dieselbe Adresse (z. B. Familienadresse). Mit ihr kann sich niemand anmelden. | In der Quelle eigene Adressen eintragen |
+| Adresse mehrfach vergeben | Zwei aktive Mitglieder haben dieselbe Adresse (z. B. Familienadresse). Mit ihr kann sich niemand anmelden. | In der Quelle eigene Adressen eintragen, oder auf der Seite festlegen, wer sie benutzt |
 | Ohne E-Mail-Adresse | Das Mitglied kann sich nicht anmelden | Adresse in der Quelle ergänzen |
 | Zuordnung nicht eindeutig | Ein neuer Datensatz passt über die Adresse auf mehrere Bestandsmitglieder | Externe ID beim richtigen Mitglied eintragen bzw. Dublette entfernen |
 | Vereins-Admin nicht in der Quelle | Ein Admin fehlt in der Quelle und wird deshalb **nicht** deaktiviert, damit sich niemand aus der Verwaltung aussperrt. Ein Austritt in der Quelle wirkt trotzdem. | Person in der Quelle ergänzen oder Admin-Rolle entziehen |
@@ -85,7 +85,14 @@ aktiv (z. B. ein Elternteil aktiv, die Kinder ausgetreten), reicht dieser eine T
 erste Anmeldung über einen Anbieter (Google, Zitadel …) wird dauerhaft diesem Mitglied zugeordnet (`member_identity`),
 gleich wer sie vornimmt; ein zweites Konto desselben Anbieters mit derselben Adresse wird danach abgelehnt. Sind mehrere
 Mitglieder mit der Adresse aktiv, gibt es keine Anmeldung über die Adresse (auch keinen Link per Mail), sondern einen
-Konflikt. Darum jedem Mitglied eine eigene Adresse in der Quelle geben. Verknüpfte Anbieter sieht die Person unter
+Konflikt. Darum jedem Mitglied eine eigene Adresse in der Quelle geben.
+
+Geht das nicht, legt ein Vereins-Admin unter „Das braucht dich“ fest, wer die Adresse benutzt. Ab sofort landet die
+Anmeldung damit bei dieser Person, auch per Link. **Wer Zugriff auf das Postfach hat, kommt in ihr Konto.** Die anderen
+brauchen weiter eine eigene Adresse. Die Festlegung gilt, solange die Person aktiv ist und die Adresse in der Quelle hat;
+„Aufheben“ steht unter „Festgelegte Adressen“. Beides steht im Protokoll, ohne die Adresse.
+
+Verknüpfte Anbieter sieht die Person unter
 Ich › Anmeldewege und kann selbst verknüpfte dort lösen.
 
 ## easyVerein

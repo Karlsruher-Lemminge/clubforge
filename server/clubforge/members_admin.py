@@ -281,16 +281,34 @@ def conflicts(p: CurrentPrincipal, resolved: bool = False) -> dict:
     with tx(p.member_id) as conn:
         _admin(conn, p)
         rows = conn.execute(text("""
-            SELECT c.*, coalesce((SELECT jsonb_agg(jsonb_build_object('id', m.id, 'name', m.display_name,
-                                                                       'status', m.status) ORDER BY m.display_name)
+            SELECT c.*, coalesce((SELECT jsonb_agg(jsonb_build_object(
+                                      'id', m.id, 'name', m.display_name, 'status', m.status,
+                                      'login_email', (SELECT e.email_normalized FROM member_email e
+                                                      WHERE e.member_id = m.id AND c.kind = 'duplicate_email'
+                                                        AND cf_email_login_member(e.email_normalized, NULL) = m.id
+                                                      ORDER BY e.priority, e.email_normalized LIMIT 1),
+                                      'linked', c.kind = 'duplicate_email' AND EXISTS (
+                                        SELECT 1 FROM member_identity i WHERE i.member_id = m.id))
+                                    ORDER BY m.display_name)
                                   FROM member m WHERE m.id = ANY(c.member_ids)), '[]') AS members
             FROM sync_conflict c
             WHERE c.resolved_at IS NULL OR (:r AND c.resolved_at > now() - interval '30 days')
             ORDER BY c.resolved_at IS NOT NULL, c.last_seen_at DESC LIMIT 500"""), {"r": resolved}).all()
+        owners = conn.execute(text("""
+            SELECT o.email_normalized AS email, m.id, m.display_name,
+                   (SELECT jsonb_agg(x.display_name ORDER BY x.display_name) FROM member_email e
+                    JOIN member x ON x.id = e.member_id AND x.status = 'active'
+                    WHERE e.email_normalized = o.email_normalized AND x.id <> m.id) AS others
+            FROM email_owner o JOIN member m ON m.id = o.member_id AND m.status = 'active'
+            WHERE EXISTS (SELECT 1 FROM member_email e WHERE e.member_id = m.id
+                            AND e.email_normalized = o.email_normalized)
+            ORDER BY o.email_normalized LIMIT 500""")).all()
     return {"conflicts": [{"id": str(c.id), "kind": c.kind, "email": c.email, "zitadel_sub": c.zitadel_sub,
                            "detail": c.detail, "members": c.members, "first_seen_at": _iso(c.first_seen_at),
                            "last_seen_at": _iso(c.last_seen_at), "resolved_at": _iso(c.resolved_at),
-                           "resolution": c.resolution, "resolvable": c.kind == "login_rejected"} for c in rows]}
+                           "resolution": c.resolution, "resolvable": c.kind == "login_rejected"} for c in rows],
+            "owners": [{"email": o.email, "member": {"id": str(o.id), "name": o.display_name}, "others": o.others or []}
+                       for o in owners if o.others]}
 
 
 def split_login_key(key: str) -> tuple[str, str]:
@@ -352,6 +370,51 @@ def resolve(conflict_id: UUID, body: ResolveIn, p: CurrentPrincipal) -> dict:
     return {"ok": True}
 
 
+class OwnerIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    # null hebt die Festlegung auf
+    member_id: UUID | None
+
+
+@router.put("/address-owner")
+def set_address_owner(body: OwnerIn, p: CurrentPrincipal) -> dict:
+    """Festlegen, wer eine Adresse benutzt, die mehrere aktive Mitglieder haben (`email_owner`). Die Anmeldung landet
+    dann bei dieser Person; die anderen brauchen eine eigene Adresse. Wirkt sofort, nicht erst mit dem nächsten
+    Abgleich."""
+    email = normalize_email(body.email)
+    with tx(p.member_id) as conn:
+        _admin(conn, p)
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync'))"))
+        names = dict(conn.execute(text("""SELECT m.id, m.display_name FROM member_email e
+                                          JOIN member m ON m.id = e.member_id AND m.status = 'active'
+                                          WHERE e.email_normalized = :e"""), {"e": email}).tuples().all())
+        before = conn.execute(text("SELECT member_id FROM email_owner WHERE email_normalized = :e"),
+                              {"e": email}).scalar()
+        if body.member_id is None:
+            conn.execute(text("DELETE FROM email_owner WHERE email_normalized = :e"), {"e": email})
+            if len(names) > 1:
+                conn.execute(text("""UPDATE sync_conflict SET resolved_at = NULL, resolved_by = NULL, resolution = NULL
+                                     WHERE kind = 'duplicate_email' AND key = :e"""), {"e": email})
+        else:
+            if len(names) < 2 or body.member_id not in names:
+                raise Problem(409, "address_not_shared", "Diese Adresse teilen sich diese Mitglieder nicht mehr")
+            if before is None:
+                conn.execute(text("INSERT INTO email_owner (email_normalized, member_id, set_by) VALUES (:e, :m, :a)"),
+                             {"e": email, "m": body.member_id, "a": p.member_id})
+            else:
+                conn.execute(text("""UPDATE email_owner SET member_id = :m, set_by = :a, created_at = now()
+                                     WHERE email_normalized = :e"""),
+                             {"e": email, "m": body.member_id, "a": p.member_id})
+            conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolved_by = :a, resolution = 'festgelegt'
+                                 WHERE kind = 'duplicate_email' AND key = :e AND resolved_at IS NULL"""),
+                         {"e": email, "a": p.member_id})
+        if before != body.member_id:
+            # ohne die Adresse: Das Protokoll überlebt die Anonymisierung
+            audit.write(conn, p.member_id, "address_owner.set" if body.member_id else "address_owner.unset", "member",
+                        body.member_id or before, before={"member_id": before}, after={"member_id": body.member_id})
+    return {"ok": True}
+
+
 class CsvIn(BaseModel):
     csv: str = Field(min_length=1, max_length=CSV_MAX_CHARS)
 
@@ -394,7 +457,10 @@ def check_address(body: ProbeIn, p: CurrentPrincipal) -> dict:
                                     FROM member_email e JOIN member m ON m.id = e.member_id
                                     WHERE cf_mail_key(e.email_normalized) = :k ORDER BY m.display_name"""),
                             {"k": mail_key(email)}).all()
+        owners = dict(conn.execute(text("SELECT email_normalized, member_id FROM email_owner")).tuples().all())
     active = [r for r in rows if r.status == "active"]
+    held = {r.email for r in active if owners.get(r.email) == r.id}  # festgelegt, wer die Adresse benutzt
+    active = [r for r in active if r.email not in held or owners[r.email] == r.id]
     exact = [r for r in active if r.email == email]
     hits = {r.id: r for r in (exact or active)}
     if not rows:

@@ -18,7 +18,8 @@ from .errors import Problem, say, say_group
 from .ids import stable
 from .outbox import emit
 
-# Nur die Form: Welche Symbole es gibt, weiß die App (packages/core/src/group-icons.ts), Unbekanntes zeigt sie als Buchstaben
+# Nur die Form: Welche Symbole es gibt, weiß die App (packages/core/src/group-icons.ts), Unbekanntes zeigt sie als
+# Buchstaben
 ICON = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 Visibility = Literal["open", "request", "private"]

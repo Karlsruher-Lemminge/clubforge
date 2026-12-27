@@ -59,7 +59,8 @@ Der persönliche **Kalender-Link bleibt gültig**. Hatte ihn jemand Fremdes, erz
 
 1. Kennt clubforge das Konto schon (gespeicherte Kennung des Anbieters), gilt diese Zuordnung.
 2. Sonst, wenn der Weg „Über die Adresse zuordnen“ erlaubt: Die vom Anbieter **bestätigte** Adresse muss zu genau einem
-   aktiven Mitglied gehören (alle Adressen aus der Quelle zählen). Danach merkt sich clubforge die Kennung.
+   aktiven Mitglied gehören (alle Adressen aus der Quelle zählen). Teilen sich mehrere eine Adresse, zählt die Person, die
+   ein Admin dafür [festgelegt](mitgliederquelle.md#e-mail-adressen) hat. Danach merkt sich clubforge die Kennung.
 3. Sonst wird die Anmeldung abgelehnt und erscheint als Konflikt der Mitgliederquelle; ein Admin kann das Konto dort einem
    Mitglied zuordnen.
 
@@ -169,6 +170,6 @@ die Hände der Technik.
 |---|---|
 | „Für diesen Verein ist gerade keine Anmeldung eingerichtet“ (kein Knopf) | Kein Weg verfügbar: SMTP fehlt und kein Anbieter aktiv. Mailversand einrichten oder Notzugang |
 | „Zu dieser Adresse gibt es kein aktives Mitglied“ | Adresse des Kontos steht bei keinem aktiven Mitglied; Konflikt in der Mitgliederquelle prüfen |
-| „Diese Adresse gehört zu mehreren Mitgliedern“ | Geteilte Adresse in der Quelle; jeder Person eine eigene geben |
+| „Diese Adresse gehört zu mehreren Mitgliedern“ | Geteilte Adresse in der Quelle; jeder Person eine eigene geben oder unter Verwaltung › Mitgliederquelle festlegen, wer sie benutzt |
 | „Mit diesem Konto ist die Anmeldung hier nicht möglich“ | Konto außerhalb der erlaubten Domain bzw. ohne verlangte Angabe (`hd`) |
 | „Der Link ist abgelaufen oder wurde schon verwendet“ | Link älter als 15 Minuten oder schon benutzt; neu anfordern |

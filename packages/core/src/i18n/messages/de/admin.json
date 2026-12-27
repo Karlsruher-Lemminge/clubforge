@@ -31,14 +31,47 @@
   "resetStart": "Auf Startwerte zurücksetzen",
   "nav": {
     "label": "Bereiche der Verwaltung",
-    "overview": "Übersicht"
+    "overview": "Übersicht",
+    "search": "Einstellung suchen",
+    "none": "Nichts gefunden.",
+    "withOpen": "{label}, {count} offen",
+    "allMembers": "Alle {members}",
+    "look": "Auftritt",
+    "work": "{^groups} und {^events}",
+    "extend": "Erweitern",
+    "tech": "Technik",
+    "words": {
+      "mitglieder": "admin rechte rolle sperren abmelden sitzung",
+      "mitgliederquelle": "easyverein csv import abgleich mailadresse",
+      "anmeldung": "google microsoft login passwort mail link authentik",
+      "meldungen": "melden regeln wortfilter sperre moderation",
+      "loeschanfragen": "konto löschen dsgvo",
+      "verein": "logo farbe schrift name begriffe favicon",
+      "inhalte": "netiquette satzung seite link",
+      "bildschirme": "fernseher aushang monitor",
+      "datenschutz": "impressum anschrift dsgvo",
+      "struktur": "abteilung rolle vorstand trainer",
+      "profil": "telefon geburtstag feld sport",
+      "standards": "erinnerung benachrichtigung frist mail push",
+      "orte": "adresse karte halle",
+      "videotreffen": "google meet zoom link",
+      "google-kalender": "gcal kalender",
+      "module": "einschalten abschalten mitfahrten umfragen chat",
+      "plugins": "erweiterung",
+      "apps": "fremde app anmelden oidc",
+      "integrationen": "webhook token schnittstelle api",
+      "programme": "api key mcp assistent claude",
+      "wartung": "hinweis störung ankündigung",
+      "system": "version update speicher",
+      "fehlerberichte": "absturz problem",
+      "suche": "index neu aufbauen",
+      "protokoll": "audit verlauf wer hat geändert"
+    }
   },
   "home": {
     "brandTitle": "Verein und Marke",
     "structure": "Struktur",
     "structureHelp": "{^departments}, Vereinsrollen und {groups} zuordnen",
-    "people": "Mitglieder und Moderation",
-    "operations": "Betrieb",
     "waiting": "Wartet auf dich",
     "all": "Alle Bereiche",
     "recent": "Zuletzt geändert",
@@ -64,7 +97,6 @@
       }
     },
     "subtitle": "Nur für Vereins-Admins. Änderungen gelten sofort auf allen Geräten.",
-    "setup": "Verein einstellen",
     "brand": "Name, Farben, Logos, Schrift und Begriffe",
     "modules": "Module",
     "modulesSub": "Funktionen ein- und ausschalten, z. B. Mitfahrten oder Umfragen",
@@ -594,7 +626,8 @@
       "assistant": "Assistenten",
       "app": "Apps",
       "screen": "Bildschirme",
-      "meet": "Videotreffen"
+      "meet": "Videotreffen",
+      "address_owner": "Geteilte Adressen"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -724,7 +757,9 @@
       "screen_link": "Neuer Link für Bildschirm",
       "screen_delete": "Bildschirm entfernt",
       "meet_connect": "Google-Konto für Videotreffen verbunden",
-      "meet_disconnect": "Google-Konto für Videotreffen getrennt"
+      "meet_disconnect": "Google-Konto für Videotreffen getrennt",
+      "address_owner_set": "Geteilte Adresse zugeordnet",
+      "address_owner_unset": "Zuordnung einer Adresse aufgehoben"
     },
     "field": {
       "name": "Name",
@@ -1133,8 +1168,6 @@
     "truncated": "Bericht gekürzt: {count} weitere Änderungen",
     "provisioning": "Zitadel: {created} angelegt, {linked} verknüpft, {emailUpdated} Adressen geändert, {locked} gesperrt, {unlocked} entsperrt",
     "provisioningErrors": "Zitadel: {created} angelegt, {linked} verknüpft, {emailUpdated} Adressen geändert, {locked} gesperrt, {unlocked} entsperrt, {errors} Fehler",
-    "since": "{detail} · seit {when}",
-    "sinceMembers": "{detail} · {members} · seit {when}",
     "noEmail": "ohne Adresse",
     "rejection": {
       "not_member": "kein aktives Mitglied mit dieser Adresse",
@@ -1159,16 +1192,6 @@
       "update": "geändert",
       "deactivate": "deaktiviert",
       "reactivate": "reaktiviert"
-    },
-    "kindLabel": {
-      "duplicate_email": "Adresse mehrfach vergeben",
-      "no_email": "Ohne E-Mail-Adresse",
-      "ambiguous_match": "Zuordnung nicht eindeutig",
-      "admin_missing": "Vereins-Admin nicht in der Quelle",
-      "login_rejected": "Anmeldung abgelehnt",
-      "provisioning": "Fehler bei der Anmeldung (Zitadel)",
-      "apply_error": "Nicht übernommen (Fehler)",
-      "account_block": "Gelöschtes App-Konto"
     },
     "field": {
       "first_name": "Vorname",
@@ -1294,11 +1317,6 @@
     "cancelEdit": "Abbrechen",
     "todo": "Das braucht dich",
     "todoNone": "Nichts zu tun.",
-    "noAddressTodo": {
-      "one": "{count} Mitglied hat keine Mailadresse",
-      "other": "{count} Mitglieder haben keine Mailadresse"
-    },
-    "noAddressHelp": "Trage sie in der Quelle nach, dann können sie sich anmelden.",
     "show": "Ansehen",
     "hide": "Schließen",
     "access": "Wer kommt rein?",
@@ -1318,7 +1336,88 @@
     "applyAnyway": "Mit Bestätigung übernehmen",
     "tooLong": "Der Abgleich dauert ungewöhnlich lange. Lade die Seite später neu.",
     "csvLine": "Zeile {line}: {error}",
-    "runFailed": "Nicht übernommen: {error}"
+    "runFailed": "Nicht übernommen: {error}",
+    "csvName": "der Quelle",
+    "who": "Wer ist das?",
+    "noMember": "Ohne Mitglied",
+    "rejectedNote": "{why}, zuletzt {day}",
+    "lockedOut": {
+      "one": "{count} von {active} aktiven Personen kann sich gerade nicht anmelden.",
+      "other": "{count} von {active} aktiven Personen können sich gerade nicht anmelden."
+    },
+    "shared": {
+      "decide": "Festlegen, wer sie benutzt",
+      "who": "Wer meldet sich mit dieser Adresse an?",
+      "save": "Festlegen",
+      "saved": "Festgelegt. Die Person kann sich ab sofort damit anmelden.",
+      "warning": "Wer Zugriff auf das Postfach hat, kommt in das Konto dieser Person. Die anderen brauchen eine eigene Adresse.",
+      "calm": "Alle kommen auf anderem Weg hinein, es ist nicht eilig.",
+      "viaAddress": "kommt rein mit {email}",
+      "viaLinked": "kommt rein, Konto ist verknüpft",
+      "out": "kommt nicht rein",
+      "decided": "Festgelegte Adressen",
+      "belongs": "Damit meldet sich {name} an. Steht auch bei: {others}",
+      "undo": "Aufheben",
+      "undone": "Festlegung aufgehoben."
+    },
+    "todoKind": {
+      "login_rejected": {
+        "title": {
+          "one": "Anmeldung abgelehnt",
+          "other": "Anmeldungen abgelehnt"
+        },
+        "why": "Jemand wollte sich anmelden, aber clubforge konnte die Anmeldung niemandem zuordnen. Kennst du die Person, ordne sie zu. Sonst ist nichts zu tun."
+      },
+      "duplicate_email": {
+        "title": {
+          "one": "Adresse, die sich mehrere teilen",
+          "other": "Adressen, die sich mehrere teilen"
+        },
+        "why": "Bei einer gemeinsamen Adresse weiß clubforge nicht, wer sich anmeldet. Deshalb kommt damit niemand rein. Trage in {source} eigene Adressen ein, oder lege fest, wer diese hier benutzt."
+      },
+      "no_email": {
+        "title": {
+          "one": "Person ohne Mailadresse",
+          "other": "Personen ohne Mailadresse"
+        },
+        "why": "Ohne Adresse können sie sich nicht anmelden. Trage sie in {source} nach, nach dem nächsten Abgleich verschwinden sie hier von selbst."
+      },
+      "ambiguous_match": {
+        "title": {
+          "one": "Person passt auf mehrere",
+          "other": "Personen passen auf mehrere"
+        },
+        "why": "clubforge weiß nicht, welche der genannten Personen gemeint ist, und ändert deshalb keine davon. Mach die Adressen in {source} eindeutig."
+      },
+      "admin_missing": {
+        "title": {
+          "one": "Vereins-Admin fehlt in der Quelle",
+          "other": "Vereins-Admins fehlen in der Quelle"
+        },
+        "why": "Admins bleiben zur Sicherheit aktiv, auch wenn sie in {source} fehlen. Ist die Person ausgetreten, nimm ihr unter „{^members}“ das Admin-Recht. Sonst trage sie in {source} ein."
+      },
+      "account_block": {
+        "title": {
+          "one": "gelöschtes App-Konto betroffen",
+          "other": "gelöschte App-Konten betroffen"
+        },
+        "why": "Hier passt eine Person zu einem App-Konto, das gelöscht wurde. clubforge legt sie nicht ungefragt wieder an."
+      },
+      "provisioning": {
+        "title": {
+          "one": "Fehler bei der Anmeldung (Zitadel)",
+          "other": "Fehler bei der Anmeldung (Zitadel)"
+        },
+        "why": "Diese Konten konnte clubforge in Zitadel nicht anlegen oder ändern. Der nächste Abgleich versucht es noch einmal."
+      },
+      "apply_error": {
+        "title": {
+          "one": "Person nicht übernommen",
+          "other": "Personen nicht übernommen"
+        },
+        "why": "Beim Übernehmen ist ein Fehler aufgetreten. Der nächste Abgleich versucht es noch einmal."
+      }
+    }
   },
   "toModules": "Unter Module einschalten",
   "auth": {

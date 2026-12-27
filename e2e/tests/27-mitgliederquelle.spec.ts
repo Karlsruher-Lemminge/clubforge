@@ -98,3 +98,43 @@ test('Mitgliederquelle im Alltag: Zahlen, Aufgaben und Adresse prüfen', async (
     await ada.ctx.close();
   }
 });
+
+test('Geteilte Adresse: Ada legt fest, wer sie benutzt, und hebt es wieder auf', async ({ browser }) => {
+  const restore = await keepSource();
+  const email = 'familie.beispiel@example.org';
+  await ownerSql(`UPDATE member_source SET kind = 'csv', config = '{}'::jsonb WHERE id = 1`);
+  await ownerSql(`INSERT INTO sync_run (id, source, dry_run, trigger, status, started_at, finished_at, stats)
+                  VALUES (gen_random_uuid(), 'csv', false, 'manual', 'ok', now(), now(), '{"unchanged": 3}')`);
+  await ownerSql(`DELETE FROM email_owner WHERE email_normalized = $1`, [email]);
+  const [c] = await ownerSql<{ id: string; member: string }>(
+    `UPDATE sync_conflict SET resolved_at = NULL, resolution = NULL WHERE kind = 'duplicate_email' AND key = $1
+     RETURNING id, member_ids[1] AS member`,
+    [email],
+  );
+  const ada = await openApp(browser, 'ada', { width: 1280, height: 900 });
+  const p = ada.page;
+  try {
+    // Der Weg dorthin über die Suche im Menü
+    await p.goto('/admin/module');
+    await p.getByTestId('admin-nav-search').fill('mitgliederq');
+    await p.getByTestId('admin-nav-mitgliederquelle').click();
+    const row = p.getByTestId(`ms-conflict-${c.id}`);
+    await expect(row).toContainText(email);
+    await row.getByTestId(`ms-shared-open-${c.id}`).click();
+    await expect(row.getByTestId(`ms-shared-save-${c.id}`)).toBeDisabled();
+    await row.getByTestId(`ms-shared-pick-${c.member}`).click();
+    await row.getByTestId(`ms-shared-save-${c.id}`).click();
+    await expect(row).toHaveCount(0);
+    await expect(p.getByTestId(`ms-owner-${c.member}`)).toContainText(email);
+    await p.getByTestId('ms-probe').fill(email);
+    await p.getByTestId('ms-probe-go').click();
+    await expect(p.getByTestId('ms-probe-result')).toContainText('Ja:');
+    await p.getByTestId(`ms-owner-undo-${c.member}`).click();
+    await expect(row).toBeVisible();
+    await expect(p.getByTestId('ms-owners')).toHaveCount(0);
+  } finally {
+    await ownerSql(`DELETE FROM email_owner WHERE email_normalized = $1`, [email]);
+    await restore();
+    await ada.ctx.close();
+  }
+});

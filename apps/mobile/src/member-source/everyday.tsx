@@ -11,25 +11,22 @@ import { FS } from '../ui/fonts';
 import { Button, Group, ListRow, Section, SwitchRow, Tag, Text, TextField } from '../ui/kit';
 import { CARD_RADIUS, useTheme } from '../ui/theme';
 import type { SourceActions } from './actions';
-import { BASE, ConflictRow, RunReport, runStatusLabel, runTitle, whenUhr } from './report';
-import { Expand } from './setup';
+import { BASE, RunReport, runStatusLabel, runTitle, whenUhr } from './report';
+import { SourceTodo } from './todo';
 
 export function SourceEveryday({ src, state, onEdit }: { src: SourceActions; state: SourceState; onEdit: () => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const { auth } = useSession();
   const M = useAllTerms().member;
-  const { act, busy, conflicts } = src;
+  const { act, busy } = src;
   const [run, setRun] = useState<SyncRun | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [email, setEmail] = useState('');
   const [probe, setProbe] = useState<AddressCheck | null>(null);
-  const [nobody, setNobody] = useState<string[] | null>(null);
 
   const csv = state.kind === 'csv';
   const name = state.kind === 'easyverein' ? 'easyVerein' : (state.services.find((s) => s.id === state.config.service_account)?.name ?? tr('admin.ms.service'));
-  // Fehlende Adressen stehen als eine Zeile da, nicht als Konflikt je Person
-  const todo = conflicts.filter((c) => c.kind !== 'no_email');
   const { active, seen, no_email } = state.access;
   const held = run?.status === 'aborted' ? run : null;
 
@@ -87,45 +84,7 @@ export function SourceEveryday({ src, state, onEdit }: { src: SourceActions; sta
         </View>
       ) : null}
 
-      <Section title={tr('admin.ms.todo')} testID="ms-conflicts">
-        {!todo.length && !no_email ? <Hint>{tr('admin.ms.todoNone')}</Hint> : null}
-        {no_email ? (
-          <Group>
-            {nobody ? (
-              <Expand testID="ms-no-email" title={tr('admin.ms.noAddressTodo', { count: no_email })} subtitle={tr('admin.ms.noAddressHelp')} lines={nobody} />
-            ) : (
-              <ListRow
-                testID="ms-no-email"
-                chevron={false}
-                title={tr('admin.ms.noAddressTodo', { count: no_email })}
-                subtitle={tr('admin.ms.noAddressHelp')}
-                trailing={
-                  <Button
-                    testID="ms-no-email-show"
-                    kind="secondary"
-                    label={tr('admin.ms.show')}
-                    disabled={busy}
-                    onPress={() => void act(async () => setNobody((await auth.apiGet<{ members: { name: string }[] }>(`${BASE}/without-address`)).members.map((m) => m.name)))}
-                  />
-                }
-              />
-            )}
-          </Group>
-        ) : null}
-        {todo.map((c) => (
-          <ConflictRow
-            key={c.id}
-            c={c}
-            busy={busy}
-            onResolve={async (member, reason) => {
-              await act(async () => {
-                await auth.apiSend('POST', `${BASE}/conflicts/${c.id}/resolve`, { member_id: member, reason });
-                await src.load();
-              }, tr('admin.ms.resolved'));
-            }}
-          />
-        ))}
-      </Section>
+      <SourceTodo src={src} active={active} noEmail={no_email} source={csv ? tr('admin.ms.csvName') : name} />
 
       <Section title={tr('admin.ms.access')} testID="ms-access">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>

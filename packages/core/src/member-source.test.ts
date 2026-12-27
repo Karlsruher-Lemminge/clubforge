@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chosenFields, emailFieldsFromText, fieldConfig, fmtReportValue, groupMapping, identityFieldsFromText, runSummary, sourceFields, type SourceInspection, sourceStatus, type SyncRun } from './member-source';
+import { chosenFields, conflictGroups, emailFieldsFromText, fieldConfig, fmtReportValue, groupMapping, identityFieldsFromText, lockedOut, runSummary, sourceFields, type SourceInspection, sourceStatus, type SyncConflict, type SyncRun } from './member-source';
 
 describe('Mitgliederquelle', () => {
   it('fasst einen Lauf kurz zusammen', () => {
@@ -79,4 +79,28 @@ describe('Mitgliederquelle', () => {
       { name: 'RA', count: null, department: 'd2' },
     ]);
   });
+});
+
+describe('Aufgaben der Mitgliederquelle', () => {
+  const m = (id: string, more = {}) => ({ id, name: id, status: 'active', login_email: null, linked: false, ...more });
+  const c = (id: string, kind: SyncConflict['kind'], members: SyncConflict['members'] = [], more = {}): SyncConflict => ({
+    id, kind, email: `${id}@example.org`, zitadel_sub: null, detail: null, members, first_seen_at: '', last_seen_at: '', resolved_at: null, resolution: null, resolvable: false, ...more,
+  });
+  const list = [
+    c('ruhig', 'duplicate_email', [m('a', { login_email: 'a@example.org' }), m('b', { linked: true })]),
+    c('eilig', 'duplicate_email', [m('a', { login_email: 'a@example.org' }), m('x')]),
+    c('auch', 'duplicate_email', [m('x'), m('y'), m('z', { status: 'inactive' })]),
+    c('ohne', 'no_email', [m('n')]),
+    c('alt', 'duplicate_email', [m('q')], { resolved_at: '2026-01-01' }),
+    c('weg', 'login_rejected'),
+  ];
+
+  it('gruppiert nach Problem, Dringendes zuerst', () => {
+    expect(conflictGroups(list).map((g) => [g.kind, g.items.map((i) => i.id)])).toEqual([
+      ['login_rejected', ['weg']],
+      ['duplicate_email', ['eilig', 'auch', 'ruhig']],
+    ]);
+  });
+
+  it('zählt jede ausgesperrte Person einmal', () => expect(lockedOut(list, 3)).toBe(5));
 });

@@ -23,6 +23,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Archivierte Chats wiederfinden:** Unter der Chat-Liste steht „Archiviert“ mit der Anzahl. Dort lassen sie sich öffnen und zurückholen, auch im
   Browser. Bisher waren sie nach dem Archivieren aus der Liste verschwunden.
 - **Antworten durch Ziehen (App):** Eine Nachricht nach rechts ziehen, bis der Pfeil voll zu sehen ist, und loslassen: Das Zitat steht über der Eingabe.
+- **Gemeinsame Mailadresse (Verwaltung):** Teilen sich mehrere Mitglieder eine Adresse, legt ein Vereins-Admin fest, wer sich damit anmeldet. Das
+  gilt sofort und lässt sich aufheben.
+- **Verwaltung mit Suche:** „Einstellung suchen“ findet jede Seite der Verwaltung. Das Menü hat Symbole, fünf Gruppen zum Aufklappen und zeigt,
+  wo etwas wartet.
+
+### Geändert
+
+- **„Das braucht dich“ in der Mitgliederquelle:** Je Problem steht da, was los ist und was hilft. Bei gemeinsamen Adressen siehst du für jede Person,
+  ob und womit sie hineinkommt.
 
 ## [0.8.13] - 2026-12-27
 

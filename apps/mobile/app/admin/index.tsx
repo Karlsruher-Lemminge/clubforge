@@ -13,7 +13,7 @@ import { Pressable, View } from 'react-native';
 import { useModule } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { AdminPage, BigNumber, SingleAdminWarning, useAdminAreas } from '../../src/ui/admin';
+import { AdminPage, AreaSearch, BigNumber, findAreas, Hint, OpenBadge, SingleAdminWarning, useAdminAreas, useAdminCounts } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Repeat } from '../../src/ui/icons';
 import { Button, Section, Text } from '../../src/ui/kit';
@@ -34,14 +34,15 @@ export default function AdminHome() {
   const { auth } = useSession();
   // Zahl der Vereins-Admins, Stand der Mitgliederquelle und offene Aufgaben nur online; bei jedem Öffnen neu, damit
   // Änderungen auf den Unterseiten sofort wirken. Was nicht lädt (offline, kein Recht), fehlt still.
+  const open = useAdminCounts(true, true);
   const [activeAdmins, setActiveAdmins] = useState<number | null>(null);
   const [source, setSource] = useState<SourceState | null>(null);
-  const [openDeletions, setOpenDeletions] = useState<number | null>(null);
-  const [openReports, setOpenReports] = useState<number | null>(null);
+  const { deletions: openDeletions, reports: openReports } = open;
+  const [query, setQuery] = useState('');
   const integrations = useModule('integrations');
   const [incomplete, setIncomplete] = useState(0);
   const [log, setLog] = useState<AuditEntry[] | null>(null);
-  const areas = useAdminAreas(openDeletions);
+  const areas = useAdminAreas(open);
   useFocusEffect(
     useCallback(() => {
       void auth
@@ -51,14 +52,6 @@ export default function AdminHome() {
       void auth
         .apiGet<SourceState>('/api/v1/admin/member-source')
         .then(setSource)
-        .catch(() => undefined);
-      void auth
-        .apiGet<{ requests: unknown[] }>('/api/v1/admin/deletion-requests?status=open')
-        .then((r) => setOpenDeletions(r.requests.length))
-        .catch(() => undefined);
-      void auth
-        .apiGet<{ reports: unknown[] }>('/api/v1/reports?status=pending')
-        .then((r) => setOpenReports(r.reports.length))
         .catch(() => undefined);
       if (integrations)
         void auth
@@ -73,14 +66,15 @@ export default function AdminHome() {
   );
 
   const stats = [
-    openReports === null ? null : { key: 'reports', n: openReports, label: tr('admin.home.stat.reports', { count: openReports }), href: '/admin/meldungen', signal: true },
-    openDeletions === null ? null : { key: 'deletions', n: openDeletions, label: tr('admin.home.stat.deletions', { count: openDeletions }), href: '/admin/loeschanfragen', signal: true },
+    openReports === undefined ? null : { key: 'reports', n: openReports, label: tr('admin.home.stat.reports', { count: openReports }), href: '/admin/meldungen', signal: true },
+    openDeletions === undefined ? null : { key: 'deletions', n: openDeletions, label: tr('admin.home.stat.deletions', { count: openDeletions }), href: '/admin/loeschanfragen', signal: true },
     source && source.kind !== 'none'
       ? { key: 'conflicts', n: source.open_conflicts, label: tr('admin.home.stat.conflicts', { count: source.open_conflicts }), href: '/admin/mitgliederquelle', signal: false }
       : null,
     // Nur, wenn etwas fehlt: Die meisten Vereine haben keine Plugins
     integrations && incomplete ? { key: 'plugins', n: incomplete, label: tr('admin.home.stat.plugins', { count: incomplete }), href: '/admin/plugins', signal: true } : null,
   ].filter((s) => s !== null);
+  const found = findAreas(areas, query);
   const dl = dateLocale(locale);
 
   return (
@@ -137,11 +131,15 @@ export default function AdminHome() {
 
       <Section title={tr('admin.home.all')} testID="admin-areas">
         <View style={{ gap: 18 }}>
-          {areas.map((g) => (
-            <View key={g.title} style={{ gap: 10 }}>
-              <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted }}>
-                {g.title}
-              </Text>
+          <AreaSearch testID="admin-search" value={query} onChange={setQuery} onSubmit={() => found[0] && go(found[0].href)()} />
+          {query.trim() && !found.length ? <Hint>{tr('admin.nav.none')}</Hint> : null}
+          {(query.trim() ? [{ key: 'found', title: '', items: found }] : areas).map((g) => (
+            <View key={g.key} style={{ gap: 10 }}>
+              {g.title ? (
+                <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted }}>
+                  {g.title}
+                </Text>
+              ) : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
                 {g.items.map((i) => (
                   <Pressable
@@ -160,6 +158,7 @@ export default function AdminHome() {
                       <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{i.label}</Text>
                       <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{i.help}</Text>
                     </View>
+                    {i.open ? <OpenBadge count={i.open} /> : null}
                   </Pressable>
                 ))}
               </View>
