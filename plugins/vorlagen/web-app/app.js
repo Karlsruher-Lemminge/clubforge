@@ -102,5 +102,6 @@ $('mehr').onclick = () => run(() => load(true));
 run(async () => {
   bridge = await connect();
   await useTheme(bridge);
+  $('neu').hidden = false; // erst jetzt: Ein früherer Klick auf „Eintragen“ ginge ins Leere
   await load();
 });

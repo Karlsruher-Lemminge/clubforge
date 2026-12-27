@@ -47,8 +47,9 @@ Datei `index.html`:
   </head>
   <body>
     <main>
-      <p id="meldung" role="alert"></p>
-      <form id="formular">
+      <p id="fehler" role="alert"></p>
+      <p id="danke" role="status"></p>
+      <form id="formular" hidden>
         <p>Wir erfahren nicht, wer du bist. Möchtest du eine Antwort, schreib dazu, wie wir dich erreichen.</p>
         <label>Deine Nachricht <textarea name="text" rows="8" maxlength="4000" required></textarea></label>
         <button>Abschicken</button>
@@ -65,11 +66,15 @@ Datei `app.js`:
 import { connect } from './clubforge-plugin.js';
 import { useTheme } from './farben.js';
 
-const say = (text) => (document.getElementById('meldung').textContent = text);
+const $ = (id) => document.getElementById(id);
+const say = (danke, fehler = '') => {
+  $('danke').textContent = danke;
+  $('fehler').textContent = fehler;
+};
 const bridge = await connect();
 const context = await useTheme(bridge);
 
-document.getElementById('formular').addEventListener('submit', async (e) => {
+$('formular').addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = e.target;
   try {
@@ -83,9 +88,10 @@ document.getElementById('formular').addEventListener('submit', async (e) => {
     form.reset();
     say('Danke, deine Nachricht ist angekommen.');
   } catch (error) {
-    say(`Das hat nicht geklappt (${error.code ?? error.message}). Dein Text steht noch da.`);
+    say('', `Das hat nicht geklappt (${error.code ?? error.message}). Dein Text steht noch da.`);
   }
 });
+$('formular').hidden = false; // erst jetzt: Ein früherer Klick auf „Abschicken“ ginge ins Leere
 ```
 
 Datei `kummerkasten.py`, neben `dienst.py`, `clubforge_api.py` und `ed25519.py`:
