@@ -116,6 +116,14 @@
     "adminsWrite": "Only admins can write",
     "archiveHelp": "Disappears from your list. The others won’t notice."
   },
+  "swipe": {
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "muted": "“{title}” is muted",
+    "unmuted": "“{title}” is unmuted",
+    "archived": "“{title}” is archived",
+    "undo": "Undo"
+  },
   "notify": {
     "default": "Default",
     "all": "Everything",

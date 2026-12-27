@@ -41,6 +41,7 @@ import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Check, ChevronDown, ChevronUp, ListChecks } from './icons';
 import { Avatar, Button, Group, ListRow, Muted, readableOn, Row, Section, Tag, Text, TextInput } from './kit';
+import { useKeepReplyDragOff } from './reply-drag';
 import { CARD_RADIUS, focusRing, INPUT_RADIUS, RAIL_RADIUS, statusColor, statusDot, type Theme, useTheme } from './theme';
 
 const ANSWERS: PollAnswer[] = ['yes', 'maybe', 'no'];
@@ -400,9 +401,10 @@ function Matrix({ options, votes, best, t }: { options: PollOptionRow[]; votes: 
     }
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, locale === 'en' ? 'en' : 'de'));
   }, [votes, tr, locale]);
+  const keepOff = useKeepReplyDragOff();
   const cell = (id: string) => [styles.cell, id === best && { backgroundColor: t.surface2 }];
   return (
-    <ScrollView horizontal testID="poll-matrix">
+    <ScrollView horizontal testID="poll-matrix" onTouchStart={keepOff}>
       <View>
         <View style={styles.matrixRow}>
           <Text style={[styles.nameCell, { color: t.muted, fontSize: FS.xs }]} />

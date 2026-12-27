@@ -13,6 +13,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Herunterziehen. Jedes hat jetzt oben rechts „Schließen“.
 - **Bilder in der App vergrößern:** In der Großansicht vergrößern Kneifen und Doppeltippen, ein Finger verschiebt das Bild. Herunterziehen schließt.
 - **Nachricht kopieren:** Wer eine Nachricht antippt oder lange drückt, kann ihren Text kopieren.
+- **Chats aufräumen (App):** Eine Zeile in den Chats nach links wischen zeigt „Stumm“ und „Archivieren“. Erst der Tipp darauf gilt, und
+  „Rückgängig“ nimmt es kurz danach zurück.
+- **Antworten durch Ziehen (App):** Eine Nachricht nach rechts ziehen, bis der Pfeil voll zu sehen ist, und loslassen: Das Zitat steht über der Eingabe.
 - **Termin in den Kalender (iPhone, iPad):** „Teilen“ am Termin bietet auch dort den Termin als Kalenderdatei an.
 
 ### Behoben

@@ -478,7 +478,7 @@ export const ScreenScroll = createContext<(node: View | null) => void>(() => und
  * `remember`: Scrollstand unter diesem Schlüssel merken und beim Zurückkommen wiederherstellen, sobald der Inhalt
  * (nach den Abfragen) hoch genug ist; scrollt man vorher selbst oder reicht er nach 2 s nicht, bleibt es dabei.
  */
-export function Screen({ children, scroll = true, testID, wide, remember }: { children: ReactNode; scroll?: boolean; testID?: string; wide?: boolean; remember?: string }) {
+export function Screen({ children, scroll = true, testID, wide, remember, onScrollStart }: { children: ReactNode; scroll?: boolean; testID?: string; wide?: boolean; remember?: string; onScrollStart?: () => void }) {
   const t = useTheme();
   const ref = useRef<ScrollView>(null);
   const restore = useRef(remember ? (scrollMemory.get(remember) ?? 0) : 0);
@@ -501,7 +501,6 @@ export function Screen({ children, scroll = true, testID, wide, remember }: { ch
         onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
           if (!restore.current) scrollMemory.set(remember, e.nativeEvent.contentOffset.y);
         },
-        onScrollBeginDrag: () => (restore.current = 0),
         onLayout: (e: { nativeEvent: { layout: { height: number } } }) => {
           viewport.current = e.nativeEvent.layout.height;
           tryRestore();
@@ -512,6 +511,10 @@ export function Screen({ children, scroll = true, testID, wide, remember }: { ch
         },
       }
     : {};
+  const dragStarts = () => {
+    restore.current = 0;
+    onScrollStart?.();
+  };
   const scrollTo = useCallback((node: View | null) => {
     if (!node) return;
     if (Platform.OS === 'web') {
@@ -529,7 +532,7 @@ export function Screen({ children, scroll = true, testID, wide, remember }: { ch
   const { follow } = useCaretScroll(ref);
   const inner = <View style={[styles.inner, wide && { maxWidth: GRID_MAX }]}>{children}</View>;
   return scroll ? (
-    <ScrollView ref={ref} testID={testID} style={{ backgroundColor: t.bg }} contentContainerStyle={styles.scroll} {...KEYBOARD_SCROLL} {...remembering}>
+    <ScrollView ref={ref} testID={testID} style={{ backgroundColor: t.bg }} contentContainerStyle={styles.scroll} {...KEYBOARD_SCROLL} {...remembering} onScrollBeginDrag={dragStarts}>
       <ScreenScroll.Provider value={scrollTo}>
         <CaretScroll.Provider value={follow}>{inner}</CaretScroll.Provider>
       </ScreenScroll.Provider>

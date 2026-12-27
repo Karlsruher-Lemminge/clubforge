@@ -116,6 +116,14 @@
     "adminsWrite": "Nur Admins schreiben lassen",
     "archiveHelp": "Verschwindet aus deiner Liste. Die anderen merken nichts."
   },
+  "swipe": {
+    "mute": "Stumm",
+    "unmute": "Laut",
+    "muted": "„{title}“ ist stumm",
+    "unmuted": "„{title}“ ist wieder laut",
+    "archived": "„{title}“ ist archiviert",
+    "undo": "Rückgängig"
+  },
   "notify": {
     "default": "Standard",
     "all": "Alles",

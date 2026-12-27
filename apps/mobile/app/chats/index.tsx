@@ -3,10 +3,10 @@
  * (Gruppe in ihrer Farbe, Personen rund, Termin und Fahrt als Symbol), Titel, letzte Nachricht, Zeit und Zähler; die
  * Vereinsfarbe steht nur dort, wo jemand die Person erwähnt. Gesucht wird über die Lupe im Kopf, sie findet auch Nachrichten.
  */
-import { attachmentPreview, cap, type ChatPlaces, dateLocale, fmtDay, fmtTerms, fmtTime, lastReadChat, markdownToPlain, placeChats, systemMessageText } from '@clubforge/core';
-import { useStatus } from '@powersync/react';
+import { archiveForMe, attachmentPreview, cap, type ChatPlaces, dateLocale, fmtDay, fmtTerms, fmtTime, lastReadChat, markdownToPlain, muteToggle, placeChats, setNotifyLevel, systemMessageText } from '@clubforge/core';
+import { usePowerSync, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef } from 'react';
+import { type RefObject, useEffect, useMemo, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../../src/club-config';
@@ -17,6 +17,7 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { leave } from '../../src/ui/back';
 import { conversationTitle } from '../../src/ui/chat';
+import { ROW_SWIPE, rowA11yActions, type RowSwipe, type SwipeAction, SwipeList, SwipeRow, UndoHint, type UndoHintHandle, useRowSwipe } from '../../src/ui/chat-row-swipe';
 import { FS } from '../../src/ui/fonts';
 import { CalendarDays, Car, Hash, Newspaper, Plus, Users } from '../../src/ui/icons';
 import { Avatar, Badge, CONTROL_TEXT_MAX, EmptyState, IconButton, Screen, ScreenHeader, Segmented, Text } from '../../src/ui/kit';
@@ -100,11 +101,11 @@ function Resting() {
 }
 
 /** Was in der Liste als gewählt gilt: die Unterhaltung aus der Adresse, sonst die ruhende rechts. */
-function useOpenChat(): { id: string | null; reading: string | null } {
+function useOpenChat(): { id: string | null; reading: string | null; selected: string | null } {
   const selected = useSelectedId('/chats', ['neu', 'umfrage']);
   const [resting] = useStored<RestingChat | null>(CHAT_RESTING);
   const shown = useInListPane() ? (resting ?? null) : null;
-  return { id: selected ?? shown?.id ?? null, reading: selected ?? (shown?.touched ? shown.id : null) };
+  return { id: selected ?? shown?.id ?? null, reading: selected ?? (shown?.touched ? shown.id : null), selected };
 }
 
 export function ChatsList() {
@@ -140,8 +141,11 @@ export function ChatsList() {
   // Fahrten nur, wenn es sie gibt: Modul an oder noch Fahrt-Chats auf dem Gerät
   const filters = FILTERS.filter((f) => f !== 'ride' || rides || data.some((c) => c.kind === 'ride'));
   const create = () => leave(() => router.push('/chats/neu'));
-  return (
-    <Screen testID="chats" remember={`chats.${me}`}>
+  const swipe = useRowSwipe();
+  const hint = useRef<UndoHintHandle>(null);
+  const line: LineGesture = { swipe, hint, selected: open.selected };
+  const page = (
+    <Screen testID="chats" remember={`chats.${me}`} onScrollStart={swipe.close}>
       <ScreenHeader
         title={tr('nav.chats')}
         actions={dm ? <IconButton testID="chat-new" icon={Plus} label={tr('chat.newChat')} filled={pane} onPress={create} /> : undefined}
@@ -157,17 +161,34 @@ export function ChatsList() {
       ) : null}
       {/* Kein testID mit „chat-“ an Rahmen und Abschnitten: die Zeilen werden über `chat-<id>` gefunden */}
       {sections.unread.length || sections.read.length ? (
+        <SwipeList swipe={swipe}>
         <View testID="chats-list" style={{ maxWidth: 720, gap: 10 }}>
-          <ChatSection testID="chats-unread" title={tr('chat.sections.unread')} rows={sections.unread} selected={open.id} />
+          <ChatSection testID="chats-unread" title={tr('chat.sections.unread')} rows={sections.unread} selected={open.id} line={line} />
           {/* Ohne Ungelesenes ist die Überschrift überflüssig */}
-          <ChatSection testID="chats-read" title={sections.unread.length ? tr('chat.sections.read') : null} rows={sections.read} selected={open.id} />
+          <ChatSection testID="chats-read" title={sections.unread.length ? tr('chat.sections.read') : null} rows={sections.read} selected={open.id} line={line} />
         </View>
+        </SwipeList>
       ) : null}
     </Screen>
   );
+  if (!ROW_SWIPE) return page;
+  return (
+    <View style={{ flex: 1 }}>
+      {page}
+      <UndoHint ref={hint} />
+    </View>
+  );
 }
 
-function ChatSection({ testID, title, rows, selected }: { testID: string; title: string | null; rows: ChatRow[]; selected: string | null }) {
+/** Was eine Zeile für ihre Wischaktionen braucht. */
+interface LineGesture {
+  swipe: RowSwipe;
+  hint: RefObject<UndoHintHandle | null>;
+  /** Unterhaltung aus der Adresse, zweispaltig rechts daneben */
+  selected: string | null;
+}
+
+function ChatSection({ testID, title, rows, selected, line }: { testID: string; title: string | null; rows: ChatRow[]; selected: string | null; line: LineGesture }) {
   const t = useTheme();
   if (!rows.length) return null;
   return (
@@ -178,13 +199,14 @@ function ChatSection({ testID, title, rows, selected }: { testID: string; title:
         </Text>
       ) : null}
       {rows.map((c) => (
-        <ChatLine key={c.id} c={c} on={selected === c.id} />
+        <ChatLine key={c.id} c={c} on={selected === c.id} line={line} />
       ))}
     </View>
   );
 }
 
-function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
+function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture }) {
+  const db = usePowerSync();
   const tone = useGroupTone();
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -242,10 +264,39 @@ function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
       // Personen rund (mit Profilbild und ihrer Farbe), Gruppen eckig
       <Avatar id={otherOf(c.participant_ids, me)} color={c.dm_color} name={c.dm_names ?? title} size={size} round />
     );
+  // Beides gibt es für jede Unterhaltung in dieser Liste, dieselben Commands wie in ihren Details
+  const actions: SwipeAction[] = [
+    {
+      name: 'mute',
+      testID: `swipe-mute-${c.id}`,
+      label: tr(c.muted ? 'chat.swipe.unmute' : 'chat.swipe.mute'),
+      run: () => {
+        const before = c.notify_level;
+        void setNotifyLevel(db, me, c.id, muteToggle(before));
+        line.hint.current?.show(tr(c.muted ? 'chat.swipe.unmuted' : 'chat.swipe.muted', { title }), () => void setNotifyLevel(db, me, c.id, before));
+      },
+    },
+    {
+      name: 'archive',
+      testID: `swipe-archive-${c.id}`,
+      label: tr('chat.menu.archive'),
+      strong: true,
+      run: () => {
+        void archiveForMe(db, me, c.id, true);
+        // Rechts offen: schließen, wie beim Archivieren in den Details
+        if (line.selected === c.id) leave(() => router.replace('/chats'));
+        line.hint.current?.show(tr('chat.swipe.archived', { title }), () => void archiveForMe(db, me, c.id, false));
+      },
+    },
+  ];
   return (
+    <SwipeRow actions={actions}>
     <Pressable
       testID={`chat-${c.id}`}
-      onPress={() => leave(() => router.push(`/chats/${c.id}`))}
+      onPress={() => {
+        if (!line.swipe.close()) leave(() => router.push(`/chats/${c.id}`));
+      }}
+      {...rowA11yActions(actions)}
       accessibilityRole="button"
       accessibilityState={on ? { selected: true } : undefined}
       {...(on ? ({ 'aria-current': 'true' } as object) : null)}
@@ -288,5 +339,6 @@ function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
         </View>
       </View>
     </Pressable>
+    </SwipeRow>
   );
 }
