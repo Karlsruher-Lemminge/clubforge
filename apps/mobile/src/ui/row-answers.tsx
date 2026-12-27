@@ -15,13 +15,13 @@ import { AccessibilityInfo, type AccessibilityActionEvent, Platform, Pressable, 
 import { takeBack, useHeldAnswers, useTakenBack } from '../answers';
 import { useAllTerms } from '../club-config';
 import { type UpcomingRow, useNowIso, useOccurrence } from '../data';
-import { useI18n } from '../i18n';
+import { useErrorText, useI18n } from '../i18n';
 import { useMe, useSession } from '../session';
 import { leaveFromSheet } from './back';
 import { FS } from './fonts';
 import { CalendarDays, Check, Clock, ExternalLink, MessageCircle, X } from './icons';
 import { CONTROL_TEXT_MAX, Group, ListRow, Text } from './kit';
-import { CAN_ADD_TO_CALENDAR, useShareActions } from './occurrence/share-actions';
+import { useShareActions } from './occurrence/share-actions';
 import { Sheet } from './sheet';
 import type { SwipeSides } from './swipe-row';
 import { CARD_RADIUS, focusRing, useTheme } from './theme';
@@ -208,7 +208,8 @@ function RowSheet({ row, onClose }: { row: UpcomingRow; onClose: () => void }) {
   // Aus dem Archiv nachgeladene Termine liegen nicht auf dem Gerät: nur der Link
   const { occurrence: full } = useOccurrence(row.id);
   const { shareLink, toCalendar } = useShareActions();
-  const [failed, setFailed] = useState(false);
+  const showError = useErrorText();
+  const [failed, setFailed] = useState<string | null>(null);
   const o = full ?? row;
   const dl = dateLocale(locale);
   const answers = full ? rowAnswers(withHeld(full, held), now) : [];
@@ -245,22 +246,22 @@ function RowSheet({ row, onClose }: { row: UpcomingRow; onClose: () => void }) {
           />
         ) : null}
         <ListRow testID="row-share" icon={ExternalLink} title={tr('calendar.gesture.share')} chevron={false} onPress={() => void shareLink(o).then(onClose)} />
-        {full && CAN_ADD_TO_CALENDAR ? (
+        {full ? (
           <ListRow
             testID="row-calendar"
             icon={CalendarDays}
             title={tr('calendar.gesture.toCalendar')}
             chevron={false}
             onPress={() => {
-              setFailed(false);
-              toCalendar(full, onClose).catch(() => setFailed(true));
+              setFailed(null);
+              toCalendar(full).then((added) => added && onClose(), (e: unknown) => setFailed(showError(e)));
             }}
           />
         ) : null}
       </Group>
       {failed ? (
         <Text testID="row-sheet-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>
-          {tr('attachments.fileUnavailable')}
+          {failed}
         </Text>
       ) : null}
     </Sheet>

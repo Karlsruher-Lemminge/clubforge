@@ -1,7 +1,7 @@
 /** Formatierung in Europe/Berlin (F-EVT-06) mit Intl; Sprache de bzw. en (NF-I18N-01). */
 import { type Locale, translate } from './i18n';
 
-const TZ = 'Europe/Berlin';
+export const TZ = 'Europe/Berlin';
 
 export const fmtDay = (iso: string, locale = 'de-DE') =>
   new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: TZ }).format(new Date(iso));
