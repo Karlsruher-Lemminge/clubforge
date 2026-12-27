@@ -11,12 +11,15 @@ const setting = async () =>
     [PERSONAS.ole],
   ))[0];
 
+const shownName = async () => (await ownerSql<{ display_name: string }>('SELECT display_name FROM member WHERE email = $1', [PERSONAS.ole]))[0]?.display_name;
+
 test('Onboarding: beim ersten Login einmal, jeder Schritt überspringbar, im Profil erneut aufrufbar', async ({ browser }) => {
   // Ole gilt als neu: Merker zurücksetzen (der Seed setzt ihn für alle)
   await ownerSql(
     `UPDATE member_setting SET onboarded_at = NULL, digest = 'weekly' WHERE member_id = (SELECT id FROM member WHERE email = $1)`,
     [PERSONAS.ole],
   );
+  const before = await shownName();
   // Ohne openApp: die Begrüßung kommt direkt nach dem ersten Sync, noch bevor der Kalender „aktuell“ meldet
   const ctx = await browser.newContext({
     storageState: authFile('ole'),
@@ -34,7 +37,15 @@ test('Onboarding: beim ersten Login einmal, jeder Schritt überspringbar, im Pro
     await expect(page.getByTestId('onboarding')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('onboarding-hello')).toContainText('Willkommen');
     await expect(page.getByTestId('onboarding-name')).not.toHaveValue('');
+    // „Weiter“ ohne „Namen speichern“ behält den geänderten Namen
+    await page.getByTestId('onboarding-name').fill('Ole Test');
     await page.getByTestId('onboarding-next').click();
+    await expect.poll(shownName, { timeout: 30_000 }).toBe('Ole Test');
+    await page.getByTestId('onboarding-step-hello').click();
+    await expect(page.getByTestId('onboarding-name')).toHaveValue('Ole Test');
+    await page.getByTestId('onboarding-name').fill(before!);
+    await page.getByTestId('onboarding-next').click();
+    await expect.poll(shownName, { timeout: 30_000 }).toBe(before);
 
     // Profilbild (AK2, nur mit Anhängen): hochladen, danach lässt es sich ändern oder entfernen
     await expect(page.getByTestId('onboarding-photo')).toBeVisible();
@@ -75,6 +86,7 @@ test('Onboarding: beim ersten Login einmal, jeder Schritt überspringbar, im Pro
     await page.getByTestId('onboarding-skip-all').click();
     await expect(page.getByTestId('home')).toBeVisible();
   } finally {
+    await ownerSql('UPDATE member SET display_name = $2 WHERE email = $1', [PERSONAS.ole, before]);
     // auch bei einem Fehler: Ole wieder als eingeführt, sonst landen spätere Tests mit Ole in der Begrüßung; ohne Bild
     await ownerSql(
       `DELETE FROM attachment WHERE owner_type = 'member' AND owner_id = (SELECT id FROM member WHERE email = $1)`,

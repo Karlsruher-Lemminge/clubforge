@@ -7,7 +7,7 @@
 import { acceptRules, cap, finishOnboarding, fmtTerms, joinRudel, type RudelVisibility, setDisplayName } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useGroupTone } from '../src/group-tones';
@@ -77,11 +77,23 @@ export default function Welcome() {
   const step = steps[Math.min(i, steps.length - 1)];
   const last = i >= steps.length - 1;
 
+  // Eingetippter, noch nicht gespeicherter Name: jeder Weg aus dem ersten Schritt sichert ihn
+  const typed = useRef<string | null>(null);
+  const keepName = async () => {
+    const name = typed.current;
+    typed.current = null;
+    if (name) await setDisplayName(db, me, name);
+  };
+  const go = (k: number) => {
+    void keepName();
+    setI(k);
+  };
   const done = async () => {
+    await keepName();
     await finishOnboarding(db, me);
     router.replace('/');
   };
-  const next = () => (last ? void done() : setI(i + 1));
+  const next = () => (last ? void done() : go(i + 1));
 
   const g = useTerms();
   const names: Record<Step, string> = {
@@ -117,7 +129,7 @@ export default function Welcome() {
                   accessibilityRole="tab"
                   accessibilityState={{ selected: cur }}
                   accessibilityLabel={tr('onboarding.stepLabel', { step: k + 1, name: names[s] })}
-                  onPress={() => setI(k)}
+                  onPress={() => go(k)}
                   style={(st) => [styles.step, (st as { focused?: boolean }).focused && focusRing(t)]}
                 >
                   <View style={[styles.bar, { backgroundColor: cur ? accentText(t) : past ? t.text : t.divider }]} />
@@ -126,7 +138,7 @@ export default function Welcome() {
               );
             })}
           </View>
-          {step === 'hello' ? <Hello /> : null}
+          {step === 'hello' ? <Hello onTyped={(name) => (typed.current = name)} /> : null}
           {step === 'photo' ? <PhotoStep /> : null}
           {step === 'rudel' ? <RudelStep /> : null}
           {step === 'push' ? <PushStep /> : null}
@@ -136,7 +148,7 @@ export default function Welcome() {
       </Screen>
       <View style={[styles.footer, { backgroundColor: t.surface, borderTopColor: t.divider }]}>
         <View style={styles.footerInner}>
-          {i > 0 ? <Button kind="secondary" label={tr('common.back')} onPress={() => setI(i - 1)} style={{ minHeight: 52, paddingHorizontal: 18 }} /> : null}
+          {i > 0 ? <Button kind="secondary" label={tr('common.back')} onPress={() => go(i - 1)} style={{ minHeight: 52, paddingHorizontal: 18 }} /> : null}
           <Button testID="onboarding-next" label={last ? tr('common.done') : tr('common.next')} onPress={next} style={{ flex: 1, minHeight: 52 }} />
         </View>
       </View>
@@ -165,7 +177,7 @@ function Title({ children }: { children: string }) {
 }
 
 /** AK1: Begrüßung mit Namen aus der Mitgliederverwaltung; Anzeigename änderbar. */
-function Hello() {
+function Hello({ onTyped }: { onTyped: (name: string | null) => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const terms = useAllTerms();
@@ -188,6 +200,7 @@ function Hello() {
         onChangeText={(v) => {
           setName(v);
           setSaved(false);
+          onTyped(v.trim() && v.trim() !== row?.display_name ? v.trim() : null);
         }}
         maxLength={60}
       />
@@ -197,7 +210,10 @@ function Hello() {
           kind="secondary"
           label={saved ? tr('profile.saved') : tr('onboarding.saveName')}
           disabled={!value.trim() || value.trim() === row?.display_name}
-          onPress={() => void setDisplayName(db, me, value.trim()).then(() => setSaved(true))}
+          onPress={() => {
+            onTyped(null);
+            void setDisplayName(db, me, value.trim()).then(() => setSaved(true));
+          }}
         />
         <Button kind="ghost" label={tr('profile.editOpen')} onPress={() => router.push('/profil/bearbeiten')} />
       </View>
