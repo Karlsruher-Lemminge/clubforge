@@ -13,6 +13,7 @@ import { useIsClubAdmin } from '../data';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useSession } from '../session';
+import { leave } from './back';
 import { FAMILY, FS } from './fonts';
 import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, type IconType, KeyRound, LayoutDashboard, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
 import { DetailScreen, EmptyState, Text, TextInput } from './kit';
@@ -286,16 +287,16 @@ function AdminNav() {
     );
   };
   const link = (a: AdminArea) =>
-    row({ id: `admin-nav-${a.href.slice('/admin/'.length)}`, label: a.label, icon: a.icon, cur: current(a.href), open: a.open, onPress: () => { setQuery(''); router.navigate(a.href as never); } });
+    row({ id: `admin-nav-${a.href.slice('/admin/'.length)}`, label: a.label, icon: a.icon, cur: current(a.href), open: a.open, onPress: () => leave(() => (setQuery(''), router.navigate(a.href as never))) });
   const found = findAreas(groups, query);
   return (
     <View role="navigation" accessibilityLabel={tr('admin.nav.label')} style={{ width: 252, gap: 8 }}>
-      <AreaSearch testID="admin-nav-search" value={query} onChange={setQuery} onSubmit={() => found[0] && (setQuery(''), router.navigate(found[0].href as never))} />
+      <AreaSearch testID="admin-nav-search" value={query} onChange={setQuery} onSubmit={() => found[0] && leave(() => (setQuery(''), router.navigate(found[0].href as never)))} />
       {query.trim() ? (
         <View style={{ gap: 2 }}>{found.length ? found.map(link) : <Hint>{tr('admin.nav.none')}</Hint>}</View>
       ) : (
         <View style={{ gap: 4 }}>
-          {row({ id: 'admin-nav-home', label: tr('admin.nav.overview'), icon: LayoutDashboard, head: true, cur: current('/admin'), onPress: () => router.navigate('/admin' as never) })}
+          {row({ id: 'admin-nav-home', label: tr('admin.nav.overview'), icon: LayoutDashboard, head: true, cur: current('/admin'), onPress: () => leave(() => router.navigate('/admin' as never)) })}
           {groups.map((g) => {
             const expanded = toggled.get(g.key) ?? g.items.some((a) => current(a.href));
             const waiting = g.items.reduce((n, a) => n + (a.open ?? 0), 0);

@@ -10,6 +10,7 @@ import { useClubConfig, useModules } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useI18n } from '../i18n';
 import { type AdminAction, Hint } from './admin';
+import { useLeaveGuard } from './back';
 import { FS } from './fonts';
 import { Check } from './icons';
 import { Button, CONTROL_TEXT_MAX, ScreenFooter, SwitchRow, Text, TextField, useTextScale } from './kit';
@@ -41,10 +42,14 @@ export function StickyFooter({ children }: { children: ReactNode }) {
 
 const bar = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 } as const;
 
-/** Speichern bleibt sichtbar: sagt, ob etwas offen ist, und sperrt beide Knöpfe, solange nichts geändert ist. */
+/**
+ * Speichern bleibt sichtbar: sagt, ob etwas offen ist, und sperrt beide Knöpfe, solange nichts geändert ist. Wer die Seite
+ * mit offenen Änderungen verlässt, wird gefragt.
+ */
 export function UnsavedBar({ dirty, busy, invalid, onSave, onDiscard, testID }: { dirty: boolean; busy: boolean; invalid?: boolean; onSave: () => void; onDiscard: () => void; testID: string }) {
   const t = useTheme();
   const { t: tr } = useI18n();
+  useLeaveGuard(dirty);
   return (
     <StickyFooter>
       <View style={bar}>

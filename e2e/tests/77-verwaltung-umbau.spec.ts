@@ -103,7 +103,7 @@ test('Anmeldung: Google steht in der Liste, „Einrichten“ führt Schritt für
   }
 });
 
-test('Info-Seiten: Knopf „Fett“ zeichnet die Auswahl aus, Verwerfen nimmt sie zurück', async ({ browser }) => {
+test('Info-Seiten: Knopf „Fett“ zeichnet die Auswahl aus, Verlassen fragt nach, Verwerfen nimmt sie zurück', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'ada');
   await page.goto('/admin/inhalte');
   const body = page.getByTestId('info-body-0');
@@ -114,6 +114,10 @@ test('Info-Seiten: Knopf „Fett“ zeichnet die Auswahl aus, Verwerfen nimmt si
   await page.getByTestId('info-body-0-bold').click();
   await expect(body).toHaveValue('**Halle** offen');
   await expect(page.getByTestId('info-save-state')).toHaveText('Noch nicht gespeichert');
+  // Das Menü der Verwaltung fragt nach, statt die Eingabe zu verlieren
+  await page.getByTestId('admin-nav-home').click();
+  await page.getByTestId('leave-stay').click();
+  await expect(body).toHaveValue('**Halle** offen');
   await page.getByTestId('info-save-discard').click();
   await expect(body).toHaveValue(before);
   await ctx.close();
