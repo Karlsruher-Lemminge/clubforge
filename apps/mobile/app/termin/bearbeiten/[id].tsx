@@ -109,6 +109,8 @@ export default function EditOccurrence() {
   const [ev, setEv] = useState<EventFull | null>(null);
   const [scope, setScope] = useState<Scope | null>(null);
   const [pending, setPending] = useState<{ fields: ReturnType<typeof toFields>; preview: Preview } | null>(null);
+  // Zurück von der Seite mit den Folgen: das Formular beginnt mit den Eingaben, nicht mit dem alten Stand
+  const [edited, setEdited] = useState<EventValues | null>(null);
   const [error, setError] = useState<string | null>(null);
   const intent = useIntent();
   // Auf der Seite mit den Folgen ist die Änderung noch nicht gespeichert
@@ -249,6 +251,7 @@ export default function EditOccurrence() {
       {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
       <EventForm
         initial={initial}
+        resume={edited ?? undefined}
         detailsOnly={once}
         submitLabel={tr(once ? 'common.save' : 'common.next')}
         onCancel={back}
@@ -265,7 +268,10 @@ export default function EditOccurrence() {
           }
           auth
             .apiSend<Preview>('POST', `/api/v1/events/${ev.id}/preview-change`, body(fields))
-            .then((preview) => setPending({ fields, preview }))
+            .then((preview) => {
+              setEdited(v);
+              setPending({ fields, preview });
+            })
             .catch((e) => setError(errorText(e)));
         }}
       />

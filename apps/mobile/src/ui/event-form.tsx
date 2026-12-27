@@ -577,6 +577,7 @@ function TemplateList({ selected, onPick }: { selected: string | null; onPick: (
 
 export function EventForm({
   initial,
+  resume,
   submitLabel,
   onSubmit,
   onCancel,
@@ -586,6 +587,8 @@ export function EventForm({
   intro,
 }: {
   initial: EventValues;
+  /** Eingaben, mit denen es weitergeht; „geändert“ misst sich weiter an `initial` */
+  resume?: EventValues;
   submitLabel: string;
   onSubmit: (v: EventValues) => void;
   onCancel: () => void;
@@ -607,14 +610,14 @@ export function EventForm({
   const E = terms.event;
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
-  const [v, setV] = useState(initial);
-  useDraftGuard(v);
+  const [v, setV] = useState(resume ?? initial);
+  useDraftGuard(v, false, initial);
   const [preview, setPreview] = useState<string[]>([]);
   const [tpl, setTpl] = useState<string | null>(null);
   const [dateTouched, setDateTouched] = useState(!!datePinned);
   const [today] = useState(() => todayValue());
   const tone = useGroupTone();
-  const [customDeadline, setCustomDeadline] = useState(!isChipDeadline(initial.rsvp_deadline_min));
+  const [customDeadline, setCustomDeadline] = useState(!isChipDeadline(v.rsvp_deadline_min));
   const set = <K extends keyof EventValues>(k: K, x: EventValues[K]) => setV((p) => ({ ...p, [k]: x }));
   const rep = (patch: Partial<Repeat>) => setV((p) => ({ ...p, repeat: { ...p.repeat, ...patch } }));
   const setDate = (x: string) => {

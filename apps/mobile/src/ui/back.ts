@@ -85,8 +85,8 @@ export function useLeaveGuard(unsaved: boolean): void {
   }, [unsaved]);
 }
 
-/** Formular: fragt nach, sobald `values` vom Stand beim Öffnen abweicht. */
-export function useDraftGuard(values: unknown, more = false): void {
-  const [start] = useState(values);
+/** Formular: fragt nach, sobald `values` vom Stand beim Öffnen (oder von `from`) abweicht. */
+export function useDraftGuard(values: unknown, more = false, from: unknown = values): void {
+  const [start] = useState(from);
   useLeaveGuard(more || draftChanged(start, values));
 }

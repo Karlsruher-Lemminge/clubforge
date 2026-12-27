@@ -17,6 +17,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Angefangene Formulare:** Wer „Neuer Termin“, eine Neuigkeit oder eine Umfrage mit Eingaben verlässt oder das Bearbeiten abbricht, wird
   erst gefragt, ob der Entwurf weg soll. Vorher ging er beim Tippen auf die untere Leiste verloren.
 - **Chats, Gruppen und Mitglieder:** Nach „Zurück“ steht die Liste wieder an derselben Stelle, mit derselben Auswahl und Suche.
+- **Terminserie bearbeiten:** „Zurück“ auf der Seite mit den Folgen behält die Eingaben.
+- **Kleine iPhones:** Die Kalenderwoche im Kopf des Kalenders steht wieder in einer Zeile.
 - **iPhone quer:** Dialoge und Blätter liegen nicht mehr um 90° gedreht.
 
 ## [0.8.12] - 2026-12-27

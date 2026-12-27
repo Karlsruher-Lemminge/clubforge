@@ -8,7 +8,7 @@ import { CALENDAR_MINE, CALENDAR_TITLE_HINT, type CalendarMode, canAnswer, cap, 
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router, useGlobalSearchParams } from 'expo-router';
 import { type ComponentProps, useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { useArchiveCut, useCalendarRange, useEarliestDay } from '../../archive';
 import { useAllTerms } from '../../club-config';
@@ -217,7 +217,9 @@ export function CalendarScreen() {
     />
   );
   const monthName = (ym: string) => dayParts(`${ym}-15T12:00:00.000Z`, fmtLocale).month;
-  const large = useTextScale() >= 1.5;
+  const { width: windowWidth } = useWindowDimensions();
+  // Neben den vier Knöpfen im Kopf reicht der Platz für das lange Wort erst ab 390 pt
+  const large = useTextScale() >= 1.5 || windowWidth < 390;
   const kwLong = (m: string) => (large ? `${tr('calendar.kwShort')} ${isoWeek(m).week}` : tr('calendar.weekNav.weekLong', { week: isoWeek(m).week }));
   // Der Titel sagt, was man sieht: am Handy den Monat, am Rechner den Zeitraum der Woche bzw. den Monat
   const header: ComponentProps<typeof ScreenHeader> = !wide
