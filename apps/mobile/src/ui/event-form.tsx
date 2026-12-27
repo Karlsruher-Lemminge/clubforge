@@ -749,9 +749,8 @@ export function EventForm({
   const summaryColor = HEX.test(v.color ?? '') ? (v.color as string) : HEX.test(firstGroup?.color ?? '') ? (firstGroup?.color as string) : t.border;
   const { data: responsibles } = useQuery<{ display_name: string }>('SELECT display_name FROM member WHERE id IN (SELECT value FROM json_each(?)) ORDER BY display_name', [JSON.stringify(v.responsible_ids)]);
   const sub = { gap: 8 };
-  // Beide Zustände nennen dieselben Eigenschaften, ohne Kurzform `flex`: Kommt sie erst beim Drehen dazu, bleibt die Spalte
-  // nativ so breit wie die ganze Zeile
-  const column = { flexGrow: cols ? 1 : 0, flexShrink: cols ? 1 : 0, flexBasis: cols ? 0 : ('auto' as const), minWidth: 0 };
+  // Breite statt `flex: 1`: Kommt `flex` oder eine Basis von 0 erst beim Drehen dazu, rechnet Yoga nativ mit der alten Breite
+  const column = { width: cols ? ('50%' as const) : ('100%' as const), flexShrink: cols ? 1 : 0, minWidth: 0 };
   const startTimes = [...new Set([...START_TIMES, ...(isTime(v.time) ? [v.time] : [])])].sort();
   const when = [shortDate(v.date, dl), startOk && end.time ? `${fmtWall(v.time, dl)}–${fmtWall(end.time, dl)}${end.date !== v.date ? ` (${shortDate(end.date, dl)})` : ''}` : ''].filter(Boolean).join(' · ');
   const placeName = places.find((p) => p.id === v.place_id)?.name;

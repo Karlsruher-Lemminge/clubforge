@@ -116,8 +116,8 @@ export function NewsForm({
 }) {
   const t = useTheme();
   const cols = useFormColumns();
-  // Ausgeschrieben wie in `event-form.tsx`: Die Kurzform `flex` wirkt nativ nicht, wenn sie erst beim Drehen dazukommt
-  const column = { flexGrow: cols ? 1 : 0, flexShrink: cols ? 1 : 0, flexBasis: cols ? 0 : ('auto' as const), minWidth: 0, gap: 20 };
+  // Breite statt `flex: 1`, wie in `event-form.tsx`
+  const column = { width: cols ? ('50%' as const) : ('100%' as const), flexShrink: cols ? 1 : 0, minWidth: 0, gap: 20 };
   const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
   const g = useTerms();
