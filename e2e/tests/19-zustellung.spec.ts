@@ -54,8 +54,20 @@ test('Geräte: Push-Geräte erscheinen in Profil › Geräte und lassen sich ent
     await expect(mia.page.getByTestId('push-enable')).toBeVisible();
     await expect(mia.page.getByTestId('push-device-this')).toHaveCount(0);
 
+    // Scheitert eine Aktion, bleibt die Meldung stehen: Das Neuladen der Liste danach räumt sie nicht weg
+    const one = `**/api/v1/me/push-subscriptions/${id}`;
+    await mia.page.route(one, (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+    const reloaded = mia.page.waitForResponse((r) => r.url().endsWith('/api/v1/me/push-subscriptions') && r.request().method() === 'GET');
+    await mia.page.getByTestId(`push-device-remove-${id}`).click();
+    await (await reloaded).finished();
+    await mia.page.waitForTimeout(500);
+    await expect(mia.page.getByTestId('push-error')).toBeVisible();
+    await expect(row).toBeVisible();
+    await mia.page.unroute(one);
+
     await mia.page.getByTestId(`push-device-remove-${id}`).click();
     await expect(row).toHaveCount(0);
+    await expect(mia.page.getByTestId('push-error')).toHaveCount(0);
     await expect(mia.page.getByTestId('push-devices-empty')).toBeVisible();
     expect(await ownerSql(`SELECT 1 FROM push_subscription WHERE id = $1`, [id])).toHaveLength(0);
   } finally {

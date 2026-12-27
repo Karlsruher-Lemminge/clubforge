@@ -13,6 +13,21 @@ test('Desktop: Wochenansicht und Seitenleiste', async ({ browser }) => {
   await ctx.close();
 });
 
+test('Desktop: Woche in zwei Reihen, Spalten genau untereinander, Titel nicht gekürzt', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 900, height: 600 });
+  await page.getByTestId('mode-week').click();
+  const cols = page.getByTestId('week-view').locator('[data-testid^="week-col-"]');
+  await expect(cols).toHaveCount(14);
+  const boxes = await cols.evaluateAll((els) => els.slice(0, 7).map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width }; }));
+  expect(boxes[4].y).toBeGreaterThan(boxes[0].y);
+  for (const i of [0, 1, 2]) {
+    expect(Math.abs(boxes[4 + i].x - boxes[i].x)).toBeLessThan(1);
+    expect(Math.abs(boxes[4 + i].w - boxes[i].w)).toBeLessThan(1);
+  }
+  expect(await page.getByTestId('week-title').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await ctx.close();
+});
+
 /**
  * Monat am Desktop (SPEC-darstellung § 1.2): links die Kalenderwochen, im Tag die ersten Titel. Ein Klick in den Tag
  * öffnet die Woche mit diesem Tag, die KW ihre Woche; eine Tagesliste gibt es hier nicht.
