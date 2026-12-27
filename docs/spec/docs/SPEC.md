@@ -166,7 +166,7 @@ Als Verein will ich, dass nur Personen mit aktivem easyVerein-Datensatz die App 
 Als neues Mitglied will ich in unter zwei Minuten startklar sein.
 - AK1: Seite 1 zeigt, wie mich die anderen sehen: Name und Bild zusammen. Der Anzeigename ist änderbar und wird beim Weitergehen gespeichert; gelten im Verein Klarnamen (F-MEM-05 AK3), steht er nur da.
 - AK2: Das Profilbild ist freiwillig; nach der Auswahl folgt der Zuschnitt (F-MEM-04).
-- AK3: Seite 2 schlägt Gruppen vor, passend zu meinen Abteilungen zuerst. Ich wähle beliebig viele und trete mit einem Knopf allen bei; wo Admins zustimmen, geht eine Anfrage raus.
+- AK3: Seite 2 schlägt Gruppen vor, passend zu meinen Abteilungen zuerst; lange Listen sind eingeklappt, keine Gruppe fällt weg. Ich wähle beliebig viele und trete mit einem Knopf allen bei; wo Admins zustimmen, geht eine Anfrage raus.
 - AK4: Seite 3 zeigt Beispiele und bittet um Erlaubnis für Benachrichtigungen. Auf iOS ohne installierte PWA erscheint stattdessen eine Anleitung „Zum Home-Bildschirm hinzufügen“.
 - AK5: Die letzte Seite verbindet den eigenen Kalender (iCal-Abo) und wählt die Mail-Zusammenfassung.
 - AK6: Jede Seite ist überspringbar. Unter „Ich“ kann ich die Einführung erneut öffnen.

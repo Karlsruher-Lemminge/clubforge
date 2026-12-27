@@ -44,14 +44,13 @@ const Q_SUGGESTED_RUDEL = `
   LEFT JOIN rudel_join_request q ON q.rudel_id = r.id AND q.member_id = ?1 AND q.status = 'pending'
   WHERE r.visibility IN ('open', 'request') AND r.kind = 'normal' AND r.archived_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = r.id AND rm.member_id = ?1)
-  ORDER BY matches DESC, d.sort IS NULL, d.sort, r.name
-  LIMIT 60`;
+  ORDER BY matches DESC, d.sort IS NULL, d.sort, r.name`;
 
 type Step = 'hello' | 'rudel' | 'push' | 'rules' | 'mail';
 /** Ab dieser Fensterbreite steht die Einführung als Karte in der Mitte. */
 const CARD_MIN = 720;
 /** So viele weitere Gruppen stehen da, bevor jemand alle aufklappt. */
-const OTHERS_SHOWN = 4;
+const GROUPS_SHOWN = 4;
 
 /** Sätze, die `push` als `Error` wirft; der Katalog hält das Deutsche wortgleich. */
 const PUSH_ERROR: Record<string, string> = {
@@ -272,7 +271,6 @@ interface Suggested {
 
 /** AK3: Gruppen antippen und allen gewählten auf einmal beitreten; wo Admins zustimmen, geht eine Anfrage raus. */
 function RudelStep({ next, frame }: PageProps) {
-  const t = useTheme();
   const { t: tr } = useI18n();
   const db = usePowerSync();
   const me = useMe();
@@ -280,11 +278,9 @@ function RudelStep({ next, frame }: PageProps) {
   const terms = useAllTerms();
   const { data } = useQuery<Suggested>(Q_SUGGESTED_RUDEL, [me]);
   const [picked, setPicked] = useState<string[]>([]);
-  const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const fits = data.filter((r) => r.matches);
   const others = data.filter((r) => !r.matches);
-  const shown = all || others.length <= OTHERS_SHOWN + 1 ? others : others.slice(0, OTHERS_SHOWN);
   const chosen = data.filter((r) => picked.includes(r.id) && r.request_status !== 'pending');
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const join = async () => {
@@ -292,7 +288,6 @@ function RudelStep({ next, frame }: PageProps) {
     for (const r of chosen) await joinRudel(db, me, r.id, r.visibility);
     next();
   };
-  const rows = (list: Suggested[]) => list.map((r) => <PickRow key={r.id} r={r} on={picked.includes(r.id)} onPress={() => toggle(r.id)} />);
   const poss = terms.department.gender === 'f' ? tr('onboarding.rudel.possFem') : tr('onboarding.rudel.possOther');
   const label = !chosen.length
     ? tr('common.next')
@@ -308,21 +303,32 @@ function RudelStep({ next, frame }: PageProps) {
       {fits.length ? (
         <>
           <Head>{fmtTerms(tr('onboarding.rudel.match', { poss }), g, terms)}</Head>
-          <Group>{rows(fits)}</Group>
+          <PickList id="match" list={fits} picked={picked} onToggle={toggle} />
         </>
       ) : null}
       {others.length ? (
         <>
           {fits.length ? <Head>{fmtTerms(tr('onboarding.rudel.others'), g)}</Head> : null}
-          <Group>
-            {rows(shown)}
-            {shown.length < others.length ? <Button testID="onboarding-rudel-all" kind="ghost" color={t.text} label={tr('onboarding.rudel.all', { count: others.length })} onPress={() => setAll(true)} style={{ minHeight: 48 }} /> : null}
-          </Group>
+          <PickList id="rudel" list={others} picked={picked} onToggle={toggle} />
         </>
       ) : null}
     </View>,
     { label, onPress: chosen.length ? () => void join() : next, disabled: busy },
     chosen.length ? { label: tr('onboarding.rudel.none'), onPress: next } : undefined,
+  );
+}
+
+/** Lange Listen zeigen erst ein paar Gruppen, der Rest kommt auf Tipp; Angetipptes bleibt sichtbar. */
+function PickList({ id, list, picked, onToggle }: { id: string; list: Suggested[]; picked: string[]; onToggle: (id: string) => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const [all, setAll] = useState(false);
+  const shown = all || list.length <= GROUPS_SHOWN + 1 ? list : list.filter((r, i) => i < GROUPS_SHOWN || picked.includes(r.id));
+  return (
+    <Group>
+      {shown.map((r) => <PickRow key={r.id} r={r} on={picked.includes(r.id)} onPress={() => onToggle(r.id)} />)}
+      {shown.length < list.length ? <Button testID={`onboarding-${id}-all`} kind="ghost" color={t.text} label={tr('onboarding.rudel.all', { count: list.length })} onPress={() => setAll(true)} style={{ minHeight: 48 }} /> : null}
+    </Group>
   );
 }
 

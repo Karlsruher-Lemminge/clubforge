@@ -70,9 +70,12 @@ test('Onboarding: beim ersten Login einmal, jeder Schritt überspringbar, im Pro
     // Gruppen: antippen, mit einem Knopf beitreten; wieder abgewählt heißt der Knopf „Weiter“
     await expect(page.getByTestId('onboarding-rudel')).toBeVisible();
     const pick = page.getByTestId(`onboarding-pick-${group.id}`);
-    const all = page.getByTestId('onboarding-rudel-all');
-    await expect(pick.or(all).first()).toBeVisible();
-    if (await all.isVisible()) await all.click();
+    // Lange Listen sind eingeklappt, keine Gruppe fällt weg
+    await expect(page.locator('[data-testid^="onboarding-pick-"]').first()).toBeVisible();
+    for (const list of ['match', 'rudel']) {
+      const all = page.getByTestId(`onboarding-${list}-all`);
+      if (await all.isVisible()) await all.click();
+    }
     await pick.click();
     await expect(pick).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('onboarding-next')).toHaveText('Beitreten');
