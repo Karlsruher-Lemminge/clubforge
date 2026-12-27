@@ -585,7 +585,7 @@ class Visibility:
 
     @cached_property
     def address_offered(self) -> bool:
-        """Nur ein ausdrücklich angebotenes Feld `address` geht an andere (Migration 0101, `cf_address_offered`)."""
+        """Nur ein ausdrücklich angebotenes Feld `address` geht an andere (Migration 0102, `cf_address_offered`)."""
         return any(x["key"] == "profile" and "address" in ((x["value"] or {}).get("fields") or [])
                    for x in self.ds.rows["club_setting"].values())
 

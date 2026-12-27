@@ -686,7 +686,7 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“
   und archivierte Rudel nicht. Profilspalten nie per `SELECT *` oder über die Rohtabelle an andere ausliefern.
-- Adresse (Migration `0101`): `address` steht in `OPT_IN_FIELDS` und geht nur an andere, wenn `profile.fields` sie nennt (`cf_address_offered`,
+- Adresse (Migration `0102`): `address` steht in `OPT_IN_FIELDS` und geht nur an andere, wenn `profile.fields` sie nennt (`cf_address_offered`,
   `authz.address_offered`). `member_profile_field.origin = 'source'` schreibt nur `member_sync.sync_addresses` (Worker), neu immer mit „niemand“; Trigger
   an `club_setting` und `member_source` löschen übernommene beim Abschalten. Nie in Bericht, Ereignis, Audit-Log, Log oder Integrations-API.
 - Gäste (Migration `0020`): `commitment_guest` übernimmt `aud_*` und `in_window` per Trigger von der Zusage und liegt in

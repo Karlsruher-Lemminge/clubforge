@@ -1,4 +1,4 @@
-/** Adresse im Profil (Migration 0101): Der Verein schaltet sie ein, Mia gibt sie frei, übernommene ist nur lesbar. */
+/** Adresse im Profil (Migration 0102): Der Verein schaltet sie ein, Mia gibt sie frei, übernommene ist nur lesbar. */
 import { expect, test } from '@playwright/test';
 
 import { expectLayout, openApp, openField, ownerSql, PERSONAS } from './helpers';

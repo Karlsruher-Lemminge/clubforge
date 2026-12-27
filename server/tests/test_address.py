@@ -1,4 +1,4 @@
-"""Adresse im Profil (F-MEM-03 AK5, F-MEM-05 AK4, Migration 0101): Standard aus, Freigabe nur durch die Person, nie an
+"""Adresse im Profil (F-MEM-03 AK5, F-MEM-05 AK4, Migration 0102): Standard aus, Freigabe nur durch die Person, nie an
 Dienstkonten. Die Übernahme aus der Mitgliederquelle prüft test_member_source.py in der Wegwerf-Datenbank."""
 
 import json

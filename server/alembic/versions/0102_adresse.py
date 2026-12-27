@@ -9,13 +9,13 @@ Projektion, auch nicht mit Freigabe: Die Person sähe das Feld nicht mehr und k�
 Übernommene Adressen löscht ein Trigger, sobald der Verein die Übernahme abschaltet, das Feld abwählt oder die Quelle
 wechselt, damit es für jeden Weg gilt. Dienstkonten bekommen die Adresse nie, auch nicht mit Freigabe für alle.
 
-Revision ID: 0101
+Revision ID: 0102
 """
 
 from alembic import op
 
-revision = "0101"
-down_revision = "0100"
+revision = "0102"
+down_revision = "0101"
 
 FIELDS = ["phone", "contact_email", "birthday", "city", "strava", "instagram", "about", "disciplines"]
 OWN = "member_id = cf_member()"
@@ -143,7 +143,7 @@ def downgrade() -> None:
     op.execute("DROP TRIGGER member_source_address ON member_source; DROP TRIGGER club_setting_address ON club_setting")
     op.execute(f"DELETE FROM {T} WHERE field = 'address'")
     op.execute("DELETE FROM consent_log WHERE field = 'address'")
-    # Fassungen vor 0101 kennen beides nicht und lehnten die ganze Einstellung ab
+    # Fassungen vor 0102 kennen beides nicht und lehnten die ganze Einstellung ab
     op.execute("""UPDATE club_setting SET value = jsonb_set(value, '{fields}', (value -> 'fields') - 'address')
                   WHERE key = 'profile' AND value -> 'fields' ? 'address'""")
     op.execute("UPDATE member_source SET config = config - 'import_address'")
