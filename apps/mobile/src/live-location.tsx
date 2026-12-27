@@ -193,8 +193,9 @@ export function useLive(conversationId: string, on: boolean, occurrenceId?: stri
       await load();
     },
     async stop() {
-      await auth.apiSend('DELETE', path);
+      // Erst hier aufhören: Ohne Netz sendete das Gerät sonst weiter, sobald es wieder verbunden ist
       forget(conversationId);
+      await auth.apiSend('DELETE', path);
       await load();
     },
   };

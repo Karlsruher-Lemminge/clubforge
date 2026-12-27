@@ -57,6 +57,18 @@ test('Mia teilt, Tom sieht es, nach „Beenden“ ist der Punkt weg', async ({ b
   await expect.poll(async () => (await ownerSql<{ lat: number }>('SELECT lat FROM live_location'))[0]?.lat, { timeout: 60_000 }).toBe(49.02);
   expect(await rows()).toBe(1);
 
+  // Ohne Antwort vom Server hört das Gerät trotzdem auf zu senden, und „Beenden“ bleibt für den nächsten Versuch
+  const live = /\/conversations\/[^/]+\/live$/;
+  await mia.page.route(live, (r) => (r.request().method() === 'DELETE' ? r.abort() : r.continue()));
+  const sent: string[] = [];
+  await mia.page.getByTestId('live-stop').click();
+  await expect(mia.page.getByTestId('live-stop')).toBeEnabled();
+  await expect(mia.page.getByTestId('live-note')).toBeVisible();
+  mia.page.on('request', (r) => r.url().endsWith('/live/point') && sent.push(r.url()));
+  await mia.ctx.setGeolocation({ latitude: 49.03, longitude: 8.42, accuracy: 20 });
+  await mia.page.waitForTimeout(20_000);
+  expect(sent).toEqual([]);
+  await mia.page.unroute(live);
   await mia.page.getByTestId('live-stop').click();
   await expect(mia.page.getByTestId('live-bar')).toHaveCount(0);
   expect(await rows()).toBe(0);

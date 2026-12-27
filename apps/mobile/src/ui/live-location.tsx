@@ -98,7 +98,7 @@ export function LiveArea({ live, onShare }: { live: Live; onShare: () => void })
             {tr('chat.live.bar', { time: fmtDuration(minutesLeft(mine.expires_at, now), locale) })}
           </Text>
           <Button testID="live-stop" kind="secondary" label={tr('chat.live.stop')} disabled={busy} onPress={() => void stop()} />
-          {problem || live.error || !live.here ? (
+          {problem || live.error || (!live.here && !busy) ? (
             <Text testID="live-note" style={{ width: '100%', paddingBottom: 4, fontSize: FS.sm, color: problem || live.error ? t.danger : t.muted }}>
               {problem ?? tr(live.error ? `chat.live.error.${live.error}` : 'chat.live.elsewhere')}
             </Text>
