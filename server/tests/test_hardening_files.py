@@ -184,7 +184,7 @@ def test_stored_quota_counts_attached_and_pending_deletion(client, owner, s3):
 def test_parallel_uploads_do_not_overrun_the_quota(client, owner, s3):
     many = [fake_file(owner, EVA) for _ in range(files.QUOTA_FILES - 1)]
     try:
-        with ThreadPoolExecutor(6) as pool:
+        with ThreadPoolExecutor(files.RECEIVE_PER_PERSON) as pool:  # mehr zugleich nimmt die API nicht an
             got = list(pool.map(lambda i: upload(client, EVA, PDF, f"p{i}.pdf"), range(6)))
         assert sorted(r.status_code for r in got) == [201] + [429] * 5, [r.text for r in got]
     finally:  # der angenommene Upload steht in FILES (S3 räumt _cleanup_files)

@@ -394,7 +394,7 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
             return problem(429, "rate_limited", {"Retry-After": "60"})
         if (content_encoding or "").lower() != "aes128gcm":
             return problem(415, "unsupported_encoding")
-        if ttl is None or not ttl.isdigit():
+        if ttl is None or not ttl.isdecimal() or len(ttl) > 10:
             return problem(400, "ttl_missing")
         if topic is not None and not TOPIC.match(topic):
             return problem(400, "invalid_topic")
@@ -432,11 +432,11 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
 
         async def sender() -> None:
             while True:
+                wake.clear()  # vor dem Lesen: Was während des Sendens ankommt, weckt noch einmal
                 for m in store.pending(device_id, skip=sent):
                     await ws.send_json({"type": "msg", "id": m.id, "endpoint_id": m.endpoint_id,
                                         "payload": b64e(m.payload), "urgency": m.urgency, "topic": m.topic})
                     sent.add(m.id)
-                wake.clear()
                 await wake.wait()
 
         async def receiver() -> None:

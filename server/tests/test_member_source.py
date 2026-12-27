@@ -1222,6 +1222,7 @@ def test_rest_link_record_to_admin(client, owner):
     finally:
         with owner.begin() as c:
             c.execute(text("DELETE FROM sync_conflict WHERE id = :i"), {"i": cid})
+            c.execute(text("DELETE FROM rudel_membership WHERE member_id = :i"), {"i": who})
             c.execute(text("DELETE FROM member WHERE id = :i"), {"i": who})
 
 

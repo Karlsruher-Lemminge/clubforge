@@ -211,7 +211,8 @@ def update_provider(pid: str, body: ProviderIn, p: CurrentPrincipal) -> dict:
     with tx(p.member_id) as conn:
         _admin(conn, p)
         _lock_all(conn)
-        r = conn.execute(text("SELECT type, issuer, settings FROM auth_provider WHERE id = :id"), {"id": pid}).one_or_none()
+        r = conn.execute(text("SELECT type, issuer, settings FROM auth_provider WHERE id = :id"),
+                         {"id": pid}).one_or_none()
         if r is None:
             raise Problem(404, "not_found", "Anmeldeweg nicht gefunden")
         if r.type == "email" and (body.issuer or body.client_id or body.client_secret):
