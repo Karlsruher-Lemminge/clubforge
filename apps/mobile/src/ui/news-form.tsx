@@ -116,7 +116,8 @@ export function NewsForm({
 }) {
   const t = useTheme();
   const cols = useFormColumns();
-  const column = cols ? { flex: 1, minWidth: 0, gap: 20 } : { gap: 20 };
+  // Ausgeschrieben wie in `event-form.tsx`: Die Kurzform `flex` wirkt nativ nicht, wenn sie erst beim Drehen dazukommt
+  const column = { flexGrow: cols ? 1 : 0, flexShrink: cols ? 1 : 0, flexBasis: cols ? 0 : ('auto' as const), minWidth: 0, gap: 20 };
   const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
   const g = useTerms();
@@ -251,7 +252,7 @@ export function NewsForm({
   return (
     <View testID="news-form" style={[{ gap: 20 }, cols ? null : { maxWidth: 720 }]}>
       {/* Ab Tablet-Breite links Text und Anhänge, rechts Zielgruppe und Optionen; Abschluss darunter */}
-      <View style={cols ? { flexDirection: 'row', alignItems: 'flex-start', gap: 32 } : { gap: 20 }}>
+      <View style={{ flexDirection: cols ? 'row' : 'column', alignItems: cols ? 'flex-start' : 'stretch', gap: cols ? 32 : 20 }}>
         <View style={column}>
           {published ? null : (
             <View style={{ gap: 8 }}>

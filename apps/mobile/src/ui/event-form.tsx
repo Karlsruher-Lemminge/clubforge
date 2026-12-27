@@ -749,7 +749,9 @@ export function EventForm({
   const summaryColor = HEX.test(v.color ?? '') ? (v.color as string) : HEX.test(firstGroup?.color ?? '') ? (firstGroup?.color as string) : t.border;
   const { data: responsibles } = useQuery<{ display_name: string }>('SELECT display_name FROM member WHERE id IN (SELECT value FROM json_each(?)) ORDER BY display_name', [JSON.stringify(v.responsible_ids)]);
   const sub = { gap: 8 };
-  const column = cols ? { flex: 1, minWidth: 0 } : null;
+  // Beide Zustände nennen dieselben Eigenschaften, ohne Kurzform `flex`: Kommt sie erst beim Drehen dazu, bleibt die Spalte
+  // nativ so breit wie die ganze Zeile
+  const column = { flexGrow: cols ? 1 : 0, flexShrink: cols ? 1 : 0, flexBasis: cols ? 0 : ('auto' as const), minWidth: 0 };
   const startTimes = [...new Set([...START_TIMES, ...(isTime(v.time) ? [v.time] : [])])].sort();
   const when = [shortDate(v.date, dl), startOk && end.time ? `${fmtWall(v.time, dl)}–${fmtWall(end.time, dl)}${end.date !== v.date ? ` (${shortDate(end.date, dl)})` : ''}` : ''].filter(Boolean).join(' · ');
   const placeName = places.find((p) => p.id === v.place_id)?.name;
@@ -1132,8 +1134,8 @@ export function EventForm({
 
   // Ab Tablet-Breite links Titel, Wann, Wo und Für wen, rechts das Optionale (SPEC-darstellung § 1.3)
   return (
-    <View testID="event-form" style={[{ gap: 24 }, cols ? null : { maxWidth: 720 }]}>
-      <View style={cols ? { flexDirection: 'row', alignItems: 'flex-start', gap: 40 } : { gap: 24 }}>
+    <View testID="event-form" style={[{ gap: 24 }, { maxWidth: cols ? '100%' : 720 }]}>
+      <View style={{ flexDirection: cols ? 'row' : 'column', alignItems: cols ? 'flex-start' : 'stretch', gap: cols ? 40 : 24 }}>
         <View style={[column, { gap: 16 }]}>
           {detailsOnly ? null : titleBlock}
           <View>
