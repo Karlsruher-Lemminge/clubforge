@@ -105,7 +105,7 @@ function NameLine({ r }: { r: RudelRow }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={useTextScale() >= 1.5 ? 2 : 1} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text, flexShrink: 1 }}>
+      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={2} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text, flexShrink: 1 }}>
         {r.name}
       </Text>
       {r.visibility === 'private' ? <PrivateMark /> : null}
@@ -163,19 +163,21 @@ function Groups({ rows, render }: { rows: ListedGroup[]; render: (r: ListedGroup
 
 /**
  * Zeile unter „Entdecken“: Name und Angaben öffnen die Gruppe, der Knopf rechts tritt bei. Zwei getrennte Flächen statt
- * eines Knopfs im Knopf (im Web wären das verschachtelte `<button>`).
+ * eines Knopfs im Knopf (im Web wären das verschachtelte `<button>`). Bei großer Schrift steht der Knopf darunter.
  */
 function DiscoverRow({ r, action, selected }: { r: ListedGroup; action: ReactNode; selected?: boolean }) {
   const tone = useGroupTone();
   const t = useTheme();
+  const stack = useTextScale() >= 1.5;
   return (
-    <View testID={`discover-${r.id}`} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 14, minHeight: 56 }, selected && { backgroundColor: t.surface2 }]}>
+    <View testID={`discover-${r.id}`} style={[{ minHeight: 56 }, stack ? { paddingBottom: 12 } : { flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 14 }, selected && { backgroundColor: t.surface2 }]}>
       <Pressable
         onPress={() => router.push(`/groups/${r.id}`)}
         accessibilityRole="link"
         accessibilityState={selected ? { selected } : undefined}
         style={(s) => [
-          { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 14 },
+          { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 14 },
+          stack ? { paddingRight: 14 } : { flex: 1 },
           (s as { focused?: boolean }).focused && focusRing(t),
           s.pressed && { opacity: 0.8 },
         ]}
@@ -186,7 +188,7 @@ function DiscoverRow({ r, action, selected }: { r: ListedGroup; action: ReactNod
           <About r={r} />
         </View>
       </Pressable>
-      {action}
+      {stack ? <View style={{ alignSelf: 'flex-start', marginLeft: 70 }}>{action}</View> : action}
     </View>
   );
 }
