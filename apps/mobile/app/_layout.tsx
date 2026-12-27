@@ -21,6 +21,7 @@ import { AttachmentsProvider } from '../src/attachments-provider';
 import { listenForOpen } from '../src/push';
 import { startShell } from '../src/pwa';
 import { SessionProvider, useSession } from '../src/session';
+import { EdgeBack } from '../src/ui/edge-back';
 import { ConnectClubScreen } from '../src/ui/connect-club';
 import { CrashBoundary } from '../src/ui/crash';
 import { DisplayChoiceGate } from '../src/ui/display-choice';
@@ -85,7 +86,9 @@ function Gate() {
           <DesktopSession />
           <PushNavigation />
           <SplitFrame lists={SPLIT_LISTS}>
-            <Slot />
+            <EdgeBack>
+              <Slot />
+            </EdgeBack>
           </SplitFrame>
         </Shell>
         </QuickSearchProvider>

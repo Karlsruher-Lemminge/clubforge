@@ -51,6 +51,7 @@ import { useI18n } from '../i18n';
 import { FAMILY, FS, resolveFont, useFaces } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus, X } from './icons';
 import { ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, headerBg, INPUT_RADIUS, markInk, onFill, PatchTheme, RADIUS, RAIL_RADIUS, ringInside, statusColor, type Theme, usePaperPatch, useTheme } from './theme';
+import { leave, useBackTarget } from './back';
 import { scrollMemory } from './remember';
 
 // ------------------------------------------------------------------------------------------------- Schrift
@@ -526,12 +527,13 @@ function NavyHeaderInner({ onBack, backLabel, actions, children, testID, title, 
   ) : null;
   const sub = subtitle ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: dark ? FS.md : FS.sm, color: t.mutedOnNavy }}>{subtitle}</Text> : null;
   const backText = backLabel ?? tr('common.back');
+  useBackTarget(onBack);
   return (
     <View testID={testID} style={{ backgroundColor: headerBg(t) }}>
       {/* Am Rechner liegt keine Statusleiste darüber: Luft zum Fensterrand */}
       <View style={[styles.navyInner, width >= DESKTOP_MIN && { paddingTop: 12 }]}>
         <View style={styles.navyBar}>
-          {onBack ? <IconButton icon={ChevronLeft} label={backText} onPress={onBack} onNavy testID="back" size={24} /> : <View style={{ width: 8 }} />}
+          {onBack ? <IconButton icon={ChevronLeft} label={backText} onPress={() => leave(onBack)} onNavy testID="back" size={24} /> : <View style={{ width: 8 }} />}
           {!dark && (heading || sub) ? (
             <View style={styles.navyTitle}>
               {heading}

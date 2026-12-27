@@ -17,6 +17,7 @@ export * from './answer-notice';
 export * from './connector';
 export * from './diag-events';
 export * from './diag-log';
+export * from './draft';
 export * from './extensions';
 export * from './format';
 export * from './gestures';

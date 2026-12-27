@@ -31,6 +31,7 @@ import { useGroupTone } from '../../src/group-tones';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
+import { useBackTarget } from '../../src/ui/back';
 import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
@@ -171,6 +172,7 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
     </Pressable>
   );
   // Ohne eigene Adresse gibt es kein Zurück: links steht die Liste
+  useBackTarget(resting !== undefined ? undefined : back);
   const backButton = resting !== undefined ? <View style={{ width: 8 }} /> : <IconButton testID="back" icon={ChevronLeft} label={tr('common.back')} onPress={back} onNavy size={24} />;
   const menuButton = c ? <IconButton testID="chat-menu" icon={MoreHorizontal} label={tr('chat.menu.more')} onNavy active={menu} onPress={toggleMenu} /> : null;
 
