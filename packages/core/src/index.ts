@@ -6,6 +6,7 @@ export * from './auth-flow';
 export * from './bell';
 export * from './calendar-groups';
 export * from './calendar-list';
+export * from './caret';
 export * from './chat-list';
 export * from './club-config';
 export * from './clubs';

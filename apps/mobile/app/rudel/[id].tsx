@@ -30,7 +30,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
 import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms, useModule } from '../../src/club-config';
@@ -52,7 +52,7 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import { Avatar, Badge, Button, Chip, CHROME_TEXT_MAX, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, Group, KEYBOARD_SCROLL, ListRow, Loading, NavyHeader, readableOn, SwitchFace, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Avatar, Badge, Button, Chip, CHROME_TEXT_MAX, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, ListRow, Loading, NavyHeader, readableOn, SwitchFace, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
 import { GroupPlugins } from '../../src/ui/extensions';
 import { ImageApprovals } from '../../src/ui/image-approvals';
@@ -210,12 +210,12 @@ function TabBar({ value, onChange, options }: { value: Tab; onChange: (k: Tab) =
   );
 }
 
-/** Eigene ScrollView statt Screen: Die Seite hat bereits einen festen Kopf. */
+/** `FormScroll` statt Screen: Die Seite hat bereits einen festen Kopf. */
 function Scroll({ children, testID }: { children: ReactNode; testID: string }) {
   return (
-    <ScrollView testID={testID} {...KEYBOARD_SCROLL} contentContainerStyle={{ padding: 16, paddingTop: 14, gap: 20, maxWidth: 960, width: '100%', alignSelf: 'center' }}>
+    <FormScroll testID={testID} contentContainerStyle={{ padding: 16, paddingTop: 14, gap: 20, maxWidth: 960, width: '100%', alignSelf: 'center' }}>
       {children}
-    </ScrollView>
+    </FormScroll>
   );
 }
 
