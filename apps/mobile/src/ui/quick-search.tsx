@@ -95,7 +95,8 @@ export function QuickSearchButton() {
       {...({ 'aria-haspopup': 'dialog', 'aria-keyshortcuts': mac ? 'Meta+K' : 'Control+K' } as object)}
       onPress={search.open}
       style={({ pressed, ...s }) => [
-        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 44, minWidth: 44, paddingHorizontal: compact ? 0 : 14, borderRadius: INPUT_RADIUS, borderWidth: 1, borderColor: t.border },
+        // `marginLeft: 'auto'`: rutscht der Knopf in schmalen Fenstern in die zweite Zeile, bleibt er rechts
+        { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 44, minWidth: 44, paddingHorizontal: compact ? 0 : 14, borderRadius: INPUT_RADIUS, borderWidth: 1, borderColor: t.border },
         (s as { focused?: boolean }).focused && focusRing(t),
         pressed && { opacity: 0.8 },
       ]}
