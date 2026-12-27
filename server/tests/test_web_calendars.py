@@ -150,7 +150,8 @@ def test_link_abschalten_erneuern_loeschen(client, owner):
     def gone(url: str) -> None:
         for s, unknown in pages.items():
             r = client.get(path(url) + s)
-            assert (r.status_code, r.text, dict(r.headers)) == (404, unknown.text, dict(unknown.headers))
+            seen, want = ({k: v for k, v in x.headers.items() if k != "date"} for x in (r, unknown))
+            assert (r.status_code, r.text, seen) == (404, unknown.text, want)
 
     r = admin(client, "PUT", f"/{cal['id']}/active", json={"active": False})
     assert r.status_code == 200 and r.json()["active"] is False
