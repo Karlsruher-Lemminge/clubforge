@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { authFile, expectLayout, gotoCalendar, synced } from './helpers';
 import { openSingle } from './notify-helpers';
@@ -11,6 +11,12 @@ const phone = {
   viewport: { width: 390, height: 844 },
   baseURL: process.env.CF_BASE_URL,
 };
+
+/** „Gut lesbar“ setzt Texte in Atkinson Hyperlegible, und die Datei ist geladen (nicht nur der Name gesetzt). */
+async function expectReadableFont(page: Page, testId: string) {
+  await expect(page.getByTestId(testId).getByText('Gut lesbar', { exact: true })).toHaveCSS('font-family', /AtkinsonHyperlegible/);
+  expect(await page.evaluate(() => [...document.fonts].some((f) => f.family.includes('AtkinsonHyperlegible') && f.status === 'loaded'))).toBe(true);
+}
 
 /**
  * Darstellung beim ersten Start (SPEC-darstellung F-DAR-04): Ein Gerät ohne gespeicherte Darstellung zeigt vor der App
@@ -68,6 +74,7 @@ test('Erster Start: Darstellung wählen, „Gut lesbar“ bleibt und lässt sich
 
     await page.goto('/profil/darstellung');
     await expect(page.getByTestId('display-readable')).toHaveAttribute('aria-checked', 'true', { timeout: 60_000 });
+    await expectReadableFont(page, 'display-readable');
     await page.getByTestId('display-standard').click();
     await expect(page.getByTestId('display-standard')).toHaveAttribute('aria-checked', 'true');
     await page.reload();
