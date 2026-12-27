@@ -2,6 +2,7 @@
  * Vereins-Admins (F-ADM-11): was sie dürfen, wer es ist und wer unter „Hilfe zur App“ steht (F-MEM-06). Ernannt wird über
  * dasselbe Command wie unter „Mitglieder“; dort entzieht man das Recht auch.
  */
+import { memberName } from '@clubforge/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -60,12 +61,12 @@ export default function ClubAdmins() {
                 <Topic
                   key={p.id}
                   testID={`club-admin-${p.id}`}
-                  title={p.display_name}
+                  title={memberName(p).full}
                   sub={[p.roles.length ? tr('admin.roles.also', { roles: p.roles.join(', ') }) : '', p.listed ? '' : tr('admin.members.hidden')].filter(Boolean).join(', ') || undefined}
-                  leading={<Avatar id={p.id} name={p.display_name} color={p.avatar_color} size={40} />}
+                  leading={<Avatar id={p.id} name={memberName(p).full} color={p.avatar_color} size={40} />}
                   open={false}
                   onToggle={() => undefined}
-                  trailing={<Switch testID={`app-help-${p.id}`} label={tr('admin.roles.inHelpOf', { name: p.display_name })} value={p.app_help} disabled={a.busy || last(p)} onChange={(v) => show(p, v)} />}
+                  trailing={<Switch testID={`app-help-${p.id}`} label={tr('admin.roles.inHelpOf', { name: memberName(p).full })} value={p.app_help} disabled={a.busy || last(p)} onChange={(v) => show(p, v)} />}
                 />
               ))}
             </Group>

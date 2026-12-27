@@ -103,6 +103,7 @@ def test_members_change_only_this_role(client, owner):
                                               {"m": m}).scalars()} & {a, b}
     assert held(MIA) == {a, b} and held(OLE) == {b}
     people = client.get(f"/api/v1/admin/club-roles/{b}/members", headers=auth(ADA)).json()
+    assert all(p["first_name"] and p["last_name"] for p in people)
     assert {p["id"] for p in people} == {str(MIA), str(OLE)} and info(client, b)["people"] == 2
     ok(cmd(client, ADA, "club_role.set_members", {"id": b, "remove": [str(MIA)]}))
     assert held(MIA) == {a}

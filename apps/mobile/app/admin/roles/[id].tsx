@@ -2,6 +2,7 @@
  * Eine Vereinsrolle (F-ADM-02): was sie darf, mit dem Weg zur Stelle, wo man es ändert, wo sie erscheint und wer sie hat.
  * Rechte vergibt diese Seite nicht, außer „Wichtig“, das an der Rolle selbst hängt.
  */
+import { memberName } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -144,13 +145,13 @@ function RolePage({ role }: { role: ClubRole }) {
                 <Topic
                   key={p.id}
                   testID={`role-person-${p.id}`}
-                  title={p.display_name}
+                  title={memberName(p).full}
                   sub={p.listed ? undefined : tr('admin.members.hidden')}
-                  leading={<Avatar id={p.id} name={p.display_name} color={p.avatar_color} size={40} />}
+                  leading={<Avatar id={p.id} name={memberName(p).full} color={p.avatar_color} size={40} />}
                   leads={p.listed}
                   open={false}
                   onToggle={() => router.push(`/verzeichnis/${p.id}`)}
-                  trailing={<IconButton testID={`role-remove-${p.id}`} icon={X} label={tr('admin.roles.unassign', { name: p.display_name })} disabled={a.busy} onPress={() => assign(p, false)} />}
+                  trailing={<IconButton testID={`role-remove-${p.id}`} icon={X} label={tr('admin.roles.unassign', { name: memberName(p).full })} disabled={a.busy} onPress={() => assign({ id: p.id, display_name: memberName(p).full }, false)} />}
                 />
               ))}
               {people.length > FIRST && !all ? <ListRow testID="role-people-all" icon={Users} title={tr('admin.roles.showAll', { count: people.length })} onPress={() => setAll(true)} /> : null}

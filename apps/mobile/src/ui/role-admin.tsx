@@ -2,7 +2,7 @@
  * Bausteine für „Rollen und Admins“ (F-ADM-02, F-ADM-11): Personensuche über alle Mitglieder (online, auch noch nie
  * angemeldete), Rechte einer Rolle als Zeilen und Werte, die bis zum Abgleich stehen bleiben.
  */
-import { cap, type Locale, manifestText, type ManifestText } from '@clubforge/core';
+import { cap, type Locale, manifestText, type ManifestText, type MemberName } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -28,9 +28,7 @@ export interface RoleOverview {
   roles: { id: string; people: number; rights: RoleRight[] }[];
   admins: number;
 }
-export interface RolePerson {
-  id: string;
-  display_name: string;
+export interface RolePerson extends MemberName {
   avatar_color: string | null;
   listed: boolean;
 }

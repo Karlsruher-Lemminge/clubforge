@@ -133,6 +133,8 @@ class RoleOverview(BaseModel):
 class RolePerson(BaseModel):
     id: UUID
     display_name: str
+    first_name: str | None
+    last_name: str | None
     avatar_color: str | None
     listed: bool  # für andere sichtbar
 
@@ -216,10 +218,11 @@ def members(role_id: UUID, p: CurrentPrincipal) -> list[RolePerson]:
     with tx(p.member_id) as conn:
         _admin(conn, p.member_id)
         return [RolePerson(**r) for r in conn.execute(text("""
-            SELECT m.id, m.display_name, m.avatar_color, m.listed
+            SELECT m.id, m.display_name, m.first_name, m.last_name, m.avatar_color, m.listed
             FROM cf_admin_member_roles() r JOIN member m ON m.id = r.member_id
             WHERE r.club_role_id = :r AND m.status = 'active'
-            ORDER BY lower(m.display_name), m.id"""), {"r": role_id}).mappings()]
+            ORDER BY lower(coalesce(m.last_name, m.display_name)), lower(m.first_name), m.id"""),
+            {"r": role_id}).mappings()]
 
 
 @router.get("/admin/club-admins")
@@ -227,8 +230,8 @@ def club_admins(p: CurrentPrincipal) -> list[ClubAdminPerson]:
     with tx(p.member_id) as conn:
         _admin(conn, p.member_id)
         return [ClubAdminPerson(**r) for r in conn.execute(text("""
-            SELECT m.id, m.display_name, m.avatar_color, m.listed, m.app_help,
+            SELECT m.id, m.display_name, m.first_name, m.last_name, m.avatar_color, m.listed, m.app_help,
                    ARRAY(SELECT c.name FROM cf_admin_member_roles() r JOIN club_role c ON c.id = r.club_role_id
                          WHERE r.member_id = m.id ORDER BY c.sort, c.name) AS roles
             FROM member m WHERE m.is_club_admin AND m.status = 'active'
-            ORDER BY lower(m.display_name), m.id""")).mappings()]
+            ORDER BY lower(coalesce(m.last_name, m.display_name)), lower(m.first_name), m.id""")).mappings()]

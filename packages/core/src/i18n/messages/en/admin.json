@@ -1996,7 +1996,7 @@
     "unassigned": "{name} no longer has this role.",
     "noHits": "Nobody found who can be added.",
     "adminWhat": "What can club admins do?",
-    "adminText": "The entire admin area with {members} and settings, reviewing reports, and all permissions in their own {groups}.",
+    "adminText": "They manage {members} and all settings, review reports, and have all permissions for {groups} they belong to themselves.",
     "inHelp": "Show under “Help with the app”",
     "inHelpOf": "Show {name} under “Help with the app”",
     "helpHint": "At least one person stays there. Everyone sees the “Club admin” label on the profile either way.",

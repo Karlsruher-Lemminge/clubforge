@@ -1996,7 +1996,7 @@
     "unassigned": "{name} hat diese Rolle nicht mehr.",
     "noHits": "Niemand gefunden, der noch dazukommen kann.",
     "adminWhat": "Was dürfen Vereins-Admins?",
-    "adminText": "Die ganze Verwaltung mit {members} und Einstellungen, Meldungen prüfen und alle Rechte in ihren eigenen {groups}.",
+    "adminText": "Sie verwalten {members} und alle Einstellungen, prüfen Meldungen und haben alle Rechte für {groups}, in denen sie selbst dabei sind.",
     "inHelp": "Unter „Hilfe zur App“ zeigen",
     "inHelpOf": "{name} unter „Hilfe zur App“ zeigen",
     "helpHint": "Mindestens eine Person bleibt dort. Das Zeichen „Vereins-Admin“ im Profil sehen alle in jedem Fall.",
