@@ -65,6 +65,11 @@
     "next": "Als Nächstes {when}"
   },
   "hello": "Hallo {name}",
+  "live": {
+    "label": "Standort",
+    "one": "Du teilst deinen Standort, noch {time}",
+    "many": "Du teilst deinen Standort in {count} Chats, noch bis zu {time}"
+  },
   "receipts": {
     "title": "Neu: Lesebestätigung",
     "text": "Unter deinen Nachrichten steht jetzt, wer sie gelesen hat. Andere sehen das auch von dir. Du kannst es jederzeit ausschalten.",

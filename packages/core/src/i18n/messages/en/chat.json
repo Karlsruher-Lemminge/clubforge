@@ -282,14 +282,14 @@
     "share": "Share location",
     "shareMine": "Share my location",
     "howLong": "Share for how long?",
-    "who": "Everyone in this chat sees where you are while clubforge is open.",
+    "who": "Everyone in this chat sees where you are while clubforge is open. When it is closed, your last point stays until you open it again.",
     "asks": "Your device will now ask whether clubforge may use your location. It is only used while you share.",
     "kept": "Only the latest point is stored. It is deleted when sharing ends.",
     "untilEnd": "Until the event ends ({time})",
     "waiting": "Finding your location …",
     "bar": "You are sharing your location, {time} left",
     "stop": "Stop",
-    "elsewhere": "This device is not sending. You started on another one or restarted clubforge.",
+    "elsewhere": "This device is not sending. You started on another one.",
     "one": "{name} is sharing their location",
     "oneAndYou": "You and {name} are sharing your locations",
     "many": "{count} people are sharing their location",
@@ -310,6 +310,8 @@
       "unavailable": "Your location is not available right now. Is location turned on for this device?"
     },
     "min15": "15 minutes",
-    "hour1": "1 hour"
+    "hour1": "1 hour",
+    "hours8": "8 hours",
+    "day1": "1 day"
   }
 }

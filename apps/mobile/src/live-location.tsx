@@ -6,10 +6,11 @@
 import { LIVE_SEND_MS, type LivePerson, sendIn, type SentPoint } from '@clubforge/core';
 import { useIsFocused } from 'expo-router';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 
 import { ApiError } from './auth/types';
 import { useModule } from './club-config';
+import { readShares, writeShares } from './live-store';
 import { type Fix, type PositionError, watchPosition } from './position';
 import { useMe, useSession } from './session';
 
@@ -25,14 +26,10 @@ interface LiveSender {
 
 const Context = createContext<LiveSender>({ shares: {}, error: null, begin: () => undefined, forget: () => undefined });
 
-// Web: übersteht das Neuladen, endet aber mit dem Tab. Nativ nur im Speicher: Ein Neustart der App sendet nicht von selbst weiter
-const KEY = 'cf-live';
-const session = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? window.sessionStorage : null);
-
+// Übersteht den Neustart: Wer einen Tag lang teilt, schließt die App zwischendurch. „Heute“ erinnert daran (LiveHint)
 function restore(me: string): Shares {
   try {
-    const v = JSON.parse(session()?.getItem(KEY) ?? 'null') as { me: string; shares: Shares } | null;
-    return v?.me === me ? v.shares : {};
+    return (JSON.parse(readShares(me) ?? 'null') as Shares | null) ?? {};
   } catch {
     return {};
   }
@@ -59,12 +56,7 @@ export function LiveLocationProvider({ children }: { children: ReactNode }) {
   const last = useRef<SentPoint | null>(null);
 
   useEffect(() => {
-    try {
-      if (Object.keys(shares).length) session()?.setItem(KEY, JSON.stringify({ me, shares }));
-      else session()?.removeItem(KEY);
-    } catch {
-      // gesperrter Speicher: dann übersteht es das Neuladen nicht
-    }
+    writeShares(me, Object.keys(shares).length ? JSON.stringify(shares) : null);
   }, [me, shares]);
 
   const active = Object.keys(shares).length > 0;
@@ -128,6 +120,13 @@ export function LiveLocationProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
+/** Wo dieses Gerät gerade teilt: der Chat, der am längsten läuft, und wie viele es sind. */
+export function useSharing(): { chat: string; end: string; count: number } | null {
+  const { shares } = useContext(Context);
+  const list = Object.entries(shares).sort(([, a], [, b]) => Date.parse(b.end) - Date.parse(a.end));
+  return useModule('live_location') && list[0] ? { chat: list[0][0], end: list[0][1].end, count: list.length } : null;
+}
+
 export interface Live {
   people: LivePerson[];
   /** Uhr des Servers (ms): Restzeit und Alter stimmen auch bei falsch gestelltem Gerät */
@@ -138,7 +137,7 @@ export interface Live {
   /** Dieses Gerät sendet */
   here: boolean;
   error: PositionError | null;
-  start(choice: { minutes: 15 | 60 } | { until_end: true }): Promise<void>;
+  start(choice: { minutes: 15 | 60 | 480 | 1440 } | { until_end: true }): Promise<void>;
   stop(): Promise<void>;
 }
 

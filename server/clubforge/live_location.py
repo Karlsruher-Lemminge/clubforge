@@ -21,7 +21,7 @@ from .errors import Problem
 
 MODULE = "live_location"
 KINDS = ("event", "ride", "dm")
-MAX = timedelta(hours=8)
+MAX = timedelta(hours=24)
 MIN_GAP_S = 5  # die App sendet höchstens alle 15 s
 DIGITS = 4  # rund 11 m: genug, um sich zu finden
 
@@ -30,7 +30,7 @@ router = APIRouter(prefix="/api/v1", tags=["live"])
 
 class Start(BaseModel):
     """`minutes` oder `until_end` (nur Terminchat). Termin oder Fahrt nennen, falls es den Chat noch nicht gibt."""
-    minutes: Literal[15, 60] | None = None
+    minutes: Literal[15, 60, 480, 1440] | None = None
     until_end: bool = False
     occurrence_id: UUID | None = None
     ride_id: UUID | None = None

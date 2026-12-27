@@ -577,10 +577,10 @@ Als Mitglied will ich festlegen können, dass Nachrichten in einer Unterhaltung 
 **F-CHAT-10: Live-Standort (Modul `live_location`, standardmäßig aus)**
 Als Mitglied will ich bei einer Ausfahrt oder einem Lauf für begrenzte Zeit zeigen, wo ich bin, und sehen, wo die anderen sind.
 - AK1: Nur in Termin-, Fahrt- und Direktchats (auch mit mehreren), nicht in Kanälen und Themen. Teilen darf, wer dort schreiben darf.
-- AK2: Dauer: 15 Minuten, 1 Stunde oder bis zum Ende des Termins (nur im Terminchat, höchstens 8 Stunden). Ein Streifen oben im Chat zeigt die Restzeit und „Beenden“.
+- AK2: Dauer: 15 Minuten, 1 Stunde, 8 Stunden, 1 Tag oder bis zum Ende des Termins (nur im Terminchat), höchstens 24 Stunden. Ein Streifen oben im Chat zeigt die Restzeit und „Beenden“, auf „Heute“ steht ein Hinweis, solange das Gerät teilt.
 - AK3: Gespeichert wird nur der letzte Punkt (auf rund 11 m gerundet), nie ein Verlauf, auch nicht in Protokollen, Ereignissen, Backups oder im Sync. Beenden löscht ihn sofort, der Ablauf spätestens nach etwa einer Minute.
 - AK4: Sehen kann ihn nur, wer den Chat gerade lesen darf. Wer den Chat verlässt, gesperrt oder deaktiviert wird oder sich abmeldet, teilt nicht mehr. Zwischen zwei Personen, von denen eine die andere blockiert hat, ist er in beiden Richtungen unsichtbar.
-- AK5: Die App sendet nur, solange sie offen ist, nur vom Gerät, auf dem das Teilen begann (der Server nimmt von anderen nichts an), höchstens alle 15 Sekunden und nur bei Bewegung. Ist der Punkt älter, steht sein Alter dabei.
+- AK5: Die App sendet nur, solange sie offen ist, nur vom Gerät, auf dem das Teilen begann (der Server nimmt von anderen nichts an), höchstens alle 15 Sekunden und nur bei Bewegung. Nach einem Neustart der App geht es weiter, solange die Freigabe gilt. Ist der Punkt älter, steht sein Alter dabei.
 - AK6: Vor der Rückfrage des Systems erklärt die App, wofür. Ohne Erlaubnis steht da, wo man sie erteilt, und niemand gilt als „teilt“.
 - AK7: Ohne Kartenkacheln eine Liste mit Entfernung und einem Link zur Karten-App.
 

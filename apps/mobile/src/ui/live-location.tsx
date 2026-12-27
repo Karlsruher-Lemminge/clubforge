@@ -230,6 +230,8 @@ export function ShareLocationSheet({ live, onClose }: { live: Live; onClose: () 
       {problem ? <Text testID="live-problem" accessibilityLiveRegion="polite" style={{ fontSize: FS.md, lineHeight: 22, color: t.danger }}>{problem}</Text> : null}
       <Button testID="live-15" kind="secondary" label={tr('chat.live.min15')} disabled={busy} onPress={() => void begin({ minutes: 15 })} />
       <Button testID="live-60" kind="secondary" label={tr('chat.live.hour1')} disabled={busy} onPress={() => void begin({ minutes: 60 })} />
+      <Button testID="live-480" kind="secondary" label={tr('chat.live.hours8')} disabled={busy} onPress={() => void begin({ minutes: 480 })} />
+      <Button testID="live-1440" kind="secondary" label={tr('chat.live.day1')} disabled={busy} onPress={() => void begin({ minutes: 1440 })} />
       {live.eventEnd ? (
         <Button testID="live-end" kind="secondary" label={tr('chat.live.untilEnd', { time: fmtTime(live.eventEnd, dateLocale(locale)) })} disabled={busy} onPress={() => void begin({ until_end: true })} />
       ) : null}

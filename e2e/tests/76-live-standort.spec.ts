@@ -1,7 +1,7 @@
 /** Live-Standort (F-CHAT-10): teilen, beim anderen sehen, beenden; ohne Erlaubnis eine klare Meldung; Modul aus: nichts. */
 import { expect, type Page, test } from '@playwright/test';
 
-import { expectLayout, openApp, openOccurrence, ownerSql, tempEvent } from './helpers';
+import { expectLayout, gotoHome, openApp, openOccurrence, ownerSql, tempEvent } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -53,6 +53,12 @@ test('Mia teilt, Tom sieht es, nach „Beenden“ ist der Punkt weg', async ({ b
   // Neu geladen sendet derselbe Tab weiter, nach einer Bewegung den neuen Punkt
   await mia.page.reload();
   await expect(mia.page.getByTestId('live-bar')).toBeVisible({ timeout: 60_000 });
+  // „Heute“ erinnert daran und führt zum Chat zurück
+  await gotoHome(mia.page);
+  await expect(mia.page.getByTestId('home-live')).toContainText('Du teilst deinen Standort, noch 15 Min.');
+  await expectLayout(mia.page, 'Heute mit Live-Standort');
+  await mia.page.getByTestId('home-live').click();
+  await expect(mia.page.getByTestId('live-bar')).toBeVisible({ timeout: 30_000 });
   await mia.ctx.setGeolocation({ latitude: 49.02, longitude: 8.41, accuracy: 20 });
   await expect.poll(async () => (await ownerSql<{ lat: number }>('SELECT lat FROM live_location'))[0]?.lat, { timeout: 60_000 }).toBe(49.02);
   expect(await rows()).toBe(1);
@@ -75,6 +81,28 @@ test('Mia teilt, Tom sieht es, nach „Beenden“ ist der Punkt weg', async ({ b
   await expect(tom.page.getByTestId('live-title')).toHaveText('Live-Standort beendet', { timeout: 60_000 });
   await tom.page.getByTestId('live-dismiss').click();
   await expect(tom.page.getByTestId('live-area')).toHaveCount(0);
+});
+
+test('Einen Tag teilen: gilt nach dem Schließen weiter, bis zum „Beenden“', async ({ browser }) => {
+  const mia = await openApp(browser, 'mia');
+  await mia.ctx.grantPermissions(['geolocation']);
+  await mia.ctx.setGeolocation({ latitude: 49.012345, longitude: 8.401234, accuracy: 20 });
+  await openEventChat(mia.page);
+  await mia.page.getByTestId('live-share').click({ timeout: 30_000 });
+  await expect(mia.page.getByTestId('live-480')).toHaveText('8 Stunden');
+  await mia.page.getByTestId('live-1440').click();
+  await expect(mia.page.getByTestId('live-bar')).toContainText('noch 1 Tag', { timeout: 30_000 });
+  const url = mia.page.url();
+  await mia.page.close();
+  await ownerSql('UPDATE live_location SET lat = NULL, lon = NULL, accuracy = NULL, at = NULL');
+  const again = await mia.ctx.newPage();
+  await again.goto(url);
+  await expect(again.getByTestId('live-bar')).toBeVisible({ timeout: 60_000 });
+  await expect.poll(async () => (await ownerSql<{ lat: number }>('SELECT lat FROM live_location'))[0]?.lat, { timeout: 30_000 }).toBe(49.0123);
+  await again.getByTestId('live-stop').click();
+  await expect(again.getByTestId('live-bar')).toHaveCount(0);
+  await gotoHome(again);
+  await expect(again.getByTestId('home-live')).toHaveCount(0);
 });
 
 test('Ohne Erlaubnis: klare Meldung, und niemand gilt als „teilt“', async ({ browser }) => {

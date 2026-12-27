@@ -155,13 +155,14 @@ def test_durations(client, owner, dm):
     for body in ({"minutes": 30}, {"minutes": 15, "until_end": True}, {"until_end": False}, {"minutes": 600}):
         assert start(client, MIA, dm, **body).status_code == 422, body
     assert start(client, MIA, dm, until_end=True).json()["code"] == "event_over"  # kein Terminchat
-    assert start(client, MIA, dm, minutes=60).status_code == 200
-    left = one(owner, "SELECT extract(epoch FROM expires_at - now()) AS s FROM live_location")
-    assert 3500 < left.s <= 3600
+    for minutes in (60, 480, 1440):
+        assert start(client, MIA, dm, minutes=minutes).status_code == 200
+        left = one(owner, "SELECT extract(epoch FROM expires_at - now()) AS s FROM live_location")
+        assert minutes * 60 - 100 < left.s <= minutes * 60
 
 
 def test_event_chat_until_the_end(client, owner, rudel, occurrence):
-    """Auch ohne eine erste Nachricht; mehr als acht Stunden gibt es nicht."""
+    """Auch ohne eine erste Nachricht; mehr als einen Tag gibt es nicht."""
     chat = event_chat_id(occurrence)
     assert live(client, MIA, chat, occurrence_id=str(occurrence)).json()["event_end"]
     assert start(client, EVA, chat, minutes=15, occurrence_id=str(occurrence)).status_code == 404  # sieht ihn nicht
@@ -177,9 +178,9 @@ def test_event_chat_until_the_end(client, owner, rudel, occurrence):
         r = start(client, MIA, chat, until_end=True, occurrence_id=str(occurrence))
         assert r.status_code == 200, r.text
         assert abs(datetime.fromisoformat(r.json()["expires_at"]) - now - timedelta(hours=2)) < timedelta(seconds=2)
-        move(now + timedelta(hours=20))
+        move(now + timedelta(hours=40))
         r = start(client, MIA, chat, until_end=True)
-        assert datetime.fromisoformat(r.json()["expires_at"]) - now < timedelta(hours=8, minutes=1)
+        assert datetime.fromisoformat(r.json()["expires_at"]) - now < timedelta(hours=24, minutes=1)
         move(now - timedelta(minutes=1))
         assert start(client, MIA, chat, until_end=True).json()["code"] == "event_over"
     finally:

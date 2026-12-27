@@ -65,6 +65,11 @@
     "next": "Next: {when}"
   },
   "hello": "Hello {name}",
+  "live": {
+    "label": "Location",
+    "one": "You are sharing your location, {time} left",
+    "many": "You are sharing your location in {count} chats, up to {time} left"
+  },
   "receipts": {
     "title": "New: read receipts",
     "text": "You can now see who has read your messages, and others can see it for theirs. You can turn this off at any time.",

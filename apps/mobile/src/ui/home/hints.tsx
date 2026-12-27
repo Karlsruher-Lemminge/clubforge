@@ -1,5 +1,5 @@
 /** Hinweise ganz oben auf „Heute“: was nicht warten kann, dazu einmalig, wo Kalender, Gruppen und Mitglieder stehen. */
-import { dismissBanner, dismissHint, HOME_NAV_HINT, RECEIPTS_HINT } from '@clubforge/core';
+import { dismissBanner, dismissHint, fmtDuration, HOME_NAV_HINT, minutesLeft, RECEIPTS_HINT } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode } from 'react';
@@ -7,8 +7,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../../club-config';
 import { useTerms } from '../../clubs/branding';
-import { useDismissed, useDismissedHints } from '../../data';
+import { useDismissed, useDismissedHints, useNowIso } from '../../data';
 import { useI18n } from '../../i18n';
+import { useSharing } from '../../live-location';
 import type { NewsRow } from '../../news';
 import { useReceiptsAvailable } from '../../receipts';
 import { useMe } from '../../session';
@@ -42,6 +43,7 @@ export function HomeHints({ lead }: { lead: NewsRow | undefined }) {
   return (
     <>
       <RulesPrompt />
+      <LiveHint />
       {lead ? (
         <AlertRow
           testID={`news-${lead.id}`}
@@ -55,6 +57,16 @@ export function HomeHints({ lead }: { lead: NewsRow | undefined }) {
       <ReceiptsHint />
     </>
   );
+}
+
+/** Ein Tag ist lang: Wer den Chat nicht mehr öffnet, soll trotzdem wissen, dass dieses Gerät noch teilt. */
+function LiveHint() {
+  const { t: tr, locale } = useI18n();
+  const now = Date.parse(useNowIso(30_000));
+  const live = useSharing();
+  if (!live) return null;
+  const time = fmtDuration(minutesLeft(live.end, now), locale);
+  return <AlertRow testID="home-live" label={tr('home.live.label')} text={tr(live.count > 1 ? 'home.live.many' : 'home.live.one', { time, count: live.count })} onPress={() => router.push(`/chats/${live.chat}`)} />;
 }
 
 /** Wo jetzt was steht (Entwurf § 9): je Person einmal, auf allen Geräten weg. */

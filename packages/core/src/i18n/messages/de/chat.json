@@ -282,14 +282,14 @@
     "share": "Standort teilen",
     "shareMine": "Meinen Standort teilen",
     "howLong": "Wie lange teilen?",
-    "who": "Alle in diesem Chat sehen, wo du bist, solange clubforge offen ist.",
+    "who": "Alle in diesem Chat sehen, wo du bist, solange clubforge offen ist. Ist es zu, bleibt der letzte Punkt stehen, bis du es wieder öffnest.",
     "asks": "Dein Gerät fragt gleich, ob clubforge deinen Standort nutzen darf. Gebraucht wird er nur, während du teilst.",
     "kept": "Gespeichert wird nur der letzte Punkt. Am Ende wird er gelöscht.",
     "untilEnd": "Bis zum Ende des Termins ({time})",
     "waiting": "Standort wird gesucht …",
     "bar": "Du teilst deinen Standort, noch {time}",
     "stop": "Beenden",
-    "elsewhere": "Dieses Gerät sendet nicht. Du hast auf einem anderen begonnen oder clubforge neu gestartet.",
+    "elsewhere": "Dieses Gerät sendet nicht. Du hast auf einem anderen begonnen.",
     "one": "{name} teilt den Standort",
     "oneAndYou": "{name} und du teilen den Standort",
     "many": "{count} Personen teilen den Standort",
@@ -310,6 +310,8 @@
       "unavailable": "Dein Standort ist gerade nicht verfügbar. Ist die Ortung am Gerät eingeschaltet?"
     },
     "min15": "15 Minuten",
-    "hour1": "1 Stunde"
+    "hour1": "1 Stunde",
+    "hours8": "8 Stunden",
+    "day1": "1 Tag"
   }
 }
