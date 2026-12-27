@@ -25,7 +25,8 @@
     "strava": "Strava",
     "instagram": "Instagram",
     "about": "About me",
-    "disciplines": "Disciplines"
+    "disciplines": "Disciplines",
+    "address": "Address"
   },
   "noneHelp": "Check the spelling or remove a filter.",
   "notFoundHelp": "The person may have left the club."

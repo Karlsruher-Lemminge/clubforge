@@ -39,7 +39,7 @@ import {
 } from './club-config';
 import type { ClubManifest } from './clubs';
 import { NOTIFICATION_MATRIX } from './notification-matrix';
-import { PROFILE_FIELDS } from './profile';
+import { DEFAULT_PROFILE_FIELDS, PROFILE_FIELDS } from './profile';
 
 const manifest = (terms: Record<string, string>, modules: string[], attachments = modules.includes('attachments'), unavailable: string[] = []): ClubManifest =>
   ({ terms: { de: terms }, modules, attachments, unavailable }) as unknown as ClubManifest;
@@ -201,7 +201,8 @@ describe('Konfiguration lesen', () => {
   it('Profilfelder: ohne Sportarten keine Disziplinen', () => {
     expect(profileFieldsOf({}, PROFILE_FIELDS)).not.toContain('disciplines');
     const cfg = { profile: { disciplines: [{ id: 'rad', label: 'Radsport' }] } };
-    expect(profileFieldsOf(cfg, PROFILE_FIELDS)).toEqual([...PROFILE_FIELDS]);
+    expect(profileFieldsOf(cfg, PROFILE_FIELDS)).toEqual([...DEFAULT_PROFILE_FIELDS]); // die Adresse nur auf ausdrücklichen Wunsch
+    expect(profileFieldsOf({ profile: { fields: ['city', 'address'] } }, PROFILE_FIELDS)).toEqual(['city', 'address']);
     expect(profileFieldsOf({ profile: { ...cfg.profile, fields: ['about', 'disciplines'] } }, PROFILE_FIELDS)).toEqual(['about', 'disciplines']);
   });
 

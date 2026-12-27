@@ -15,7 +15,7 @@ const member = new Table({
 
 /** Eigene Profilfelder (F-MEM-03); `value` ist JSON. Fremde Felder stehen nur in den Projektionen unten. */
 const member_profile_field = new Table(
-  { member_id: column.text, field: column.text, value: column.text, visibility: column.text, created_at: column.text, updated_at: column.text },
+  { member_id: column.text, field: column.text, value: column.text, visibility: column.text, /** `source`: aus der Mitgliederquelle, nur lesbar */ origin: column.text, created_at: column.text, updated_at: column.text },
   { indexes: { member: ['member_id'] } },
 );
 

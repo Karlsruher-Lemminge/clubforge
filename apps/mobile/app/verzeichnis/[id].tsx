@@ -2,7 +2,7 @@
  * Profil einer Person (F-MEM-02): immer sichtbare Angaben, freigegebene Felder, Gruppen und „Nachricht“.
  * Aufbau nach dem Entwurf „Startblock“ (A-Person): Kopf mit großem Avatar und Namen, darunter Chat, Gruppen, Angaben.
  */
-import { cap, dateLocale, DESKTOP_MIN, type DisciplineOption, disciplinesOf, fmtDateValue, formatBirthday, ownFieldsOf, ownKey, ownText, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect, unblockMember } from '@clubforge/core';
+import { cap, dateLocale, DESKTOP_MIN, type DisciplineOption, disciplinesOf, fmtDateValue, formatAddress, formatBirthday, ownFieldsOf, ownKey, ownText, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect, unblockMember } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -28,6 +28,8 @@ function fieldText(field: ProfileField, v: ProfileValues, dl: string, discipline
   switch (field) {
     case 'birthday':
       return v.birthday ? formatBirthday(v.birthday, dl) : '';
+    case 'address':
+      return formatAddress(v.address);
     case 'disciplines':
       return (v.disciplines ?? []).map((d) => disciplines.find((x) => x.id === d)?.label ?? d).join(', ');
     case 'instagram':

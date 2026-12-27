@@ -60,7 +60,8 @@
     "instagram": "Instagram",
     "about": "Über mich",
     "disciplines": "Disziplinen",
-    "cityPlaceholder": "Ort oder Stadtteil"
+    "cityPlaceholder": "Ort oder Stadtteil",
+    "address": "Adresse"
   },
   "visibility": {
     "nobody": "Niemand",
@@ -80,7 +81,9 @@
     "date": "Das ist kein gültiges Datum.",
     "year": "Das Jahr ist ungültig.",
     "own": "Bitte einen Text mit höchstens {max} Zeichen eingeben.",
-    "choose": "Bitte eine der Möglichkeiten wählen."
+    "choose": "Bitte eine der Möglichkeiten wählen.",
+    "address": "Bitte Straße mit Hausnummer, Postleitzahl und Ort eingeben.",
+    "addressLong": "Ein Teil der Adresse ist zu lang."
   },
   "edit": {
     "title": "Mein Profil",
@@ -106,7 +109,12 @@
     "removedField": "Entferntes Feld",
     "noChoice": "Noch nichts ausgewählt",
     "moreTitle": "Noch etwas angeben?",
-    "nameFixed": "In deinem Verein gelten Klarnamen. Der Name kommt aus der Mitgliederverwaltung. Stimmt etwas nicht, melde dich bitte dort."
+    "nameFixed": "In deinem Verein gelten Klarnamen. Der Name kommt aus der Mitgliederverwaltung. Stimmt etwas nicht, melde dich bitte dort.",
+    "street": "Straße und Hausnummer",
+    "zip": "PLZ",
+    "town": "Ort",
+    "country": "Land",
+    "addressFixed": "Kommt aus der Mitgliederverwaltung. Stimmt etwas nicht, melde dich bitte dort. Wer die Adresse sieht, bestimmst nur du."
   },
   "photo": {
     "title": "Profilbild",

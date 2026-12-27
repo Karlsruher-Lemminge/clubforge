@@ -685,6 +685,8 @@ export interface MyFieldRow {
   field: AnyProfileField;
   value: string;
   visibility: ProfileVisibility;
+  /** `source`: aus der Mitgliederverwaltung übernommen, nur die Freigabe lässt sich ändern */
+  origin: string | null;
   updated_at: string | null;
 }
 

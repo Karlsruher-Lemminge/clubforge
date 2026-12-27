@@ -2,7 +2,7 @@
  * Verwaltung › Profil und Sportarten (SPEC-plattform § 4.2): welche Profilfelder der Verein anbietet und welche
  * Sportarten bzw. Disziplinen zur Auswahl stehen. Gespeicherte Angaben bleiben, auch wenn ein Feld wegfällt.
  */
-import { type Discipline, type OwnField, ownFieldsOf, PROFILE_FIELDS, type ProfileField, slugify } from '@clubforge/core';
+import { DEFAULT_PROFILE_FIELDS, type Discipline, type OwnField, ownFieldsOf, PROFILE_FIELDS, type ProfileField, slugify } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useState } from 'react';
 import { Platform, View, type ViewStyle } from 'react-native';
@@ -52,7 +52,7 @@ export default function AdminProfile() {
   const wide = useAdminWide(1000);
   const draft = useDraft<{ list: Discipline[]; fields: ProfileField[]; own: Draft[] }>({
     list: cfg.profile?.disciplines ?? [],
-    fields: cfg.profile?.fields ?? [...PROFILE_FIELDS],
+    fields: cfg.profile?.fields ?? [...DEFAULT_PROFILE_FIELDS],
     own: ownFieldsOf(cfg).map(toDraft),
   });
   const { list, fields, own } = draft.value;
@@ -92,7 +92,7 @@ export default function AdminProfile() {
     const items = own.map(toField);
     const same = JSON.stringify(items) === JSON.stringify(ownFieldsOf(cfg).map((f) => toField(toDraft(f))));
     if (!same && !(await a.save('profile_fields', { items }, tr('admin.saved')))) return;
-    if (!(await a.save('profile', { disciplines: list, ...(fields.length === PROFILE_FIELDS.length ? {} : { fields }) }, tr('admin.saved')))) return;
+    if (!(await a.save('profile', { disciplines: list, ...(DEFAULT_PROFILE_FIELDS.join() === fields.join() ? {} : { fields }) }, tr('admin.saved')))) return;
     draft.reset();
     setRenaming(null);
   };
@@ -113,12 +113,13 @@ export default function AdminProfile() {
               <View style={panel}>
                 {PROFILE_FIELDS.map((f, i) => (
                   <View key={f} style={i > 0 ? { borderTopWidth: 1, borderTopColor: t.divider } : undefined}>
-                    <SwitchRow testID={`field-${f}`} label={tr(`admin.profileField.${f}`)} value={fields.includes(f)} onChange={() => toggleField(f)} />
+                    <SwitchRow testID={`field-${f}`} label={tr(`admin.profileField.${f}`)} help={f === 'address' ? tr('admin.profile.addressHelp') : undefined} value={fields.includes(f)} onChange={() => toggleField(f)} />
                   </View>
                 ))}
               </View>
               <Hint>{tr('admin.profile.disciplinesHint')}</Hint>
               <Hint testID="fields-keep-data">{tr('admin.profile.keep')}</Hint>
+              {cfg.profile?.fields?.includes('address') && !fields.includes('address') ? <Hint testID="field-address-off">{tr('admin.profile.addressOff')}</Hint> : null}
             </View>
           </Section>
 

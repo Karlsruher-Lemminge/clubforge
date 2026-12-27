@@ -312,10 +312,10 @@ export const disciplinesOf = (cfg: ClubConfig): Discipline[] => cfg.profile?.dis
 /** Eigene Profilfelder des Vereins, in der Reihenfolge der Verwaltung */
 export const ownFieldsOf = (cfg: ClubConfig): OwnField[] => cfg.profile_fields?.items ?? [];
 
-/** Angebotene Profilfelder; ohne Sportarten entfällt „Disziplinen“. */
+/** Angebotene Profilfelder; ohne Sportarten entfällt „Disziplinen“, die Adresse gibt es nur auf ausdrücklichen Wunsch. */
 export function profileFieldsOf<F extends string>(cfg: ClubConfig, all: readonly F[]): F[] {
   const on = cfg.profile?.fields as string[] | undefined;
-  return all.filter((f) => (!on || on.includes(f)) && (f !== 'disciplines' || disciplinesOf(cfg).length > 0));
+  return all.filter((f) => (on ? on.includes(f) : f !== 'address') && (f !== 'disciplines' || disciplinesOf(cfg).length > 0));
 }
 
 export const readReceiptsOn = (cfg: ClubConfig): boolean => cfg.read_receipts?.enabled !== false;

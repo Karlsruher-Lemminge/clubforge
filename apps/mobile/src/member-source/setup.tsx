@@ -5,6 +5,7 @@
 import {
   chosenFields,
   type CsvColumns,
+  CSV_ADDRESS_FIELDS,
   CSV_FIELDS,
   fieldConfig,
   groupMapping,
@@ -100,7 +101,8 @@ export function SourceSetup({ src, state, onDone, onCancel, start }: { src: Sour
   };
 
   /** Auch „keine Spalte“ festhalten, sonst erkennt der Server die Überschrift wieder von selbst. */
-  const columnChoice = () => Object.fromEntries(CSV_FIELDS.map((f) => [f, cols?.columns[f] ?? '']));
+  const csvFields = state.config.import_address ? [...CSV_FIELDS, ...CSV_ADDRESS_FIELDS] : CSV_FIELDS;
+  const columnChoice = () => Object.fromEntries(csvFields.map((f) => [f, cols?.columns[f] ?? '']));
 
   const inspectCsv = async () => {
     const s = await src.save('csv', config({ csv_columns: columnChoice() }));
@@ -276,7 +278,7 @@ export function SourceSetup({ src, state, onDone, onCancel, start }: { src: Sour
         <Section title={tr('admin.ms.columns')} testID="ms-columns">
           <Hint>{tr('admin.ms.columnsHelp')}</Hint>
           <Group>
-            {CSV_FIELDS.map((f) => (
+            {csvFields.map((f) => (
               <PickRow
                 key={f}
                 testID={`ms-column-${f}`}

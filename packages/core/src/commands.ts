@@ -10,7 +10,7 @@ import { applyVote, parseCounts, pollVoteId, type PollAnswer, type PollKind, typ
 import { reportId, type ReportReason, type ReportTargetType, rulesAcceptanceId } from './moderation';
 import { type ChannelPref, levelChanges, type NotificationLevel } from './notification-levels';
 import type { MatrixRow, PrefRow } from './notification-matrix';
-import type { AnyProfileField, FieldInput, ProfileVisibility } from './profile';
+import type { Address, AnyProfileField, FieldInput, ProfileVisibility } from './profile';
 import { type FormValues, type PluginOwnerType, readPluginDraft, writePluginDraft } from './plugin-blocks';
 
 /** Erlaubte Fristen für selbstlöschende Nachrichten in Tagen (F-CHAT-09 AK1) */
@@ -886,6 +886,7 @@ export const setRudelCapabilities = (db: AbstractPowerSyncDatabase, rudelId: str
 
 /** Wert in der Form, in der er gespeichert wird (Text getrimmt, Instagram ohne @, Link ohne Parameter). */
 export function profileValue(field: AnyProfileField, input: FieldInput): unknown {
+  if (field === 'address') return Object.fromEntries(Object.entries(input as Address).flatMap(([k, v]) => (v?.trim() ? [[k, v.trim()]] : [])));
   if (typeof input !== 'string') return input;
   const text = input.trim();
   if (field === 'strava') {

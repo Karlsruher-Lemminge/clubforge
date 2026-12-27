@@ -34,6 +34,7 @@ Vereins liegen und nicht beim Herausgeber, ändert daran nichts.
 | `Name` | Name | Name des Mitglieds |
 | `EmailAddress` | Email Address | Adresse für die Anmeldung, Kontaktadresse im Profil |
 | `PhoneNumber` | Phone Number | Telefonnummer im Profil (freiwillig) |
+| `PhysicalAddress` | Physical Address | Adresse im Profil (nur, wenn der Verein sie anbietet), selbst eingetragen oder aus der Mitgliederverwaltung |
 | `OtherUserContactInfo` | Other User Contact Info | Strava- und Instagram-Profil (freiwillig) |
 | `EmailsOrTextMessages` | Emails or Text Messages | Nachrichten in Chats und Direktnachrichten |
 | `PhotosorVideos` | Photos or Videos | Profilbild, Bilder an Nachrichten und Terminen |

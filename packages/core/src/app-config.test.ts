@@ -98,7 +98,7 @@ describe('app.config', () => {
     // Schreibweise nach Apples Liste, auch das kleine „or“ in PhotosorVideos
     expect([...types].sort()).toEqual([
       'CrashData', 'CustomerSupport', 'DeviceID', 'EmailAddress', 'EmailsOrTextMessages', 'Name', 'OtherDataTypes', 'OtherDiagnosticData',
-      'OtherUserContactInfo', 'OtherUserContent', 'PhoneNumber', 'PhotosorVideos', 'PreciseLocation', 'ProductInteraction', 'SearchHistory', 'UserID',
+      'OtherUserContactInfo', 'OtherUserContent', 'PhoneNumber', 'PhotosorVideos', 'PhysicalAddress', 'PreciseLocation', 'ProductInteraction', 'SearchHistory', 'UserID',
     ]);
     // Die Liste zum Ausfüllen von „App Privacy“ muss dasselbe sagen
     const doc = readFileSync(fileURLToPath(new URL('../../../docs/app-store.md', import.meta.url)), 'utf8');

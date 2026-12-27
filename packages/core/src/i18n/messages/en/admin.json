@@ -359,7 +359,9 @@
     "ownNeedsOptions": "A choice needs at least one option, each only once.",
     "addSport": "Add sport",
     "addOwn": "Add custom field",
-    "renameNamed": "Rename {name}"
+    "renameNamed": "Rename {name}",
+    "addressHelp": "Street, postal code and city. At first only the person sees it, and only they can share it. To take it over from easyVerein or CSV, go to Member source.",
+    "addressOff": "Without the “Address” field, clubforge deletes addresses taken over from the member source. Addresses people entered themselves stay saved, but others no longer see them."
   },
   "profileField": {
     "phone": "Phone",
@@ -369,7 +371,8 @@
     "strava": "Strava",
     "instagram": "Instagram",
     "about": "About me",
-    "disciplines": "Disciplines"
+    "disciplines": "Disciplines",
+    "address": "Address"
   },
   "structure": {
     "orderHint": "The order applies to the {groups} overview and the directory.",
@@ -1370,7 +1373,12 @@
       "eintrittsjahr": "Joined",
       "email": "Email",
       "email_2": "Second email",
-      "abteilungen": "Groups"
+      "abteilungen": "Groups",
+      "strasse": "Street",
+      "hausnummer": "House number, if in its own column",
+      "plz": "Postal code",
+      "ort": "City",
+      "land": "Country"
     },
     "groups": "Which group belongs to which {department}?",
     "groupsHelp": "Matching names are already assigned. Tap a row to change it. clubforge does not import groups without an assignment.",
@@ -1513,7 +1521,11 @@
         },
         "why": "An error occurred during the import. The next sync tries again."
       }
-    }
+    },
+    "address": "Take over addresses",
+    "addressHelp": "From the next sync. At first only the person can see theirs. Turning this off deletes the ones taken over.",
+    "addressCsv": "From the next file with street, postal code and city. At first only the person can see theirs. Turning this off deletes the ones taken over.",
+    "addressNoField": "First turn on the “Address” field under “Profile and sports”."
   },
   "auth": {
     "title": "Sign-in",

@@ -14,7 +14,7 @@ import { APP_CLAIMS, APP_ICONS } from '../apps';
 import { BELL_BUNDLES, BELL_DECISIONS } from '../bell';
 import { AUTH_EMAIL_SOURCES, AUTH_PROVIDER_REASONS, AUTH_TEMPLATES } from '../auth-flow';
 import { MODULE_TOPICS, MODULES, TERM_KEYS } from '../club-config';
-import { ADDRESS_STATES, CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, CONTACT_FIELDS, CSV_FIELDS, RUN_STATUSES } from '../member-source';
+import { ADDRESS_STATES, CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, CONTACT_FIELDS, CSV_ADDRESS_FIELDS, CSV_FIELDS, RUN_STATUSES } from '../member-source';
 import { GROUP_ICONS } from '../group-icons';
 import { HOLIDAY_REGIONS, HOLIDAYS, LOCAL_HOLIDAYS } from '../holidays';
 import { GROUP_SORTS } from '../group-sort';
@@ -111,7 +111,7 @@ describe('Katalog deckt den Code ab', () => {
       ...CHANGE_OPS.map((s) => `admin.ms.op.${s}`),
       ...CONFLICT_KINDS.flatMap((s) => [`admin.ms.todoKind.${s}.title`, `admin.ms.todoKind.${s}.why`]),
       ...CHANGE_FIELDS.map((s) => `admin.ms.field.${s}`),
-      ...CSV_FIELDS.map((s) => `admin.ms.column.${s}`),
+      ...[...CSV_FIELDS, ...CSV_ADDRESS_FIELDS].map((s) => `admin.ms.column.${s}`),
       ...['primary', ...CONTACT_FIELDS].map((s) => `admin.ms.fieldName.${s}`),
       ...ADDRESS_STATES.map((s) => `admin.ms.probeState.${s}`),
       ...['source', 'fields', 'columns', 'groups', 'preview'].map((s) => `admin.ms.step.${s}`),

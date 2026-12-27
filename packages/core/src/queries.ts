@@ -623,7 +623,7 @@ export const Q_PROFILE_RUDEL = `
         AND EXISTS (SELECT 1 FROM rudel_membership m WHERE m.rudel_id = r.id AND m.member_id = ?2)))
   ORDER BY r.name`;
 
-export const Q_MY_PROFILE_FIELDS = `SELECT field, value, visibility, updated_at FROM member_profile_field WHERE member_id = ?1`;
+export const Q_MY_PROFILE_FIELDS = `SELECT field, value, visibility, origin, updated_at FROM member_profile_field WHERE member_id = ?1`;
 
 /** Einwilligungsnachweis der eigenen Freigaben, neueste zuerst (F-MEM-03 AK4). */
 export const Q_MY_CONSENT_LOG = `

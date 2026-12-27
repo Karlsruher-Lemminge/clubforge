@@ -4,8 +4,10 @@
  */
 import { type Msg, msg } from './i18n';
 
-export const PROFILE_FIELDS = ['phone', 'contact_email', 'birthday', 'city', 'strava', 'instagram', 'about', 'disciplines'] as const;
+export const PROFILE_FIELDS = ['phone', 'contact_email', 'birthday', 'city', 'address', 'strava', 'instagram', 'about', 'disciplines'] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
+/** Ohne Angabe des Vereins gibt es alle Felder außer der Adresse (Server `club_config.OPT_IN_FIELDS`). */
+export const DEFAULT_PROFILE_FIELDS: readonly ProfileField[] = PROFILE_FIELDS.filter((f) => f !== 'address');
 /** Eigenes Feld des Vereins, gespeichert als `own.<id>` (Server `club_config.OwnField`) */
 export type OwnFieldKey = `own.${string}`;
 export type AnyProfileField = ProfileField | OwnFieldKey;
@@ -52,11 +54,26 @@ export interface Birthday {
   day_month_only: boolean;
 }
 
+/** Postanschrift; Grenzen wie `server/clubforge/address.py` */
+export interface Address {
+  street: string;
+  zip: string;
+  city: string;
+  country?: string;
+}
+export const ADDRESS_MAX = { street: 128, zip: 20, city: 100, country: 60 } as const;
+
+/** Zeilen wie auf einem Brief, mit `, ` verbunden für eine Zeile */
+export function formatAddress(a: Address | null | undefined, separator = '\n'): string {
+  return a ? [a.street, [a.zip, a.city].filter(Boolean).join(' '), a.country].filter(Boolean).join(separator) : '';
+}
+
 export interface ProfileValues {
   phone?: string;
   contact_email?: string;
   birthday?: Birthday;
   city?: string;
+  address?: Address;
   strava?: string;
   instagram?: string;
   about?: string;
@@ -65,7 +82,7 @@ export interface ProfileValues {
 }
 
 /** Gespeicherter Wert eines Feldes in der Form des Bearbeitungsdialogs (Text, Geburtstag oder Auswahl). */
-export type FieldInput = string | string[] | Birthday;
+export type FieldInput = string | string[] | Birthday | Address;
 
 export function parseFields(json: string | null | undefined): ProfileValues {
   if (!json) return {};
@@ -118,6 +135,12 @@ export function validateField(field: ProfileField, input: FieldInput, discipline
       return text.length <= 254 && EMAIL.test(text) ? null : msg('profile.fieldError.email');
     case 'city':
       return text.length >= 1 && text.length <= 80 ? null : msg('profile.fieldError.city');
+    case 'address': {
+      const a = input as Partial<Address>;
+      const parts = Object.entries(ADDRESS_MAX) as [keyof Address, number][];
+      if (typeof a !== 'object' || !a.street?.trim() || !a.zip?.trim() || !a.city?.trim()) return msg('profile.fieldError.address');
+      return parts.every(([k, max]) => (a[k] ?? '').trim().length <= max) ? null : msg('profile.fieldError.addressLong');
+    }
     case 'about':
       return text.length >= 1 && text.length <= ABOUT_MAX ? null : msg('profile.fieldError.about', { max: ABOUT_MAX });
     case 'strava': {

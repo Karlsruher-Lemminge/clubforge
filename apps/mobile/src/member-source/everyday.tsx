@@ -3,7 +3,7 @@ import { type AddressCheck, runSummary, type SourceState, type SyncRun } from '@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { useAllTerms } from '../club-config';
+import { useAllTerms, useClubConfig } from '../club-config';
 import { useI18n } from '../i18n';
 import { useSession } from '../session';
 import { BigNumber, Hint } from '../ui/admin';
@@ -28,6 +28,8 @@ export function SourceEveryday({ src, state, onEdit }: { src: SourceActions; sta
   const csv = state.kind === 'csv';
   const name = state.kind === 'easyverein' ? 'easyVerein' : (state.services.find((s) => s.id === state.config.service_account)?.name ?? tr('admin.ms.service'));
   const { active, seen, no_email } = state.access;
+  // Der Schalter wirkt nur mit dem Profilfeld (Server: cf_address_import); ein Dienst liefert keine Anschriften
+  const offered = !!useClubConfig().profile?.fields?.includes('address');
   const held = run?.status === 'aborted' ? run : null;
 
   const open = (r: SyncRun) => {
@@ -59,11 +61,19 @@ export function SourceEveryday({ src, state, onEdit }: { src: SourceActions; sta
           {state.kind === 'easyverein' ? <Button testID="ms-sync-now" label={tr('admin.ms.syncNow')} disabled={busy || !state.enabled} onPress={() => void sync()} /> : null}
           <Button testID="ms-edit" kind={csv ? 'primary' : 'secondary'} label={tr(csv ? 'admin.ms.newFile' : 'admin.ms.edit')} disabled={busy} onPress={onEdit} />
         </View>
-        {!csv ? (
-          <Group>
-            <SwitchRow testID="ms-enabled" label={tr('admin.ms.hourly')} help={tr('admin.ms.hourlyOn')} value={state.enabled} disabled={busy} onChange={(v) => void act(() => src.enable(v))} />
-          </Group>
-        ) : null}
+        <Group>
+          {!csv ? <SwitchRow testID="ms-enabled" label={tr('admin.ms.hourly')} help={tr('admin.ms.hourlyOn')} value={state.enabled} disabled={busy} onChange={(v) => void act(() => src.enable(v))} /> : null}
+          {state.kind === 'service' ? null : (
+            <SwitchRow
+              testID="ms-address"
+              label={tr('admin.ms.address')}
+              help={tr(!offered ? 'admin.ms.addressNoField' : csv ? 'admin.ms.addressCsv' : 'admin.ms.addressHelp', { members: M.other })}
+              value={offered && !!state.config.import_address}
+              disabled={busy || !offered}
+              onChange={(v) => void act(() => src.save(state.kind, { ...state.config, import_address: v }))}
+            />
+          )}
+        </Group>
       </View>
 
       {run ? <RunReport run={run} /> : null}

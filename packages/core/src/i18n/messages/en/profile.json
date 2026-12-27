@@ -60,7 +60,8 @@
     "instagram": "Instagram",
     "about": "About me",
     "disciplines": "Disciplines",
-    "cityPlaceholder": "Town or neighborhood"
+    "cityPlaceholder": "Town or neighborhood",
+    "address": "Address"
   },
   "visibility": {
     "nobody": "Nobody",
@@ -80,7 +81,9 @@
     "date": "That is not a valid date.",
     "year": "The year is not valid.",
     "own": "Please enter up to {max} characters.",
-    "choose": "Please choose one of the options."
+    "choose": "Please choose one of the options.",
+    "address": "Please enter street with house number, postal code and city.",
+    "addressLong": "Part of the address is too long."
   },
   "edit": {
     "title": "My profile",
@@ -106,7 +109,12 @@
     "removedField": "Removed field",
     "noChoice": "Nothing selected yet",
     "moreTitle": "Anything to add?",
-    "nameFixed": "Your club uses real names. The name comes from the member records. If something is wrong, please contact the office."
+    "nameFixed": "Your club uses real names. The name comes from the member records. If something is wrong, please contact the office.",
+    "street": "Street and house number",
+    "zip": "Postal code",
+    "town": "City",
+    "country": "Country",
+    "addressFixed": "Comes from the member records. If something is wrong, please contact the office. Only you decide who sees the address."
   },
   "photo": {
     "title": "Profile photo",

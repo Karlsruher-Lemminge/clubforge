@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { avatarColor, formatBirthday, isOwn, mergeFields, type OwnField, ownKey, ownText, validateField, validateOwn } from './profile';
+import { profileValue } from './commands';
+import { avatarColor, DEFAULT_PROFILE_FIELDS, formatAddress, formatBirthday, isOwn, mergeFields, type OwnField, ownKey, ownText, validateField, validateOwn } from './profile';
 
 describe('Profilfelder zusammenführen', () => {
   it('Felder für alle Mitglieder plus die aus jedem gemeinsamen Rudel', () => {
@@ -28,6 +29,19 @@ describe('Prüfung wie auf dem Server', () => {
     expect(validateField('instagram', '@mia.fiktiv')).toBeNull();
     expect(validateField('instagram', 'https://www.instagram.com/mia.fiktiv/?hl=de')).toBeNull();
     expect(validateField('instagram', 'zwei worte')).not.toBeNull();
+  });
+  it('Adresse: Straße, PLZ und Ort sind Pflicht, das Land nicht', () => {
+    const home = { street: ' Musterweg 1 ', zip: '12345', city: 'Musterstadt', country: ' ' };
+    expect(validateField('address', home)).toBeNull();
+    expect(validateField('address', { ...home, zip: ' ' })?.key).toBe('profile.fieldError.address');
+    expect(validateField('address', '')?.key).toBe('profile.fieldError.address');
+    expect(validateField('address', { ...home, city: 'x'.repeat(101) })?.key).toBe('profile.fieldError.addressLong');
+    const saved = { street: 'Musterweg 1', zip: '12345', city: 'Musterstadt' };
+    expect(profileValue('address', home)).toEqual(saved);
+    expect(formatAddress({ ...saved, country: 'Österreich' })).toBe('Musterweg 1\n12345 Musterstadt\nÖsterreich');
+    expect(formatAddress(saved, ', ')).toBe('Musterweg 1, 12345 Musterstadt');
+    expect(formatAddress(undefined)).toBe('');
+    expect(DEFAULT_PROFILE_FIELDS).not.toContain('address');
   });
   it('Über mich höchstens 500 Zeichen', () => {
     expect(validateField('about', 'x'.repeat(500))).toBeNull();

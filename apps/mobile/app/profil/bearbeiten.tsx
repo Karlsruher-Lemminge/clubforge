@@ -1,5 +1,8 @@
 /** Eigenes Profil (F-MEM-02…05): Anzeigename, Felder mit Freigabe pro Feld, Daten aus der Mitgliederverwaltung. */
 import {
+  ADDRESS_MAX,
+  type Address,
+  formatAddress,
   ABOUT_MAX,
   type AnyProfileField,
   isOwn,
@@ -73,6 +76,8 @@ const KEYBOARD: Partial<Record<AnyProfileField, TextInputProps>> = {
 /** Länger wird ein Wert in der Zeile gekürzt, damit die Freigabe dahinter sichtbar bleibt. */
 const VALUE_MAX = 80;
 
+const emptyAddress = { street: '', zip: '', city: '', country: '' };
+
 const emptyBirthday = { day: '', month: '', year: '', onlyDayMonth: true };
 
 function fieldLabel(tr: Tr, field: string, own: readonly OwnField[]): string {
@@ -101,6 +106,7 @@ function rowValue(field: AnyProfileField, row: MyFieldRow | undefined, own: OwnF
   if (!row) return '';
   if (own) return ownText(own, JSON.parse(row.value), (d) => fmtDateValue(d, dl));
   if (field === 'birthday') return formatBirthday(JSON.parse(row.value), dl);
+  if (field === 'address') return formatAddress(JSON.parse(row.value), ', ');
   const v = savedInput(field, row);
   return Array.isArray(v) ? v.map((id) => disciplines.find((d) => d.id === id)?.label ?? id).join(', ') : String(v);
 }
@@ -177,12 +183,14 @@ function FieldCard({ field, own, row, me, focus, onCleared }: { field: AnyProfil
     const b = field === 'birthday' && row ? (JSON.parse(row.value) as Birthday) : null;
     return b ? { day: String(b.day), month: String(b.month), year: b.year ? String(b.year) : '', onlyDayMonth: b.day_month_only } : emptyBirthday;
   });
+  const [home, setHome] = useState(() => ({ ...emptyAddress, ...(field === 'address' && row ? (JSON.parse(row.value) as Address) : null) }));
   const [pendingVis, setPendingVis] = useState<ProfileVisibility>('nobody');
   const [error, setError] = useState<Msg | null>(null);
   const [done, setDone] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [focused, setFocused] = useState(false);
   const visibility = row?.visibility ?? pendingVis;
+  const fixed = row?.origin === 'source';
 
   // Neuer Stand vom Server (z. B. von einem anderen Gerät): Eingabe nachziehen, solange nichts getippt wurde
   useEffect(() => {
@@ -194,6 +202,7 @@ function FieldCard({ field, own, row, me, focus, onCleared }: { field: AnyProfil
       const b = v as unknown as Birthday;
       setBday({ day: String(b.day), month: String(b.month), year: b.year ? String(b.year) : '', onlyDayMonth: b.day_month_only });
     }
+    else if (field === 'address') setHome({ ...emptyAddress, ...(v as Address) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved]);
   const edit = <T,>(set: (v: T) => void) => (v: T) => {
@@ -203,6 +212,7 @@ function FieldCard({ field, own, row, me, focus, onCleared }: { field: AnyProfil
 
   const current = (): FieldInput => {
     if (field === 'disciplines') return picked;
+    if (field === 'address') return home;
     if (field === 'birthday') {
       const b: Birthday = { day: Number(bday.day), month: Number(bday.month), day_month_only: bday.onlyDayMonth || !bday.year };
       if (bday.year) b.year = Number(bday.year);
@@ -242,6 +252,21 @@ function FieldCard({ field, own, row, me, focus, onCleared }: { field: AnyProfil
         <View style={{ gap: 6 }}>
           <DateField testID={`pf-${field}-input`} label={label} value={text} onChange={edit(setText)} />
           {row ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.savedValue', { value: ownText(own, JSON.parse(row.value), (d) => fmtDateValue(d, dateLocale(locale))) })}</Text> : null}
+        </View>
+      ) : fixed ? (
+        <Text testID={`pf-${field}-fixed`} style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr('profile.edit.addressFixed')}</Text>
+      ) : field === 'address' ? (
+        <View style={{ gap: 8 }}>
+          <TextField testID="pf-address-street" label={tr('profile.edit.street')} value={home.street} onChangeText={(street) => edit(setHome)({ ...home, street })} maxLength={ADDRESS_MAX.street} autoComplete="street-address" autoCapitalize="words" />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <View style={{ flexGrow: 1, flexBasis: 110 }}>
+              <TextField testID="pf-address-zip" label={tr('profile.edit.zip')} value={home.zip} onChangeText={(zip) => edit(setHome)({ ...home, zip })} maxLength={ADDRESS_MAX.zip} autoComplete="postal-code" autoCapitalize="characters" />
+            </View>
+            <View style={{ flexGrow: 3, flexBasis: 180 }}>
+              <TextField testID="pf-address-city" label={tr('profile.edit.town')} value={home.city} onChangeText={(city) => edit(setHome)({ ...home, city })} maxLength={ADDRESS_MAX.city} autoCapitalize="words" />
+            </View>
+          </View>
+          <TextField testID="pf-address-country" label={tr('profile.edit.country')} help={tr('profile.edit.optional')} value={home.country} onChangeText={(country) => edit(setHome)({ ...home, country })} maxLength={ADDRESS_MAX.country} autoComplete="country" autoCapitalize="words" />
         </View>
       ) : field === 'disciplines' ? (
         <View style={{ gap: 8 }}>
@@ -313,7 +338,7 @@ function FieldCard({ field, own, row, me, focus, onCleared }: { field: AnyProfil
         options={VIS_ORDER.map((v) => ({ key: v, label: visibilityLabel(tr, v, g), testID: `pf-${field}-vis-${v}` }))}
       />
       {error ? <Text testID={`pf-${field}-error`} style={{ fontSize: FS.sm, color: t.danger }}>{tr(error.key, error.vars)}</Text> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+      {fixed ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <Button testID={`pf-${field}-save`} kind="secondary" label={tr('common.save')} onPress={() => void save()} />
         {row ? (
           <Button
@@ -327,11 +352,12 @@ function FieldCard({ field, own, row, me, focus, onCleared }: { field: AnyProfil
               setText('');
               setPicked([]);
               setBday(emptyBirthday);
+              setHome(emptyAddress);
             }}
           />
         ) : null}
         {done ? <Text testID={`pf-${field}-saved`} style={{ fontSize: FS.sm, color: t.going }}>{tr('profile.saved')}</Text> : null}
-      </View>
+      </View>}
     </>
   );
 }

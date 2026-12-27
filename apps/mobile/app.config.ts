@@ -77,6 +77,7 @@ const COLLECTED_DATA = [
   'Name',
   'EmailAddress',
   'PhoneNumber',
+  'PhysicalAddress',
   'OtherUserContactInfo',
   'EmailsOrTextMessages',
   'PhotosorVideos', // so schreibt Apple es
