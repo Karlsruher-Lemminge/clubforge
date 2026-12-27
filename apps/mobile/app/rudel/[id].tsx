@@ -33,6 +33,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 
+import { useGroupImage } from '../../src/attachment-context';
 import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
@@ -54,6 +55,7 @@ import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { GroupAvatar } from '../../src/ui/group-icon';
+import { ReportGroupImage, useSaveGroupImage } from '../../src/ui/group-image';
 import { Avatar, Badge, Button, Chip, CHROME_TEXT_MAX, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, ListRow, Loading, NavyHeader, readableOn, SwitchFace, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
 import { GroupPlugins } from '../../src/ui/extensions';
@@ -493,6 +495,8 @@ function InfoTab({ rudel, member, canManage, isClubAdmin }: { rudel: RudelRow; m
   const grants = useCapabilityGrants(rudel.id);
   const roles = useClubRoles();
   const [editing, setEditing] = useState(false);
+  const image = useGroupImage(rudel.id);
+  const saveImage = useSaveGroupImage();
   const admins = members.data.filter((m) => m.role === 'admin');
   const canLeave = member && rudel.kind === 'normal' && rudel.my_source !== 'auto' && rudel.archived_at === null;
   const canArchive = isClubAdmin && member && rudel.kind !== 'all_members' && rudel.archived_at === null;
@@ -518,6 +522,7 @@ function InfoTab({ rudel, member, canManage, isClubAdmin }: { rudel: RudelRow; m
         <Text style={{ fontSize: FS.sm, lineHeight: 20, color: t.muted }}>
           {rudel.department_name ?? forAll(terms.department)}, {VISIBILITY[rudel.visibility].label}: {VISIBILITY[rudel.visibility].hint(g)}
         </Text>
+        <ReportGroupImage rudelId={rudel.id} name={rudel.name} />
       </View>
 
       <View style={{ gap: 6 }}>
@@ -570,6 +575,7 @@ function InfoTab({ rudel, member, canManage, isClubAdmin }: { rudel: RudelRow; m
           {canManage ? (
             editing ? (
               <RudelForm
+                rudelId={rudel.id}
                 full={isClubAdmin}
                 submitLabel={tr('common.save')}
                 initial={{
@@ -582,14 +588,14 @@ function InfoTab({ rudel, member, canManage, isClubAdmin }: { rudel: RudelRow; m
                 }}
                 memberCount={rudel.member_count}
                 onCancel={() => setEditing(false)}
-                onSubmit={(v) => {
+                onSubmit={(v, change) => {
                   void updateRudel(db, {
                     rudel_id: rudel.id,
                     description: v.description || null,
                     icon: v.icon,
                     color: v.color,
                     ...(isClubAdmin ? { name: v.name, visibility: v.visibility, department_id: v.department_id } : {}),
-                  });
+                  }).then(() => saveImage(rudel.id, change, image));
                   setEditing(false);
                 }}
               />

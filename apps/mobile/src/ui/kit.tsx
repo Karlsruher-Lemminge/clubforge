@@ -1461,11 +1461,26 @@ export function GroupChips({ groups, onNavy, testID }: { groups: { id: string; n
  * Form wie im Entwurf: Quadrat mit der gemeinsamen Rundung, Initialen in der Titel-Schrift.
  */
 /** Quadrat mit Initialen, Foto oder Icon; `round` für Personen in Listen, in denen auch Gruppen stehen (Chats). */
-export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5, round }: { name?: string | null; color?: string | null; size?: number; id?: string | null; icon?: IconType; iconScale?: number; round?: boolean }) {
+export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5, round, imageId, imageUri }: {
+  name?: string | null;
+  color?: string | null;
+  size?: number;
+  id?: string | null;
+  icon?: IconType;
+  iconScale?: number;
+  round?: boolean;
+  /** Anhang-ID eines eigenen Bildes (Gruppe), auch über einem Icon; `null`: keines */
+  imageId?: string | null;
+  /** Bild auf dem Gerät, noch nicht gespeichert */
+  imageUri?: string | null;
+}) {
   const t = useTheme();
-  const photoId = useMemberPhoto(Icon ? null : id);
-  const { url } = useFileUrl(photoId, size > 64 ? '512' : '128');
+  const memberPhoto = useMemberPhoto(Icon || imageId !== undefined ? null : id);
+  const file = useFileUrl(imageUri ? null : (imageId ?? memberPhoto), size > 64 ? '512' : '128');
+  const url = imageUri ?? file.url;
   const [broken, setBroken] = useState<string | null>(null);
+  // Erst mit dem fertigen Bild weichen Icon und Initialen: Durch ein Logo mit durchsichtigem Grund sähe man sie sonst
+  const [ready, setReady] = useState<string | null>(null);
   const initials = (name ?? '?')
     .split(/\s+/)
     .map((p) => /[\p{L}\p{N}]/u.exec(p)?.[0] ?? '')
@@ -1491,14 +1506,14 @@ export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5
         ...(framed && { borderWidth: 1, borderColor: t.border }),
       }}
     >
-      {Icon ? (
+      {url && ready === url && broken !== url ? null : Icon ? (
         <Icon size={size * iconScale} color={readableOn(bg, t)} strokeWidth={2} />
       ) : (
         // Initialen wachsen mit dem Quadrat, nicht mit der Systemschrift
         <Text maxFontSizeMultiplier={1} style={{ fontFamily: FAMILY.display, color: readableOn(bg, t), fontSize: size * 0.42, lineHeight: size * 0.5 }}>{initials || '?'}</Text>
       )}
       {url && broken !== url ? (
-        <Image testID="avatar-photo" source={{ uri: url }} onError={() => setBroken(url)} style={{ position: 'absolute', width: size, height: size }} resizeMode="cover" alt="" />
+        <Image testID="avatar-photo" source={{ uri: url }} onLoad={() => setReady(url)} onError={() => setBroken(url)} style={{ position: 'absolute', width: size, height: size }} resizeMode="cover" alt="" />
       ) : null}
     </View>
   );

@@ -34,6 +34,7 @@ export const Building = i(L.Building2);
 export const WifiOff = i(L.WifiOff);
 export const X = i(L.X);
 export const Plus = i(L.Plus);
+export const Minus = i(L.Minus);
 export const CornerUpLeft = i(L.CornerUpLeft);
 export const Archive = i(L.Archive);
 export const Timer = i(L.Timer);

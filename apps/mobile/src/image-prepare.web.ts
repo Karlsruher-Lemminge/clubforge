@@ -4,7 +4,7 @@
  * kann er es nicht, gibt es einen klaren Hinweis statt eines Fehlers vom Server. Ein eigener HEIF-Decoder wäre im Web zu
  * groß und auf dem Server eine zusätzliche Angriffsfläche für Eingaben von außen.
  */
-import { ATTACH_LIMITS, fitWithin, imageSize, isHeic, jpegName, looksLikeImage, limiter, type Msg, msg, MsgError, needsShrink, originalProblem, SHRINK } from '@clubforge/core';
+import { ATTACH_LIMITS, CROP_SIDE, type CropRect, fitWithin, imageSize, isHeic, jpegName, looksLikeImage, limiter, type Msg, msg, MsgError, needsShrink, originalProblem, SHRINK } from '@clubforge/core';
 
 import type { PickedFile } from './files';
 
@@ -53,15 +53,15 @@ async function decode(file: File): Promise<Decoded | null> {
 const toBlob = (canvas: HTMLCanvasElement, type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.9));
 
 /** WebP; Safari kann es nicht schreiben und liefert PNG. Ist das zu groß, JPEG auf weißem Grund (kennt keine Transparenz). */
-async function encode(d: Decoded, side: number): Promise<Blob> {
-  const { width, height } = fitWithin(d.width, d.height, side);
+async function encode(d: Decoded, { width, height }: { width: number; height: number }, from: CropRect | null = null): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('kein Canvas');
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(d.source, 0, 0, width, height);
+  if (from) ctx.drawImage(d.source, from.x, from.y, from.size, from.size, 0, 0, width, height);
+  else ctx.drawImage(d.source, 0, 0, width, height);
   try {
     let blob = await toBlob(canvas, 'image/webp');
     if (!blob || (blob.type !== 'image/webp' && blob.size > SHRINK.keepBytes)) {
@@ -96,7 +96,7 @@ export function prepareImage(f: PickedFile): Promise<PickedFile> {
       return f; // unlesbar: Der Server nennt den Grund
     }
     try {
-      const blob = await encode(decoded, SHRINK.side);
+      const blob = await encode(decoded, fitWithin(decoded.width, decoded.height, SHRINK.side));
       // Schon gut komprimiert und klein genug: Das Original ist besser als eine zweite Runde
       if (!heic && blob.size >= file.size && file.size <= ATTACH_LIMITS.imageBytes && Math.max(decoded.width, decoded.height) <= SHRINK.side) return f;
       const name = jpegName(f.name, blob.type.slice('image/'.length).replace('jpeg', 'jpg'));
@@ -105,6 +105,45 @@ export function prepareImage(f: PickedFile): Promise<PickedFile> {
     } catch {
       if (heic) throw new MsgError(msg('attachments.err.heic'));
       return f;
+    } finally {
+      decoded.close();
+    }
+  });
+}
+
+/** Zum Zuschneiden geöffnetes Bild; `width` und `height` sind schon nach EXIF gedreht. */
+export interface CropSource {
+  uri: string;
+  width: number;
+  height: number;
+  name: string;
+  close(): void;
+}
+
+const openFiles = new WeakMap<CropSource, File>();
+
+export async function openForCrop(picked: PickedFile): Promise<CropSource> {
+  const { file } = await prepareImage(picked);
+  const decoded = file && (await decode(file));
+  if (!file || !decoded) throw new MsgError(msg('attachments.crop.unreadable'));
+  const { width, height } = decoded;
+  decoded.close();
+  const uri = URL.createObjectURL(file);
+  const source: CropSource = { uri, width, height, name: file.name, close: () => URL.revokeObjectURL(uri) };
+  openFiles.set(source, file);
+  return source;
+}
+
+export function cropSquare(source: CropSource, rect: CropRect): Promise<PickedFile> {
+  return oneAtATime(async () => {
+    const file = openFiles.get(source);
+    const decoded = file && (await decode(file));
+    if (!decoded) throw new MsgError(msg('attachments.crop.unreadable'));
+    try {
+      const side = Math.min(CROP_SIDE, rect.size);
+      const blob = await encode(decoded, { width: side, height: side }, rect);
+      const out = new File([blob], jpegName(source.name, blob.type.slice('image/'.length).replace('jpeg', 'jpg')), { type: blob.type });
+      return { name: out.name, size: out.size, type: out.type, file: out };
     } finally {
       decoded.close();
     }

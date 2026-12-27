@@ -11,6 +11,7 @@ import { Pressable, View } from 'react-native';
 import { RudelView } from './[id]';
 import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms } from '../../src/club-config';
+import { useGroupImage } from '../../src/attachment-context';
 import { useTerms } from '../../src/clubs/branding';
 import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel } from '../../src/data';
 import { useDisplay } from '../../src/display';
@@ -49,8 +50,9 @@ function SubHeading({ children }: { children: string }) {
 }
 
 /** Ausgeblendete und archivierte Gruppen: Kürzel im Rahmen statt Farbfläche (archiviert gestrichelt). */
-function GhostAvatar({ name, dashed }: { name: string; dashed?: boolean }) {
+function GhostAvatar({ id, name, dashed }: { id: string; name: string; dashed?: boolean }) {
   const t = useTheme();
+  const image = useGroupImage(id);
   const initials = name
     .split(/\s+/)
     .map((p) => /[\p{L}\p{N}]/u.exec(p)?.[0] ?? '')
@@ -58,6 +60,7 @@ function GhostAvatar({ name, dashed }: { name: string; dashed?: boolean }) {
     .slice(0, 2)
     .join('')
     .toUpperCase();
+  if (image) return <GroupAvatar id={id} name={name} color={null} size={44} />;
   return (
     <View
       accessibilityElementsHidden
@@ -238,7 +241,7 @@ export function RudelList() {
       onPress={() => router.push(`/rudel/${r.id}`)}
       selected={selected === r.id}
       chevron={false}
-      leading={<GhostAvatar name={r.name} dashed={isArchived} />}
+      leading={<GhostAvatar id={r.id} name={r.name} dashed={isArchived} />}
       title={r.name}
       titleStyle={{ color: t.muted }}
       subtitle={isArchived ? tr('rudel.readOnly') : `${members(r)}${r.my_role === 'admin' ? `, ${tr('rudel.adminOf')}` : ''}`}
