@@ -678,5 +678,7 @@
   "Du teilst deinen Standort gerade nicht": "You are not sharing your location right now",
   "Zu viele Punkte in kurzer Zeit": "Too many points in a short time",
   "Der Server ist gerade nicht erreichbar": "The server is not reachable right now",
-  "Der Name kommt aus der Mitgliederverwaltung und lässt sich hier nicht ändern": "The name comes from the member records and cannot be changed here"
+  "Der Name kommt aus der Mitgliederverwaltung und lässt sich hier nicht ändern": "The name comes from the member records and cannot be changed here",
+  "Diese Person ist kein Vereins-Admin": "This person is not a club admin",
+  "Mindestens eine Person muss unter „Hilfe zur App“ stehen": "At least one person has to stay under “Help with the app”"
 }

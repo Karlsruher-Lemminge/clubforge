@@ -536,7 +536,7 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
     files: dict[str, object] = {}
     files["profil.json"] = {
         "mitglied": _rows(conn, """SELECT id, display_name, first_name, last_name, email, status, joined_year,
-                                          external_id, is_club_admin, created_at, deactivated_at,
+                                          external_id, is_club_admin, app_help, created_at, deactivated_at,
                                           app_deletion_at
                                    FROM member WHERE id = :member_id""", **m)[0],
         "adressen": _rows(conn, "SELECT email_normalized, source, priority, confirmed_at FROM member_email "

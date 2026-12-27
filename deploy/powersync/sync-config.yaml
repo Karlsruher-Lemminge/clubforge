@@ -63,7 +63,7 @@ streams:
     auto_subscribe: true
     priority: 1
     query: >
-      SELECT id, display_name, first_name, last_name, avatar_color, status, is_club_admin, created_at, updated_at
+      SELECT id, display_name, first_name, last_name, avatar_color, status, is_club_admin, app_help, created_at, updated_at
       FROM member WHERE listed = true AND auth.user_id() IN me_ok
 
   # Verzeichnis der aktiven Mitglieder (F-MEM-01/02): Projektion mit nur den Feldern, die für alle Mitglieder freigegeben sind

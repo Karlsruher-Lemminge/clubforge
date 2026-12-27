@@ -112,6 +112,7 @@ class RoleCreate(BaseModel):
     name: Name
     description: Text | None = None
     show_in_profile: bool = True
+    show_as_contact: bool = True  # steht unter „Ansprechpersonen“, wenn auch im Profil sichtbar (F-MEM-06)
     may_send_important: bool = False  # darf Neuigkeiten als „Wichtig“ senden (F-NEWS-01)
 
 
@@ -120,6 +121,7 @@ class RoleUpdate(BaseModel):
     name: Name
     description: Text | None = None
     show_in_profile: bool
+    show_as_contact: bool | None = None  # ältere Apps kennen es nicht: bleibt, wie es ist
     may_send_important: bool
 
 
@@ -132,7 +134,7 @@ class MemberRoles(BaseModel):
     role_ids: list[UUID] = Field(max_length=50)
 
 
-ROLE_COLS = "name, description, show_in_profile, may_send_important"
+ROLE_COLS = "name, description, show_in_profile, show_as_contact, may_send_important"
 
 
 def role_create(conn: Connection, actor: UUID, cmd: RoleCreate) -> dict:
@@ -140,10 +142,11 @@ def role_create(conn: Connection, actor: UUID, cmd: RoleCreate) -> dict:
     if conn.execute(text("SELECT 1 FROM club_role WHERE id = :id"), {"id": cmd.id}).first():
         return {"id": str(cmd.id)}
     _unique(conn, "club_role", cmd.name, cmd.id)
-    conn.execute(text("""INSERT INTO club_role (id, name, description, show_in_profile, may_send_important)
-                         VALUES (:id, :n, :d, :p, :i)"""),
+    conn.execute(text("""INSERT INTO club_role (id, name, description, show_in_profile, show_as_contact,
+                                                may_send_important, sort)
+                         SELECT :id, :n, :d, :p, :c, :i, coalesce(max(sort), 0) + 1 FROM club_role"""),
                  {"id": cmd.id, "n": cmd.name, "d": cmd.description or None, "p": cmd.show_in_profile,
-                  "i": cmd.may_send_important})
+                  "c": cmd.show_as_contact, "i": cmd.may_send_important})
     audit(conn, actor, "club_role.create", "club_role", cmd.id, after=cmd.model_dump(mode="json", exclude={"id"}))
     return {"id": str(cmd.id)}
 
@@ -151,11 +154,14 @@ def role_create(conn: Connection, actor: UUID, cmd: RoleCreate) -> dict:
 def role_update(conn: Connection, actor: UUID, cmd: RoleUpdate) -> dict:
     _admin(conn, actor)
     before = _row(conn, "club_role", cmd.id, ROLE_COLS)
+    if cmd.show_as_contact is None:
+        cmd = cmd.model_copy(update={"show_as_contact": before["show_as_contact"]})
     _unique(conn, "club_role", cmd.name, cmd.id)
     conn.execute(text("""UPDATE club_role SET name = :n, description = :d, show_in_profile = :p,
-                                              may_send_important = :i, updated_at = now() WHERE id = :id"""),
+                                              show_as_contact = :c, may_send_important = :i, updated_at = now()
+                         WHERE id = :id"""),
                  {"id": cmd.id, "n": cmd.name, "d": cmd.description or None, "p": cmd.show_in_profile,
-                  "i": cmd.may_send_important})
+                  "c": cmd.show_as_contact, "i": cmd.may_send_important})
     audit(conn, actor, "club_role.update", "club_role", cmd.id, before=before,
           after=cmd.model_dump(mode="json", exclude={"id"}))
     return {"id": str(cmd.id)}
@@ -235,7 +241,8 @@ def member_set_club_admin(conn: Connection, actor: UUID, cmd: MemberAdmin) -> di
         raise Problem(409, "app_deletion_pending", "Diese Person hat ihr App-Konto gelöscht")
     if not cmd.admin:
         check_not_last_admin(conn, cmd.member_id)
-    conn.execute(text("UPDATE member SET is_club_admin = :a, updated_at = now() WHERE id = :id"),
+    # neu ernannt steht jede Person zuerst unter „Hilfe zur App“ (club_roles.member_set_app_help)
+    conn.execute(text("UPDATE member SET is_club_admin = :a, app_help = true, updated_at = now() WHERE id = :id"),
                  {"id": cmd.member_id, "a": cmd.admin})
     audit(conn, actor, "member.set_club_admin", "member", cmd.member_id, before={"admin": not cmd.admin},
           after={"admin": cmd.admin})

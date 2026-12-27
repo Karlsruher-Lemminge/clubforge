@@ -17,6 +17,7 @@ from . import (
     club_admin,
     club_config,
     club_font,
+    club_roles,
     commands,
     diagnose,
     event_history,
@@ -198,6 +199,7 @@ app.include_router(files.router, dependencies=[club_config.module_gate("attachme
 app.include_router(videos.router)  # prüft das Modul `videos` selbst, zusammen mit der Größe
 # Admin-Bereich (F-ADM): Mitglieder, Logos
 app.include_router(club_admin.router)
+app.include_router(club_roles.router)
 app.include_router(club_font.router)
 # Mitgliederquelle (F-ADM-04): easyVerein/CSV, Probelauf, Konflikte
 app.include_router(members_admin.router)
