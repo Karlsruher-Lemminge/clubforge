@@ -5,7 +5,7 @@
 import { SHARE_PATH, type ShareMetaFile } from '@clubforge/core';
 
 import type { PickedFile } from './files';
-import { discardShare } from './share-inbox';
+import { discardShare, settleShare } from './share-inbox';
 
 export interface SharedFile extends ShareMetaFile {
   /** null: nicht übernommen (`stored: false`) */
@@ -36,6 +36,7 @@ export function handOver(chat: string, id: string, text: string, files: PickedFi
 export function takeHandover(chat: string): { text: string; files: PickedFile[] } | null {
   if (handover?.chat !== chat || handover.taken) return null;
   handover.taken = true;
+  settleShare(handover.id);
   return handover;
 }
 

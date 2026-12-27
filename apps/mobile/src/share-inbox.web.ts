@@ -37,6 +37,9 @@ async function remove(match: (path: string) => boolean): Promise<void> {
 
 export const discardShare = (id: string): void => void remove((p) => p.startsWith(key(id, ''))).catch(() => undefined);
 
+/** Im Web fragt nur die Adresse nach dem Inhalt, ein Neustart also nie. */
+export const settleShare = (_id: string): void => undefined;
+
 /** Beim Abmelden: Die nächste Person soll nichts davon sehen. */
 export const clearShares = (): void => void (typeof caches === 'undefined' ? undefined : caches.delete(CACHE).catch(() => undefined));
 

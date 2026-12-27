@@ -58,7 +58,9 @@ function newest(): Found | null {
       const tmp = dir.name.endsWith('.tmp');
       if (tmp && Math.abs(Date.now() - Number.parseInt(dir.name, 10)) < SHARE_TTL_MS) continue;
       const found = tmp ? null : read(dir);
-      if (!found) drop(dir);
+      if (!found) {
+        if (!isShareInUse(dir.name)) drop(dir);
+      }
       else if (!best || found.meta.at > best.meta.at) {
         if (best && !isShareInUse(best.meta.id)) drop(best.dir);
         best = found;
@@ -89,6 +91,9 @@ export function loadShare(id: string): Promise<SharedContent | null> {
 }
 
 export const discardShare = (id: string): void => safely(() => inboxes().forEach((box) => drop(folder(box.uri, id))), undefined);
+
+/** Im Chat angekommen: Ohne `meta.json` bietet ein Neustart es nicht noch einmal an, die Dateien bleiben bis zum Senden. */
+export const settleShare = (id: string): void => safely(() => inboxes().forEach((box) => drop(inside(folder(box.uri, id), 'meta.json'))), undefined);
 
 export const clearShares = (): void => safely(() => inboxes().forEach(drop), undefined);
 
