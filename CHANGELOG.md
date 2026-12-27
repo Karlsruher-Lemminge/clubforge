@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.8.13] - 2026-12-27
+
 ### Neu
 
 - **Zurückwischen am iPhone und iPad:** Vom linken Rand nach rechts wischen führt zurück, wie der Pfeil oben links.
