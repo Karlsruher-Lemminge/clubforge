@@ -8,25 +8,6 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Neu
 
-- **Gruppen mit Symbol und Beschreibung:** Die Liste der Gruppen zeigt das Symbol der Gruppe, ihre Beschreibung in höchstens zwei Zeilen und ein
-  Schloss an privaten Gruppen. Dieselbe Kachel steht in den Chats, in der Suche und überall sonst, wo eine Gruppe erscheint.
-- **Fast 250 Symbole mit Suche:** Statt sieben stehen im Formular der Gruppe 36 Symbole bereit, „Weitere Symbole“ durchsucht alle („Hund“,
-  „Schach“, „Kasse“). Ohne Symbol bleiben die Anfangsbuchstaben. Dazu gibt es sechs weitere Farben.
-- **Gruppen sortieren:** nach letzter Aktivität, Name, Mitgliederzahl oder Abteilung. Das Gerät merkt sich die Wahl.
-- **Termine wischen (App):** Auf „Heute“ und in der Kalenderliste antwortet Wischen nach rechts mit „Dabei“ (voll: „Warteliste“), nach links mit
-  „Nicht dabei“. Fünf Sekunden lang nimmt „Rückgängig“ die Antwort zurück.
-- **Termine gedrückt halten (App):** Auf „Heute“, in Liste und Woche öffnet sich ein Blatt mit Antworten, Chat, Teilen und dem eigenen Kalender.
-- **Monatsansicht (App):** Seitlich wischen blättert. Ein Tag, länger gedrückt, bietet „Neuer Termin an diesem Tag“ und „Diese Woche zeigen“.
-- **Reiter noch einmal antippen (App):** Die Liste springt nach oben, der Kalender zurück zu heute.
-- **Chats aufräumen (App):** Eine Zeile in den Chats nach links wischen zeigt „Stumm“ und „Archivieren“. Erst der Tipp darauf gilt, und
-  „Rückgängig“ nimmt es kurz danach zurück.
-- **Archivierte Chats wiederfinden:** Unter der Chat-Liste steht „Archiviert“ mit der Anzahl. Dort lassen sie sich öffnen und zurückholen, auch im
-  Browser. Bisher waren sie nach dem Archivieren aus der Liste verschwunden.
-- **Antworten durch Ziehen (App):** Eine Nachricht nach rechts ziehen, bis der Pfeil voll zu sehen ist, und loslassen: Das Zitat steht über der Eingabe.
-- **Gemeinsame Mailadresse (Verwaltung):** Teilen sich mehrere Mitglieder eine Adresse, legt ein Vereins-Admin fest, wer sich damit anmeldet. Das
-  gilt sofort und lässt sich aufheben.
-- **Verwaltung mit Suche:** „Einstellung suchen“ findet jede Seite der Verwaltung. Das Menü hat Symbole, fünf Gruppen zum Aufklappen und zeigt,
-  wo etwas wartet.
 - **Mehrere Personen auf einmal einer Gruppe hinzufügen (Verwaltung › Mitglieder):** Die Reiter „Ohne Gruppe“, „Noch nie angemeldet“ und „Alle“
   zeigen, wie viele es sind. Personen ankreuzen, Gruppe wählen, hinzufügen; wer schon drin ist, wird übersprungen.
 - **Mehrere Gruppen auf einmal einer Abteilung zuordnen (Verwaltung › Struktur),** mit eigenem Reiter für Gruppen ohne Abteilung.
@@ -48,8 +29,42 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Standardwerte, Verein und Marke, Meldungen:** kurze Zeilen statt langer Formulare; „Ändern“ klappt nur das eine Thema auf. Bei den Meldungen
   sind Prüfen und Regeln getrennt.
 - **Datenschutz:** Oben steht, welche Pflichtangaben auf der öffentlichen Seite noch fehlen.
+
+## [0.8.14] - 2026-12-27
+
+### Neu
+
+- **Gruppen mit Symbol und Beschreibung:** Die Liste der Gruppen zeigt das Symbol der Gruppe, ihre Beschreibung in höchstens zwei Zeilen und ein
+  Schloss an privaten Gruppen. Dieselbe Kachel steht in den Chats, in der Suche und überall sonst, wo eine Gruppe erscheint.
+- **Fast 250 Symbole mit Suche:** Statt sieben stehen im Formular der Gruppe 36 Symbole bereit, „Weitere Symbole“ durchsucht alle („Hund“,
+  „Schach“, „Kasse“). Ohne Symbol bleiben die Anfangsbuchstaben. Dazu gibt es sechs weitere Farben.
+- **Gruppen sortieren:** nach letzter Aktivität, Name, Mitgliederzahl oder Abteilung. Das Gerät merkt sich die Wahl.
+- **Termine wischen (App):** Auf „Heute“ und in der Kalenderliste antwortet Wischen nach rechts mit „Dabei“ (voll: „Warteliste“), nach links mit
+  „Nicht dabei“. Fünf Sekunden lang nimmt „Rückgängig“ die Antwort zurück.
+- **Termine gedrückt halten (App):** Auf „Heute“, in Liste und Woche öffnet sich ein Blatt mit Antworten, Chat, Teilen und dem eigenen Kalender.
+- **Monatsansicht (App):** Seitlich wischen blättert. Ein Tag, länger gedrückt, bietet „Neuer Termin an diesem Tag“ und „Diese Woche zeigen“.
+- **Reiter noch einmal antippen (App):** Die Liste springt nach oben, der Kalender zurück zu heute.
+- **Chats aufräumen (App):** Eine Zeile in den Chats nach links wischen zeigt „Stumm“ und „Archivieren“. Erst der Tipp darauf gilt, und
+  „Rückgängig“ nimmt es kurz danach zurück.
+- **Archivierte Chats wiederfinden:** Unter der Chat-Liste steht „Archiviert“ mit der Anzahl. Dort lassen sie sich öffnen und zurückholen, auch im
+  Browser. Bisher waren sie nach dem Archivieren aus der Liste verschwunden.
+- **Antworten durch Ziehen (App):** Eine Nachricht nach rechts ziehen, bis der Pfeil voll zu sehen ist, und loslassen: Das Zitat steht über der Eingabe.
+- **Gemeinsame Mailadresse (Verwaltung):** Teilen sich mehrere Mitglieder eine Adresse, legt ein Vereins-Admin fest, wer sich damit anmeldet. Das
+  gilt sofort und lässt sich aufheben.
+- **Verwaltung mit Suche:** „Einstellung suchen“ findet jede Seite der Verwaltung. Das Menü hat Symbole, fünf Gruppen zum Aufklappen und zeigt,
+  wo etwas wartet.
+
+### Geändert
+
+- **Google Meet erstellen:** Während Google arbeitet, siehst du einen Ladekreis, und „Anlegen“ wartet auf den Link. Danach steht statt des rohen
+  Links eine Karte mit „Link kopieren“, „Ändern“ und „Entfernen“, auch bei eingefügten Links von Teams, Zoom und anderen.
 - **„Das braucht dich“ in der Mitgliederquelle:** Je Problem steht da, was los ist und was hilft. Bei gemeinsamen Adressen siehst du für jede Person,
   ob und womit sie hineinkommt.
+
+### Behoben
+
+- **Mitgliederquelle wechseln:** Wer nach einem früheren Abgleich neu auf eine CSV-Datei umstellte, landete nach dem ersten Schritt nicht bei den
+  Spalten, sondern in der fertigen Ansicht.
 
 ## [0.8.13] - 2026-12-27
 

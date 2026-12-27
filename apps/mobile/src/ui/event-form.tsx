@@ -28,6 +28,7 @@ import { Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, Chip, Group, HScroll, Screen
 import { useFormColumns } from './layout';
 import { Field, NUMERIC } from './rudel-form';
 import { CARD_RADIUS, choiceLook, focusRing, RADIUS, type Theme, useChoiceLook, useTheme } from './theme';
+import { useMeet, VideoField } from './video-field';
 
 export type Visibility = 'club' | 'rudel' | 'private';
 const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
@@ -179,62 +180,6 @@ export const shortDate = (date: string, locale: string) =>
 function ErrorLine({ text, testID }: { text: string; testID: string }) {
   const t = useTheme();
   return <Text testID={testID} accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>{text}</Text>;
-}
-
-/** Link oder ganze Einladung; beim Verlassen des Feldes bleibt nur, was erkannt wurde. */
-export function VideoField({ value, onChange, testID }: { value: string; onChange: (v: string) => void; testID: string }) {
-  const { t: tr } = useI18n();
-  const { auth } = useSession();
-  const showError = useErrorText();
-  const [meet, setMeet] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // Ohne Netz oder bei älteren Servern fehlt nur der Knopf; einen Link einfügen geht immer
-  useEffect(() => {
-    let live = true;
-    auth.apiGet<{ available: boolean }>('/api/v1/meet').then((r) => live && setMeet(r.available)).catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [auth]);
-  const create = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      onChange((await auth.apiSend<{ url: string }>('POST', '/api/v1/meet', {})).url);
-    } catch (e) {
-      setError(showError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const found = value.trim() ? readInvitation(value) : null;
-  const parts = found ? [meetingService(found.url) ?? tr('calendar.video.name'), found.phone ? tr('calendar.video.withPhone') : null, found.pin ? tr('calendar.video.withPin') : null].filter(Boolean).join(', ') : '';
-  const field = (
-    <TextField
-      testID={testID}
-      label={tr('calendar.video.name')}
-      value={value}
-      onChangeText={onChange}
-      onBlur={() => found && onChange(meetingText(found))}
-      multiline
-      autoCapitalize="none"
-      autoCorrect={false}
-      help={found ? tr('calendar.video.found', { parts }) : tr('calendar.video.help')}
-      error={value.trim() && !found ? tr('calendar.video.noLink') : undefined}
-    />
-  );
-  return (
-    <View style={{ gap: 6 }}>
-      {field}
-      {meet && !value.trim() ? (
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Button testID={`${testID}-create`} kind="secondary" label={tr('calendar.video.create')} disabled={busy} onPress={() => void create()} />
-        </View>
-      ) : null}
-      {error ? <ErrorLine testID={`${testID}-error`} text={error} /> : null}
-    </View>
-  );
 }
 
 /** Überschrift eines Abschnitts („Was steht an?“): Titel-Schrift, groß, nicht in Großbuchstaben. */
@@ -619,6 +564,7 @@ export function EventForm({
   const tone = useGroupTone();
   const [customDeadline, setCustomDeadline] = useState(!isChipDeadline(v.rsvp_deadline_min));
   const set = <K extends keyof EventValues>(k: K, x: EventValues[K]) => setV((p) => ({ ...p, [k]: x }));
+  const meet = useMeet(v.video !== undefined, (url) => set('video', url));
   const rep = (patch: Partial<Repeat>) => setV((p) => ({ ...p, repeat: { ...p.repeat, ...patch } }));
   const setDate = (x: string) => {
     setDateTouched(true);
@@ -654,6 +600,7 @@ export function EventForm({
   let opensError: string | null = null;
   if (!blockReason && opens.kind === 'day' && !isTime(opens.time)) blockReason = tr('calendar.form.opensTime');
   else if (!blockReason && opensTooLate(opensRule, v.date, v.time, v.rsvp_deadline_min ?? 0)) blockReason = opensError = tr('calendar.form.opensTooLate');
+  if (!blockReason && meet.creating) blockReason = tr('calendar.video.creating');
   const valid = blockReason == null;
 
   useEffect(() => {
@@ -906,7 +853,7 @@ export function EventForm({
           </View>
         </View>
       ) : null}
-      {v.video === undefined ? null : <VideoField testID="ev-video" value={v.video} onChange={(x) => set('video', x)} />}
+      {v.video === undefined ? null : <VideoField testID="ev-video" meet={meet} value={v.video} onChange={(x) => set('video', x)} />}
     </FormRow>
   );
 

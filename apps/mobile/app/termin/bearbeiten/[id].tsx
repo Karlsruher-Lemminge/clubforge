@@ -14,7 +14,8 @@ import { useErrorText, useI18n } from '../../../src/i18n';
 import { runOnline, useIntent } from '../../../src/online';
 import { useSession } from '../../../src/session';
 import { leave, useDraftGuard, useLeaveGuard } from '../../../src/ui/back';
-import { Choice, DurationChips, EndsAtLabel, EventForm, type EventValues, fromRRule, RadioCard, shortDate, StepHeading, SubLabel, toFields, VideoField } from '../../../src/ui/event-form';
+import { Choice, DurationChips, EndsAtLabel, EventForm, type EventValues, fromRRule, RadioCard, shortDate, StepHeading, SubLabel, toFields } from '../../../src/ui/event-form';
+import { useMeet, VideoField } from '../../../src/ui/video-field';
 import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Loading, Tag, Text } from '../../../src/ui/kit';
 import { FS } from '../../../src/ui/fonts';
 import { ChevronRight } from '../../../src/ui/icons';
@@ -349,6 +350,7 @@ function EditSingle({
   const [reason, setReason] = useState('');
   const [origVideo] = useState(() => meetingText(meetingAndPlace(occ).meeting));
   const [video, setVideo] = useState(origVideo);
+  const meet = useMeet(seriesVideo !== undefined, setVideo);
   const newVideo = readInvitation(video);
   const videoChanged = seriesVideo !== undefined && meetingText(newVideo) !== origVideo;
   const videoBad = !!video.trim() && !newVideo;
@@ -404,7 +406,7 @@ function EditSingle({
             <TimeField label={tr('calendar.end')} value={endAt.time} onChange={(h) => setEnd(endAt.date, h)} testID="occ-end-time" help={endError ? undefined : tr('calendar.duration', { duration: fmtDuration(duration, locale) })} error={endError} />
           </View>
         </View>
-        {seriesVideo === undefined ? null : <VideoField testID="occ-video" value={video} onChange={setVideo} />}
+        {seriesVideo === undefined ? null : <VideoField testID="occ-video" meet={meet} value={video} onChange={setVideo} />}
         {guestsOn ? (
           <View testID="occ-guests" style={{ gap: 6 }}>
             <SubLabel>{tr('calendar.form.guestsThis', { thisDat: E.this.dat })}</SubLabel>
@@ -432,7 +434,7 @@ function EditSingle({
           testID="occ-save"
           label={tr('common.save')}
           style={{ minHeight: 52 }}
-          disabled={!startOk || !!endError || videoBad}
+          disabled={!startOk || !!endError || videoBad || meet.creating}
           onPress={() =>
             run('occurrence.update', {
               ...(name !== title ? { title: name } : {}),
