@@ -8,6 +8,40 @@
   <updated>2026-12-27T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
+    <title>clubforge 0.8.16</title>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.16</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.16"/>
+    <updated>2026-12-27T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Klarnamen:&lt;/strong&gt; Ein Verein kann unter Verwaltung › Standardwerte › Namen und Sichtbarkeit „Klarnamen verwenden“ einschalten. Dann erscheinen alle mit Vor- und Nachname aus der Mitgliederverwaltung und können den Namen in der App nicht ändern. Vorhandene Spitznamen werden dabei ersetzt. Standard ist aus.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Profilbild zuschneiden:&lt;/strong&gt; Nach der Auswahl legst du den Ausschnitt selbst fest, vorgeschlagen ist der Bereich um dein Gesicht. Ist kein Gesicht zu sehen oder ist es sehr klein, weist die App darauf hin. Nehmen kannst du das Bild trotzdem. Geprüft wird auf dem Server des Vereins, gespeichert wird darüber nichts.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Geändert&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Neue Einführung:&lt;/strong&gt; Name und Bild stehen auf einer Seite, Gruppen tippst du an und trittst allen auf einmal bei, Benachrichtigungen erklären sich mit Beispielen, und den eigenen Kalender verbindest du gleich dort. Wer „Später“ tippt, sieht auf „Heute“ eine Zeile, solange Bild oder Benachrichtigungen fehlen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Terminseite:&lt;/strong&gt; Ort, Zusagen mit Gesichtern und Mitfahrten stehen in einem Block, Chat, Erinnerung und Anhänge in einem zweiten. Gäste fügst du über „+ Gast“ neben der Antwort hinzu.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Hinweis zum Profilbild:&lt;/strong&gt; Ist auf deinem Bild kaum ein Gesicht zu erkennen, steht das unter „Ich“, wenn möglich mit einem besseren Ausschnitt. Den Hinweis siehst nur du, weggetippt bleibt er weg.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Heute:&lt;/strong&gt; Alle Termine haben dieselbe Form, die Antwortknöpfe stehen immer an derselben Stelle.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Termin anlegen:&lt;/strong&gt; Tag, Beginn und Ende wählst du direkt, Vorschläge kommen aus den üblichen Zeiten des Vereins, Seltenes steht unter „Mehr“.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Mitfahrt anbieten&lt;/strong&gt; ist kürzer, bekannte Orte tippst du an.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Kalender und Suche:&lt;/strong&gt; Leere Ansichten erklären sich, Datumsangaben sind einheitlich. In der Woche auf dem iPad trennen Wörter an Silben.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Chats sortieren:&lt;/strong&gt; Der Knopf neben den Filtern ordnet die Liste nach letzter Nachricht oder nach Namen. Gruppen ohne Nachrichten stehen jetzt am Ende von A bis Z.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Chats:&lt;/strong&gt; Details, Nachrichtenmenü, Melden, Blockieren, Lesebestätigung und Standort teilen öffnen sich einheitlich als Blatt von unten. Die Liste der Gruppen zeigt die letzte Nachricht mit Uhrzeit, „Wer fehlt noch?“ zeigt zuerst zehn Namen, der eigene steht vorn.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Verwaltung:&lt;/strong&gt; Der Start zeigt unter „Zu erledigen“, was offen ist, auch bei der Einrichtung. In den Listen öffnet ein Tipp auf die Zeile die Einstellungen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Mein Profil:&lt;/strong&gt; Bild und Name stehen oben, darunter, was andere sehen. Leere Felder fügst du mit einem Tipp hinzu. „Ich“ und „Verein“ nutzen am Rechner zwei Spalten und füllen das iPad.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;„Alle Mitglieder“&lt;/strong&gt; hat ein eigenes Symbol, solange der Verein keines gewählt hat.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Gruppen:&lt;/strong&gt; Verlassen und Ausblenden stehen jetzt auch im Menü „…“ oben in der Gruppe. Die Sortierung nach Namen heißt „Name, A bis Z“.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Glocke:&lt;/strong&gt; Eine Zeile je Aufgabe mit Anzahl, Meldungen stehen nicht mehr doppelt da.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Große Schrift:&lt;/strong&gt; Umfrageformular und „Neuer Chat“ lassen sich auch dann gut bedienen.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Die Einführung behält einen geänderten Namen auch dann, wenn du gleich weitergehst.&lt;/li&gt;
+&lt;li&gt;Schaltet der Verein die Lesebestätigung ab, wirkt das jetzt auch in der App, und der Schalter springt nicht mehr zurück.&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
     <title>clubforge 0.8.15</title>
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.15</id>
     <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.15"/>
@@ -270,20 +304,6 @@
 &lt;li&gt;&lt;strong&gt;Statistik in Plugins:&lt;/strong&gt; Ein Plugin wertet mit Recht des Admins Zu- und Absagen je Terminserie, Monat, Quartal oder Jahr aus, nur für ausgewählte Rollen. Werte aus weniger als fünf Personen fehlen (docs/plugins).&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Plugins im Gruppenkanal:&lt;/strong&gt; Gibt der Admin eine Gruppe frei, schreibt ein Plugin dort unter seinem Namen und antwortet, wenn jemand es mit &lt;code&gt;@Name&lt;/code&gt; anspricht. Den übrigen Verlauf liest es nicht (docs/plugins).&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Dienste neben clubforge:&lt;/strong&gt; Der Dienst eines Plugins kann als Container auf dem Server von clubforge laufen, ohne eigene Adresse und Zertifikat. Er erreicht nur die Schnittstelle für Dienste und Ziele, die der Betrieb freigibt (&lt;code&gt;deploy/plugin.sh&lt;/code&gt;, braucht Docker ab 28, docs/plugins).&lt;/li&gt;
-&lt;/ul&gt;</content>
-  </entry>
-  <entry>
-    <title>clubforge 0.8.6</title>
-    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.6</id>
-    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.6"/>
-    <updated>2026-12-26T12:00:00Z</updated>
-    <content type="html">&lt;p&gt;Nicht einzeln veröffentlicht, enthalten in 0.8.8.&lt;/p&gt;
-&lt;h2&gt;Neu&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Dateien in Plugins:&lt;/strong&gt; Seiten eines Plugins nehmen Fotos, PDFs und Office-Dateien an, etwa Belege zur Abrechnung. Lesen kann sie genau, wer den Eintrag liest; Bilder verlieren Aufnahmeort und Kameradaten (docs/plugins).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Formulare für Leute ohne Konto:&lt;/strong&gt; Ein Plugin kann ein öffentliches Formular mitbringen, etwa für ein Probetraining. Vereins-Admins schalten es ein und bekommen einen Link; jede Einsendung wartet, bis jemand sie übernimmt (docs/plugins).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Eigene Profilfelder:&lt;/strong&gt; Der Verein ergänzt Felder wie „Schwimmabzeichen“ oder „Lizenz gültig bis“ als Text, Auswahl oder Datum (Verwaltung › Profil und Sportarten). Jede Person füllt sie selbst aus und entscheidet, wer sie sieht.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Bildschirm im Vereinsheim:&lt;/strong&gt; Ein Link zeigt die kommenden Termine auf einem Fernseher oder Tablet, ohne Konto und ohne Namen (Verwaltung › Bildschirme, docs/betrieb).&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
 </feed>
