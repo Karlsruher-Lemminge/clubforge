@@ -83,6 +83,22 @@ def test_gleiche_auswahl_wie_am_bildschirm(client, owner):
         assert "Schirm-Kasse" not in out and "Schirm-Gemischt" not in out
 
 
+def test_nur_gewaehlte_gruppen(client, owner):
+    with owner.begin() as c:
+        add_event(c, "Schirm-Verein", "club")
+        add_event(c, "Schirm-Schwimmen", "rudel", (SCHWIMMEN,))
+    cal = make(client, rudel_ids=[str(SCHWIMMEN)], groups_only=True)
+    for out in both(client, cal):
+        assert "Schirm-Schwimmen" in out and "Schirm-Verein" not in out
+    for r in (admin(client, "POST", json={"name": "Web-Test", "groups_only": True}),
+              admin(client, "PUT", f"/{cal['id']}", json={"name": "Web-Test", "groups_only": True, "rudel_ids": []})):
+        assert r.status_code == 422, r.text
+    with owner.begin() as c:  # die einzige Gruppe ist jetzt privat: leer, nicht plötzlich der ganze Verein
+        c.execute(text("UPDATE web_calendar SET rudel_ids = :r WHERE id = :i"), {"r": [KASSE], "i": UUID(cal["id"])})
+    for out in both(client, cal):
+        assert "Schirm-" not in out
+
+
 def test_nur_was_nach_aussen_darf(client, owner):
     video = '{"url": "https://meet.example.org/geheim", "phone": "+49 721 000000", "pin": "Kennwort-x"}'
     with owner.begin() as c:

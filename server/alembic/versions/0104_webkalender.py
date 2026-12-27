@@ -31,7 +31,7 @@ OLD = """SELECT coalesce(o.title_override, e.title) AS title, o.start_at, o.end_
                                      AND cf_integration_audience_ok(false, o.aud_rudel, g.id)))
       ORDER BY o.start_at, title LIMIT 60"""  # noqa: E501
 NEW = """SELECT p.title, p.start_at, p.end_at, p.all_day, p.location, p.meeting, p.cancelled, p.groups
-      FROM cf_public_occurrences(s.rudel_ids, s.days, s.show_location, 60) p"""
+      FROM cf_public_occurrences(s.rudel_ids, true, s.days, s.show_location, 60) p"""
 
 SCHEMA = """
 CREATE TABLE web_calendar (
@@ -40,22 +40,25 @@ CREATE TABLE web_calendar (
   token_hash text NOT NULL UNIQUE,
   active boolean NOT NULL DEFAULT true,
   rudel_ids uuid[] NOT NULL DEFAULT '{}',
+  groups_only boolean NOT NULL DEFAULT false,
   days integer NOT NULL DEFAULT 90 CHECK (days BETWEEN 1 AND 366),
   show_location boolean NOT NULL DEFAULT true,
   theme text NOT NULL DEFAULT 'auto' CHECK (theme IN ('auto', 'light', 'dark')),
   domains text[] NOT NULL DEFAULT '{}',
   last_seen_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (NOT groups_only OR cardinality(rudel_ids) > 0)
 );
 ALTER TABLE web_calendar ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON web_calendar FROM cf_powersync;
 CREATE POLICY web_calendar_admin ON web_calendar TO cf_api
   USING (cf_is_club_admin()) WITH CHECK (cf_is_club_admin());
 
--- Termine an den ganzen Verein und die gewählter, nicht privater Gruppen. Läuft mit den Rechten der aufrufenden
--- DEFINER-Funktion und ist für niemanden sonst aufrufbar.
-CREATE FUNCTION cf_public_occurrences(p_rudel uuid[], p_days integer, p_location boolean, p_limit integer)
+-- Termine an den ganzen Verein (mit `p_club`) und die gewählter, nicht privater Gruppen. Läuft mit den Rechten der
+-- aufrufenden DEFINER-Funktion und ist für niemanden sonst aufrufbar.
+CREATE FUNCTION cf_public_occurrences(p_rudel uuid[], p_club boolean, p_days integer, p_location boolean,
+                                      p_limit integer)
 RETURNS TABLE (id uuid, title text, start_at timestamptz, end_at timestamptz, all_day boolean, tzid text,
                location text, meeting jsonb, cancelled boolean, groups jsonb, departments jsonb)
 LANGUAGE sql STABLE SET search_path = public, pg_temp AS
@@ -75,12 +78,12 @@ $$
   WHERE e.deleted_at IS NULL AND o.end_at > now()
     AND o.start_at < (date_trunc('day', now() AT TIME ZONE 'Europe/Berlin') + make_interval(days => p_days))
                      AT TIME ZONE 'Europe/Berlin'
-    AND (o.aud_club OR EXISTS (SELECT 1 FROM unnest(p_rudel) g(id)
+    AND ((p_club AND o.aud_club) OR EXISTS (SELECT 1 FROM unnest(p_rudel) g(id)
                                WHERE o.aud_rudel ? g.id::text
                                  AND cf_integration_audience_ok(false, o.aud_rudel, g.id)))
   ORDER BY o.start_at, 2 LIMIT p_limit
 $$;
-REVOKE ALL ON FUNCTION cf_public_occurrences(uuid[], integer, boolean, integer) FROM PUBLIC, cf_api, cf_worker;
+REVOKE ALL ON FUNCTION cf_public_occurrences(uuid[], boolean, integer, boolean, integer) FROM PUBLIC, cf_api, cf_worker;
 
 CREATE FUNCTION cf_web_calendar(p_hash text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
@@ -95,7 +98,7 @@ BEGIN
   WHERE id = s.id AND (last_seen_at IS NULL OR last_seen_at < now() - interval '5 minutes');
   RETURN jsonb_build_object('id', s.id, 'name', s.name, 'theme', s.theme, 'domains', to_jsonb(s.domains),
     'events', (SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.start_at, p.title), '[]')
-               FROM cf_public_occurrences(s.rudel_ids, s.days, s.show_location, 500) p));
+               FROM cf_public_occurrences(s.rudel_ids, NOT s.groups_only, s.days, s.show_location, 500) p));
 END
 $$;
 REVOKE ALL ON FUNCTION cf_web_calendar(text) FROM PUBLIC, cf_api, cf_worker;
@@ -122,5 +125,5 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute(screen(NEW, OLD))
     op.execute("DROP FUNCTION cf_web_calendar(text)")
-    op.execute("DROP FUNCTION cf_public_occurrences(uuid[], integer, boolean, integer)")
+    op.execute("DROP FUNCTION cf_public_occurrences(uuid[], boolean, integer, boolean, integer)")
     op.execute("DROP TABLE web_calendar")

@@ -1989,6 +1989,9 @@
     "newLink": "New code and links",
     "newLinkConfirm": "The old ones will stop working. Create?",
     "removed": "Calendar removed",
-    "removeConfirm": "Really remove? The website will then show no events."
+    "removeConfirm": "Really remove? The website will then show no events.",
+    "groupsOnly": "Only {events} of the chosen {groups}",
+    "groupsOnlyHelp": "{^events} for the whole club are then left out.",
+    "groupsOnlyPick": "First choose which {groups} appear."
   }
 }

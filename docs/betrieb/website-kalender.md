@@ -19,6 +19,7 @@ eigenes Kalenderprogramm holen können. Ohne eingerichteten Kalender ist nichts 
 
 | Einstellung | Wirkung |
 | --- | --- |
+| Nur Termine der gewählten Gruppen | Lässt Termine für den ganzen Verein weg, etwa für die Seite einer Abteilung. Braucht mindestens eine Gruppe. |
 | Farben | „Wie das Gerät“ folgt der Einstellung der Besuchenden. Ist die Website immer hell, passt „Hell“ besser. |
 | Nur auf diesen Websites einbetten | Andere Websites zeigen den Rahmen dann leer. Mit und ohne `www.` gilt beides. Direkter Link und Kalender-Abo gehen immer. |
 | `?lang=de` oder `?lang=en` an der Adresse | Feste Sprache; sonst gilt die des Browsers |
@@ -29,7 +30,7 @@ Welche Termine erscheinen, entscheidet dieselbe Regel wie beim [Bildschirm im Ve
 
 | Steht dort | Steht nie dort |
 | --- | --- |
-| Termine für den ganzen Verein | Termine privater Gruppen und solche nur für Eingeladene |
+| Termine für den ganzen Verein, abschaltbar | Termine privater Gruppen und solche nur für Eingeladene |
 | Termine der angekreuzten Gruppen | Namen, Verantwortliche, Zusagen, Gäste, Teilnehmerzahlen |
 | Titel, Zeit, Gruppe und Abteilung, Absage | Beschreibungen, Notizen, Anhänge, Gründe einer Absage |
 | Name des Orts, abschaltbar | Links, Koordinaten und Videotreffen, auch wenn sie im Feld „Ort“ stehen |

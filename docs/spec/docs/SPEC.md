@@ -699,7 +699,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 
 **F-CAL-03: Kalender für die Vereinswebsite**
 - AK1: Ein Vereins-Admin legt unter Verwaltung › Kalender für die Website einen Kalender an (Überschrift, Zeitraum bis 366 Tage, Gruppen, Ort ja/nein, Farben, erlaubte Websites) und bekommt Vorschau, Code zum Einbetten, öffentliches Kalender-Abo und direkten Link. Standard: kein Kalender, nichts ist öffentlich.
-- AK2: Auswahl wie beim Bildschirm im Vereinsheim (eine Datenbankfunktion, `cf_public_occurrences`): Termine für den ganzen Verein und die ausdrücklich gewählter, nicht privater Gruppen.
+- AK2: Auswahl wie beim Bildschirm im Vereinsheim (eine Datenbankfunktion, `cf_public_occurrences`): Termine für den ganzen Verein und die ausdrücklich gewählter, nicht privater Gruppen. Auf Wunsch nur die der gewählten Gruppen (Standard aus, mindestens eine Gruppe); wird die letzte privat, ist der Kalender leer.
 - AK3: Nach außen gehen nur Titel, Zeit, Ortsname, Gruppe, Abteilung und Absage. Nie Personen, Zahlen, Beschreibung, Absagegrund, Links, Koordinaten, Videotreffen oder die ID des Termins.
 - AK4: Der Link lässt sich erneuern, abschalten und wieder einschalten. Gespeichert ist nur seine Prüfsumme; ein unbekannter, alter oder abgeschalteter Link antwortet immer gleich mit 404. Jede Änderung steht im Audit-Log.
 - AK5: `GET /embed/calendar/{token}` rendert der Server in Vereinsfarben, hell und dunkel, deutsch und englisch, ab 320 px, ohne Skript, Cookie und Inhalte Dritter; `GET /embed/calendar/{token}.ics` liefert dieselben Termine. Beide mit ETag, 5 min Cache und Grenze je Anschluss.

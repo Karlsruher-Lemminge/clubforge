@@ -12,7 +12,7 @@ const Q_EVENTS = `
          coalesce(o.location_override, e.location) AS location, e.visibility, e.rudel_ids
   FROM occurrence o JOIN event e ON e.id = o.event_id
   WHERE o.end_at > ? AND o.start_at < ?
-    AND (e.visibility = 'club' OR EXISTS (SELECT 1 FROM json_each(e.rudel_ids) r JOIN json_each(?) c ON c.value = r.value))
+    AND ((? = 1 AND e.visibility = 'club') OR EXISTS (SELECT 1 FROM json_each(e.rudel_ids) r JOIN json_each(?) c ON c.value = r.value))
   ORDER BY o.start_at, title LIMIT 5`;
 
 export interface PublicEvent {
@@ -26,7 +26,7 @@ export interface PublicEvent {
   rudel_ids: string | null;
 }
 
-export function usePublicEvents({ rudel_ids, days }: { rudel_ids: string[]; days: number }): PublicEvent[] {
+export function usePublicEvents({ rudel_ids, days, groups_only }: { rudel_ids: string[]; days: number; groups_only?: boolean }): PublicEvent[] {
   const now = useNowIso(60_000);
-  return useQuery<PublicEvent>(Q_EVENTS, [now, berlinToIso(addDays(todayValue(), days), '00:00'), JSON.stringify(rudel_ids)]).data;
+  return useQuery<PublicEvent>(Q_EVENTS, [now, berlinToIso(addDays(todayValue(), days), '00:00'), groups_only ? 0 : 1, JSON.stringify(rudel_ids)]).data;
 }

@@ -24,6 +24,7 @@ import { WebCalendarPreview, type WebTheme } from '../../src/ui/web-calendar-pre
 interface CalendarForm {
   name: string;
   rudel_ids: string[];
+  groups_only: boolean;
   days: number;
   show_location: boolean;
   theme: WebTheme;
@@ -43,7 +44,7 @@ interface Links {
 }
 
 const BASE = '/api/v1/admin/web-calendars';
-const EMPTY: CalendarForm = { name: '', rudel_ids: [], days: 90, show_location: true, theme: 'auto', domains: '' };
+const EMPTY: CalendarForm = { name: '', rudel_ids: [], groups_only: false, days: 90, show_location: true, theme: 'auto', domains: '' };
 const PERIODS = [30, 90, 180, 365];
 const THEMES: WebTheme[] = ['auto', 'light', 'dark'];
 const Q_GROUPS = "SELECT id, name FROM rudel WHERE kind <> 'all_members' AND archived_at IS NULL AND visibility <> 'private' ORDER BY name";
@@ -106,11 +107,14 @@ export default function WebCalendarAdmin() {
     setEditing(c.id);
     setLinks(null);
     // eine inzwischen private Gruppe steht nicht mehr zur Wahl und darf das Speichern nicht verhindern
-    const next = { name: c.name, rudel_ids: c.rudel_ids.filter((id) => groups.some((g) => g.id === id)), days: c.days, show_location: c.show_location, theme: c.theme, domains: c.domains.join(', ') };
+    const next = { name: c.name, rudel_ids: c.rudel_ids.filter((id) => groups.some((g) => g.id === id)), groups_only: c.groups_only, days: c.days, show_location: c.show_location, theme: c.theme, domains: c.domains.join(', ') };
     setForm(next);
     setSaved(next);
     setOpen(true);
   };
+  // Nie still abschalten: Fällt die letzte Gruppe weg, stünde sonst plötzlich der ganze Verein auf der Website
+  const noGroup = form.groups_only && !form.rudel_ids.length;
+  const invalid = !form.name.trim() || noGroup;
   const periods = PERIODS.includes(form.days) ? PERIODS : [...PERIODS, form.days].sort((x, y) => x - y);
   const label = { fontSize: FS.sm + 1, color: t.muted } as const;
 
@@ -128,6 +132,9 @@ export default function WebCalendarAdmin() {
         </View>
       ) : null}
       <Group>
+        {groups.length || form.groups_only ? (
+          <SwitchRow testID="webcal-groups-only" label={tr('admin.webcal.groupsOnly', words)} help={tr(form.rudel_ids.length ? 'admin.webcal.groupsOnlyHelp' : 'admin.webcal.groupsOnlyPick', words)} value={form.groups_only} disabled={!form.groups_only && !form.rudel_ids.length} onChange={(groups_only) => set({ groups_only })} />
+        ) : null}
         <SwitchRow testID="webcal-location" label={tr('admin.screens.location')} value={form.show_location} onChange={(show_location) => set({ show_location })} />
       </Group>
       <View style={{ gap: 6 }}>
@@ -137,9 +144,9 @@ export default function WebCalendarAdmin() {
       <TextField testID="webcal-domains" label={tr('admin.webcal.domains')} help={tr('admin.webcal.domainsHelp')} value={form.domains} onChangeText={(domains) => set({ domains })} placeholder="www.example.org" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
       <WebCalendarPreview form={form} groups={groups} />
       {editing ? (
-        <UnsavedBar testID="webcal-save" dirty={!sameValue(form, saved)} busy={a.busy} invalid={!form.name.trim()} onDiscard={() => setForm(saved)} onSave={() => void update(editing)} />
+        <UnsavedBar testID="webcal-save" dirty={!sameValue(form, saved)} busy={a.busy} invalid={invalid} onDiscard={() => setForm(saved)} onSave={() => void update(editing)} />
       ) : (
-        <Button testID="webcal-save" label={tr('admin.webcal.create')} disabled={a.busy || !form.name.trim()} onPress={() => void create()} />
+        <Button testID="webcal-save" label={tr('admin.webcal.create')} disabled={a.busy || invalid} onPress={() => void create()} />
       )}
     </View>
   );

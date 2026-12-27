@@ -20,7 +20,7 @@ const DARK = { bg: '#0d1620', text: '#eef3f9', muted: '#b3bfcd', line: '#33404f'
 // wie `public_place` auf dem Server: Links gehen nicht mit
 const LINK = /:\/\/|\bwww\./i;
 
-export function WebCalendarPreview({ form, groups }: { form: { name: string; rudel_ids: string[]; days: number; show_location: boolean; theme: WebTheme }; groups: { id: string; name: string }[] }) {
+export function WebCalendarPreview({ form, groups }: { form: { name: string; rudel_ids: string[]; groups_only: boolean; days: number; show_location: boolean; theme: WebTheme }; groups: { id: string; name: string }[] }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);

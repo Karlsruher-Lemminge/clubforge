@@ -22,7 +22,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import PlainTextResponse
 from icalendar import Calendar, Event
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import Connection, text
 
 from . import audit, club_config, login_email, meeting, screens
@@ -196,6 +196,8 @@ class CalendarIn(BaseModel):
 
     name: str = Field(min_length=1, max_length=80)
     rudel_ids: list[UUID] = Field(default_factory=list, max_length=50)
+    groups_only: bool = Field(default=False,
+                              description="ohne Termine für den ganzen Verein, etwa für Abteilungsseiten")
     days: int = Field(default=90, ge=1, le=366)
     show_location: bool = True
     theme: Literal["auto", "light", "dark"] = "auto"
@@ -217,6 +219,12 @@ class CalendarIn(BaseModel):
             if host not in out:
                 out.append(host)
         return out
+
+    @model_validator(mode="after")
+    def _needs_group(self) -> "CalendarIn":
+        if self.groups_only and not self.rudel_ids:
+            raise ValueError("Nur gewählte Gruppen geht erst mit mindestens einer Gruppe")
+        return self
 
 
 class CalendarOut(CalendarIn):
@@ -240,7 +248,7 @@ class ActiveIn(BaseModel):
     active: bool
 
 
-FIELDS = ("name", "rudel_ids", "days", "show_location", "theme", "domains")
+FIELDS = ("name", "rudel_ids", "groups_only", "days", "show_location", "theme", "domains")
 COLS = f"id, {', '.join(FIELDS)}, active, last_seen_at, created_at"
 
 
@@ -280,9 +288,10 @@ def create_calendar(body: CalendarIn, p: CurrentPrincipal) -> CalendarLink:
             raise Problem(409, "limit_reached", "Mehr als 20 Kalender gehen nicht")
         body.rudel_ids = screens.public_groups(conn, body.rudel_ids)
         id_ = uuid7()
-        conn.execute(text("""INSERT INTO web_calendar (id, name, token_hash, rudel_ids, days, show_location,
-                                                       theme, domains)
-                             VALUES (:i, :name, :h, :rudel_ids, :days, :show_location, :theme, :domains)"""),
+        conn.execute(text("""INSERT INTO web_calendar (id, name, token_hash, rudel_ids, groups_only, days,
+                                                       show_location, theme, domains)
+                             VALUES (:i, :name, :h, :rudel_ids, :groups_only, :days,
+                                     :show_location, :theme, :domains)"""),
                      {"i": id_, "h": screens.link_hash(token), **body.model_dump()})
         out = _get(conn, id_)
         audit.write(conn, p.member_id, "web_calendar.create", "web_calendar", id_, after=_snapshot(out))
@@ -295,8 +304,9 @@ def update_calendar(id_: UUID, body: CalendarIn, p: CurrentPrincipal) -> Calenda
         screens.require_admin(conn, p)
         before = _get(conn, id_)
         body.rudel_ids = screens.public_groups(conn, body.rudel_ids)
-        conn.execute(text("""UPDATE web_calendar SET name = :name, rudel_ids = :rudel_ids, days = :days,
-                               show_location = :show_location, theme = :theme, domains = :domains, updated_at = now()
+        conn.execute(text("""UPDATE web_calendar SET name = :name, rudel_ids = :rudel_ids, groups_only = :groups_only,
+                               days = :days, show_location = :show_location, theme = :theme, domains = :domains,
+                               updated_at = now()
                              WHERE id = :i"""), {"i": id_, **body.model_dump()})
         out = _get(conn, id_)
         audit.write(conn, p.member_id, "web_calendar.update", "web_calendar", id_, before=_snapshot(before),

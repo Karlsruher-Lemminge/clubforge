@@ -1989,6 +1989,9 @@
     "newLink": "Neuer Code und neue Links",
     "newLinkConfirm": "Die alten gelten dann nicht mehr. Erstellen?",
     "removed": "Kalender entfernt",
-    "removeConfirm": "Wirklich entfernen? Die Website zeigt dann keine Termine mehr."
+    "removeConfirm": "Wirklich entfernen? Die Website zeigt dann keine Termine mehr.",
+    "groupsOnly": "Nur {events} der gewählten {groups}",
+    "groupsOnlyHelp": "{^events} des ganzen Vereins fehlen dann.",
+    "groupsOnlyPick": "Wähle dafür zuerst aus, welche {groups} erscheinen."
   }
 }

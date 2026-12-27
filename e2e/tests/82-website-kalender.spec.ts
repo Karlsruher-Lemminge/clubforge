@@ -13,7 +13,9 @@ test('Website-Kalender: anlegen, einbetten, abschalten, erneuern', async ({ brow
   await ada.page.getByTestId('webcal-add').click();
   await ada.page.getByTestId('webcal-name').fill(NAME);
   await ada.page.getByTestId('webcal-days-30').click();
+  await expect(ada.page.getByTestId('webcal-groups-only')).toBeDisabled(); // erst mit einer Gruppe
   await ada.page.getByTestId('webcal-form').getByText('Schwimmen Frühgruppe', { exact: true }).click(); // Training jede Woche
+  await ada.page.getByTestId('webcal-groups-only').click();
   await ada.page.getByTestId('webcal-domains').fill('verein.example.org');
   await expect(ada.page.getByTestId('webcal-preview')).toContainText(NAME);
   await ada.page.getByTestId('webcal-save').click();
