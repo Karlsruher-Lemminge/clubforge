@@ -25,7 +25,9 @@ test('Adresse: einschalten, eintragen, freigeben, übernommen nur lesbar, abscha
     await toggle.click();
     await expectLayout(ada.page, 'Adresse anbieten');
     await ada.page.getByTestId('profile-config-save').click();
-    await expect(ada.page.getByTestId('profile-config-save')).toHaveCount(0);
+    // gespeichert: Der Fuß bleibt stehen, nur gesperrt
+    await expect(ada.page.getByTestId('profile-config-save')).toBeDisabled();
+    await expect(ada.page.getByTestId('field-address')).toBeChecked();
 
     await openField(mia.page, 'address');
     const card = mia.page.getByTestId('pf-address');
