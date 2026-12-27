@@ -232,7 +232,7 @@ function Hello({ next, frame, onTyped }: PageProps & { onTyped: (name: string | 
             {photo.has ? <Button testID="profile-photo-remove" kind={photo.armed ? 'danger' : 'ghost'} label={photo.armed ? tr('profile.photo.confirm') : tr('profile.remove')} onPress={photo.remove} /> : null}
           </View>
         ) : null}
-        <ProfilePhotoStatus photo={photo} />
+        <ProfilePhotoStatus photo={photo} name={value} />
       </View>
       {fixed ? (
         <Group testID="onboarding-name-fixed">
