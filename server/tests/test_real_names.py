@@ -25,17 +25,24 @@ def people(client, owner):
             c.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, email, status)
                               VALUES (:i, 'Spitzname', :f, :l, :e, 'active')"""),
                       {"i": mid, "f": first, "l": last, "e": f"pytest.klar.{mid}@example.org"})
-            c.execute(text("""INSERT INTO rules_acceptance (id, member_id, version)
+            c.execute(text("""INSERT INTO rules_acceptance (id, member_id, rules_version)
                               SELECT gen_random_uuid(), :m, version FROM club_rules ORDER BY version DESC LIMIT 1"""),
                       {"m": mid})
     yield full, half
     if one(owner, f"SELECT 1 AS x FROM club_setting WHERE key = '{KEY}'"):
         ok(cmd(client, ADA, "config.unset", {"key": KEY}))
+    # Namen zuerst und für sich: Scheitert das Löschen, bleiben nicht alle umbenannt
     with owner.begin() as c:
-        c.execute(text("DELETE FROM member WHERE id = ANY(:m)"), {"m": [full, half]})
         c.execute(text("""UPDATE member m SET display_name = x.n FROM unnest(CAST(:i AS uuid[]), CAST(:n AS text[]))
                           AS x(i, n) WHERE m.id = x.i AND m.display_name <> x.n"""),
                   {"i": [r[0] for r in before], "n": [r[1] for r in before]})
+    with owner.begin() as c:
+        for table in ("rudel_membership", "rules_acceptance", "sync_member_rudel_field", "session", "member_email",
+                      "command_log"):
+            c.execute(text(f"DELETE FROM {table} WHERE member_id = ANY(:m)"), {"m": [full, half]})
+        c.execute(text("DELETE FROM sync_member_public WHERE id = ANY(:m)"), {"m": [full, half]})
+        c.execute(text("DELETE FROM domain_event WHERE actor_id = ANY(:m)"), {"m": [full, half]})
+        c.execute(text("DELETE FROM member WHERE id = ANY(:m)"), {"m": [full, half]})
 
 
 def name(owner, mid: UUID) -> tuple[str, str | None]:

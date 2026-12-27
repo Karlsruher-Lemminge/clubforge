@@ -21,6 +21,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Benachrichtigungen fehlen.
 - **Chats:** Details, Nachrichtenmenü, Melden, Blockieren, Lesebestätigung und Standort teilen öffnen sich einheitlich als Blatt von unten. Die Liste
   der Gruppen zeigt die letzte Nachricht mit Uhrzeit, „Wer fehlt noch?“ zeigt zuerst zehn Namen, der eigene steht vorn.
+- **Verwaltung:** Der Start zeigt unter „Zu erledigen“, was offen ist, auch bei der Einrichtung. In den Listen öffnet ein Tipp auf die Zeile die
+  Einstellungen.
+- **Mein Profil:** Bild und Name stehen oben, darunter, was andere sehen. Leere Felder fügst du mit einem Tipp hinzu. „Ich“ und „Verein“ nutzen am
+  Rechner zwei Spalten und füllen das iPad.
 - **Glocke:** Eine Zeile je Aufgabe mit Anzahl, Meldungen stehen nicht mehr doppelt da.
 - **Große Schrift:** Umfrageformular und „Neuer Chat“ lassen sich auch dann gut bedienen.
 
