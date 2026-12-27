@@ -24,7 +24,7 @@ import { useInstallOffer } from '../../src/pwa';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { type IconType, Smartphone } from '../../src/ui/icons';
-import { Button, DetailScreen, Text } from '../../src/ui/kit';
+import { Button, DetailScreen, Skeleton, Text } from '../../src/ui/kit';
 import { IconTile, Panel } from '../../src/ui/profile-kit';
 import { useTheme } from '../../src/ui/theme';
 
@@ -176,7 +176,7 @@ export default function Devices() {
             {tr('profile.devices.list')}
           </Text>
           {devices === null ? (
-            <Text style={{ fontSize: FS.sm, color: t.muted }}>{message ? '' : tr('profile.devices.loading')}</Text>
+            message ? null : <Skeleton />
           ) : devices.length === 0 ? (
             <Text testID="push-devices-empty" style={{ fontSize: FS.md - 1, color: t.muted, marginTop: 8 }}>
               {tr('profile.devices.empty')}
@@ -200,7 +200,7 @@ export default function Devices() {
                   </View>
                   <Button
                     testID={`push-device-remove-${d.id}`}
-                    kind="secondary"
+                    kind="ghost"
                     style={{ minHeight: 44, paddingHorizontal: 12 }}
                     a11yLabel={`${tr('profile.remove')}: ${name}`}
                     label={tr('profile.remove')}

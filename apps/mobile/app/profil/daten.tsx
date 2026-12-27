@@ -3,7 +3,7 @@
  * Exporte sind nach wenigen Sekunden fertig, große melden sich über die Glocke. Der Download-Link ist 48 Stunden gültig
  * und braucht keine Anmeldung, damit ihn auch die App im Browser öffnen kann. Nur online.
  */
-import { dateLocale, type ExportJob, fmtBytes, fmtDay, fmtTime } from '@clubforge/core';
+import { dateLocale, type ExportJob, fmtBytes, fmtWhen } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 
@@ -15,12 +15,8 @@ import { FAMILY, FS } from '../../src/ui/fonts';
 import { Button, DetailScreen, Loading, Tag, Text } from '../../src/ui/kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
-type Tr = ReturnType<typeof useI18n>['t'];
-
-function whenLabel(tr: Tr, iso: string | null, locale: 'de' | 'en'): string {
-  if (!iso) return '–';
-  const dl = dateLocale(locale);
-  return tr('profile.export.when', { day: fmtDay(iso, dl), time: fmtTime(iso, dl) });
+function whenLabel(iso: string | null, locale: 'de' | 'en'): string {
+  return iso ? fmtWhen(iso, dateLocale(locale)) : '–';
 }
 
 export default function MyData() {
@@ -124,18 +120,18 @@ export default function MyData() {
               {jobs.map((j) => (
                 <View key={j.id} testID={`export-${j.status}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.divider }}>
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{tr('profile.export.row', { when: whenLabel(tr, j.created_at, locale) })}</Text>
+                    <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{tr('profile.export.row', { when: whenLabel(j.created_at, locale) })}</Text>
                     {j.status === 'ready' ? (
                       <Text style={{ fontSize: FS.sm, color: t.muted }}>
                         {tr('profile.export.readyMeta', {
                           size: j.size == null ? '–' : fmtBytes(j.size, locale),
-                          until: whenLabel(tr, j.expires_at, locale),
+                          until: whenLabel(j.expires_at, locale),
                         })}
                       </Text>
                     ) : null}
                   </View>
                   {j.download_url ? (
-                    <Button testID="export-download" label={tr('profile.export.download')} onPress={() => void download(j)} />
+                    <Button testID="export-download" kind="secondary" label={tr('profile.export.download')} onPress={() => void download(j)} />
                   ) : (
                     <Tag
                       label={tr(`profile.exportStatus.${j.status}`)}

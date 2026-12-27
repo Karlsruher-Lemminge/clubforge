@@ -9,7 +9,8 @@ import { useRules } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import { Button, DetailScreen, Loading, Muted, Text } from '../../src/ui/kit';
+import { FileText } from '../../src/ui/icons';
+import { Button, DetailScreen, EmptyState, Loading, Muted, Text } from '../../src/ui/kit';
 import { Panel } from '../../src/ui/profile-kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
@@ -27,7 +28,7 @@ export default function Rules() {
         {isLoading ? (
           <Loading />
         ) : !rules ? (
-          <Muted>{tr('profile.rules.empty')}</Muted>
+          <EmptyState icon={FileText} title={tr('profile.rules.empty')} />
         ) : (
           <>
             {needsAcceptance ? (

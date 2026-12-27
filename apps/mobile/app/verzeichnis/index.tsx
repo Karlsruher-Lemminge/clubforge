@@ -253,7 +253,7 @@ export function Directory() {
           {memberCount}
         </Text>
       </View>
-      {!list.isLoading && list.data.length === 0 ? <EmptyState>{tr('directory.none')}</EmptyState> : null}
+      {!list.isLoading && list.data.length === 0 ? <EmptyState icon={Search} title={tr('directory.none')}>{tr('directory.noneHelp')}</EmptyState> : null}
       <View style={{ maxWidth: 720, gap: 14, paddingRight: rail ? 14 : 0 }}>
         {shown.map((sec) => (
           <View key={sec.letter} testID={`dir-section-${sec.letter}`} ref={(n) => void (n ? heads.current.set(sec.letter, n) : heads.current.delete(sec.letter))} style={{ gap: 6 }}>

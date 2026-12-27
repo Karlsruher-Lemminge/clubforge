@@ -17,6 +17,7 @@ import { SAME_ORIGIN } from '../src/config';
 import { useProfile } from '../src/data';
 import { lookOf, useDisplay } from '../src/display';
 import { useI18n } from '../src/i18n';
+import { useNotificationSummary } from '../src/notification-summary';
 import { useMyPlugins } from '../src/plugins/data';
 import { pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
@@ -41,6 +42,7 @@ import {
   Smartphone,
 } from '../src/ui/icons';
 import { Avatar, Button, CONTROL_TEXT_MAX, Loading, Screen, ScreenHeader, Text, useTextScale } from '../src/ui/kit';
+import { useDesktop } from '../src/ui/layout';
 import { LanguageSwitch } from '../src/ui/language';
 import { MyReceiptsRow } from '../src/ui/receipts';
 import { ChoiceGrid, MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
@@ -101,8 +103,7 @@ function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<t
           ))}
         </View>
       ) : null}
-      <Button testID="profile-edit-open" icon={Pencil} label={tr('profile.editOpen')} onPress={() => router.push('/profil/bearbeiten')} style={{ minHeight: 48 }} />
-      <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('profile.editOpenHint')}</Text>
+      <Button testID="profile-edit-open" kind="secondary" icon={Pencil} label={tr('profile.editOpen')} onPress={() => router.push('/profil/bearbeiten')} style={{ minHeight: 48 }} />
     </Panel>
   );
 }
@@ -150,7 +151,7 @@ function IcalCard() {
       <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{fmtTerms(tr('profile.ical.body'), terms.group, terms)}</Text>
       {unreachable ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{tr('profile.ical.unreachable')}</Text> : null}
       {loaded && !token ? (
-        <Button testID="ical-create" label={tr('profile.ical.create')} onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
+        <Button testID="ical-create" kind="secondary" label={tr('profile.ical.create')} onPress={() => void run(auth.apiSend('POST', '/api/v1/me/ical-token'))} />
       ) : null}
       {loaded && token ? (
         <>
@@ -282,6 +283,8 @@ export default function Profile() {
   const privacyUrl = active?.manifest?.legal?.privacy ?? null;
   const brand = useBranding();
   const { prefs } = useDisplay();
+  const notifications = useNotificationSummary();
+  const columns = useDesktop();
   const displayHint = tr('profile.displayHint', {
     mode: tr(`profile.display.${lookOf(prefs)}`),
     scheme:
@@ -300,7 +303,7 @@ export default function Profile() {
 
   // Erst zeigen, wenn alles da ist: Kämen Gruppen, Menü oder „Plugins“ nach, rutschte eine Zeile zwischen Drücken und
   // Loslassen unter dem Finger weg, und der Browser meldet dann keinen Klick auf ihr
-  if (!waited && (member.isLoading || profile.isLoading || menu.isLoading || pluginsPending))
+  if (!waited && (member.isLoading || profile.isLoading || menu.isLoading || notifications.isLoading || pluginsPending))
     return (
       <Screen testID="profile">
         <ScreenHeader title={tr('nav.me')} />
@@ -311,8 +314,13 @@ export default function Profile() {
   return (
     <Screen testID="profile">
       <ScreenHeader title={tr('nav.me')} />
-      <View style={{ maxWidth: 720, width: '100%', gap: 22 }}>
-        <MeCard member={member.data[0]} profile={profile} />
+      {/* Am Rechner steht die Karte mit Verein und „Abmelden“ neben den Einstellungen */}
+      <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: 24, maxWidth: 1080, width: '100%' } : { gap: 22 }}>
+        <View style={columns ? { width: 320, gap: 22 } : undefined}>
+          <MeCard member={member.data[0]} profile={profile} />
+          {columns ? <ClubBlock /> : null}
+        </View>
+        <View style={columns ? { flex: 1, minWidth: 0, gap: 22 } : { gap: 22 }}>
 
         <MenuSection title={tr('profile.settingsSection')}>
           <View testID="profile-notifications">
@@ -320,7 +328,7 @@ export default function Profile() {
               testID="profile-notifications-open"
               icon={Bell}
               title={tr('profile.notifications')}
-              hint={tr('profile.notificationsHint')}
+              hint={notifications.text}
               onPress={() => router.push('/profil/benachrichtigungen')}
             />
             <MenuRow
@@ -415,10 +423,11 @@ export default function Profile() {
           </View>
         </MenuSection>
 
-        <ClubBlock />
+        {columns ? null : <ClubBlock />}
 
         {/* Zuletzt: Die Karte wächst mit der Antwort des Servers, je nach Link verschieden weit, und schöbe „Abmelden“ weg */}
         {ical ? <IcalCard /> : null}
+        </View>
       </View>
     </Screen>
   );

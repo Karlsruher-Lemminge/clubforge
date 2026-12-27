@@ -11,6 +11,7 @@ import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { Hint } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
+import { Check } from '../../src/ui/icons';
 import { whenText } from '../../src/ui/integrations-admin';
 import { Button, Card, ConfirmButton, EmptyState, Loading, NavyHeader, Section, Text } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
@@ -79,7 +80,7 @@ export default function SubmissionsScreen() {
         {!forms ? (
           error ? <Button kind="secondary" label={tr('plugins.page.reload')} onPress={() => void load()} /> : <Loading />
         ) : !open.length ? (
-          <EmptyState testID="submissions-empty">{tr(forms.length ? 'plugins.submissions.empty' : 'plugins.submissions.none')}</EmptyState>
+          <EmptyState testID="submissions-empty" icon={Check} title={tr(forms.length ? 'plugins.submissions.empty' : 'plugins.submissions.none')} />
         ) : (
           open.map((f) => (
             <Section key={f.id} title={manifestText(f.title, locale)}>
@@ -95,7 +96,7 @@ export default function SubmissionsScreen() {
                       ))}
                       <Hint>{tr('plugins.submissions.at', { when: whenText(s.created_at, tr, locale), until: fmtDay(s.expires_at, dateLocale(locale)) })}</Hint>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                        <Button testID={`submission-accept-${s.id}`} label={tr('plugins.submissions.accept')} disabled={busy} onPress={() => void decide(s, true)} />
+                        <Button testID={`submission-accept-${s.id}`} kind={open[0].waiting[0].id === s.id ? 'primary' : 'secondary'} label={tr('plugins.submissions.accept')} disabled={busy} onPress={() => void decide(s, true)} />
                         <ConfirmButton testID={`submission-reject-${s.id}`} label={tr('plugins.submissions.reject')} confirm={tr('plugins.submissions.rejectConfirm')} disabled={busy} onPress={() => void decide(s, false)} />
                       </View>
                     </View>

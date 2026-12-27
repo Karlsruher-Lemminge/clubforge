@@ -4,7 +4,7 @@
  * die eigenen Gruppen mit ihrem nächsten Termin. Am Desktop listet die
  * Seitenleiste dieselben Ziele; die Seite bleibt dort über ihre Adresse erreichbar.
  */
-import { addDays, cap, CLUB_BLOCKS, type ClubBlock, dateLocale, fmtDay, fmtTerms, fmtTime, layoutBlocks, localDate } from '@clubforge/core';
+import { cap, CLUB_BLOCKS, type ClubBlock, dateLocale, fmtNear, fmtTerms, fmtWhen, layoutBlocks } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
@@ -12,7 +12,7 @@ import { Pressable, View } from 'react-native';
 import { useGroupTone } from '../group-tones';
 import { useAllTerms, useModules } from '../club-config';
 import { useTerms } from '../clubs/branding';
-import { useClubCounts, useIsClubAdmin, useMyRudel, useNowIso, useRudelNext } from '../data';
+import { useClubCounts, useIsClubAdmin, useMyRudel, useRudelNext } from '../data';
 import { useI18n } from '../i18n';
 import { ClubLinks } from './club-links';
 import { ExtCards, ExtMenu, HomeBlocks, useHasApps } from './extensions';
@@ -44,7 +44,7 @@ export function ClubPage() {
   const news = counts?.unread_news
     ? tr('home.club.unread', { count: counts.unread_news })
     : counts?.last_news
-      ? tr('home.club.lastNews', { day: fmtDay(counts.last_news, dateLocale(locale)) })
+      ? tr('home.club.lastNews', { day: fmtNear(counts.last_news, dateLocale(locale)) })
       : tr('home.club.noNews');
   const blocks: Record<ClubBlock, ReactNode> = {
     groups: <MyGroups navId={nav('nav-rudel')} />,
@@ -74,18 +74,28 @@ export function ClubPage() {
     if (last && ROWS.includes(id) && ROWS.includes(last[0]) && tile(id) === tile(last[0])) last.push(id);
     else sections.push([id]);
   }
+  const groups = sections.filter((ids) => ids[0] === 'groups');
+  const rest = sections.filter((ids) => ids[0] !== 'groups');
+  const show = (ids: ClubBlock[]) => (
+
+      <Fragment key={ids[0]}>
+        {tile(ids[0]) ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{ids.map((id) => <Fragment key={id}>{blocks[id]}</Fragment>)}</View>
+        ) : ROWS.includes(ids[0]) ? <Group>{ids.map((id) => <Fragment key={id}>{blocks[id]}</Fragment>)}</Group> : blocks[ids[0]]}
+      </Fragment>
+  );
   return (
     <Screen testID="club-page" remember="verein">
       <ScreenHeader title={tr('nav.club')} />
-      <View style={{ gap: 20, maxWidth: 720, width: '100%' }}>
-        {loading ? null : sections.map((ids) => (
-          <Fragment key={ids[0]}>
-            {tile(ids[0]) ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{ids.map((id) => <Fragment key={id}>{blocks[id]}</Fragment>)}</View>
-            ) : ROWS.includes(ids[0]) ? <Group>{ids.map((id) => <Fragment key={id}>{blocks[id]}</Fragment>)}</Group> : blocks[ids[0]]}
-          </Fragment>
-        ))}
-      </View>
+      {loading ? null : side && groups.length && rest.length ? (
+        // Am Rechner die Gruppen links, alles Übrige daneben
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 24, maxWidth: 1080, width: '100%' }}>
+          <View style={{ flex: 3, minWidth: 0 }}>{groups.map(show)}</View>
+          <View style={{ flex: 2, minWidth: 0, gap: 20 }}>{rest.map(show)}</View>
+        </View>
+      ) : (
+        <View style={{ gap: 20 }}>{sections.map(show)}</View>
+      )}
     </Screen>
   );
 }
@@ -122,10 +132,6 @@ function MyGroups({ navId }: { navId: string | undefined }) {
   const loc = dateLocale(locale);
   const g = useTerms();
   const next = useRudelNext();
-  // In den nächsten sechs Tagen sagt der Wochentag genug, danach das Datum
-  const near = addDays(localDate(useNowIso(60_000)), 6);
-  const when = (iso: string) =>
-    localDate(iso) <= near ? `${new Intl.DateTimeFormat(loc, { weekday: 'short', timeZone: 'Europe/Berlin' }).format(new Date(iso))}, ${fmtTime(iso, loc)}` : fmtDay(iso, loc);
   const M = useAllTerms().member;
   const mine = useMyRudel();
   const rows = mine.data.filter((r) => !r.hidden && !r.archived_at);
@@ -142,7 +148,7 @@ function MyGroups({ navId }: { navId: string | undefined }) {
             testID={`club-rudel-${r.id}`}
             leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={36} />}
             title={r.name}
-            subtitle={next.has(r.id) ? tr('home.club.next', { when: when(next.get(r.id)!) }) : `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}
+            subtitle={next.has(r.id) ? tr('home.club.next', { when: fmtWhen(next.get(r.id)!, loc) }) : `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}
             onPress={() => router.push(`/rudel/${r.id}`)}
           />
         ))}

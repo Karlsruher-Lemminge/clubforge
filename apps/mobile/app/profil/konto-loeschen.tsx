@@ -121,7 +121,7 @@ export default function DeleteAccount() {
             </Text>
             <EraseBox value={erase} onChange={setErase} help={tr('profile.delete.eraseHelpOpen')} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {erase !== req.erase_messages ? <Button testID="delete-update" style={{ flexGrow: 1 }} label={tr('profile.delete.update')} disabled={busy} onPress={() => void send()} /> : null}
+              {erase !== req.erase_messages ? <Button testID="delete-update" kind="secondary" style={{ flexGrow: 1 }} label={tr('profile.delete.update')} disabled={busy} onPress={() => void send()} /> : null}
               <Button testID="delete-withdraw" kind="secondary" style={{ flexGrow: 1 }} label={tr('profile.delete.withdraw')} disabled={busy} onPress={() => void withdraw()} />
             </View>
           </Panel>
@@ -140,7 +140,7 @@ export default function DeleteAccount() {
             ) : null}
             <EraseBox value={erase} onChange={setErase} help={tr('profile.delete.eraseHelp')} />
             <TextField testID="delete-note" label={tr('profile.delete.note')} multiline value={note} onChangeText={setNote} maxLength={1000} style={{ backgroundColor: t.bg }} />
-            <Button testID="delete-send" color={t.danger} style={{ minHeight: 52 }} label={tr('profile.delete.send')} disabled={busy} onPress={() => void send()} />
+            <Button testID="delete-send" kind="secondary" color={t.danger} style={{ minHeight: 52 }} label={tr('profile.delete.send')} disabled={busy} onPress={() => void send()} />
           </Panel>
         )}
         {error ? (
@@ -209,7 +209,7 @@ function OwnAccount() {
             </>
           ) : (
             <>
-              <Button testID="app-account-confirm" color={t.danger} style={{ minHeight: 52 }} label={tr('appAccount.confirm')} disabled={busy} onPress={() => void confirm()} />
+              <Button testID="app-account-confirm" kind="danger" style={{ minHeight: 52 }} label={tr('appAccount.confirm')} disabled={busy} onPress={() => void confirm()} />
               <Button testID="app-account-cancel" kind="ghost" label={tr('appAccount.cancel')} disabled={busy} onPress={() => setAsking(false)} />
             </>
           )}

@@ -18,16 +18,14 @@ import {
   formatBirthday,
   PROFILE_FIELDS,
   profileFieldsOf,
-  type ProfileField,
   type ProfileVisibility,
   setDisplayName,
   setProfileField,
   setProfileVisibility,
   validateField,
   fmtDateValue,
-  fmtDay,
   fmtTerms,
-  fmtTime,
+  fmtWhen,
   type GroupTerms,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
@@ -40,13 +38,13 @@ import { useTerms } from '../../src/clubs/branding';
 import { type MyFieldRow, useMyConsentLog, useMyProfileFields, useProfile } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
-import { FAMILY, FS } from '../../src/ui/fonts';
+import { FS } from '../../src/ui/fonts';
 import { ChevronUp, type IconType, Pencil } from '../../src/ui/icons';
 import { DateField } from '../../src/ui/date-field';
-import { Button, Chip, DetailScreen, Loading, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
+import { Button, Chip, DetailScreen, Group, Section, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
 import { ProfilePhoto } from '../../src/ui/profile-photo';
 import { ChoiceGrid, Panel } from '../../src/ui/profile-kit';
-import { accentText, focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
+import { focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
 
 const Lock = L.Lock as unknown as IconType;
 
@@ -70,6 +68,9 @@ const KEYBOARD: Partial<Record<AnyProfileField, TextInputProps>> = {
   strava: { keyboardType: 'url', inputMode: 'url', autoCapitalize: 'none', autoCorrect: false },
   instagram: { autoCapitalize: 'none', autoCorrect: false },
 };
+
+/** Länger wird ein Wert in der Zeile gekürzt, damit die Freigabe dahinter sichtbar bleibt. */
+const VALUE_MAX = 80;
 
 const emptyBirthday = { day: '', month: '', year: '', onlyDayMonth: true };
 
@@ -104,13 +105,13 @@ function rowValue(field: AnyProfileField, row: MyFieldRow | undefined, own: OwnF
 }
 
 /** Zeile mit Bezeichnung, Wert und Freigabe; ein Tipp klappt die Eingabe darunter auf. Zugeklappt bleibt Getipptes stehen. */
-function EditRow({ testID, label, value, note, children }: { testID: string; label: string; value: string; note?: string; children: ReactNode }) {
+function EditRow({ testID, label, value, note, start = false, onClose, children }: { testID: string; label: string; value: string; note?: string; /** gleich offen */ start?: boolean; onClose?: () => void; children: ReactNode }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
-  const [open, setOpen] = useState(false);
-  const [used, setUsed] = useState(false);
+  const [open, setOpen] = useState(start);
+  const [used, setUsed] = useState(start);
+  const muted = { fontSize: FS.sm, color: t.muted };
   return (
-    <View testID={testID} style={{ borderBottomWidth: 1, borderBottomColor: t.divider }}>
+    <View testID={testID}>
       <Pressable
         testID={`${testID}-open`}
         accessibilityRole="button"
@@ -118,51 +119,51 @@ function EditRow({ testID, label, value, note, children }: { testID: string; lab
         aria-expanded={open}
         onPress={() => {
           setUsed(true);
-          setOpen((o) => !o);
+          setOpen(!open);
+          if (open) onClose?.();
         }}
-        style={(s) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
+        style={(s) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, paddingHorizontal: 14 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
       >
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{label}</Text>
+          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{label}</Text>
           {value ? (
-            <Text testID={`${testID}-value`} numberOfLines={open ? undefined : 2} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>
-              {value}
-            </Text>
-          ) : (
-            <Text style={{ fontSize: FS.md, fontWeight: '700', color: accentText(t) }}>{tr('profile.edit.add')}</Text>
-          )}
-          {note ? (
-            <Text testID={`${testID}-vis-tag`} style={{ fontSize: FS.sm, color: t.muted }}>
-              {note}
+            <Text style={muted}>
+              <Text testID={`${testID}-value`} style={muted}>{open || value.length <= VALUE_MAX ? value : `${value.slice(0, VALUE_MAX).trimEnd()} …`}</Text>
+              {note ? ', ' : null}
+              {note ? <Text testID={`${testID}-vis-tag`} style={muted}>{note}</Text> : null}
             </Text>
           ) : null}
         </View>
         {open ? <ChevronUp size={20} color={t.muted} strokeWidth={2} /> : <Pencil size={18} color={t.muted} strokeWidth={2} />}
       </Pressable>
-      {used ? <View style={[{ gap: 10, paddingBottom: 16 }, !open && { display: 'none' }]}>{children}</View> : null}
+      {used ? <View style={[{ gap: 10, paddingHorizontal: 14, paddingBottom: 16 }, !open && { display: 'none' }]}>{children}</View> : null}
     </View>
   );
 }
 
-/** Ein Feld als Zeile, mit eigenem Zustand der Eingabe erst nach dem Öffnen. */
-function FieldRow({ field, own, row, me }: { field: AnyProfileField; own?: OwnField; row: MyFieldRow | undefined; me: string }) {
+type Entry = { key: AnyProfileField; own?: OwnField; label: string; row: MyFieldRow | undefined };
+
+/** Ein Feld als Zeile, mit eigenem Zustand der Eingabe erst nach dem Öffnen. `onGone`: Es steht nichts (mehr) darin. */
+function FieldRow({ field: { key, own, label, row }, me, start, onGone }: { field: Entry; me: string; start: boolean; onGone: () => void }) {
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const disciplines = disciplinesOf(useClubConfig());
   return (
     <EditRow
-      testID={`pf-${field}`}
-      label={own?.label ?? fieldLabel(tr, field, [])}
-      value={rowValue(field, row, own, disciplines, dateLocale(locale))}
+      testID={`pf-${key}`}
+      label={label}
+      value={rowValue(key, row, own, disciplines, dateLocale(locale))}
       note={row ? fmtTerms(tr(`profile.visibilityShort.${row.visibility}`), g) : undefined}
+      start={start}
+      onClose={row ? undefined : onGone}
     >
-      <FieldCard field={field} own={own} row={row} me={me} />
+      <FieldCard field={key} own={own} row={row} me={me} focus={start} onCleared={onGone} />
     </EditRow>
   );
 }
 
 /** Eingabe, Freigabe, Speichern und Entfernen eines Feldes. */
-function FieldCard({ field, own, row, me }: { field: AnyProfileField; own?: OwnField; row: MyFieldRow | undefined; me: string }) {
+function FieldCard({ field, own, row, me, focus, onCleared }: { field: AnyProfileField; own?: OwnField; row: MyFieldRow | undefined; me: string; focus: boolean; onCleared: () => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -275,6 +276,7 @@ function FieldCard({ field, own, row, me }: { field: AnyProfileField; own?: OwnF
         <View style={{ gap: 6 }}>
           <TextInput
             testID={`pf-${field}-input`}
+            autoFocus={focus}
             accessibilityLabel={label}
             value={text}
             onChangeText={edit(setText)}
@@ -304,7 +306,6 @@ function FieldCard({ field, own, row, me }: { field: AnyProfileField; own?: OwnF
         </View>
       )}
       <ChoiceGrid
-        compact
         label={tr('profile.edit.who')}
         value={visibility}
         onChange={chooseVisibility}
@@ -315,11 +316,11 @@ function FieldCard({ field, own, row, me }: { field: AnyProfileField; own?: OwnF
         <Button testID={`pf-${field}-save`} kind="secondary" label={tr('common.save')} onPress={() => void save()} />
         {row ? (
           <Button
-            kind="secondary"
+            kind="ghost"
             testID={`pf-${field}-clear`}
             label={tr('profile.remove')}
             onPress={() => {
-              void clearProfileField(db, me, field);
+              void clearProfileField(db, me, field).then(onCleared);
               setDone(false);
               setDirty(false);
               setText('');
@@ -348,12 +349,21 @@ export default function EditProfile() {
   const cfg = useClubConfig();
   const offered = profileFieldsOf(cfg, PROFILE_FIELDS);
   const own = ownFieldsOf(cfg);
+  // Eben angetippte leere Felder stehen unten in der Liste und bleiben dort, auch wenn sie gespeichert sind
+  const [adding, setAdding] = useState<AnyProfileField[]>([]);
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState(false);
   const dl = dateLocale(locale);
   useEffect(() => {
     if (row?.display_name) setName(row.display_name);
   }, [row?.display_name]);
+
+  const entries: Entry[] = [
+    ...offered.map((key) => ({ key: key as AnyProfileField, label: fieldLabel(tr, key, []) })),
+    ...own.map((f) => ({ key: ownKey(f), own: f, label: f.label })),
+  ].map((e) => ({ ...e, row: fields.data.find((r) => r.field === e.key) }));
+  const shown = [...entries.filter((e) => e.row && !adding.includes(e.key)), ...adding.flatMap((k) => entries.filter((e) => e.key === k))];
+  const empty = entries.filter((e) => !shown.includes(e));
 
   const saveName = async () => {
     const n = name.trim();
@@ -365,10 +375,10 @@ export default function EditProfile() {
   return (
     <DetailScreen testID="profile-edit" title={tr('profile.edit.title')} back="/profil">
       <View style={{ maxWidth: 720, width: '100%', gap: 18 }}>
-        <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{fmtTerms(tr('profile.edit.subtitle'), g, terms)}</Text>
+        <ProfilePhoto centered name={row?.display_name} color={row?.avatar_color} />
 
-        <ProfilePhoto name={row?.display_name} color={row?.avatar_color} />
-
+        <Section title={tr('profile.edit.share')}>
+          <Group>
         <EditRow testID="pf-display-name" label={tr('profile.edit.displayName')} value={row?.display_name ?? ''}>
           <TextField
             testID="pf-display-name-input"
@@ -384,16 +394,21 @@ export default function EditProfile() {
             <Button testID="pf-display-name-save" kind="secondary" label={tr('common.save')} onPress={() => void saveName()} />
           </View>
         </EditRow>
+            {/* erst nach dem ersten Lesen der gespeicherten Felder, sonst überschreiben sie die Eingabe */}
+            {fields.isLoading ? null : shown.map((e) => <FieldRow key={`${e.key}-${e.own?.kind ?? ''}`} field={e} me={me} start={adding.includes(e.key)} onGone={() => setAdding((a) => a.filter((k) => k !== e.key))} />)}
+          </Group>
+          <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{fmtTerms(tr('profile.edit.subtitle'), g, terms)}</Text>
+        </Section>
 
-        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text, marginTop: 4 }}>
-          {tr('profile.edit.share')}
-        </Text>
-
-        <View>
-        {/* erst nach dem ersten Lesen der gespeicherten Felder, sonst überschreiben sie die Eingabe */}
-        {fields.isLoading ? <Loading /> : offered.map((f) => <FieldRow key={f} field={f} me={me} row={fields.data.find((r) => r.field === f)} />)}
-        {fields.isLoading ? null : own.map((f) => <FieldRow key={`${ownKey(f)}-${f.kind}`} field={ownKey(f)} own={f} me={me} row={fields.data.find((r) => r.field === ownKey(f))} />)}
-        </View>
+        {!fields.isLoading && empty.length ? (
+          <Section title={tr('profile.edit.moreTitle')} testID="profile-more-fields">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {empty.map((e) => (
+                <Chip key={e.key} testID={`pf-${e.key}-open`} label={`+ ${e.label}`} onPress={() => setAdding((a) => [...a, e.key])} />
+              ))}
+            </View>
+          </Section>
+        ) : null}
 
         <Panel dashed testID="profile-easyverein" style={{ padding: 14, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -419,7 +434,7 @@ export default function EditProfile() {
               <Text style={{ fontSize: FS.sm, color: t.text }}>
                 {`${fieldLabel(tr, e.field, own)}: ${visibilityLabel(tr, e.old_visibility, g)} → ${visibilityLabel(tr, e.new_visibility, g)}`}
               </Text>
-              <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('profile.edit.stamp', { day: fmtDay(e.at, dl), time: fmtTime(e.at, dl) })}</Text>
+              <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{fmtWhen(e.at, dl)}</Text>
             </View>
           ))}
         </View>

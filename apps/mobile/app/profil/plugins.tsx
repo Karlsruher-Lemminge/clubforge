@@ -72,7 +72,7 @@ export default function MyPlugins() {
           </Text>
         ) : null}
         {!data && !error ? <Loading /> : null}
-        {data && !data.length ? <EmptyState testID="plugins-none">{tr('plugins.none')}</EmptyState> : null}
+        {data && !data.length ? <EmptyState testID="plugins-none" icon={Plug} title={tr('plugins.none')} /> : null}
         {data?.map((p) => {
           const id = `my-plugin-${p.slug}`;
           return (

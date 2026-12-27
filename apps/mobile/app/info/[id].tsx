@@ -9,7 +9,7 @@ import { useClubConfig } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { openLink } from '../../src/ui/club-links';
 import { FS } from '../../src/ui/fonts';
-import { ChevronRight, ExternalLink } from '../../src/ui/icons';
+import { ChevronRight, ExternalLink, FileText } from '../../src/ui/icons';
 import { EmptyState, NavyHeader, Screen, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
 import { focusRing, FONT, useTheme } from '../../src/ui/theme';
@@ -30,10 +30,16 @@ export default function InfoPage() {
       <NavyHeader onBack={() => (router.canGoBack() ? router.back() : router.replace('/profil'))} subtitle={tr('profile.clubSection')} />
       <Screen>
         <View style={{ maxWidth: 720, gap: 14 }}>
-          <Text accessibilityRole="header" style={[FONT.title, { fontSize: FS.xxxl, lineHeight: 40, color: t.text }]}>
-            {page?.title ?? tr('profile.info.fallback')}
-          </Text>
-          {page ? <Markdown testID="info-body" source={page.body} size="lg" /> : <EmptyState>{tr('profile.info.missing')}</EmptyState>}
+          {page ? (
+            <>
+              <Text accessibilityRole="header" style={[FONT.title, { fontSize: FS.xxxl, lineHeight: 40, color: t.text }]}>
+                {page.title}
+              </Text>
+              <Markdown testID="info-body" source={page.body} size="lg" />
+            </>
+          ) : (
+            <EmptyState icon={FileText} title={tr('profile.info.missing')} />
+          )}
           {more.length ? (
             <View testID="info-more" style={{ borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 10, marginTop: 6 }}>
               <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '500', color: t.muted, marginBottom: 4 }}>

@@ -2,7 +2,7 @@
  * Profil › Anmeldewege (SPEC-anmeldung § 6): mit welchen Konten sich die Person anmeldet, weitere verknüpfen, eigene
  * Verknüpfungen lösen. Zuordnungen aus der Mitgliederverwaltung (`origin = source`) bleiben. Nur online.
  */
-import { dateLocale, fmtDay } from '@clubforge/core';
+import { dateLocale, fmtNear } from '@clubforge/core';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -12,7 +12,7 @@ import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { KeyRound, Mail } from '../../src/ui/icons';
-import { Button, ConfirmButton, DetailScreen, Text } from '../../src/ui/kit';
+import { Button, ConfirmButton, DetailScreen, Skeleton, Text } from '../../src/ui/kit';
 import { IconTile, Panel } from '../../src/ui/profile-kit';
 import { SignInAgain } from '../../src/ui/sign-in-again';
 import { useTheme } from '../../src/ui/theme';
@@ -80,6 +80,7 @@ export default function Identities() {
             {error}
           </Text>
         ) : null}
+        {!data && !error ? <Skeleton /> : null}
         {data?.email ? (
           <Panel testID="identity-email">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -101,7 +102,7 @@ export default function Identities() {
               </View>
             </View>
             <Text style={muted}>
-              {i.last_used_at ? tr('profile.identities.lastUsed', { day: fmtDay(i.last_used_at, dateLocale(locale)) }) : tr('profile.identities.neverUsed')}
+              {i.last_used_at ? tr('profile.identities.lastUsed', { day: fmtNear(i.last_used_at, dateLocale(locale)) }) : tr('profile.identities.neverUsed')}
             </Text>
             {i.origin === 'source' ? (
               <Text style={muted}>{tr('profile.identities.fromSource')}</Text>

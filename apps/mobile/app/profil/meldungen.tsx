@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { useMyReports } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { FS } from '../../src/ui/fonts';
-import { FileText, type IconType, MessageCircle, Newspaper, Paperclip, User } from '../../src/ui/icons';
+import { FileText, Flag, type IconType, MessageCircle, Newspaper, Paperclip, User } from '../../src/ui/icons';
 import { Button, DetailScreen, EmptyState, Tag, Text } from '../../src/ui/kit';
 import { IconTile, Panel } from '../../src/ui/profile-kit';
 import { NoReviewerHint } from '../../src/ui/report';
@@ -34,7 +34,7 @@ export default function MyReports() {
       <View style={{ maxWidth: 720, width: '100%', gap: 10 }}>
         <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21, marginBottom: 6 }}>{tr('profile.reports.intro')}</Text>
         {data.length === 0 ? (
-          <EmptyState>{tr('profile.reports.empty')}</EmptyState>
+          <EmptyState icon={Flag} title={tr('profile.reports.empty')} />
         ) : (
           data.map((r) => {
             const done = r.status === 'dismissed' || r.status === 'actioned';

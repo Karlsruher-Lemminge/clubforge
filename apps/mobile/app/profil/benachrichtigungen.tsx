@@ -15,11 +15,8 @@ import {
   isCustom,
   type MatrixGroup,
   type MatrixRow,
-  type ModuleKey,
-  matrixWithDefaults,
   type NotificationChannel,
   type NotificationLevel,
-  NOTIFICATION_MATRIX,
   type PrefRow,
   resetNotificationPref,
   setDigest,
@@ -31,16 +28,18 @@ import { usePowerSync } from '@powersync/react';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, View, type ViewStyle } from 'react-native';
 
-import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
+import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useNotificationPrefs, useQuietHours } from '../../src/data';
 import { useI18n } from '../../src/i18n';
+import { useNotificationMatrix } from '../../src/notification-summary';
 import { useMe } from '../../src/session';
 import { TimeField } from '../../src/ui/date-field';
 import { useMySetting } from '../../src/ui/digest';
 import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, ChevronUp } from '../../src/ui/icons';
 import { Button, DetailScreen, Group, Section, Segmented, SwitchRow, Tag, Text } from '../../src/ui/kit';
+import { ChoiceGrid } from '../../src/ui/profile-kit';
 import { CARD_RADIUS, focusRing, useChoiceLook, useTheme } from '../../src/ui/theme';
 
 const CHANNELS: NotificationChannel[] = ['push', 'mail', 'bell'];
@@ -208,7 +207,7 @@ function Levels({ me, matrix, all, prefs, ready }: { me: string; matrix: MatrixR
           <Text style={{ fontSize: FS.md - 1, color: t.text }}>{tr('notify.level.replaceBody', { level: tr(`notify.level.${asked}.title`) })}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Button testID="level-replace" label={tr('notify.level.replace')} onPress={() => apply(asked)} />
-            <Button testID="level-cancel" kind="secondary" label={tr('common.cancel')} onPress={() => setAsked(null)} />
+            <Button testID="level-cancel" kind="ghost" label={tr('common.cancel')} onPress={() => setAsked(null)} />
           </View>
         </View>
       ) : null}
@@ -276,8 +275,7 @@ function Digest({ me }: { me: string }) {
       <SwitchRow testID="digest-toggle" label={tr('notify.level.digest')} help={tr(`profile.digest.note.${digest}`)} value={digest !== 'off'} onChange={(on) => void setDigest(db, me, on ? 'weekly' : 'off')} />
       {digest !== 'off' ? (
         <View style={{ gap: 10, paddingHorizontal: 14, paddingBottom: 14 }}>
-          <Segmented<DigestFrequency>
-            stretch
+          <ChoiceGrid<DigestFrequency>
             label={tr('notify.level.digest')}
             value={digest}
             onChange={(k) => void setDigest(db, me, k)}
@@ -290,9 +288,6 @@ function Digest({ me }: { me: string }) {
   );
 }
 
-const GROUP_MODULE: Partial<Record<MatrixGroup, ModuleKey>> = { rides: 'rides', polls: 'polls', news: 'news' };
-const RULE_MODULE: Record<string, ModuleKey> = { integration_notice: 'integrations', plugin_message: 'integrations' };
-
 export default function NotificationSettings() {
   const me = useMe();
   const t = useTheme();
@@ -301,14 +296,7 @@ export default function NotificationSettings() {
   const byType = new Map(prefs.map((p) => [p.event_type, p]));
   const g = useTerms();
   const terms = useAllTerms();
-  const cfg = useClubConfig();
-  const modules = useModules();
-  // Standardkanäle des Vereins; Regeln ausgeschalteter Module entfallen in der Anzeige
-  const all = matrixWithDefaults(NOTIFICATION_MATRIX, cfg);
-  const matrix = all.filter((r) => {
-    const m = RULE_MODULE[r.key] ?? GROUP_MODULE[r.group];
-    return !m || modules[m];
-  });
+  const { all, matrix } = useNotificationMatrix();
   const groups = [...new Set(matrix.map((r) => r.group))];
   const [open, setOpen] = useState(false);
   // Ein Bereich zur Zeit; der erste ist „Termine“

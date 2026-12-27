@@ -16,6 +16,7 @@ import { useInstalledPlugins } from '../../../src/plugins/data';
 import { PluginFrame } from '../../../src/plugins/frame';
 import { openLink } from '../../../src/ui/club-links';
 import { PluginBlocksPage, usePluginEntries } from '../../../src/ui/extensions';
+import { Blocks } from '../../../src/ui/icons';
 import { EmptyState, Loading, NavyHeader, Screen } from '../../../src/ui/kit';
 import { useTheme } from '../../../src/ui/theme';
 
@@ -63,7 +64,7 @@ export default function PluginPageScreen() {
       </Screen>
     );
   else if (!data) body = error ? <EmptyState testID={offline ? 'plugin-offline' : 'plugin-error'} action={{ label: tr('plugins.page.reload'), onPress: () => void reload() }}>{offline ? tr('plugins.page.offline') : showError(error)}</EmptyState> : <Loading />;
-  else if (!plugin || !page) body = <EmptyState testID="plugin-missing">{tr('plugins.page.missing')}</EmptyState>;
+  else if (!plugin || !page) body = <EmptyState testID="plugin-missing" icon={Blocks} title={tr('plugins.page.missing')} />;
   else if (page.kind === 'app') body = <PluginFrame key={`${slug}/${seite}`} plugin={plugin} page={page} name={name} title={title} target={ziel} />;
   else if (page.kind === 'link')
     body = (

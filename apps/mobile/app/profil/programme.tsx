@@ -213,7 +213,6 @@ function NewKey({ allowed, busy, onCreate }: { allowed: PersonalRight[]; busy: b
       <View style={{ gap: 8 }}>
         <Text style={label}>{tr('personal.new.days')}</Text>
         <ChoiceGrid
-          compact
           label={tr('personal.new.days')}
           value={String(days)}
           onChange={(k) => setDays(Number(k) as (typeof DAYS)[number])}

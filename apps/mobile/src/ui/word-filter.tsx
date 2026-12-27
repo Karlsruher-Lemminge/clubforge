@@ -52,7 +52,6 @@ export function WordFilterTopic({ open, onToggle }: { open: boolean; onToggle: (
       sub={draft.dirty && !open ? tr('admin.form.unsaved') : sub}
       open={open}
       onToggle={onToggle}
-      action={tr('admin.reports.changeWords')}
       trailing={filter ? <Switch testID="filter-enabled" label={tr('content.filter.enabled')} value={filter.enabled} disabled={a.busy} onChange={(enabled) => void send({ ...filter, enabled })} /> : null}
     >
       <View style={{ gap: 12 }}>

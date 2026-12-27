@@ -65,7 +65,7 @@ export default function Apps() {
           </>
         ) : null}
         {!apps && !error ? <Loading /> : null}
-        {apps && !apps.length ? <EmptyState testID="apps-none">{tr('apps.none')}</EmptyState> : null}
+        {apps && !apps.length ? <EmptyState testID="apps-none" icon={AppWindow} title={tr('apps.none')} /> : null}
         {(apps ?? []).map((a) => (
           <Panel key={a.id} testID={`app-${a.id}`}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -74,7 +74,7 @@ export default function Apps() {
                 <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{a.name}</Text>
                 {a.description ? <Text style={muted}>{a.description}</Text> : null}
               </View>
-              <Button testID={`app-${a.id}-open`} label={tr('apps.open')} a11yLabel={tr('apps.openLabel', { name: a.name })} onPress={() => openLink(a.start_url)} />
+              <Button testID={`app-${a.id}-open`} kind="secondary" label={tr('apps.open')} a11yLabel={tr('apps.openLabel', { name: a.name })} onPress={() => openLink(a.start_url)} />
             </View>
             <Text testID={`app-${a.id}-learns`} style={muted}>
               {a.claims.length ? tr('apps.learns', { claims: a.claims.map((c) => tr(`apps.claim.${c}`, { groups })).join(', ') }) : tr('apps.learnsNothing')}

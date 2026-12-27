@@ -15,9 +15,11 @@ import { useMyBlocks, useMyRudel, useProfile, useReportedTargets } from '../../s
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
-import { Flag, MessageCircle } from '../../src/ui/icons';
+import { Contact, Flag, MessageCircle } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
 import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Tag, Text } from '../../src/ui/kit';
+import { useInListPane } from '../../src/ui/split';
+import { useDesktop } from '../../src/ui/layout';
 import { LAST_OPENED, useStored } from '../../src/ui/remember';
 import { BlockDialog } from '../../src/ui/block';
 import { ReportDialog } from '../../src/ui/report';
@@ -88,6 +90,8 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
   const { row, isLoading, fields, rudel } = useProfile(id);
   const mine = useMyRudel();
   const own = id === me;
+  // Am Rechner als ganze Seite zweispaltig; neben der Liste ist dafür kein Platz
+  const columns = useDesktop() && !useInListPane();
   const [reporting, setReporting] = useState(false);
   const [blocking, setBlocking] = useState(false);
   const blocked = useMyBlocks().data.some((b) => b.member_id === id);
@@ -110,7 +114,7 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
     return (
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         <NavyHeader onBack={back} />
-        <EmptyState>{tr('directory.notFound')}</EmptyState>
+        <EmptyState icon={Contact} title={tr('directory.notFound')}>{tr('directory.notFoundHelp')}</EmptyState>
       </View>
     );
 
@@ -129,7 +133,8 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
     <View testID="member-profile" style={{ flex: 1, backgroundColor: t.bg }}>
       <NavyHeader onBack={back} />
       <Screen>
-        <View style={{ maxWidth: 720, gap: 20 }}>
+        <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: 32, maxWidth: 1080 } : { gap: 20 }}>
+          <View style={columns ? { width: 320, gap: 20 } : { gap: 20 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <Avatar id={row.id} name={row.display_name} color={row.avatar_color} size={84} />
             <View testID="profile-club" style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -156,6 +161,9 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
 
           {dm ? <Button testID="profile-message" icon={MessageCircle} label={tr('directory.chatWith', { name: row.display_name })} onPress={() => void message()} /> : null}
 
+          </View>
+
+          <View style={columns ? { flex: 1, minWidth: 0, gap: 20 } : { gap: 20 }}>
           {rudel.length > 0 ? (
             <View testID="profile-rudel" style={{ gap: 8 }}>
               <Label>{cap(g.other)}</Label>
@@ -241,6 +249,7 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
               disabled={reported}
               onPress={() => setReporting(true)}
             />
+          </View>
           </View>
         </View>
       </Screen>
