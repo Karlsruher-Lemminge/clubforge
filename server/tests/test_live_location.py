@@ -318,8 +318,9 @@ def test_the_point_is_nowhere_else(client, owner, dm):
         tables = c.execute(text("""SELECT relname FROM pg_class WHERE relkind = 'r' AND relname <> 'live_location'
                                      AND relnamespace = 'public'::regnamespace""")).scalars().all()
         found = [t for t in tables if c.execute(
-            text(f'SELECT 1 FROM "{t}" x WHERE x::text LIKE :a OR x::text LIKE :b LIMIT 1'),
-            {"a": "%48.1235%", "b": "%48.123456%"}).first()]
+            # nicht die Sekunden einer Uhrzeit (13:20:48.1235)
+            text(f'SELECT 1 FROM "{t}" x WHERE x::text ~ :a LIMIT 1'),
+            {"a": r"(?<![0-9]:)48\.123(5|456)"}).first()]
         assert found == []
         assert c.execute(text("SELECT relpersistence FROM pg_class WHERE relname = 'live_location'")).scalar() == "u"
         assert not c.execute(text("SELECT 1 FROM pg_publication_tables WHERE tablename = 'live_location'")).first()
