@@ -8,6 +8,7 @@ export * from './calendar-groups';
 export * from './calendar-list';
 export * from './caret';
 export * from './chat-list';
+export * from './admin-forms';
 export * from './club-config';
 export * from './clubs';
 export * from './color';

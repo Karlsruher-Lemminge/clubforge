@@ -3,7 +3,7 @@
  * Server (nicht im Sync); Filter nach Bereich und Zeitraum, neueste zuerst. Einträge bleiben 2 Jahre. Beschriftungen stehen
  * im Katalog (`admin.audit.action|area|field|value`); was dort fehlt, erscheint mit seinem Schlüssel.
  */
-import { dateLocale, fmtDayLong, fmtTime, type Locale, localDate } from '@clubforge/core';
+import { dateLocale, fmtDayLong, fmtTime, foldAudit, type Locale, localDate } from '@clubforge/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -32,6 +32,8 @@ interface Entry {
 interface Page {
   total: number;
   actions: string[];
+  /** Wer im Protokoll vorkommt, für den Filter */
+  actors: { id: string; name: string | null }[];
   entries: Entry[];
 }
 
@@ -80,6 +82,10 @@ function actionLabel(action: string, tr: Tr): string {
   return tr(`admin.audit.action.${action.replaceAll('.', '_')}`, undefined, action);
 }
 
+function areaLabel(area: string, groups: string, tr: Tr): string {
+  return tr(`admin.audit.area.${area}`, { groups }, area);
+}
+
 export default function AdminAudit() {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -87,6 +93,7 @@ export default function AdminAudit() {
   const { auth } = useSession();
   const a = useAdminAction();
   const [area, setArea] = useState('');
+  const [actor, setActor] = useState('');
   const [span, setSpan] = useState<Span>('d30');
   const [page, setPage] = useState<Page | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -96,16 +103,18 @@ export default function AdminAudit() {
       const days = SPANS[span];
       const since = days ? `&since=${encodeURIComponent(new Date(Date.now() - days * 86_400_000).toISOString())}` : '';
       const action = area ? `&action=${encodeURIComponent(`${area}.`)}` : '';
-      void a.wrap(() => auth.apiGet<Page>(`/api/v1/admin/audit?limit=${PAGE}&offset=${offset}${action}${since}`)).then((r) => {
+      const by = actor ? `&actor_id=${actor}` : '';
+      void a.wrap(() => auth.apiGet<Page>(`/api/v1/admin/audit?limit=${PAGE}&offset=${offset}${action}${by}${since}`)).then((r) => {
         if (r) setPage((prev) => (offset && prev ? { ...r, entries: [...prev.entries, ...r.entries] } : r));
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [auth, area, span],
+    [auth, area, actor, span],
   );
   useEffect(() => load(0), [load]);
 
   const areas = [...new Set((page?.actions ?? []).map((x) => x.split('.')[0]))];
+  const groups = useTerms().other;
   const days = useMemo(() => {
     const m = new Map<string, Entry[]>();
     for (const e of page?.entries ?? []) {
@@ -129,7 +138,14 @@ export default function AdminAudit() {
           label={tr('admin.audit.areaLabel')}
           value={area}
           onChange={setArea}
-          options={[{ key: '', label: tr('admin.audit.areaAll'), testID: 'audit-area-all' }, ...areas.map((x) => ({ key: x, label: tr(`admin.audit.area.${x}`, undefined, x), testID: `audit-area-${x}` }))]}
+          options={[{ key: '', label: tr('admin.audit.areaAll'), testID: 'audit-area-all' }, ...areas.map((x) => ({ key: x, label: areaLabel(x, groups, tr), testID: `audit-area-${x}` }))]}
+        />
+        <SelectLine
+          testID="audit-actor"
+          label={tr('admin.audit.actorLabel')}
+          value={actor}
+          onChange={setActor}
+          options={[{ key: '', label: tr('admin.audit.areaAll'), testID: 'audit-actor-all' }, ...(page?.actors ?? []).map((x) => ({ key: x.id, label: x.name ?? tr('admin.unknown'), testID: `audit-actor-${x.id}` }))]}
         />
       </View>
       {page ? <Hint testID="audit-count">{tr('admin.audit.count', { count: page.total })}</Hint> : null}
@@ -143,8 +159,8 @@ export default function AdminAudit() {
           <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text, paddingBottom: 6, borderBottomWidth: 1, borderColor: t.divider }}>
             {fmtDayLong(list[0]!.at, dl)}
           </Text>
-          {list.map((e) => (
-            <AuditRow key={e.id} e={e} open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)} />
+          {foldAudit(list, localDate).map((same) => (
+            <AuditGroup key={same[0].id} entries={same} open={open} onOpen={setOpen} />
           ))}
         </View>
       ))}
@@ -155,6 +171,39 @@ export default function AdminAudit() {
         <Hint>{tr('admin.audit.keep')}</Hint>
       </View>
     </AdminPage>
+  );
+}
+
+/** Gleiches hintereinander steht als eine Zeile mit Anzahl; aufgeklappt kommen die einzelnen Einträge. */
+function AuditGroup({ entries, open, onOpen }: { entries: Entry[]; open: string | null; onOpen: (id: string | null) => void }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const dl = dateLocale(locale);
+  const [shown, setShown] = useState(false);
+  const row = (e: Entry) => <AuditRow key={e.id} e={e} open={open === e.id} onToggle={() => onOpen(open === e.id ? null : e.id)} />;
+  if (entries.length === 1) return row(entries[0]);
+  const first = entries[0];
+  const last = entries[entries.length - 1];
+  const actor = first.actor_name ?? (first.actor_id ? tr('admin.unknown') : tr('admin.system'));
+  return (
+    <View testID={`audit-group-${first.id}`} style={{ borderBottomWidth: 1, borderColor: t.divider }}>
+      <Pressable
+        onPress={() => setShown(!shown)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: shown }} aria-expanded={shown}
+        style={({ pressed }) => [styles.head, pressed && { backgroundColor: t.surface2 }]}
+      >
+        <Text style={{ width: 48, flexShrink: 0, fontSize: FS.sm + 1, lineHeight: 22, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(first.at, dl)}</Text>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={{ fontSize: FS.md, lineHeight: 22, fontWeight: '700', color: t.text }}>{tr('admin.audit.times', { action: actionLabel(first.action, tr), count: entries.length })}</Text>
+          <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.audit.bySince', { name: actor, time: fmtTime(last.at, dl) })}</Text>
+        </View>
+        <View style={shown ? { transform: [{ rotate: '180deg' }] } : undefined}>
+          <ChevronDown size={18} color={t.muted} strokeWidth={2.2} />
+        </View>
+      </Pressable>
+      {shown ? <View style={{ paddingLeft: 16 }}>{entries.map(row)}</View> : null}
+    </View>
   );
 }
 
@@ -179,7 +228,7 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text style={{ fontSize: FS.md, lineHeight: 22, fontWeight: '700', color: t.text }}>{actionLabel(e.action, tr)}</Text>
           {e.note ? <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{e.note}</Text> : null}
-          <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.audit.byIn', { name: actor, area: tr(`admin.audit.area.${area}`, undefined, area) })}</Text>
+          <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.audit.byIn', { name: actor, area: areaLabel(area, groups, tr) })}</Text>
         </View>
         <View style={open ? { transform: [{ rotate: '180deg' }] } : undefined}>
           <ChevronDown size={18} color={t.muted} strokeWidth={2.2} />

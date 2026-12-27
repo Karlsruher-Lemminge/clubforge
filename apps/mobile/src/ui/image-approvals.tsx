@@ -27,7 +27,7 @@ interface PendingImage {
 }
 
 /** Ohne wartende Bilder unsichtbar: Die meisten Vereine schalten die Freigabe nie ein. */
-export function ImageApprovals({ rudelId }: { rudelId?: string }) {
+export function ImageApprovals({ rudelId, onCount }: { rudelId?: string; /** Zahl der Wartenden, für den Reiter; muss stabil sein */ onCount?: (n: number) => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const { auth } = useSession();
@@ -40,9 +40,12 @@ export function ImageApprovals({ rudelId }: { rudelId?: string }) {
     () =>
       auth
         .apiGet<{ images: PendingImage[] }>(`/api/v1/image-approvals${rudelId ? `?rudel_id=${encodeURIComponent(rudelId)}` : ''}`)
-        .then((r) => setImages(r.images))
+        .then((r) => {
+          setImages(r.images);
+          onCount?.(r.images.length);
+        })
         .catch(() => undefined),
-    [auth, rudelId],
+    [auth, rudelId, onCount],
   );
   useFocusEffect(
     useCallback(() => {

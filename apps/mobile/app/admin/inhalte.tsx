@@ -3,15 +3,17 @@
  * Überschriften) und Links mit https-Adresse. Beides erscheint im Profil und in der Seitenleiste.
  */
 import { type InfoPage, isHttpsUrl, type MenuLink, slugify } from '@clubforge/core';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
+import { UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { Button, Section, Text, TextField } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
+import { MarkdownField } from '../../src/ui/markdown-field';
 import { CARD_RADIUS, FONT, useTheme } from '../../src/ui/theme';
 
 export default function AdminContent() {
@@ -20,10 +22,10 @@ export default function AdminContent() {
   const M = useAllTerms().member;
   const cfg = useClubConfig();
   const a = useAdminAction();
-  const [pages, setPages] = useState<InfoPage[]>([]);
-  const [links, setLinks] = useState<MenuLink[]>([]);
-  useEffect(() => setPages(cfg.info_pages?.pages ?? []), [cfg.info_pages]);
-  useEffect(() => setLinks(cfg.menu_links?.links ?? []), [cfg.menu_links]);
+  const pageDraft = useDraft<InfoPage[]>(cfg.info_pages?.pages ?? []);
+  const linkDraft = useDraft<MenuLink[]>(cfg.menu_links?.links ?? []);
+  const { value: pages, set: setPages } = pageDraft;
+  const { value: links, set: setLinks } = linkDraft;
 
   // Am Desktop links die Liste, daneben die gewählte Seite mit Vorschau (Entwurf „Startblock“)
   const [sel, setSel] = useState(0);
@@ -53,11 +55,19 @@ export default function AdminContent() {
       used.add(id);
       return { id, title: p.title.trim(), body: p.body };
     });
-    void a.save('info_pages', { pages: clean }, tr('admin.content.savedPages'));
+    return a.save('info_pages', { pages: clean }, tr('admin.content.savedPages'));
   };
 
   const patchLink = (i: number, l: Partial<MenuLink>) => setLinks((all) => all.map((x, j) => (j === i ? { ...x, ...l } : x)));
   const linksValid = links.every((l) => l.title.trim() && isHttpsUrl(l.url));
+  // Eine Leiste für Seiten und Links: gespeichert wird, was sich geändert hat
+  const save = async () => {
+    if (pageDraft.dirty) {
+      if (!(await savePages())) return;
+      pageDraft.reset();
+    }
+    if (linkDraft.dirty && (await a.save('menu_links', { links: links.map((l) => ({ title: l.title.trim(), url: l.url.trim() })) }, tr('admin.content.savedLinks')))) linkDraft.reset();
+  };
   const words = (b: string) => b.split(/\s+/).filter(Boolean).length;
 
   return (
@@ -106,16 +116,15 @@ export default function AdminContent() {
                       maxLength={80}
                       error={page.title.trim() ? null : tr('admin.content.titleMissing')}
                     />
-                    <TextField
+                    <MarkdownField
+                      key={cur}
                       testID={`info-body-${cur}`}
                       label={tr('admin.content.bodyLabel')}
                       value={page.body}
-                      onChangeText={(v) => patchPage(cur, { body: v })}
+                      onChange={(v) => patchPage(cur, { body: v })}
                       maxLength={20000}
-                      multiline
                       style={{ minHeight: 240, lineHeight: 22 }}
                     />
-                    <Hint>{tr('admin.content.markdown')}</Hint>
                     <View style={{ alignSelf: 'flex-start' }}>
                       <Button testID={`info-remove-${cur}`} kind="secondary" color={t.danger} label={tr('admin.content.removePage')} onPress={() => removePage(cur)} />
                     </View>
@@ -129,9 +138,6 @@ export default function AdminContent() {
               ) : null}
             </View>
           )}
-          <View style={{ alignSelf: 'flex-start' }}>
-            <Button testID="info-save" label={tr('admin.content.savePages')} disabled={a.busy || !pagesValid} onPress={savePages} />
-          </View>
         </View>
       </Section>
 
@@ -174,12 +180,10 @@ export default function AdminContent() {
                 </View>
               </View>
             ))}
-            <View style={{ alignSelf: 'flex-start' }}>
-              <Button testID="link-save" label={tr('admin.content.saveLinks')} disabled={a.busy || !linksValid} onPress={() => void a.save('menu_links', { links: links.map((l) => ({ title: l.title.trim(), url: l.url.trim() })) }, tr('admin.content.savedLinks'))} />
-            </View>
           </View>
         </Section>
       </View>
+      <UnsavedBar testID="info-save" dirty={pageDraft.dirty || linkDraft.dirty} busy={a.busy} invalid={!pagesValid || !linksValid} onDiscard={() => (pageDraft.reset(), linkDraft.reset())} onSave={() => void save()} />
     </AdminPage>
   );
 }

@@ -4,15 +4,16 @@
  */
 import { type Discipline, type OwnField, ownFieldsOf, PROFILE_FIELDS, type ProfileField, slugify } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Platform, View, type ViewStyle } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
-import { AdminPage, Hint, SaveBar, useAdminAction } from '../../src/ui/admin';
+import { AdminPage, Hint, useAdminAction, useAdminWide } from '../../src/ui/admin';
+import { AddPanel, UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
-import { ChevronDown, X } from '../../src/ui/icons';
+import { ChevronDown, Pencil, X } from '../../src/ui/icons';
 import { Avatar, Button, IconButton, Section, Segmented, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
@@ -47,16 +48,21 @@ export default function AdminProfile() {
   const me = useMe();
   const { data: meRow } = useQuery<{ display_name: string }>('SELECT display_name FROM member WHERE id = ?', [me]);
   const meName = meRow[0]?.display_name ?? '';
-  const [list, setList] = useState<Discipline[]>([]);
-  const [fields, setFields] = useState<ProfileField[]>([...PROFILE_FIELDS]);
+  const wide = useAdminWide(1000);
+  const draft = useDraft<{ list: Discipline[]; fields: ProfileField[]; own: Draft[] }>({
+    list: cfg.profile?.disciplines ?? [],
+    fields: cfg.profile?.fields ?? [...PROFILE_FIELDS],
+    own: ownFieldsOf(cfg).map(toDraft),
+  });
+  const { list, fields, own } = draft.value;
+  const setList = (v: Discipline[]) => draft.set((d) => ({ ...d, list: v }));
+  const setFields = (v: ProfileField[]) => draft.set((d) => ({ ...d, fields: v }));
+  const setOwn = (v: Draft[]) => draft.set((d) => ({ ...d, own: v }));
   const [label, setLabel] = useState('');
-  const [own, setOwn] = useState<Draft[]>([]);
   const [ownLabel, setOwnLabel] = useState('');
-  useEffect(() => setOwn(ownFieldsOf(cfg).map(toDraft)), [cfg.profile_fields]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    setList(cfg.profile?.disciplines ?? []);
-    setFields(cfg.profile?.fields ?? [...PROFILE_FIELDS]);
-  }, [cfg.profile]);
+  const [adding, setAdding] = useState<'sport' | 'own' | null>(null);
+  // Sportarten stehen als kurze Liste da; ein Feld bekommt nur, was gerade umbenannt wird
+  const [renaming, setRenaming] = useState<string | null>(null);
 
   const add = () => {
     const l = label.trim();
@@ -85,7 +91,9 @@ export default function AdminProfile() {
     const items = own.map(toField);
     const same = JSON.stringify(items) === JSON.stringify(ownFieldsOf(cfg).map((f) => toField(toDraft(f))));
     if (!same && !(await a.save('profile_fields', { items }, tr('admin.saved')))) return;
-    await a.save('profile', { disciplines: list, ...(fields.length === PROFILE_FIELDS.length ? {} : { fields }) }, tr('admin.saved'));
+    if (!(await a.save('profile', { disciplines: list, ...(fields.length === PROFILE_FIELDS.length ? {} : { fields }) }, tr('admin.saved')))) return;
+    draft.reset();
+    setRenaming(null);
   };
 
   const panel = { borderRadius: CARD_RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider } as const;
@@ -93,10 +101,12 @@ export default function AdminProfile() {
   // „Disziplinen“ zeigt die App nur mit Sportarten; die Vorschau folgt dem
   const shown = fields.filter((f) => f !== 'disciplines' || list.length > 0);
 
+  const sticky = (Platform.OS === 'web' && wide ? { position: 'sticky', top: 16 } : {}) as ViewStyle;
+
   return (
     <AdminPage testID="admin-profile" title={tr('admin.home.profile')} subtitle={tr('admin.profile.subtitle', { members: M.other })} action={a}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
-        <View style={{ flexGrow: 1, flexBasis: 340, minWidth: 0 }}>
+        <View style={{ flexGrow: 3, flexShrink: 1, flexBasis: 380, minWidth: 0, gap: 24 }}>
           <Section title={tr('admin.profile.fields')} testID="profile-fields">
             <View style={{ gap: 12 }}>
               <View style={panel}>
@@ -110,18 +120,17 @@ export default function AdminProfile() {
               <Hint testID="fields-keep-data">{tr('admin.profile.keep')}</Hint>
             </View>
           </Section>
-        </View>
 
-        <View style={{ flexGrow: 1, flexBasis: 340, minWidth: 0, gap: 24 }}>
           <Section title={tr('admin.profile.sports')} testID="disciplines">
             <View style={{ gap: 12 }}>
               {list.length ? (
                 <View style={panel}>
                   {list.map((d, i) => (
-                    <View key={d.id} testID={`discipline-${d.id}`} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: t.divider }}>
+                    <View key={d.id} testID={`discipline-${d.id}`} style={{ flexDirection: 'row', alignItems: renaming === d.id ? 'flex-end' : 'center', gap: 4, paddingVertical: 4, paddingLeft: 14, paddingRight: 6, borderTopWidth: i > 0 ? 1 : 0, borderTopColor: t.divider }}>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <TextField label={tr('admin.profile.sportN', { n: i + 1 })} value={d.label} onChangeText={(v) => setList(list.map((x, j) => (j === i ? { ...x, label: v } : x)))} maxLength={80} />
+                        {renaming === d.id ? <TextField testID={`discipline-label-${d.id}`} autoFocus onSubmitEditing={() => d.label.trim() && setRenaming(null)} label={tr('admin.profile.sportN', { n: i + 1 })} value={d.label} onChangeText={(v) => setList(list.map((x, j) => (j === i ? { ...x, label: v } : x)))} maxLength={80} /> : <Text style={{ fontSize: FS.md, color: t.text }}>{d.label}</Text>}
                       </View>
+                      {renaming === d.id ? null : <IconButton testID={`discipline-rename-${d.id}`} icon={Pencil} label={tr('admin.profile.renameNamed', { name: d.label })} onPress={() => setRenaming(d.id)} />}
                       <View style={{ transform: [{ rotate: '180deg' }], opacity: i === 0 ? 0.4 : 1 }}>
                         <IconButton icon={ChevronDown} label={tr('admin.up', { name: d.label })} onPress={() => move(i, -1)} />
                       </View>
@@ -133,12 +142,14 @@ export default function AdminProfile() {
                   ))}
                 </View>
               ) : null}
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-                <View style={{ flexGrow: 1, flexBasis: 200 }}>
-                  <TextField testID="discipline-new" label={tr('admin.profile.new')} value={label} onChangeText={setLabel} onSubmitEditing={add} maxLength={80} placeholder={tr('admin.profile.placeholder')} />
+              <AddPanel testID="discipline-open" label={tr('admin.profile.addSport')} open={adding === 'sport'} onOpen={(v) => setAdding(v ? 'sport' : null)}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+                  <View style={{ flexGrow: 1, flexBasis: 200 }}>
+                    <TextField testID="discipline-new" label={tr('admin.profile.new')} value={label} onChangeText={setLabel} onSubmitEditing={add} maxLength={80} placeholder={tr('admin.profile.placeholder')} />
+                  </View>
+                  <Button testID="discipline-add" kind="secondary" label={tr('admin.add')} disabled={!label.trim() || list.length >= 40} onPress={add} />
                 </View>
-                <Button testID="discipline-add" kind="secondary" label={tr('admin.add')} disabled={!label.trim() || list.length >= 40} onPress={add} />
-              </View>
+              </AddPanel>
               <Hint>{tr('admin.profile.keepSport', { members: M.other })}</Hint>
             </View>
           </Section>
@@ -164,16 +175,20 @@ export default function AdminProfile() {
                   ) : null}
                 </View>
               ))}
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-                <View style={{ flexGrow: 1, flexBasis: 200 }}>
-                  <TextField testID="own-new" label={tr('admin.profile.ownNew')} value={ownLabel} onChangeText={setOwnLabel} onSubmitEditing={addOwn} maxLength={80} placeholder={tr('admin.profile.ownPlaceholder')} />
+              <AddPanel testID="own-open" label={tr('admin.profile.addOwn')} open={adding === 'own'} onOpen={(v) => setAdding(v ? 'own' : null)}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+                  <View style={{ flexGrow: 1, flexBasis: 200 }}>
+                    <TextField testID="own-new" label={tr('admin.profile.ownNew')} value={ownLabel} onChangeText={setOwnLabel} onSubmitEditing={addOwn} maxLength={80} placeholder={tr('admin.profile.ownPlaceholder')} />
+                  </View>
+                  <Button testID="own-add" kind="secondary" label={tr('admin.add')} disabled={!ownLabel.trim() || own.length >= 20} onPress={addOwn} />
                 </View>
-                <Button testID="own-add" kind="secondary" label={tr('admin.add')} disabled={!ownLabel.trim() || own.length >= 20} onPress={addOwn} />
-              </View>
+              </AddPanel>
               {ownFieldsOf(cfg).some((f) => !own.some((x) => x.id === f.id)) ? <Hint testID="own-removed">{tr('admin.profile.ownRemove')}</Hint> : null}
             </View>
           </Section>
+        </View>
 
+        <View style={[{ flexGrow: 2, flexShrink: 1, flexBasis: 300, minWidth: 0 }, sticky]}>
           <Section title={tr('admin.profile.preview')} testID="profile-preview">
             <View style={{ gap: 10, padding: 16, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -195,9 +210,7 @@ export default function AdminProfile() {
         </View>
       </View>
 
-      <SaveBar note={tr('admin.profile.saveNote')}>
-        <Button testID="profile-config-save" label={tr('common.save')} disabled={a.busy || list.some((d) => !d.label.trim()) || own.some((d) => !d.label.trim() || invalid(d))} onPress={() => void save()} />
-      </SaveBar>
+      <UnsavedBar testID="profile-config-save" dirty={draft.dirty} busy={a.busy} invalid={list.some((d) => !d.label.trim()) || own.some((d) => !d.label.trim() || invalid(d))} onDiscard={() => (draft.reset(), setRenaming(null))} onSave={() => void save()} />
     </AdminPage>
   );
 }

@@ -1,10 +1,8 @@
 /** Verwaltung › Plugins (ADR 0004): Seite im Admin-Bereich; der Inhalt steckt in ui/plugins-admin.tsx. */
-import { router } from 'expo-router';
-
 import { useModule } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { AdminPage, useAdminAction } from '../../src/ui/admin';
-import { EmptyState } from '../../src/ui/kit';
+import { ModuleOff } from '../../src/ui/admin-forms';
 import { PluginsPanel } from '../../src/ui/plugins-admin';
 
 export default function PluginsAdmin() {
@@ -16,9 +14,7 @@ export default function PluginsAdmin() {
       {on ? (
         <PluginsPanel a={a} />
       ) : (
-        <EmptyState testID="plugins-off" action={{ label: tr('admin.toModules'), onPress: () => router.push('/admin/module' as never) }}>
-          {tr('admin.integrations.off')}
-        </EmptyState>
+        <ModuleOff testID="plugins-off" module="integrations" text={tr('admin.plugins.moduleOff')} action={a} />
       )}
     </AdminPage>
   );

@@ -16,6 +16,7 @@ import {
   matrixWithDefaults,
   mcpOn,
   parseHost,
+  MODULE_TOPICS,
   MODULES,
   modulesOf,
   parseClubConfig,
@@ -140,6 +141,8 @@ describe('Module', () => {
     expect(modulesOf(manifest({}, ['rides', 'integrations'])).integrations).toBe(true);
     expect(modulesOf(manifest({}, ['rides']), { modules: { integrations: true } }).integrations).toBe(true);
     expect(MODULES.some((m) => m.key === 'integrations')).toBe(true);
+    // in der Verwaltung steht jedes Modul unter genau einem Thema
+    expect(MODULE_TOPICS.flatMap((x) => x.modules).sort()).toEqual(MODULES.map((m) => m.key).sort());
   });
 
   it('Google-Kalender ist standardmäßig aus, auch bei Servern, die die Module noch nicht kennen', () => {

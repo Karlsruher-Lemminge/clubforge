@@ -1,21 +1,26 @@
 /**
  * Verwaltung › Anmeldung (SPEC-anmeldung § 2, § 6): Anmeldewege des Vereins. Link per Mail (welche Adressen der
  * Mitgliederquelle zählen) und OIDC-Anbieter aus Vorlagen (Google, Microsoft, Authentik, Keycloak, Zitadel, frei).
- * Nur online über `/api/v1/admin/auth-providers`; Geheimnisse gehen nur hin, nie zurück (`has_secret`).
+ * Eine Liste, je Weg eine Zeile mit Schalter; Google und Microsoft stehen auch da, bevor sie eingerichtet sind, und führen
+ * Schritt für Schritt. Nur online über `/api/v1/admin/auth-providers`; Geheimnisse gehen nur hin, nie zurück (`has_secret`).
  */
 import { AUTH_EMAIL_SOURCES, AUTH_TEMPLATES, type AuthTemplate } from '@clubforge/core';
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { copyToClipboard } from '../../src/clipboard';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
+import { AddPanel, Topic } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
-import { Button, Chip, ConfirmButton, Group, Section, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Button, Chip, ConfirmButton, Group, Segmented, Switch, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 const SOURCES = AUTH_EMAIL_SOURCES;
 const TEMPLATES = AUTH_TEMPLATES;
+/** Stehen immer in der Liste, die übrigen Vorlagen unter „Anmeldeweg hinzufügen“ */
+const SUGGESTED = ['google', 'microsoft'] as const;
 type Template = AuthTemplate;
 
 interface Provider {
@@ -45,6 +50,7 @@ interface Listing {
   /** Google oder Microsoft ist aktiv: Der Link per Mail muss es dann auch sein. */
   email_required: boolean;
   public_url: string;
+  templates: Record<string, { issuer?: string }>;
 }
 
 const pairs = (o: Record<string, string>) =>
@@ -66,6 +72,7 @@ export default function AuthAdmin() {
   const { auth } = useSession();
   const action = useAdminAction();
   const [data, setData] = useState<Listing | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const base = '/api/v1/admin/auth-providers';
 
   const load = useCallback(async () => {
@@ -82,49 +89,61 @@ export default function AuthAdmin() {
     if (r) await load();
   };
 
+  const create = async (template: Template, id: string) => {
+    const r = await action.wrap(() => auth.apiSend<Provider>('POST', base, { id, template }), tr('admin.auth.created'));
+    if (r) {
+      await load();
+      setOpen(id);
+    }
+  };
+  const row = (id: string) => ({ open: open === id, onToggle: () => setOpen(open === id ? null : id) });
+
   return (
     <AdminPage testID="auth-admin" title={tr('admin.auth.title')} subtitle={tr('admin.auth.subtitle')} action={action}>
       {data ? (
         <>
-          {data.providers.map((p) =>
-            p.type === 'email' ? (
-              <EmailProvider key={p.id} p={p} smtp={data.smtp} required={data.email_required} busy={action.busy} patch={patch} />
-            ) : (
-              <OidcProvider
-                key={p.id}
-                p={p}
-                busy={action.busy}
-                patch={patch}
-                test={() => action.wrap(() => auth.apiSend<{ ok: boolean; reason: string | null; detail?: string }>('POST', `${base}/${p.id}/test`))}
-                remove={async () => {
-                  const r = await action.wrap(() => auth.apiSend('DELETE', `${base}/${p.id}`), tr('admin.auth.deleted'));
-                  if (r !== null) await load();
-                }}
-              />
-            ),
-          )}
-          <AddProvider
-            busy={action.busy}
-            existing={data.providers.map((p) => p.id)}
-            create={async (template, id) => {
-              const r = await action.wrap(() => auth.apiSend<Provider>('POST', base, { id, template }), tr('admin.auth.created'));
-              if (r) await load();
-            }}
-          />
+          <Group testID="auth-list">
+            {data.providers.map((p) =>
+              p.type === 'email' ? (
+                <EmailProvider key={p.id} {...row(p.id)} p={p} smtp={data.smtp} required={data.email_required} busy={action.busy} patch={patch} />
+              ) : (
+                <OidcProvider
+                  key={p.id}
+                  {...row(p.id)}
+                  p={p}
+                  hint={data.templates[p.template]?.issuer}
+                  busy={action.busy}
+                  patch={patch}
+                  test={() => action.wrap(() => auth.apiSend<{ ok: boolean; reason: string | null; detail?: string }>('POST', `${base}/${p.id}/test`))}
+                  remove={async () => {
+                    const r = await action.wrap(() => auth.apiSend('DELETE', `${base}/${p.id}`), tr('admin.auth.deleted'));
+                    if (r !== null) await load();
+                  }}
+                />
+              ),
+            )}
+            {SUGGESTED.filter((k) => !data.providers.some((p) => p.template === k || p.id === k)).map((k) => (
+              <Topic key={k} testID={`auth-suggest-${k}`} title={tr(`admin.auth.template.${k}`)} sub={tr('admin.auth.notSetUp')} action={tr('admin.auth.setUp')} open={false} onToggle={() => !action.busy && void create(k, k)}>
+                {null}
+              </Topic>
+            ))}
+          </Group>
+          <AddProvider busy={action.busy} existing={data.providers.map((p) => p.id)} create={create} />
         </>
       ) : null}
     </AdminPage>
   );
 }
 
-function Status({ p }: { p: Provider }) {
+/** Warum ein Weg nicht angeboten werden kann, sonst nichts. */
+function useStatus() {
   const { t: tr } = useI18n();
-  if (!p.available) return <Tag testID={`auth-${p.id}-status`} tone="signal" label={tr(`admin.auth.reason.${p.reason ?? 'incomplete'}`)} />;
-  return <Tag testID={`auth-${p.id}-status`} tone={p.enabled ? 'chip' : 'muted'} label={p.enabled ? tr('admin.auth.on') : tr('admin.auth.off')} />;
+  return (p: Provider) => (p.available ? null : tr(`admin.auth.reason.${p.reason ?? 'incomplete'}`));
 }
 
-function EmailProvider({ p, smtp, required, busy, patch }: { p: Provider; smtp: boolean; required: boolean; busy: boolean; patch: (id: string, body: object) => Promise<void> }) {
+function EmailProvider({ p, smtp, required, busy, patch, open, onToggle }: { p: Provider; smtp: boolean; required: boolean; busy: boolean; patch: (id: string, body: object) => Promise<void>; open: boolean; onToggle: () => void }) {
   const { t: tr } = useI18n();
+  const status = useStatus()(p);
   const all = p.settings.sources == null;
   const chosen = new Set(p.settings.sources ?? SOURCES);
   const toggle = (s: string) => {
@@ -134,42 +153,88 @@ function EmailProvider({ p, smtp, required, busy, patch }: { p: Provider; smtp: 
     if (!next.size) return; // mindestens eine Quelle
     void patch(p.id, { sources: next.size === SOURCES.length ? [] : [...next] });
   };
+  const names = SOURCES.filter((s) => chosen.has(s)).map((s) => tr(`admin.auth.source.${s}`)).join(', ');
   return (
-    <Section title={tr('admin.auth.email.title')} action={<Status p={p} />} testID="auth-email">
-      <Group>
-        <SwitchRow
-          testID="auth-email-enabled"
-          label={tr('admin.auth.enabled')}
-          help={required ? tr('admin.auth.email.required') : undefined}
-          disabled={required && p.enabled}
-          value={p.enabled}
-          onChange={(v) => void patch(p.id, { enabled: v })}
-        />
-      </Group>
-      {smtp ? null : required ? (
-        <Warning testID="auth-email-social-no-smtp">{tr('admin.auth.email.socialNoSmtp')}</Warning>
-      ) : (
-        <Hint testID="auth-email-no-smtp">{tr('admin.auth.email.noSmtp')}</Hint>
-      )}
-      <Text style={styles.label}>{tr('admin.auth.email.sources')}</Text>
-      <View style={styles.chips}>
-        {SOURCES.map((s) => (
-          <Chip key={s} testID={`auth-source-${s}`} label={tr(`admin.auth.source.${s}`)} selected={all || chosen.has(s)} onPress={() => !busy && toggle(s)} />
-        ))}
+    <View testID="auth-email">
+      <Topic
+        testID="auth-email-row"
+        title={tr('admin.auth.email.title')}
+        sub={[status, all ? tr('admin.auth.email.toAll') : tr('admin.auth.email.toSome', { names })].filter(Boolean).join('. ')}
+        action={tr('common.edit')}
+        open={open}
+        onToggle={onToggle}
+        trailing={<Switch testID="auth-email-enabled" label={tr('admin.auth.email.title')} disabled={(required && p.enabled) || busy} value={p.enabled} onChange={(v) => void patch(p.id, { enabled: v })} />}
+      >
+        <View style={{ gap: 12 }}>
+          <Text style={styles.label}>{tr('admin.auth.email.sources')}</Text>
+          <View style={styles.chips}>
+            {SOURCES.map((s) => (
+              <Chip key={s} testID={`auth-source-${s}`} label={tr(`admin.auth.source.${s}`)} selected={all || chosen.has(s)} onPress={() => !busy && toggle(s)} />
+            ))}
+          </View>
+          <Hint>{tr('admin.auth.email.sourcesHelp')}</Hint>
+        </View>
+      </Topic>
+      {/* Warum der Schalter gesperrt ist oder niemand einen Link bekommt, steht da, ohne aufzuklappen */}
+      {required || !smtp ? (
+        <View style={{ gap: 8, paddingHorizontal: 14, paddingBottom: 12 }}>
+          {required ? <Hint>{tr('admin.auth.email.required')}</Hint> : null}
+          {smtp ? null : required ? (
+            <Warning testID="auth-email-social-no-smtp">{tr('admin.auth.email.socialNoSmtp')}</Warning>
+          ) : (
+            <Hint testID="auth-email-no-smtp">{tr('admin.auth.email.noSmtp')}</Hint>
+          )}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Nummerierter Schritt beim Einrichten. */
+function Step({ n, text, children }: { n: number; text: string; children?: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 12 }}>
+      <Text style={{ minWidth: 20, fontSize: FS.md, fontWeight: '700', color: t.muted, fontVariant: ['tabular-nums'] }}>{`${n}.`}</Text>
+      <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
+        <Text style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>{text}</Text>
+        {children}
       </View>
-      <Hint>{tr('admin.auth.email.sourcesHelp')}</Hint>
-    </Section>
+    </View>
+  );
+}
+
+/** Adresse zum Abschreiben mit „Kopieren“ (ohne https gibt es keine Zwischenablage, dann bleibt der Text markierbar). */
+function CopyLine({ value, testID }: { value: string; testID: string }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const [state, setState] = useState<'copy' | 'copied' | 'copyFailed'>('copy');
+  useEffect(() => setState('copy'), [value]);
+  return (
+    <View style={[styles.box, { borderColor: t.border, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }]}>
+      <Text testID={testID} selectable style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, fontSize: FS.sm, color: t.text }}>
+        {value}
+      </Text>
+      <Button testID={`${testID}-copy`} kind="secondary" label={tr(`chat.message.${state}`)} onPress={() => void copyToClipboard(value).then(() => setState('copied'), () => setState('copyFailed'))} />
+    </View>
   );
 }
 
 function OidcProvider({
+  open,
+  onToggle,
   p,
+  hint,
   busy,
   patch,
   test,
   remove,
 }: {
+  open: boolean;
+  onToggle: () => void;
   p: Provider;
+  /** Form des Ausstellers aus der Vorlage */
+  hint?: string;
   busy: boolean;
   patch: (id: string, body: object) => Promise<void>;
   test: () => Promise<{ ok: boolean; reason: string | null; detail?: string } | null>;
@@ -177,7 +242,8 @@ function OidcProvider({
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const [open, setOpen] = useState(!p.available && p.template !== 'zitadel');
+  const status = useStatus()(p);
+  const [more, setMore] = useState(false);
   const [label, setLabel] = useState(p.label);
   const [issuer, setIssuer] = useState(p.issuer ?? '');
   const [clientId, setClientId] = useState(p.client_id ?? '');
@@ -203,111 +269,124 @@ function OidcProvider({
       link_by_email: byEmail,
     }).then(() => setSecret(''));
 
+  const guided = !zitadelFromFile;
+  const check = () =>
+    void test().then((r) =>
+      setResult(r ? (r.ok ? tr('admin.auth.testOk') : `${tr(`admin.auth.reason.${r.reason ?? 'incomplete'}`)}${r.detail ? ` (${r.detail})` : ''}`) : null),
+    );
+  const credentials = (
+    <View style={{ gap: 14 }}>
+      {/* Der Aussteller von Google steht fest und kommt aus der Vorlage */}
+      {p.template === 'google' ? null : <TextField testID={`auth-${p.id}-issuer`} label={tr('admin.auth.issuer')} value={issuer} placeholder={hint} onChangeText={setIssuer} autoCapitalize="none" autoCorrect={false} />}
+      <TextField testID={`auth-${p.id}-client`} label={tr('admin.auth.clientId')} value={clientId} onChangeText={setClientId} autoCapitalize="none" autoCorrect={false} />
+      <TextField
+        testID={`auth-${p.id}-secret`}
+        label={tr('admin.auth.secret')}
+        help={p.has_secret ? tr('admin.auth.secretSet') : tr('admin.auth.secretMissing')}
+        value={secret}
+        onChangeText={setSecret}
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+    </View>
+  );
+  const buttons = (
+    <View style={styles.row}>
+      <Button testID={`auth-${p.id}-save`} label={tr('common.save')} disabled={busy || !label.trim()} onPress={save} />
+      <Button testID={`auth-${p.id}-test`} kind="secondary" label={tr('admin.auth.test')} disabled={busy} onPress={check} />
+    </View>
+  );
+
   return (
-    <Section title={p.label} action={<Status p={p} />} testID={`auth-${p.id}`}>
-      <Group>
-        <SwitchRow testID={`auth-${p.id}-enabled`} label={tr('admin.auth.enabled')} value={p.enabled} onChange={(v) => void patch(p.id, { enabled: v })} />
-      </Group>
-      <Text style={[styles.meta, { color: t.muted }]}>
-        {tr(`admin.auth.template.${p.template}`)} · {p.id}
-      </Text>
-      {p.redirect_uri ? (
-        <View style={[styles.box, { borderColor: t.border }]}>
-          <Text style={[styles.label, { color: t.muted }]}>{tr('admin.auth.redirect')}</Text>
-          <Text testID={`auth-${p.id}-redirect`} selectable style={{ fontSize: FS.sm, color: t.text }}>
-            {p.redirect_uri}
-          </Text>
-        </View>
-      ) : null}
-      {zitadelFromFile ? <Hint>{tr('admin.auth.zitadelFile')}</Hint> : null}
-      {p.template === 'google' ? <Hint>{tr('admin.auth.googleHelp')}</Hint> : null}
-      {open ? (
-        <View style={{ gap: 14 }}>
-          <TextField testID={`auth-${p.id}-label`} label={tr('admin.auth.label')} value={label} onChangeText={setLabel} maxLength={80} />
-          {zitadelFromFile ? null : (
+    <View testID={`auth-${p.id}`}>
+      <Topic
+        testID={`auth-${p.id}-row`}
+        title={p.label}
+        sub={[tr(`admin.auth.template.${p.template}`) === p.label ? null : tr(`admin.auth.template.${p.template}`), status ?? tr('admin.auth.ready')].filter(Boolean).join(', ')}
+        action={p.available ? tr('common.edit') : tr('admin.auth.setUp')}
+        open={open}
+        onToggle={onToggle}
+        trailing={<Switch testID={`auth-${p.id}-enabled`} label={p.label} value={p.enabled} disabled={busy || (!p.available && !p.enabled)} onChange={(v) => void patch(p.id, { enabled: v })} />}
+      >
+        <View style={{ gap: 16 }}>
+          {zitadelFromFile ? <Hint>{tr('admin.auth.zitadelFile')}</Hint> : null}
+          {guided ? (
             <>
-              <TextField testID={`auth-${p.id}-issuer`} label={tr('admin.auth.issuer')} value={issuer} onChangeText={setIssuer} autoCapitalize="none" autoCorrect={false} />
-              <TextField testID={`auth-${p.id}-client`} label={tr('admin.auth.clientId')} value={clientId} onChangeText={setClientId} autoCapitalize="none" autoCorrect={false} />
-              <TextField
-                testID={`auth-${p.id}-secret`}
-                label={tr('admin.auth.secret')}
-                help={p.has_secret ? tr('admin.auth.secretSet') : tr('admin.auth.secretMissing')}
-                value={secret}
-                onChangeText={setSecret}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
+              <Step n={1} text={tr(p.template === 'google' ? 'admin.auth.step.google' : p.template === 'microsoft' ? 'admin.auth.step.microsoft' : 'admin.auth.step.other')} />
+              {p.redirect_uri ? (
+                <Step n={2} text={tr('admin.auth.step.redirect')}>
+                  <CopyLine testID={`auth-${p.id}-redirect`} value={p.redirect_uri} />
+                </Step>
+              ) : null}
+              <Step n={3} text={tr('admin.auth.step.credentials')}>{credentials}</Step>
+              <Step n={4} text={tr('admin.auth.step.test')}>{buttons}</Step>
             </>
-          )}
-          <TextField
-            testID={`auth-${p.id}-domains`}
-            label={tr('admin.auth.domains')}
-            help={tr('admin.auth.domainsHelp')}
-            value={domains}
-            onChangeText={setDomains}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <TextField testID={`auth-${p.id}-claims`} label={tr('admin.auth.claims')} help={tr('admin.auth.claimsHelp')} value={claims} onChangeText={setClaims} multiline autoCapitalize="none" />
-          <TextField testID={`auth-${p.id}-extra`} label={tr('admin.auth.extra')} help={tr('admin.auth.extraHelp')} value={extra} onChangeText={setExtra} multiline autoCapitalize="none" />
-          <Group>
-            <SwitchRow testID={`auth-${p.id}-by-email`} label={tr('admin.auth.byEmail')} help={tr('admin.auth.byEmailHelp')} value={byEmail} onChange={setByEmail} />
-          </Group>
-          <View style={styles.row}>
-            <Button testID={`auth-${p.id}-save`} label={tr('common.save')} disabled={busy} onPress={save} />
-            <Button testID={`auth-${p.id}-collapse`} kind="secondary" label={tr('common.close')} onPress={() => setOpen(false)} />
+          ) : p.redirect_uri ? (
+            <View style={{ gap: 6 }}>
+              <Text style={[styles.label, { color: t.muted }]}>{tr('admin.auth.redirect')}</Text>
+              <CopyLine testID={`auth-${p.id}-redirect`} value={p.redirect_uri} />
+            </View>
+          ) : null}
+          {result ? (
+            <Text testID={`auth-${p.id}-test-result`} accessibilityRole="alert" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+              {result}
+            </Text>
+          ) : null}
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button testID={`auth-${p.id}-more`} kind="ghost" label={tr(more ? 'admin.auth.lessOptions' : 'admin.auth.moreOptions')} onPress={() => setMore(!more)} />
           </View>
+          {more ? (
+            <View style={{ gap: 14 }}>
+              <TextField testID={`auth-${p.id}-label`} label={tr('admin.auth.label')} value={label} onChangeText={setLabel} maxLength={80} />
+              {p.template === 'google' ? (
+                <>
+                  <TextField testID={`auth-${p.id}-issuer`} label={tr('admin.auth.issuer')} value={issuer} placeholder={hint} onChangeText={setIssuer} autoCapitalize="none" autoCorrect={false} />
+                  <Hint>{tr('admin.auth.googleHelp')}</Hint>
+                </>
+              ) : null}
+              <TextField testID={`auth-${p.id}-domains`} label={tr('admin.auth.domains')} help={tr('admin.auth.domainsHelp')} value={domains} onChangeText={setDomains} autoCapitalize="none" autoCorrect={false} />
+              <TextField testID={`auth-${p.id}-claims`} label={tr('admin.auth.claims')} help={tr('admin.auth.claimsHelp')} value={claims} onChangeText={setClaims} multiline autoCapitalize="none" />
+              <TextField testID={`auth-${p.id}-extra`} label={tr('admin.auth.extra')} help={tr('admin.auth.extraHelp')} value={extra} onChangeText={setExtra} multiline autoCapitalize="none" />
+              <SwitchRow testID={`auth-${p.id}-by-email`} label={tr('admin.auth.byEmail')} help={tr('admin.auth.byEmailHelp')} value={byEmail} onChange={setByEmail} />
+              <Text style={[styles.meta, { color: t.muted }]}>{`${tr('admin.auth.id')}: ${p.id}`}</Text>
+              <View style={styles.row}>
+                <Button testID={`auth-${p.id}-save-more`} label={tr('common.save')} disabled={busy || !label.trim()} onPress={save} />
+                <ConfirmButton testID={`auth-${p.id}-delete`} label={tr('common.delete')} confirm={tr('admin.auth.deleteConfirm')} disabled={busy} onPress={() => void remove()} />
+              </View>
+            </View>
+          ) : null}
+          {guided || more ? null : buttons}
         </View>
-      ) : null}
-      <View style={styles.row}>
-        {open ? null : <Button testID={`auth-${p.id}-edit`} kind="secondary" label={tr('common.edit')} onPress={() => setOpen(true)} />}
-        <Button
-          testID={`auth-${p.id}-test`}
-          kind="secondary"
-          label={tr('admin.auth.test')}
-          disabled={busy}
-          onPress={() =>
-            void test().then((r) =>
-              setResult(r ? (r.ok ? tr('admin.auth.testOk') : `${tr(`admin.auth.reason.${r.reason ?? 'incomplete'}`)}${r.detail ? ` (${r.detail})` : ''}`) : null),
-            )
-          }
-        />
-        <ConfirmButton testID={`auth-${p.id}-delete`} label={tr('common.delete')} confirm={tr('admin.auth.deleteConfirm')} disabled={busy} onPress={() => void remove()} />
-      </View>
-      {result ? (
-        <Text testID={`auth-${p.id}-test-result`} accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.text }}>
-          {result}
-        </Text>
-      ) : null}
-    </Section>
+      </Topic>
+    </View>
   );
 }
 
 function AddProvider({ busy, existing, create }: { busy: boolean; existing: string[]; create: (t: Template, id: string) => Promise<void> }) {
-  const t = useTheme();
   const { t: tr } = useI18n();
-  const [template, setTemplate] = useState<Template>('google');
-  const [id, setId] = useState('google');
+  const [open, setOpen] = useState(false);
+  const [template, setTemplate] = useState<Template>('authentik');
+  const [id, setId] = useState('authentik');
   const valid = /^[a-z][a-z0-9-]{1,30}$/.test(id) && !existing.includes(id);
   return (
-    <Section title={tr('admin.auth.add')} testID="auth-add">
-      <View style={[styles.box, { borderColor: t.border, borderStyle: 'dashed' }]}>
-        <Segmented
-          compact
-          options={TEMPLATES.map((k) => ({ key: k, label: tr(`admin.auth.template.${k}`), testID: `auth-add-${k}` }))}
-          value={template}
-          onChange={(k) => {
-            setTemplate(k);
-            setId(k === 'generic' ? '' : k);
-          }}
-        />
-        <TextField testID="auth-add-id" label={tr('admin.auth.id')} help={tr('admin.auth.idHelp')} value={id} onChangeText={(v) => setId(v.toLowerCase())} autoCapitalize="none" autoCorrect={false} maxLength={31} />
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Button testID="auth-add-create" label={tr('admin.auth.create')} disabled={busy || !valid} onPress={() => void create(template, id)} />
-        </View>
+    <AddPanel testID="auth-add" label={tr('admin.auth.add')} open={open} onOpen={setOpen}>
+      <Segmented
+        compact
+        radio
+        label={tr('admin.auth.add')}
+        options={TEMPLATES.map((k) => ({ key: k, label: tr(`admin.auth.template.${k}`), testID: `auth-add-${k}` }))}
+        value={template}
+        onChange={(k) => {
+          setTemplate(k);
+          setId(k === 'generic' ? '' : k);
+        }}
+      />
+      <TextField testID="auth-add-id" label={tr('admin.auth.id')} help={tr('admin.auth.idHelp')} value={id} onChangeText={(v) => setId(v.toLowerCase())} autoCapitalize="none" autoCorrect={false} maxLength={31} />
+      <View style={{ alignSelf: 'flex-start' }}>
+        <Button testID="auth-add-create" label={tr('admin.auth.create')} disabled={busy || !valid} onPress={() => void create(template, id).then(() => setOpen(false))} />
       </View>
-    </Section>
+    </AddPanel>
   );
 }
 

@@ -3,7 +3,6 @@
  * dürfen, und Keys und Verbindungen der Mitglieder zum Beenden. Zu sehen sind Name, Person und letzte Nutzung, nie der Key. Nur online.
  */
 import { type Access, assistants, mcpOn, parseHost, PERSONAL_RIGHTS, type PersonalRight } from '@clubforge/core';
-import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -13,6 +12,7 @@ import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AccessPicker } from '../../src/ui/access-picker';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
+import { ModuleOff } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { whenText } from '../../src/ui/integrations-admin';
 import { Button, ConfirmButton, EmptyState, Loading, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
@@ -84,12 +84,7 @@ export default function ProgramsAdmin() {
       ) : (
         <>
           {data.enabled ? null : (
-            <Panel testID="programs-admin-off" dashed>
-              <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{tr('personal.admin.off')}</Text>
-              <View style={{ alignSelf: 'flex-start' }}>
-                <Button label={tr('admin.toModules')} onPress={() => router.push('/admin/module' as never)} />
-              </View>
-            </Panel>
+            <ModuleOff testID="programs-admin-off" module="personal_api" text={tr('personal.admin.off')} action={a} onDone={() => void load()} />
           )}
           <Hint>{tr('personal.admin.provider')}</Hint>
           <Section title={tr('personal.admin.mcp')} testID="programs-mcp-section">

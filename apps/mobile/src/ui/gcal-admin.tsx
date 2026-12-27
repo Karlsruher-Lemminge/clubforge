@@ -13,9 +13,10 @@ import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
+import { AddPanel, GroupPicker, UnsavedBar, useDraft } from './admin-forms';
 import { FAMILY, FS, MONO } from './fonts';
 import { TriangleAlert } from './icons';
-import { Button, Chip, ConfirmButton, Group, Section, SwitchRow, Tag, Text, TextField } from './kit';
+import { Button, ConfirmButton, Group, Section, SwitchRow, Tag, Text, TextField } from './kit';
 import { CARD_RADIUS, useTheme } from './theme';
 
 interface Status {
@@ -64,7 +65,8 @@ export function GcalPanel() {
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [key, setKey] = useState('');
-  const [defaultCal, setDefaultCal] = useState<string | null>(null);
+  const calendar = useDraft(s?.default_calendar_id ?? '');
+  const [adding, setAdding] = useState(false);
   const [pick, setPick] = useState<{ kind: 'rudel' | 'department'; id: string } | null>(null);
   const [cal, setCal] = useState('');
   // Ausschalten oder „Alles entfernen“: erst fragen, ob die übertragenen Termine in Google bleiben sollen
@@ -98,7 +100,6 @@ export function GcalPanel() {
   };
 
   if (!s) return error ? <Text testID="admin-error" style={{ color: t.danger }}>{error}</Text> : null;
-  const defaultValue = defaultCal ?? s.default_calendar_id ?? '';
   const showKey = !s.configured || keyOpen;
 
   return (
@@ -226,30 +227,18 @@ export function GcalPanel() {
 
       <Section title={tr('admin.gcal.calendars')} testID="gcal-calendars">
         <View style={{ gap: 12 }}>
-          <View style={[styles.row, { alignItems: 'flex-start', gap: 10 }]}>
-            <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0 }}>
-              <TextField
-                testID="gcal-default"
-                label={tr('admin.gcal.shared')}
-                help={tr('admin.gcal.sharedHelp', { events: E.other })}
-                value={defaultValue}
-                onChangeText={setDefaultCal}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                inputMode="email"
-                autoCorrect={false}
-              />
-            </View>
-            <View style={{ paddingTop: 26 }}>
-              <Button
-                testID="gcal-default-save"
-                kind="secondary"
-                label={tr('common.save')}
-                disabled={busy || defaultValue === (s.default_calendar_id ?? '')}
-                onPress={() => void send('PUT', '', { default_calendar_id: defaultValue.trim() }, tr('admin.gcal.sharedSaved')).then(() => setDefaultCal(null))}
-              />
-            </View>
-          </View>
+          <TextField
+            testID="gcal-default"
+            label={tr('admin.gcal.shared')}
+            help={tr('admin.gcal.sharedHelp', { events: E.other })}
+            value={calendar.value}
+            onChangeText={calendar.set}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            inputMode="email"
+            autoCorrect={false}
+          />
+          <UnsavedBar testID="gcal-default-save" dirty={calendar.dirty} busy={busy} onDiscard={calendar.reset} onSave={() => void send('PUT', '', { default_calendar_id: calendar.value.trim() }, tr('admin.gcal.sharedSaved')).then((ok) => ok && calendar.reset())} />
 
           <Text accessibilityRole="header" style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text, marginTop: 8 }}>
             {tr('admin.gcal.own', { dept: D.a.acc, group: g.a.acc })}
@@ -268,19 +257,13 @@ export function GcalPanel() {
               ))}
             </View>
           ) : null}
-          <View style={[styles.dashed, { borderColor: t.border }]}>
+          <AddPanel testID="gcal-target-open" label={tr('admin.gcal.assignNew')} open={adding} onOpen={setAdding}>
             {s.departments.length ? (
-              <View style={[styles.row, { gap: 6 }]}>
-                {s.departments.map((d) => (
-                  <Chip key={d.id} testID={`gcal-pick-department-${d.id}`} label={d.name} selected={pick?.id === d.id} onPress={() => setPick({ kind: 'department', id: d.id })} />
-                ))}
-              </View>
+              <GroupPicker single testID="gcal-departments" itemTestID="gcal-pick-department" label={cap(D.other)} groups={s.departments} value={pick?.kind === 'department' ? [pick.id] : []} onChange={([id]) => setPick(id ? { kind: 'department', id } : null)} />
             ) : null}
-            <View style={[styles.row, { gap: 6 }]}>
-              {s.rudel.map((r) => (
-                <Chip key={r.id} testID={`gcal-pick-rudel-${r.id}`} label={r.name} selected={pick?.id === r.id} onPress={() => setPick({ kind: 'rudel', id: r.id })} />
-              ))}
-            </View>
+            {s.rudel.length ? (
+              <GroupPicker single testID="gcal-groups" itemTestID="gcal-pick-rudel" label={cap(g.other)} groups={s.rudel} value={pick?.kind === 'rudel' ? [pick.id] : []} onChange={([id]) => setPick(id ? { kind: 'rudel', id } : null)} />
+            ) : null}
             <View style={[styles.row, { alignItems: 'flex-end', gap: 10 }]}>
               <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 0 }}>
                 <TextField
@@ -309,12 +292,13 @@ export function GcalPanel() {
                     if (ok) {
                       setPick(null);
                       setCal('');
+                      setAdding(false);
                     }
                   })
                 }
               />
             </View>
-          </View>
+          </AddPanel>
         </View>
       </Section>
     </View>
@@ -348,5 +332,4 @@ const styles = StyleSheet.create({
   ask: { padding: 14, borderWidth: 2, borderRadius: CARD_RADIUS, gap: 10 },
   table: { borderWidth: 1, borderRadius: CARD_RADIUS, overflow: 'hidden' },
   target: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
-  dashed: { padding: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS, gap: 10 },
 });

@@ -14,6 +14,7 @@ import { useClubs } from '../../src/clubs/context';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
+import { UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { Button, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
@@ -92,8 +93,8 @@ export default function AdminSearch() {
     const h = setInterval(() => void status(), 3000);
     return () => clearInterval(h);
   }, [job?.running, status]);
-  const [text, setText] = useState('');
-  useEffect(() => setText((cfg.search?.synonyms ?? []).map((g) => g.join(', ')).join('\n')), [cfg.search]);
+  const draft = useDraft((cfg.search?.synonyms ?? []).map((g) => g.join(', ')).join('\n'));
+  const text = draft.value;
   const { groups, issue } = parse(text);
   const bad = issueText(issue, tr);
   const words = groups.reduce((n, g) => n + g.length, 0);
@@ -110,7 +111,7 @@ export default function AdminSearch() {
             testID="synonyms-text"
             label={tr('admin.search.label')}
             value={text}
-            onChangeText={setText}
+            onChangeText={draft.set}
             multiline
             placeholder={tr('admin.search.placeholder')}
             autoCapitalize="none"
@@ -121,9 +122,7 @@ export default function AdminSearch() {
             help={tr('admin.search.count', { count: groups.length, words })}
             style={{ minHeight: 200, lineHeight: 26 }}
           />
-          <View style={{ alignSelf: 'flex-start' }}>
-            <Button testID="synonyms-save" label={tr('common.save')} disabled={!!bad || a.busy} onPress={() => void a.save('search', searchValue(groups, semantic), tr('admin.search.saved'))} />
-          </View>
+          <UnsavedBar testID="synonyms-save" dirty={draft.dirty} invalid={!!bad} busy={a.busy} onDiscard={draft.reset} onSave={() => void a.save('search', searchValue(groups, semantic), tr('admin.search.saved')).then((ok) => ok && draft.reset())} />
         </View>
       </Section>
       <View style={{ borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 20 }}>

@@ -16,8 +16,23 @@ import { useSession } from '../../src/session';
 import { AdminPage, AreaSearch, BigNumber, findAreas, Hint, OpenBadge, SingleAdminWarning, useAdminAreas, useAdminCounts } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Repeat } from '../../src/ui/icons';
-import { Button, Section, Text } from '../../src/ui/kit';
+import { Button, Group, Section, Text } from '../../src/ui/kit';
 import { ACTION_RADIUS, CARD_RADIUS, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+
+/** Antwort von `/admin/setup`: was vor dem Start noch fehlt */
+interface Setup {
+  second_admin: boolean;
+  logo: boolean;
+  mail: boolean;
+  legal: boolean;
+}
+/** Reihenfolge der Liste „Noch einzurichten“ und wohin sie führt; Mail richtet ein, wer den Server betreibt */
+const SETUP: { key: keyof Setup; href?: string }[] = [
+  { key: 'second_admin', href: '/admin/mitglieder' },
+  { key: 'legal', href: '/admin/datenschutz' },
+  { key: 'logo', href: '/admin/verein' },
+  { key: 'mail' },
+];
 
 interface AuditEntry {
   id: string;
@@ -41,6 +56,7 @@ export default function AdminHome() {
   const [query, setQuery] = useState('');
   const integrations = useModule('integrations');
   const [incomplete, setIncomplete] = useState(0);
+  const [setup, setSetup] = useState<Setup | null>(null);
   const [log, setLog] = useState<AuditEntry[] | null>(null);
   const areas = useAdminAreas(open);
   useFocusEffect(
@@ -48,6 +64,10 @@ export default function AdminHome() {
       void auth
         .apiGet<{ active_admins: number }>('/api/v1/admin/members?limit=1')
         .then((r) => setActiveAdmins(r.active_admins))
+        .catch(() => undefined);
+      void auth
+        .apiGet<Setup>('/api/v1/admin/setup')
+        .then(setSetup)
         .catch(() => undefined);
       void auth
         .apiGet<SourceState>('/api/v1/admin/member-source')
@@ -74,6 +94,7 @@ export default function AdminHome() {
     // Nur, wenn etwas fehlt: Die meisten Vereine haben keine Plugins
     integrations && incomplete ? { key: 'plugins', n: incomplete, label: tr('admin.home.stat.plugins', { count: incomplete }), href: '/admin/plugins', signal: true } : null,
   ].filter((s) => s !== null);
+  const todo = setup ? SETUP.filter((x) => !setup[x.key]) : [];
   const found = findAreas(areas, query);
   const dl = dateLocale(locale);
 
@@ -102,6 +123,22 @@ export default function AdminHome() {
               </Pressable>
             ))}
           </View>
+        </Section>
+      ) : null}
+
+      {todo.length ? (
+        <Section title={tr('admin.home.setup.title')} testID="admin-setup">
+          <Group>
+            {todo.map((x) => (
+              <View key={x.key} testID={`admin-setup-${x.key}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 }}>
+                <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: 2 }}>
+                  <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr(`admin.home.setup.${x.key}`)}</Text>
+                  <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{tr(`admin.home.setup.${x.key}_help`)}</Text>
+                </View>
+                {x.href ? <Button kind="secondary" label={tr('admin.home.setup.open')} a11yLabel={`${tr('admin.home.setup.open')}: ${tr(`admin.home.setup.${x.key}`)}`} onPress={go(x.href)} /> : null}
+              </View>
+            ))}
+          </Group>
         </Section>
       ) : null}
 

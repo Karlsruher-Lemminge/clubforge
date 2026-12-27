@@ -2,6 +2,7 @@
  * Verwaltung › Bildschirme (Server `screens.py`): Links, die kommende Termine ohne Konto zeigen, etwa auf dem Fernseher im
  * Vereinsheim. Den Link nennt der Server nur einmal; geht er verloren, gibt es einen neuen.
  */
+import { sameValue } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -10,9 +11,11 @@ import { useAllTerms } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
+import { AddPanel, GroupPicker, UnsavedBar } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { SecretBox, whenText } from '../../src/ui/integrations-admin';
-import { Button, Card, Chip, ConfirmButton, Group, Loading, Section, Segmented, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { Button, Card, ConfirmButton, Group, Loading, Segmented, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { ScreenPreview } from '../../src/ui/screen-preview';
 import { useTheme } from '../../src/ui/theme';
 
 interface ScreenForm {
@@ -41,7 +44,9 @@ export default function ScreensAdmin() {
   const { data: groups } = useQuery<{ id: string; name: string }>(Q_GROUPS);
   const [list, setList] = useState<ClubScreen[] | null>(null);
   const [form, setForm] = useState<ScreenForm>(EMPTY);
+  const [saved, setSaved] = useState<ScreenForm>(EMPTY);
   const [editing, setEditing] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   // wo der Link entstand, steht er auch: am Bildschirm oder unter dem Formular
   const [link, setLink] = useState<{ at: string; url: string } | null>(null);
   const words = { events: terms.event.other, groups: terms.group.other };
@@ -56,9 +61,13 @@ export default function ScreensAdmin() {
     let url: string | undefined;
     if ((await wrap(async () => ((url = (await p())?.url), true), ok)) === null) return;
     setLink(url ? { at, url } : null);
+    show(false);
+    setList(await auth.apiGet<ClubScreen[]>(BASE).catch(() => list));
+  };
+  const show = (v: boolean) => {
+    setOpen(v);
     setForm(EMPTY);
     setEditing(null);
-    setList(await auth.apiGet<ClubScreen[]>(BASE).catch(() => list));
   };
   const body = { ...form, name: form.name.trim() };
   const submit = () =>
@@ -68,7 +77,10 @@ export default function ScreensAdmin() {
     setEditing(s.id);
     setLink(null);
     // eine inzwischen private Gruppe steht nicht mehr zur Wahl und darf das Speichern nicht verhindern
-    setForm({ name: s.name, rudel_ids: s.rudel_ids.filter((id) => groups.some((g) => g.id === id)), days: s.days, show_location: s.show_location, show_news: s.show_news });
+    const next = { name: s.name, rudel_ids: s.rudel_ids.filter((id) => groups.some((g) => g.id === id)), days: s.days, show_location: s.show_location, show_news: s.show_news };
+    setForm(next);
+    setSaved(next);
+    setOpen(true);
   };
   const days = DAYS.includes(form.days) ? DAYS : [...DAYS, form.days].sort((x, y) => x - y);
 
@@ -107,33 +119,33 @@ export default function ScreensAdmin() {
           </View>
         )}
 
-        <Section title={editing ? tr('admin.screens.edit') : tr('admin.screens.new')} testID="screen-form">
-          <View style={{ gap: 14 }}>
-            <TextField testID="screen-name" label={tr('admin.screens.name')} value={form.name} onChangeText={(name) => set({ name })} maxLength={80} placeholder={tr('admin.screens.namePh')} />
-            <Segmented radio label={tr('admin.screens.days')} value={String(form.days)} onChange={(d) => set({ days: Number(d) })} options={days.map((d) => ({ key: String(d), label: tr('admin.screens.daysN', { count: d }), testID: `screen-days-${d}` }))} />
-            {groups.length ? (
-              <View style={{ gap: 8 }}>
-                <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>{tr('admin.screens.groups', words)}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {groups.map((g) => {
-                    const on = form.rudel_ids.includes(g.id);
-                    return <Chip key={g.id} testID={`screen-group-${g.id}`} label={g.name} selected={on} onPress={() => set({ rudel_ids: on ? form.rudel_ids.filter((x) => x !== g.id) : [...form.rudel_ids, g.id] })} />;
-                  })}
+        <View testID="screen-form">
+          <AddPanel testID="screen-add" label={tr('admin.screens.new')} title={editing ? tr('admin.screens.edit') : undefined} open={open} onOpen={show}>
+            <View style={{ gap: 14 }}>
+              <TextField testID="screen-name" label={tr('admin.screens.name')} value={form.name} onChangeText={(name) => set({ name })} maxLength={80} placeholder={tr('admin.screens.namePh')} />
+              <Segmented radio label={tr('admin.screens.days')} value={String(form.days)} onChange={(d) => set({ days: Number(d) })} options={days.map((d) => ({ key: String(d), label: tr('admin.screens.daysN', { count: d }), testID: `screen-days-${d}` }))} />
+              {groups.length ? (
+                <View style={{ gap: 8 }}>
+                  <GroupPicker testID="screen-groups" itemTestID="screen-group" label={tr('admin.screens.groups', words)} groups={groups} value={form.rudel_ids} onChange={(rudel_ids) => set({ rudel_ids })} />
+                  <Hint>{tr('admin.screens.groupsHelp', words)}</Hint>
                 </View>
-                <Hint>{tr('admin.screens.groupsHelp', words)}</Hint>
-              </View>
-            ) : null}
-            <Group>
-              <SwitchRow testID="screen-location" label={tr('admin.screens.location')} value={form.show_location} onChange={(show_location) => set({ show_location })} />
-              <SwitchRow testID="screen-news" label={tr('admin.screens.news')} value={form.show_news} onChange={(show_news) => set({ show_news })} />
-            </Group>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Button testID="screen-save" label={editing ? tr('common.save') : tr('admin.screens.create')} disabled={a.busy || !body.name} onPress={() => void submit()} />
-              {editing ? <Button kind="ghost" label={tr('common.cancel')} onPress={() => (setEditing(null), setForm(EMPTY))} /> : null}
+              ) : null}
+              <Group>
+                <SwitchRow testID="screen-location" label={tr('admin.screens.location')} value={form.show_location} onChange={(show_location) => set({ show_location })} />
+                <SwitchRow testID="screen-news" label={tr('admin.screens.news')} value={form.show_news} onChange={(show_news) => set({ show_news })} />
+              </Group>
+              <ScreenPreview form={form} />
+              {editing ? (
+                <UnsavedBar testID="screen-save" dirty={!sameValue(form, saved)} busy={a.busy} invalid={!body.name} onDiscard={() => setForm(saved)} onSave={() => void submit()} />
+              ) : (
+                <View style={{ alignSelf: 'flex-start' }}>
+                  <Button testID="screen-save" label={tr('admin.screens.create')} disabled={a.busy || !body.name} onPress={() => void submit()} />
+                </View>
+              )}
             </View>
-            {shown('form')}
-          </View>
-        </Section>
+          </AddPanel>
+        </View>
+        {shown('form')}
       </View>
     </AdminPage>
   );

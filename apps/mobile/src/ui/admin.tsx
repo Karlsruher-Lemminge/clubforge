@@ -26,6 +26,8 @@ export interface AdminAction {
   run: <T = Record<string, unknown>>(name: string, payload: unknown, ok?: string) => Promise<T | null>;
   /** Beliebiger Aufruf mit derselben Rückmeldung (REST, Upload). */
   wrap: <T>(p: () => Promise<T>, ok?: string) => Promise<T | null>;
+  /** Rückmeldung, die sich erst aus dem Ergebnis ergibt */
+  say: (done: string) => void;
   /** Einen Schlüssel der Vereinskonfiguration ersetzen (`config.set`). */
   save: (key: ConfigKey, value: object, ok?: string) => Promise<boolean>;
 }
@@ -72,7 +74,7 @@ export function useAdminAction(): AdminAction {
     async (key: ConfigKey, value: object, ok?: string) => (await run('config.set', { key, value }, ok ?? tr('admin.saved'))) !== null,
     [run, tr],
   );
-  return { busy, error, done, run, wrap, save };
+  return { busy, error, done, run, wrap, say: setDone, save };
 }
 
 /** Rohdaten hochladen (Logo, Favicon); Antwort wie die REST-API. */
@@ -418,17 +420,6 @@ export function BigNumber({ value, color, size = 44, testID }: { value: number |
     <Text testID={testID} style={{ fontFamily: FAMILY.display, fontSize: size, lineHeight: size * 1.05, color: color ?? t.text, fontVariant: ['tabular-nums'] }}>
       {value}
     </Text>
-  );
-}
-
-/** Leiste am Ende eines Formulars: Speichern, Zurücksetzen und ein Satz dazu, über einer Trennlinie. */
-export function SaveBar({ children, note }: { children: ReactNode; note?: string }) {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.divider }}>
-      {children}
-      {note ? <Text style={{ fontSize: FS.sm, color: t.muted, flexShrink: 1 }}>{note}</Text> : null}
-    </View>
   );
 }
 

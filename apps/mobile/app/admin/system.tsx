@@ -9,8 +9,9 @@ import { useIsClubAdmin } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, BigNumber, Hint, TableHead } from '../../src/ui/admin';
+import { Topic } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
-import { Loading, Tag, Text } from '../../src/ui/kit';
+import { Group, Loading, Tag, Text } from '../../src/ui/kit';
 import { MenuRow, MenuSection } from '../../src/ui/profile-kit';
 import { useTheme } from '../../src/ui/theme';
 
@@ -40,6 +41,7 @@ export default function AdminSystem() {
   const { auth } = useSession();
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
 
   useEffect(() => {
     if (!admin) return;
@@ -64,23 +66,6 @@ export default function AdminSystem() {
         error ? null : <Loading label={tr('common.loading')} />
       ) : (
         <>
-          <Hint>{tr('diag.system.subtitle', { days: info.days })}</Hint>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 28 }}>
-            <View>
-              <BigNumber testID="system-active" value={total(info.active)} />
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('diag.system.active')}</Text>
-            </View>
-            <View>
-              <BigNumber testID="system-share" value={total(info.supported)} />
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('diag.system.supported')}</Text>
-            </View>
-          </View>
-          <View style={{ gap: 4 }}>
-            <Hint testID="system-supported">{tr('diag.system.supported_hint')}</Hint>
-            <Hint testID="system-rounded">{tr('diag.system.rounded', { step: info.step })}</Hint>
-            {info.partial ? <Hint>{tr('diag.system.partial', { count: info.few })}</Hint> : null}
-            {info.unknown ? <Hint testID="system-unknown">{tr('diag.system.unknown', { count: info.unknown })}</Hint> : null}
-          </View>
           <View>
             <MenuRow title={tr('diag.system.server')} trailing={<Text selectable style={cell}>{info.server_build ? `${info.server_version} (${info.server_build})` : info.server_version}</Text>} />
             <MenuRow title={tr('diag.system.minimum')} trailing={<Text selectable style={cell}>{info.min_app_version}</Text>} />
@@ -98,10 +83,29 @@ export default function AdminSystem() {
               </View>
             ))}
           </MenuSection>
-          {info.systems.length ? null : <Hint>{tr('diag.system.systems_hint')}</Hint>}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 28 }}>
+            <View>
+              <BigNumber testID="system-active" value={total(info.active)} />
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('diag.system.active')}</Text>
+            </View>
+            <View>
+              <BigNumber testID="system-share" value={total(info.supported)} />
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('diag.system.supported')}</Text>
+            </View>
+          </View>
+          <Group>
+            <Topic testID="system-help" title={tr('diag.system.how')} sub={tr('diag.system.subtitle', { days: info.days })} action={tr('diag.system.more')} open={help} onToggle={() => setHelp(!help)}>
+              <View style={{ gap: 8 }}>
+                <Hint testID="system-supported">{tr('diag.system.supported_hint')}</Hint>
+                <Hint testID="system-rounded">{tr('diag.system.rounded', { step: info.step })}</Hint>
+                {info.partial ? <Hint>{tr('diag.system.partial', { count: info.few })}</Hint> : null}
+                {info.unknown ? <Hint testID="system-unknown">{tr('diag.system.unknown', { count: info.unknown })}</Hint> : null}
+                <Hint>{tr('diag.system.systems_hint')}</Hint>
+              </View>
+            </Topic>
+          </Group>
           {info.systems.length ? (
             <MenuSection title={tr('diag.system.systems')} testID="system-os">
-              <Hint>{tr('diag.system.systems_hint')}</Hint>
               <TableHead cols={[{ label: tr('diag.system.platform'), flex: 2 }, { label: tr('diag.system.os'), flex: 2 }, { label: tr('diag.system.count'), flex: 2 }]} />
               {info.systems.map((s) => (
                 <View key={`${s.platform}-${s.os_major}`} style={row}>

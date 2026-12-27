@@ -6,16 +6,18 @@
  * der Installation (CF_*), wie bei der Marke.
  */
 import { cleanLegal, isHttpsUrl, LEGAL_TEXT_MAX, legalOf, type LegalForm, legalUrlsValid } from '@clubforge/core';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { useClubConfig } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { AdminPage, Hint, SaveBar, useAdminAction } from '../../src/ui/admin';
+import { AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
+import { UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { Button, Section, Segmented, Text, TextField } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
+import { MarkdownField } from '../../src/ui/markdown-field';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 type Lang = 'de' | 'en';
@@ -27,10 +29,25 @@ export default function AdminLegal() {
   const cfg = useClubConfig();
   const a = useAdminAction();
   const { auth } = useSession();
-  const [form, setForm] = useState<LegalForm>(() => legalOf(cfg));
+  const draft = useDraft<LegalForm>(legalOf(cfg));
+  const { value: form, set: setForm } = draft;
   const [lang, setLang] = useState<Lang>('de');
-  // Werte aus dem Sync übernehmen, sobald sie da sind (danach bearbeitet die Person ihren Stand)
-  useEffect(() => setForm(legalOf({ legal: cfg.legal })), [cfg.legal]);
+  // Was auf der öffentlichen Seite noch fehlt, weiß nur der Server: Er kennt auch die Startwerte der Installation
+  const [missing, setMissing] = useState<string[]>([]);
+  const check = useCallback(
+    () =>
+      auth
+        .apiGet<{ legal_missing: string[] }>('/api/v1/admin/setup')
+        .then((r) => setMissing(r.legal_missing))
+        .catch(() => undefined),
+    [auth],
+  );
+  useEffect(() => void check(), [check]);
+  const save = async () => {
+    if (!(await a.save('legal', clean, tr('admin.legal.saved')))) return;
+    draft.reset();
+    await check();
+  };
 
   const set = (patch: Partial<LegalForm>) => setForm((f) => ({ ...f, ...patch }));
   const clean = cleanLegal(form);
@@ -40,6 +57,9 @@ export default function AdminLegal() {
 
   return (
     <AdminPage testID="admin-legal" title={tr('admin.home.legal')} subtitle={tr('admin.legal.subtitle')} action={a}>
+      {missing.length ? (
+        <Warning testID="legal-missing">{tr('admin.legal.missing', { list: missing.map((k) => tr(`admin.legal.${k}`)).join(', ') })}</Warning>
+      ) : null}
       <Hint>{tr('admin.legal.startHint')}</Hint>
 
       <Section title={tr('admin.legal.responsible')} testID="legal-responsible">
@@ -106,16 +126,15 @@ export default function AdminLegal() {
           />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'stretch' }}>
             <View style={[panel, { flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0 }]}>
-              <TextField
+              <MarkdownField
+                key={lang}
                 testID="legal-text-body"
                 label={tr('admin.content.bodyLabel')}
                 value={body}
-                onChangeText={(v) => set({ privacy_text: { ...form.privacy_text, [lang]: v } })}
+                onChange={(v) => set({ privacy_text: { ...form.privacy_text, [lang]: v } })}
                 maxLength={LEGAL_TEXT_MAX}
-                multiline
                 style={{ minHeight: 220, lineHeight: 22 }}
               />
-              <Hint>{tr('admin.content.markdown')}</Hint>
               {lang === 'en' && !body.trim() && form.privacy_text.de.trim() ? <Hint>{tr('admin.legal.enFallback')}</Hint> : null}
             </View>
             <View
@@ -130,11 +149,11 @@ export default function AdminLegal() {
         </View>
       </Section>
 
-      <SaveBar note={tr('admin.club.auditNote')}>
-        <Button testID="legal-save" label={tr('common.save')} disabled={a.busy || !valid} onPress={() => void a.save('legal', clean, tr('admin.legal.saved'))} />
-        <Button testID="legal-reset" kind="secondary" label={tr('admin.resetStart')} disabled={a.busy} onPress={() => void a.run('config.unset', { key: 'legal' }, tr('admin.legal.reset'))} />
+      <UnsavedBar testID="legal-save" dirty={draft.dirty} busy={a.busy} invalid={!valid} onDiscard={draft.reset} onSave={() => void save()} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Button testID="legal-reset" kind="secondary" label={tr('admin.resetStart')} disabled={a.busy} onPress={() => void a.run('config.unset', { key: 'legal' }, tr('admin.legal.reset')).then((r) => (r === null ? undefined : (draft.reset(), check())))} />
         <Button testID="legal-open" kind="ghost" label={tr('admin.legal.open')} onPress={() => void Linking.openURL(`${auth.apiBase}/datenschutz${lang === 'en' ? '?lang=en' : ''}`)} />
-      </SaveBar>
+      </View>
     </AdminPage>
   );
 }

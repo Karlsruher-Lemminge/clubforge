@@ -65,6 +65,7 @@ const COMMANDS = {
   'ride.update': 1,
   'route.update': 1,
   'rudel.add_member': 1,
+  'rudel.add_members': 1,
   'rudel.archive': 1,
   'rudel.create': 1,
   'rudel.decide_join_request': 1,

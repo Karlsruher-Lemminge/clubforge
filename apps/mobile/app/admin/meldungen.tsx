@@ -1,4 +1,4 @@
-/** Vereins-Admin › Meldungen (F-CHAT-08, F-ADM-06): Warteschlange aller Meldungen und Verhaltensregeln. */
+/** Vereins-Admin › Meldungen (F-CHAT-08, F-ADM-06): was auf eine Entscheidung wartet und, getrennt davon, Verhaltensregeln, Bildfreigabe und Wortfilter. */
 import { imageApproval } from '@clubforge/core';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -9,44 +9,84 @@ import { useIsClubAdmin, useRules } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
-import { FS } from '../../src/ui/fonts';
 import { AdminPage, useAdminAction } from '../../src/ui/admin';
-import { Button, Section, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { CountTabs, Topic, UnsavedBar, useDraft } from '../../src/ui/admin-forms';
+import { FS } from '../../src/ui/fonts';
 import { ImageApprovals } from '../../src/ui/image-approvals';
+import { Group, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { useTheme } from '../../src/ui/theme';
-import { WordFilterCard } from '../../src/ui/word-filter';
+import { WordFilterTopic } from '../../src/ui/word-filter';
 
 export default function AdminReports() {
+  const { t: tr } = useI18n();
+  const isClubAdmin = useIsClubAdmin();
+  const cfg = useClubConfig();
+  const terms = useAllTerms();
+  const images = useAdminAction();
+  const g = useTerms();
+  const [tab, setTab] = useState<'queue' | 'rules'>('queue');
+  const [open, setOpen] = useState<'rules' | 'filter' | null>(null);
+  const [pending, setPending] = useState<number | null>(null);
+  const [waiting, setWaiting] = useState(0);
+  const toggle = (k: 'rules' | 'filter') => () => setOpen(open === k ? null : k);
+  return (
+    <AdminPage testID="admin-reports" title={tr('admin.reports.title')} subtitle={isClubAdmin ? tr('admin.reports.subtitle', { compound: g.compound, groups: g.other }) : undefined} action={images}>
+      <CountTabs
+        label={tr('admin.reports.title')}
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { key: 'queue', label: tr('admin.reports.tabQueue'), count: pending === null ? undefined : pending + waiting, testID: 'reports-tab-queue' },
+          { key: 'rules', label: tr('admin.reports.tabRules'), testID: 'reports-tab-rules' },
+        ]}
+      />
+      {tab === 'queue' ? (
+        <>
+          <ImageApprovals onCount={setWaiting} />
+          <ReportQueue summary onPending={setPending} />
+        </>
+      ) : (
+        <View style={{ maxWidth: 760 }}>
+          <Group>
+            <RulesTopic key="rules" open={open === 'rules'} onToggle={toggle('rules')} />
+            {isClubAdmin ? (
+              <SwitchRow
+                key="images"
+                testID="image-approval"
+                label={tr('content.approval.setting')}
+                help={tr('content.approval.settingHelp', { events: terms.event.other })}
+                value={imageApproval(cfg)}
+                onChange={(on) => void images.save('moderation', { image_approval: on }, on ? tr('content.approval.on') : tr('content.approval.off'))}
+              />
+            ) : null}
+            {isClubAdmin ? <WordFilterTopic key="filter" open={open === 'filter'} onToggle={toggle('filter')} /> : null}
+          </Group>
+        </View>
+      )}
+    </AdminPage>
+  );
+}
+
+function RulesTopic({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const errorText = useErrorText();
   const { auth } = useSession();
   const isClubAdmin = useIsClubAdmin();
-  const { rules, isLoading: rulesLoading } = useRules();
-  const cfg = useClubConfig();
-  const terms = useAllTerms();
-  const images = useAdminAction();
+  const { rules, isLoading } = useRules();
+  // gespeichert wird online, der Sync bringt die neue Fassung etwas später
+  const [sent, setSent] = useState<{ body: string; contact: string; version: number; changed: boolean; before: number } | null>(null);
+  const stored = sent && (rules?.version ?? 0) <= sent.version ? sent : { body: rules?.body ?? '', contact: rules?.contact ?? '' };
+  const draft = useDraft({ body: stored.body, contact: stored.contact });
+  const { body, contact } = draft.value;
   const [proposed, setProposed] = useState(false);
-  const g = useTerms();
-  const [body, setBody] = useState('');
-  const [contact, setContact] = useState('');
-  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<{ version: number; changed: boolean; before: number } | null>(null);
-
-  // Einmal vorbelegen, sobald die Regeln da sind – spätere Sync-Änderungen überschreiben keine Eingabe
-  useEffect(() => {
-    if (rules && !loaded) {
-      setBody(rules.body);
-      setContact(rules.contact ?? '');
-      setLoaded(true);
-    }
-  }, [rules, loaded]);
 
   // Verein ohne Regeln: Standardtext als Vorschlag ins leere Feld, in Kraft setzt ihn erst „Speichern“
-  const missing = !rulesLoading && !rules && !saved;
+  const missing = !isLoading && !rules && !sent;
+  const { set } = draft;
   useEffect(() => {
     if (!missing || !isClubAdmin) return;
     let live = true;
@@ -54,20 +94,22 @@ export default function AdminReports() {
       .apiGet<{ body: string }>('/api/v1/admin/rules-proposal')
       .then((r) => {
         if (!live) return;
-        setBody((cur) => cur || r.body);
+        set((cur) => (cur.body ? cur : { ...cur, body: r.body }));
         setProposed(true);
       })
       .catch(() => undefined);
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth, missing, isClubAdmin]);
 
   const save = async () => {
     setBusy(true);
     try {
       const res = await runOnline<{ version: number; changed: boolean }>(auth, 'rules.update', { body, contact });
-      setSaved({ ...res, before: rules?.version ?? 0 });
+      setSent({ ...res, body, contact, before: sent?.version ?? rules?.version ?? 0 });
+      draft.reset();
       setError(null);
     } catch (e) {
       setError(errorText(e));
@@ -76,67 +118,42 @@ export default function AdminReports() {
     }
   };
 
-  const version = saved?.version ?? rules?.version ?? 0;
+  const version = Math.max(sent?.version ?? 0, rules?.version ?? 0);
   let savedText: string | null = null;
-  if (saved?.changed && saved.version > saved.before) savedText = tr('admin.reports.savedVersion', { version: saved.version });
-  else if (saved?.changed) savedText = tr('admin.saved');
-  else if (saved) savedText = tr('admin.reports.unchanged', { version: saved.version });
-
-  const bumps = !!rules && loaded && body.trim() !== rules.body.trim() && !saved;
+  if (sent && !draft.dirty) {
+    if (sent.changed && sent.version > sent.before) savedText = tr('admin.reports.savedVersion', { version: sent.version });
+    else if (sent.changed) savedText = tr('admin.saved');
+    else savedText = tr('admin.reports.unchanged', { version: sent.version });
+  }
+  const bumps = version > 0 && body.trim() !== stored.body.trim();
+  const sub = missing ? tr('admin.reports.noRules') : draft.dirty && !open ? tr('admin.form.unsaved') : tr('admin.reports.version', { version });
   return (
-    <AdminPage testID="admin-reports" title={tr('admin.reports.title')} subtitle={isClubAdmin ? tr('admin.reports.subtitle', { compound: g.compound, groups: g.other }) : undefined}>
-      <ImageApprovals />
-      <ReportQueue summary />
-      <View style={{ maxWidth: 760, gap: 12, borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 20 }}>
-        <Section title={tr('admin.reports.rules')} testID="rules" action={<Tag testID="rules-version" tone="chip" label={tr('admin.reports.version', { version })} />}>
-          <View style={{ gap: 12 }}>
-            {missing && proposed ? (
-              <Text testID="rules-proposal" style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>
-                {tr('content.rulesProposal')}
-              </Text>
-            ) : null}
-            <TextField testID="rules-body" label={tr('admin.reports.rulesLabel')} value={body} onChangeText={(v) => (setBody(v), setSaved(null))} multiline style={{ minHeight: 200, lineHeight: 23 }} />
-            <TextField testID="rules-contact" label={tr('admin.reports.contact')} value={contact} onChangeText={(v) => (setContact(v), setSaved(null))} />
-            {bumps ? (
-              <Text testID="rules-bump" style={{ fontSize: FS.sm + 1, color: t.signal }}>
-                {tr('admin.reports.willBump', { version: version + 1 })}
-              </Text>
-            ) : null}
-            {error ? (
-              <Text testID="rules-error" style={{ fontSize: FS.sm, color: t.danger }}>
-                {error}
-              </Text>
-            ) : null}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-              <Button testID="rules-save" label={tr('common.save')} disabled={busy || !body.trim()} onPress={() => void save()} />
-              {savedText ? (
-                <Text testID="rules-saved" accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: saved?.changed ? t.goingInk : t.muted, flexShrink: 1 }}>
-                  {savedText}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-        </Section>
-        {isClubAdmin ? (
-          <>
-            <Section title={tr('content.approval.title')} testID="image-approval-setting">
-              <SwitchRow
-                testID="image-approval"
-                label={tr('content.approval.setting')}
-                help={tr('content.approval.settingHelp', { events: terms.event.other })}
-                value={imageApproval(cfg)}
-                onChange={(on) => void images.save('moderation', { image_approval: on }, on ? tr('content.approval.on') : tr('content.approval.off'))}
-              />
-              {images.error || images.done ? (
-                <Text accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: images.error ? t.danger : t.goingInk }}>
-                  {images.error ?? images.done}
-                </Text>
-              ) : null}
-            </Section>
-            <WordFilterCard />
-          </>
+    <Topic testID="rules" title={tr('admin.reports.rules')} sub={sub} open={open} onToggle={onToggle} action={tr('admin.structure.edit')}>
+      <View style={{ gap: 12 }}>
+        {missing && proposed ? (
+          <Text testID="rules-proposal" style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>
+            {tr('content.rulesProposal')}
+          </Text>
         ) : null}
+        <TextField testID="rules-body" label={tr('admin.reports.rulesLabel')} value={body} onChangeText={(v) => draft.set((d) => ({ ...d, body: v }))} multiline style={{ minHeight: 200, lineHeight: 23 }} />
+        <TextField testID="rules-contact" label={tr('admin.reports.contact')} value={contact} onChangeText={(v) => draft.set((d) => ({ ...d, contact: v }))} />
+        {bumps ? (
+          <Text testID="rules-bump" style={{ fontSize: FS.sm + 1, color: t.signal }}>
+            {tr('admin.reports.willBump', { version: version + 1 })}
+          </Text>
+        ) : null}
+        {error ? (
+          <Text testID="rules-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>
+            {error}
+          </Text>
+        ) : null}
+        {savedText ? (
+          <Text testID="rules-saved" accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: sent?.changed ? t.goingInk : t.muted }}>
+            {savedText}
+          </Text>
+        ) : null}
+        <UnsavedBar testID="rules-save" dirty={draft.dirty} invalid={!body.trim()} busy={busy} onSave={() => void save()} onDiscard={draft.reset} />
       </View>
-    </AdminPage>
+    </Topic>
   );
 }

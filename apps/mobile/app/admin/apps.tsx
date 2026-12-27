@@ -3,7 +3,6 @@
  * Adressen, Angaben, Freigabe und Rollen; das Geheimnis zeigt der Server genau einmal. Nur online.
  */
 import { type Access, type AdminApp, APP_CLAIMS, APP_ICONS, APP_ROLE_KEY, type AppInput, appInput, NEW_APP, PERSONAL_RIGHTS, uriLines } from '@clubforge/core';
-import { router } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -13,6 +12,7 @@ import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AccessPicker } from '../../src/ui/access-picker';
 import { type AdminAction, AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
+import { ModuleOff } from '../../src/ui/admin-forms';
 import { APP_ICON } from '../../src/ui/app-icons';
 import { FS, MONO } from '../../src/ui/fonts';
 import { AppWindow } from '../../src/ui/icons';
@@ -89,12 +89,7 @@ export default function AppsAdmin() {
       ) : (
         <>
           {data.enabled ? null : (
-            <Panel testID="apps-admin-off" dashed>
-              <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{tr('apps.admin.off')}</Text>
-              <View style={{ alignSelf: 'flex-start' }}>
-                <Button label={tr('admin.toModules')} onPress={() => router.push('/admin/module' as never)} />
-              </View>
-            </Panel>
+            <ModuleOff testID="apps-admin-off" module="apps" text={tr('apps.admin.off')} action={a} onDone={() => void load()} />
           )}
           {adding ? (
             <Section title={tr('apps.admin.addTitle')} testID="app-new">

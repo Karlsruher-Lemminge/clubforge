@@ -13,7 +13,7 @@ import { PERSONAL_RIGHTS } from '../access';
 import { APP_CLAIMS, APP_ICONS } from '../apps';
 import { BELL_BUNDLES } from '../bell';
 import { AUTH_EMAIL_SOURCES, AUTH_PROVIDER_REASONS, AUTH_TEMPLATES } from '../auth-flow';
-import { MODULES, TERM_KEYS } from '../club-config';
+import { MODULE_TOPICS, MODULES, TERM_KEYS } from '../club-config';
 import { ADDRESS_STATES, CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, CONTACT_FIELDS, CSV_FIELDS, RUN_STATUSES } from '../member-source';
 import { GROUP_ICONS } from '../group-icons';
 import { GROUP_SORTS } from '../group-sort';
@@ -94,6 +94,7 @@ describe('Katalog deckt den Code ab', () => {
       ...REPORT_REASONS.map((r) => `moderation.reason.${r}`),
       ...PROFILE_FIELDS.flatMap((f) => [`profile.field.${f}`, `admin.profileField.${f}`, `directory.field.${f}`]),
       ...PROFILE_VISIBILITIES.map((v) => `profile.visibility.${v}`),
+      ...MODULE_TOPICS.map((x) => `admin.modules.topic.${x.key}`),
       ...MODULES.flatMap((m) => [`admin.modules.item.${m.key}.label`, `admin.modules.item.${m.key}.help`]),
       ...TERM_KEYS.map((k) => `admin.term.${k}`),
       ...DELETION_STATUSES.flatMap((s) => [`profile.deletionStatus.${s}`, `admin.deletion.status.${s}`]),

@@ -44,6 +44,7 @@ import { useI18n } from '../i18n';
 import { useSession } from '../session';
 import { AccessPicker, Q_OPEN_GROUPS } from './access-picker';
 import { type AdminAction, Hint } from './admin';
+import { GroupPicker } from './admin-forms';
 import { MemberPicker } from './event-form';
 import { FS } from './fonts';
 import { ChevronDown, Plus, TriangleAlert } from './icons';
@@ -542,11 +543,7 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
               {tr(`admin.plugins.groupsHelp.${h}`, { groups: g.other, events, names: club.join(', ') })}
             </Hint>
           ))}
-          <View style={styles.row}>
-            {groups.map((r) => (
-              <Chip key={r.id} testID={`plugin-group-${slug}-${r.id}`} label={r.name} selected={choice.group_ids.includes(r.id)} onPress={() => onChange({ ...choice, groups_bound: true, group_ids: flip(choice.group_ids, r.id) })} />
-            ))}
-          </View>
+          {groups.length ? <GroupPicker testID={`plugin-groups-${slug}`} itemTestID={`plugin-group-${slug}`} groups={groups} value={choice.group_ids} onChange={(group_ids) => onChange({ ...choice, groups_bound: true, group_ids })} /> : null}
           {hidden.length ? (
             <View testID={`plugin-groups-hidden-${slug}`} style={{ gap: 8, alignItems: 'flex-start' }}>
               <Hint>{tr('admin.plugins.groupsHidden', { count: hidden.length })}</Hint>

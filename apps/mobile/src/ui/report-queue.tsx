@@ -123,7 +123,7 @@ function Stat({ value, label, color, testID }: { value: string; label: string; c
 }
 
 /** Kennzahlen über allem, was auf eine Entscheidung wartet, unabhängig vom gewählten Filter. */
-function Summary({ rudelId }: { rudelId?: string }) {
+function Summary({ rudelId, onPending }: { rudelId?: string; onPending?: (n: number) => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const { auth } = useSession();
@@ -134,9 +134,12 @@ function Summary({ rudelId }: { rudelId?: string }) {
       if (rudelId) q.set('rudel_id', rudelId);
       auth
         .apiGet<{ reports: ReportGroup[] }>(`/api/v1/reports?${q.toString()}`)
-        .then((r) => setPending(r.reports))
+        .then((r) => {
+          setPending(r.reports);
+          onPending?.(r.reports.length);
+        })
         .catch(() => setPending(null));
-    }, [auth, rudelId]),
+    }, [auth, rudelId, onPending]),
   );
   if (!pending) return null;
   const escalated = pending.filter((r) => r.status === 'escalated').length;
@@ -162,7 +165,7 @@ function Item({ testID, onPress, children }: { testID: string; onPress: () => vo
   );
 }
 
-export function ReportQueue({ rudelId, summary }: { rudelId?: string; /** Kennzahlen oben (Seite Verwaltung › Meldungen) */ summary?: boolean }) {
+export function ReportQueue({ rudelId, summary, onPending }: { rudelId?: string; /** Kennzahlen oben (Seite Verwaltung › Meldungen) */ summary?: boolean; /** Zahl der offenen, mit `summary`; muss stabil sein */ onPending?: (n: number) => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
@@ -193,7 +196,7 @@ export function ReportQueue({ rudelId, summary }: { rudelId?: string; /** Kennza
 
   return (
     <View testID="report-queue" style={{ gap: 14 }}>
-      {summary ? <Summary rudelId={rudelId} /> : null}
+      {summary ? <Summary rudelId={rudelId} onPending={onPending} /> : null}
       <Segmented
         value={status}
         onChange={setStatus}

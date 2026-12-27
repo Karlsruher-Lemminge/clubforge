@@ -9,6 +9,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTerms } from '../clubs/branding';
 import { useI18n } from '../i18n';
 import { Hint } from './admin';
+import { GroupPicker } from './admin-forms';
 import { MemberPicker } from './event-form';
 import { FS } from './fonts';
 import { Button, Chip, Segmented, Text } from './kit';
@@ -56,12 +57,7 @@ export function AccessPicker({ value, onChange, testID, closed }: { value: Acces
           </View>
           {groups.data.length || hidden.length ? (
             <View style={{ gap: 6 }}>
-              {label(cap(g.other))}
-              <View style={styles.row}>
-                {groups.data.map((r) => (
-                  <Chip key={r.id} testID={`${testID}-group-${r.id}`} label={r.name} selected={value.rudel_ids.includes(r.id)} onPress={() => onChange({ ...value, rudel_ids: flip(value.rudel_ids, r.id) })} />
-                ))}
-              </View>
+              {groups.data.length ? <GroupPicker testID={`${testID}-groups`} itemTestID={`${testID}-group`} label={cap(g.other)} groups={groups.data} value={value.rudel_ids} onChange={(rudel_ids) => onChange({ ...value, rudel_ids })} /> : null}
               {hidden.length ? (
                 <View testID={`${testID}-groups-hidden`} style={{ gap: 8, alignItems: 'flex-start' }}>
                   <Hint>{tr('admin.access.groupsHidden', { count: hidden.length })}</Hint>

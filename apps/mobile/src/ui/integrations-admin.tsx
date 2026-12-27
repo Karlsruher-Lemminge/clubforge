@@ -13,6 +13,7 @@ import { Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-
 import { useTerms } from '../clubs/branding';
 import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
+import { AddPanel, CheckRow, GroupPicker } from './admin-forms';
 import { FS, MONO } from './fonts';
 import { ChevronDown } from './icons';
 import { Button, Chip, ConfirmButton, EmptyState, Section, Segmented, StatusPill, Tag, Text, TextField } from './kit';
@@ -324,12 +325,11 @@ function ScopePicker({ scopes, value, onChange, testID }: { scopes: Overview['sc
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.rights')}</Text>
-      <View style={{ gap: 6, alignItems: 'flex-start' }}>
-        {scopes.map((s) => (
-          <Chip key={s.scope} testID={`${testID}-${s.scope}`} label={s.label} selected={value.includes(s.scope)} onPress={() => toggle(s.scope)} />
-        ))}
-        {ext.map((s) => (
-          <Chip key={s} testID={`${testID}-${s}`} label={tr('admin.integrations.extRemove', { ns: s.slice(10) })} selected onPress={() => toggle(s)} />
+      <View style={{ borderWidth: 1, borderColor: t.border, borderRadius: CARD_RADIUS, overflow: 'hidden', backgroundColor: t.surface }}>
+        {[...scopes, ...ext.map((s) => ({ scope: s, label: tr('admin.integrations.extRemove', { ns: s.slice(10) }) }))].map((s, i) => (
+          <View key={s.scope} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: t.divider }}>
+            <CheckRow testID={`${testID}-${s.scope}`} label={s.label} checked={value.includes(s.scope)} onChange={() => toggle(s.scope)} />
+          </View>
         ))}
       </View>
       <View style={[styles.row, { alignItems: 'flex-end' }]}>
@@ -364,42 +364,50 @@ function NewAccount({
   busy: boolean;
   onCreate: (body: { name: string; scopes: string[]; rudel_id: string | null }) => Promise<unknown>;
 }) {
-  const t = useTheme();
   const { t: tr } = useI18n();
+  const g = useTerms();
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
+  const [limited, setLimited] = useState(false);
   const [rudelId, setRudelId] = useState<string | null>(null);
   return (
-    <View style={[styles.box, { borderColor: t.divider }]}>
-      <Section title={tr('admin.integrations.new')} testID="integration-new">
-        <View style={{ gap: 12 }}>
+    <View testID="integration-new" style={{ maxWidth: 760 }}>
+      <AddPanel testID="integration-add" label={tr('admin.integrations.new')} open={open} onOpen={setOpen}>
+        <View style={{ gap: 14 }}>
           <TextField testID="integration-name" label={tr('admin.name')} help={tr('admin.integrations.nameHelp')} value={name} onChangeText={setName} maxLength={60} />
           <ScopePicker testID="integration-scope" scopes={scopes} value={chosen} onChange={setChosen} />
-          <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.area')}</Text>
-          <View style={[styles.row, { gap: 6 }]}>
-            <Chip testID="integration-rudel-none" label={tr('admin.integrations.wholeClub')} selected={rudelId === null} onPress={() => setRudelId(null)} />
-            {rudel.map((r) => (
-              <Chip key={r.id} testID={`integration-rudel-${r.id}`} label={tr('admin.integrations.onlyName', { name: r.name })} selected={rudelId === r.id} onPress={() => setRudelId(r.id)} />
-            ))}
-          </View>
+          <Segmented
+            radio
+            label={tr('admin.integrations.area')}
+            value={limited ? 'group' : 'club'}
+            onChange={(k) => (setLimited(k === 'group'), setRudelId(null))}
+            options={[
+              { key: 'club', label: tr('admin.integrations.wholeClub'), testID: 'integration-rudel-none' },
+              { key: 'group', label: tr('admin.integrations.oneGroup', { group: g.a.nom }), testID: 'integration-rudel-one' },
+            ]}
+          />
+          {limited ? <GroupPicker single testID="integration-groups" itemTestID="integration-rudel" groups={rudel} value={rudelId ? [rudelId] : []} onChange={([id]) => setRudelId(id ?? null)} /> : null}
           <View style={{ alignSelf: 'flex-start' }}>
             <Button
               testID="integration-create"
               label={tr('admin.create')}
-              disabled={busy || !name.trim()}
+              disabled={busy || !name.trim() || (limited && !rudelId)}
               onPress={() =>
                 void onCreate({ name: name.trim(), scopes: chosen, rudel_id: rudelId }).then((r) => {
                   if (r) {
                     setName('');
                     setChosen([]);
+                    setLimited(false);
                     setRudelId(null);
+                    setOpen(false);
                   }
                 })
               }
             />
           </View>
         </View>
-      </Section>
+      </AddPanel>
     </View>
   );
 }
@@ -450,6 +458,7 @@ function AccountCard({
   const [days, setDays] = useState<30 | 90 | 365>(90);
   const [url, setUrl] = useState('');
   const [types, setTypes] = useState<string[]>([]);
+  const [hook, setHook] = useState(false);
   const [fate, setFate] = useState<'keep' | 'cancel'>('keep');
   const allowed = events.filter((e) => e.scope === null || a.scopes.includes(e.scope));
   const live = a.tokens.filter((k) => !k.revoked_at && (!k.expires_at || k.expires_at > new Date().toISOString()));
@@ -537,7 +546,7 @@ function AccountCard({
                 </View>
               </View>
             ))}
-            <View style={[styles.dashed, { borderColor: t.border }]}>
+            <AddPanel testID={`webhook-add-${a.id}`} label={tr('admin.integrations.newWebhook')} open={hook} onOpen={setHook}>
               <TextField testID={`webhook-url-${a.id}`} label={tr('admin.address')} help={tr('admin.integrations.urlHelp')} value={url} onChangeText={setUrl} maxLength={1000} placeholder="https://…" keyboardType="url" inputMode="url" autoCapitalize="none" autoCorrect={false} />
               <View style={[styles.row, { gap: 6 }]}>
                 {allowed.map((e) => (
@@ -562,11 +571,12 @@ function AccountCard({
                       onSecret({ accountId: a.id, kind: 'secret', value: r.secret });
                       setUrl('');
                       setTypes([]);
+                      setHook(false);
                     })
                   }
                 />
               </View>
-            </View>
+            </AddPanel>
           </View>
 
           {a.events ? <EventsFate id={a.id} count={a.events} value={fate} onChange={setFate} /> : null}
@@ -594,9 +604,7 @@ const styles = StyleSheet.create({
   cardHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
   cardBody: { borderTopWidth: 1, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16, gap: 18 },
   inner: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS },
-  dashed: { padding: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS, gap: 10 },
   footer: { borderTopWidth: 1, paddingTop: 12 },
-  box: { padding: 16, borderWidth: 1, borderRadius: CARD_RADIUS, maxWidth: 760 },
   item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS },
   table: { borderWidth: 1, borderRadius: CARD_RADIUS, overflow: 'hidden' },
   tr: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },

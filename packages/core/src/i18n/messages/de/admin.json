@@ -145,7 +145,19 @@
     "meet": "Videotreffen",
     "meetSub": "Google Meet direkt am {event} erstellen",
     "sourceServiceOn": "{name}, eingeschaltet",
-    "sourceServiceOff": "{name}, nicht eingeschaltet"
+    "sourceServiceOff": "{name}, nicht eingeschaltet",
+    "setup": {
+      "title": "Noch einzurichten",
+      "open": "Einrichten",
+      "second_admin": "Zweiter Vereins-Admin",
+      "second_admin_help": "Fällt die einzige Person aus, kommt sonst niemand mehr in die Verwaltung.",
+      "legal": "Pflichtangaben im Datenschutz",
+      "legal_help": "Auf der öffentlichen Seite stehen noch Platzhalter.",
+      "logo": "Logo des Vereins",
+      "logo_help": "Bisher steht dort das Logo von clubforge.",
+      "mail": "Mailversand",
+      "mail_help": "Ohne Mailserver gibt es keine Anmeldelinks und keine Benachrichtigungen per Mail. Das richtet ein, wer den Server betreibt."
+    }
   },
   "modules": {
     "stateOn": "An",
@@ -232,7 +244,15 @@
       }
     },
     "unavailableVideo": "Auf diesem Server nicht verfügbar: Der Dienst zum Umwandeln von Videos läuft nicht. Die Technik kann ihn einrichten.",
-    "needsAttachments": "Braucht das Modul „Anhänge“."
+    "needsAttachments": "Braucht das Modul „Anhänge“.",
+    "topic": {
+      "events": "{^events}",
+      "exchange": "Austausch",
+      "members": "{^members}",
+      "connect": "Verbindungen"
+    },
+    "settings": "Einstellungen",
+    "settingsNamed": "Einstellungen zu {name}"
   },
   "legal": {
     "subtitle": "Angaben der öffentlichen Seiten Datenschutz und Konto löschen",
@@ -259,20 +279,19 @@
     "noText": "Keine Ergänzung.",
     "saved": "Angaben zum Datenschutz gespeichert.",
     "reset": "Angaben zum Datenschutz zurückgesetzt.",
-    "open": "Seite ansehen"
+    "open": "Seite ansehen",
+    "missing": "Auf der öffentlichen Datenschutzseite fehlt noch: {list}."
   },
   "content": {
     "subtitle": "Unter „Ich“ und in der Seitenleiste für alle {members}",
     "pages": "Info-Seiten",
-    "markdown": "Formatierung: *fett*, _kursiv_, [Link](https://…), Listen mit „- “, Zitate mit „> “, Überschriften mit „## “.",
+    "markdown": "Auch möglich: _kursiv_, Zitate mit „> “, Überschriften mit „## “.",
     "removePage": "Seite entfernen",
     "addPage": "Seite hinzufügen",
-    "savePages": "Info-Seiten speichern",
     "savedPages": "Info-Seiten gespeichert.",
     "links": "Links",
     "https": "Bitte eine Adresse mit https:// angeben.",
     "addLink": "Link hinzufügen",
-    "saveLinks": "Links speichern",
     "savedLinks": "Links gespeichert.",
     "pageCount": "{count} von {max} Seiten",
     "noPages": "Noch keine Info-Seite.",
@@ -282,10 +301,16 @@
       "other": "{count} Wörter"
     },
     "titleMissing": "Jede Seite braucht einen Titel.",
-    "bodyLabel": "Text in Markdown",
+    "bodyLabel": "Text",
     "preview": "Vorschau, so sehen es Mitglieder",
     "linksHint": "Öffnen sich im Browser. Nur Adressen mit https://.",
-    "removeLinkNamed": "{name} entfernen"
+    "removeLinkNamed": "{name} entfernen",
+    "markText": "Text",
+    "mark": {
+      "bold": "Fett",
+      "list": "Liste",
+      "link": "Link"
+    }
   },
   "places": {
     "filterActive": "Angeboten",
@@ -316,7 +341,6 @@
     "removeNamed": "{name} entfernen",
     "preview": "So sieht ein Profil aus",
     "previewEmpty": "Kein Feld eingeschaltet: Profile zeigen nur Name und Bild.",
-    "saveNote": "Gilt sofort für alle Profile, im Protokoll vermerkt.",
     "subtitle": "Was {members} im Profil angeben können",
     "fields": "Angebotene Felder",
     "disciplinesHint": "„Disziplinen“ erscheint nur, wenn unten Sportarten eingetragen sind.",
@@ -340,7 +364,10 @@
     "ownOptionsPlaceholder": "z. B. Bronze, Silber, Gold",
     "ownHint": "Jede Person trägt die Angabe selbst ein und entscheidet, wer sie sieht. Geprüft wird sie nicht.",
     "ownRemove": "Entfernst du ein Feld und speicherst, löscht clubforge alle Angaben dazu innerhalb einer Stunde.",
-    "ownNeedsOptions": "Eine Auswahl braucht mindestens eine Möglichkeit, jede nur einmal."
+    "ownNeedsOptions": "Eine Auswahl braucht mindestens eine Möglichkeit, jede nur einmal.",
+    "addSport": "Sportart hinzufügen",
+    "addOwn": "Eigenes Feld hinzufügen",
+    "renameNamed": "{name} umbenennen"
   },
   "profileField": {
     "phone": "Telefon",
@@ -363,7 +390,6 @@
     "created": "{name} angelegt.",
     "assign": "{^groups} den {departments} zuordnen",
     "assignHint": "Welche {group} zu welcher {department} gehört; mit einer Mitgliederquelle kommen die Mitglieder {deptGen} automatisch aus ihr hinein.",
-    "assigned": "Zugeordnet.",
     "manageGroups": "{^groups} anlegen und archivieren",
     "roles": "Vereinsrollen",
     "visible": "im Profil sichtbar",
@@ -381,13 +407,22 @@
     "newRole": "Neue Rolle",
     "rolePlaceholder": "z. B. Jugendwart",
     "roleCreated": "Rolle angelegt.",
-    "rolesHint": "Rollen weist du unter „{members}“ zu."
+    "rolesHint": "Rollen weist du unter „{members}“ zu.",
+    "addDept": "{^one} anlegen",
+    "addRole": "Rolle anlegen",
+    "without": "Ohne {one}",
+    "pickFirst": "{^groups} ankreuzen, dann zuordnen",
+    "tabEmpty": "Hier ist gerade nichts.",
+    "assignedCount": {
+      "one": "{count} zugeordnet: {name}.",
+      "other": "{count} zugeordnet: {name}."
+    }
   },
   "club": {
     "code": "Farbcode",
     "codeOf": "{label}, Farbcode",
-    "ratioOk": "Lesbar, {ratio} : 1",
-    "ratioLow": "Wird ausgeglichen, {ratio} : 1",
+    "ratioOk": "Gut lesbar, {ratio} : 1",
+    "ratioLow": "Wird angeglichen, {ratio} : 1",
     "ratioHint": "Die Werte rechts zeigen den Kontrast vor dem Ausgleich (Hauptfarbe, dunkle Farbe und Signalfarbe gegen Weiß, Akzent gegen die dunkle Farbe). Ziel ist mindestens 4,5 : 1.",
     "preview": "Vorschau",
     "previewBoth": "Dunkel oben, hell unten. Mitglieder wählen die Darstellung selbst, die Vereinsfarben bleiben in jeder.",
@@ -416,11 +451,9 @@
       "light": "Hell"
     },
     "schemeStartHint": "Wer unter Ich › Darstellung selbst wählt, behält seine Wahl. App-Versionen vor dieser Einstellung folgen dem Gerät.",
-    "brandSave": "Marke speichern",
     "auditNote": "Jede Änderung steht im Protokoll, mit Stand vorher und nachher.",
     "fileChoose": "Datei wählen",
     "fileOther": "Andere Datei wählen",
-    "termWhat": "Wofür",
     "genderTitle": "Geschlecht",
     "title": "Verein und Marke",
     "subtitle": "Name, Farben, Schrift, Logos und Begriffe. Gilt in App und Web für alle, sobald du speicherst.",
@@ -461,9 +494,13 @@
       "f": "die",
       "n": "das"
     },
-    "termsSave": "Begriffe speichern",
     "termsSaved": "Begriffe gespeichert.",
-    "termsReset": "Begriffe zurückgesetzt."
+    "termsReset": "Begriffe zurückgesetzt.",
+    "tab": {
+      "colors": "Name und Farben",
+      "look": "Logo und Schrift",
+      "terms": "Begriffe"
+    }
   },
   "term": {
     "group": "Gruppe",
@@ -548,7 +585,30 @@
       "inactive": "ausgetreten",
       "blocked": "gesperrt (Quelle)",
       "unknown": "unbekannt"
-    }
+    },
+    "tabAll": "Alle",
+    "added": {
+      "one": "{count} Person hinzugefügt: {group}.",
+      "other": "{count} Personen hinzugefügt: {group}."
+    },
+    "already": {
+      "one": "{count} war schon dabei.",
+      "other": "{count} waren schon dabei."
+    },
+    "skipped": {
+      "one": "{count} übersprungen (nicht mehr aktiv).",
+      "other": "{count} übersprungen (nicht mehr aktiv)."
+    },
+    "privateGroup": "nur privat ({one})",
+    "noGroup": "{^none}",
+    "allGrouped": "Alle haben schon {a}.",
+    "pickAll": "Alle angezeigten ankreuzen",
+    "pickNone": "Auswahl aufheben",
+    "pick": "{name} auswählen",
+    "pickFirst": "Personen ankreuzen",
+    "chooseGroup": "{^one} wählen",
+    "chosenGroup": "{^one}: {name}, ändern",
+    "add": "Hinzufügen"
   },
   "search": {
     "synonyms": "Synonyme",
@@ -627,7 +687,8 @@
       "app": "Apps",
       "screen": "Bildschirme",
       "meet": "Videotreffen",
-      "address_owner": "Geteilte Adressen"
+      "address_owner": "Geteilte Adressen",
+      "rudel": "{^groups}"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -759,7 +820,8 @@
       "meet_connect": "Google-Konto für Videotreffen verbunden",
       "meet_disconnect": "Google-Konto für Videotreffen getrennt",
       "address_owner_set": "Geteilte Adresse zugeordnet",
-      "address_owner_unset": "Zuordnung einer Adresse aufgehoben"
+      "address_owner_unset": "Zuordnung einer Adresse aufgehoben",
+      "rudel_add_members": "Mehrere Personen hinzugefügt"
     },
     "field": {
       "name": "Name",
@@ -832,7 +894,10 @@
     "colField": "Feld",
     "colBefore": "Vorher",
     "colAfter": "Nachher",
-    "noChanges": "Keine Felder geändert."
+    "noChanges": "Keine Felder geändert.",
+    "actorLabel": "Person",
+    "times": "{action}, {count}-mal",
+    "bySince": "{name}, seit {time}"
   },
   "maintenance": {
     "subtitle": "Alle Geräte bekommen Wartungsfenster und Hinweise vorher per Sync und zeigen sie auch ohne Verbindung an.",
@@ -874,7 +939,9 @@
     "noticeRemoved": "Hinweis entfernt.",
     "visible": "Sichtbar",
     "noNotice": "Kein Hinweis sichtbar.",
-    "noticeNoExpiry": "{level}, ohne Ablauf"
+    "noticeNoExpiry": "{level}, ohne Ablauf",
+    "evening": "Heute Abend, 20 bis 22 Uhr",
+    "morning": "Morgen früh, 6 bis 8 Uhr"
   },
   "reports": {
     "title": "Meldungen",
@@ -909,7 +976,20 @@
       "other": "eskaliert"
     },
     "statOldest": "wartet die älteste",
-    "willBump": "Geänderter Text wird Version {version}. Alle Mitglieder bestätigen dann die neue Fassung."
+    "willBump": "Geänderter Text wird Version {version}. Alle Mitglieder bestätigen dann die neue Fassung.",
+    "tabQueue": "Zu prüfen",
+    "tabRules": "Regeln und Filter",
+    "noRules": "Noch keine Regeln",
+    "changeWords": "Wörter ändern",
+    "filterBase": {
+      "one": "{count} Wort aus der Grundliste",
+      "other": "{count} Wörter aus der Grundliste"
+    },
+    "filterOwn": {
+      "one": "{count} eigenes",
+      "other": "{count} eigene"
+    },
+    "filterNoOwn": "keine eigenen"
   },
   "deletion": {
     "intro": "{^members} bitten hier darum, Konto und Daten zu löschen. Tragt die Person in der Mitgliederverwaltung aus; der nächste Abgleich sperrt den Zugang, 30 Tage danach anonymisiert der Server. Mit „Nachrichten-Inhalte“ werden dabei auch die Texte der Person gelöscht. Danach die Anfrage als erledigt markieren.",
@@ -953,11 +1033,6 @@
     "on": "An",
     "off": "Aus",
     "always": "Immer",
-    "changed": {
-      "one": "{count} Kanal weicht vom Produktstandard ab",
-      "other": "{count} Kanäle weichen vom Produktstandard ab"
-    },
-    "unchanged": "Entspricht dem Produktstandard. „Wichtig“ geht immer auch per Mail.",
     "newEvents": "Neue {events}",
     "waitlist": "Warteliste",
     "guests": "Gäste erlaubt",
@@ -998,11 +1073,28 @@
     "videoSeconds": "Höchstdauer in Sekunden",
     "videoParallel": "Gleichzeitig umwandeln",
     "videoInvalid": "Bitte eine ganze Zahl von {min} bis {max} eingeben.",
-    "videosSaved": "Gespeichert: Videos bis {max} Sekunden"
+    "videosSaved": "Gespeichert: Videos bis {max} Sekunden",
+    "deviations": {
+      "one": "{count} Abweichung vom Üblichen",
+      "other": "{count} Abweichungen vom Üblichen"
+    },
+    "eventCount": {
+      "one": "{count} Ereignis, wie üblich",
+      "other": "{count} Ereignisse, wie üblich"
+    },
+    "eventsShort": "Warteliste: {waitlist}, Gäste: {guests}, Anmeldeschluss: {deadline}, Erinnerung: {reminder}",
+    "dmHistoryShortOn": "Neue in einer Gruppen-Direktnachricht sehen alte Nachrichten",
+    "dmHistoryShortOff": "Neue in einer Gruppen-Direktnachricht sehen alte Nachrichten nicht",
+    "membersShortHidden": "Erst nach der ersten Anmeldung sichtbar",
+    "membersShortShown": "Sofort für alle sichtbar",
+    "membersShortMail": "Mails auch vorher",
+    "membersShortNoMail": "Mails erst danach",
+    "filesShort": "{count} GB pro Person",
+    "videosShort": "Bis {max} Sekunden, {count} gleichzeitig"
   },
   "gcal": {
     "subtitle": "{^events} automatisch in die Kalender des Vereins übertragen",
-    "off": "Google-Kalender ist ausgeschaltet. Einschalten unter Verwaltung › Module.",
+    "off": "Google-Kalender ist ausgeschaltet.",
     "intro": "{^events} an den Verein gehen automatisch in den gemeinsamen Google-Kalender, {events} offener {groups} nur in einen ausdrücklich zugeordneten Kalender {groupGen} oder {deptGen}. Private {events} und private {groups} nie, Namen von Teilnehmenden auch nicht. Wie der Zugang eingerichtet wird, steht in der Betriebsanleitung unter „Google-Kalender“.",
     "access": "Zugang",
     "on": "eingeschaltet",
@@ -1048,7 +1140,8 @@
     "today": "heute {time}",
     "meetingLinks": "Links zu Videotreffen übertragen",
     "meetingLinksHelp": "Aus: Im Kalender steht nur „Videotreffen, Link in der App“. An: Wer den Kalender lesen darf, kann auch teilnehmen.",
-    "meetingLinksSaved": "Gespeichert. Der Kalender wird neu abgeglichen."
+    "meetingLinksSaved": "Gespeichert. Der Kalender wird neu abgeglichen.",
+    "assignNew": "Kalender zuordnen"
   },
   "integrations": {
     "eventsBlocked": "Dieses Programm darf vorerst keine Termine ändern: In einer Stunde kamen zu viele Absagen, Verschiebungen oder Löschungen. Prüfe erst, was es geändert hat.",
@@ -1058,7 +1151,7 @@
     "eventsKeep": "Bleiben stehen",
     "eventsCancel": "Künftige absagen",
     "subtitle": "Dienstkonten, Tokens, Webhooks und Erweiterungsdaten",
-    "off": "Integrationen sind ausgeschaltet. Einschalten unter Verwaltung › Module.",
+    "off": "Integrationen sind ausgeschaltet.",
     "intro": "Externe Werkzeuge greifen mit einem Token über die Integrations-API zu und bekommen Ereignisse per Webhook. Was ein Dienstkonto darf, legen seine Rechte fest; auf {scope} beschränkt, sieht und schreibt es nur dort. Doku: /api/v1/integration/docs",
     "none": "Noch kein Dienstkonto.",
     "log": "Zustell-Log",
@@ -1080,7 +1173,6 @@
     "new": "Dienstkonto anlegen",
     "nameHelp": "Erscheint als Absender „Integration …“",
     "wholeClub": "Ganzer Verein",
-    "onlyName": "Nur {name}",
     "tokenTitle": "Neues Token",
     "secretTitle": "Geheimnis für die Signatur",
     "secretBody": "{title}: nur jetzt sichtbar. Gespeichert wird nur ein Hash.",
@@ -1122,7 +1214,9 @@
     "colAnswer": "Antwort",
     "colStatus": "Stand",
     "managedByPlugin": "Gehört zu einem Plugin und wird dort verwaltet.",
-    "toPlugins": "Zu den Plugins"
+    "toPlugins": "Zu den Plugins",
+    "oneGroup": "Nur {group}",
+    "newWebhook": "Webhook anlegen"
   },
   "ms": {
     "statLabel": {
@@ -1419,13 +1513,9 @@
       }
     }
   },
-  "toModules": "Unter Module einschalten",
   "auth": {
     "title": "Anmeldung",
     "subtitle": "Wie sich Mitglieder anmelden: Link per Mail und Konten bei Google, Microsoft oder einem eigenen Anmeldedienst.",
-    "on": "Aktiv",
-    "off": "Aus",
-    "enabled": "Anmeldeweg anbieten",
     "reason": {
       "no_smtp": "Kein Mailversand eingerichtet",
       "zitadel_missing": "Zitadel läuft nicht",
@@ -1438,7 +1528,9 @@
       "socialNoSmtp": "Google oder Microsoft ist aktiv, aber der Server verschickt keine Mails. Den Link per Mail bekommt deshalb niemand: Wer kein Konto bei einem der anderen Anmeldewege hat, kann sich nicht anmelden. Die Technik richtet den Mailversand (SMTP) in der Umgebung des Servers ein.",
       "sources": "Diese Adressen bekommen einen Link",
       "sourcesHelp": "Adressen aus der Mitgliederquelle. Eine Adresse, die zu mehreren Mitgliedern gehört, bekommt nie einen Link.",
-      "required": "Google oder Microsoft ist aktiv. Dann muss es auch den Link per Mail geben, für alle ohne ein solches Konto."
+      "required": "Google oder Microsoft ist aktiv. Dann muss es auch den Link per Mail geben, für alle ohne ein solches Konto.",
+      "toAll": "An alle Adressen aus der Mitgliederquelle",
+      "toSome": "An: {names}"
     },
     "source": {
       "primary": "Hauptadresse",
@@ -1483,7 +1575,20 @@
     "add": "Anmeldeweg hinzufügen",
     "id": "Kurzname",
     "idHelp": "Kleinbuchstaben, Ziffern und Bindestrich; steht in der Rückleitungs-Adresse.",
-    "create": "Anlegen"
+    "create": "Anlegen",
+    "notSetUp": "noch nicht eingerichtet",
+    "setUp": "Einrichten",
+    "ready": "eingerichtet",
+    "moreOptions": "Weitere Einstellungen",
+    "lessOptions": "Weitere Einstellungen ausblenden",
+    "step": {
+      "google": "In der Google Cloud Console unter „Clients“ einen neuen Client vom Typ „Webanwendung“ anlegen.",
+      "microsoft": "Im Microsoft Entra Admin Center unter „App-Registrierungen“ eine neue Registrierung anlegen.",
+      "other": "Beim Anmeldedienst eine neue OIDC-Anwendung vom Typ „Web“ mit Client-Geheimnis anlegen.",
+      "redirect": "Diese Adresse dort als Weiterleitungs-URI eintragen:",
+      "credentials": "Client-ID und Geheimnis hier einfügen.",
+      "test": "Speichern und Verbindung prüfen, danach oben einschalten."
+    }
   },
   "plugins": {
     "earlierEvents": "Aus einer früheren Installation stehen noch Termine ({count}). Übernimm sie, sonst legt der Dienst sie ein zweites Mal an.",
@@ -1711,7 +1816,8 @@
       "one": "Ungeprüftes wird nach einem Tag gelöscht.",
       "other": "Ungeprüftes wird nach {count} Tagen gelöscht."
     },
-    "formBound": "Solange das Plugin auf {other} beschränkt ist, lässt sich kein Formular öffnen."
+    "formBound": "Solange das Plugin auf {other} beschränkt ist, lässt sich kein Formular öffnen.",
+    "moduleOff": "Plugins brauchen das Modul „Integrationen“. Es ist ausgeschaltet."
   },
   "access": {
     "target": {
@@ -1754,7 +1860,12 @@
     "removed": "Bildschirm entfernt",
     "removeConfirm": "Wirklich entfernen?",
     "seen": "Zuletzt geöffnet: {when}",
-    "never": "Noch nicht geöffnet"
+    "never": "Noch nicht geöffnet",
+    "preview": "Vorschau",
+    "previewEmpty": "Keine {events} in diesem Zeitraum",
+    "previewNews": "Neuigkeiten",
+    "allDay": "Ganztägig",
+    "cancelled": "Abgesagt"
   },
   "meet": {
     "intro": "Links von Google Meet, Teams, Zoom und anderen kann jede Person ohne Einrichtung am {event} einfügen. Mit einem verbundenen Google-Konto erstellt die App auf Wunsch selbst einen Google-Meet-Link.",
@@ -1784,5 +1895,19 @@
       "forbidden": "Nur Vereins-Admins können das Konto verbinden.",
       "meet_unreachable": "Google antwortet gerade nicht. Bitte später noch einmal versuchen."
     }
+  },
+  "form": {
+    "unsaved": "Noch nicht gespeichert",
+    "allSaved": "Alles gespeichert",
+    "discard": "Verwerfen",
+    "change": "Ändern",
+    "searchGroups": "{^groups} suchen",
+    "searchPlaceholder": "Name",
+    "noHits": "Nichts gefunden.",
+    "picked": "Ausgewählt: {names}",
+    "nonePicked": "Nichts ausgewählt",
+    "max": "Höchstens {count}.",
+    "moduleOn": "„{name}“ einschalten",
+    "selected": "{count} ausgewählt"
   }
 }

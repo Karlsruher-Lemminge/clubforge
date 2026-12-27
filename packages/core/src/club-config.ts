@@ -55,6 +55,13 @@ export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 
 export const MODULES: { key: ModuleKey }[] = (
   ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews', 'attendance', 'videos', 'personal_api', 'apps'] as const
 ).map((key) => ({ key }));
+/** Dieselben Module nach Thema; Überschrift `admin.modules.topic.<key>`. Jedes Modul steht in genau einem (Test). */
+export const MODULE_TOPICS: { key: 'events' | 'exchange' | 'members' | 'connect'; modules: ModuleKey[] }[] = [
+  { key: 'events', modules: ['rides', 'guests', 'attendance', 'ical', 'gcal'] },
+  { key: 'exchange', modules: ['news', 'polls', 'direct_messages', 'attachments', 'videos', 'link_previews'] },
+  { key: 'members', modules: ['directory'] },
+  { key: 'connect', modules: ['apps', 'integrations', 'personal_api'] },
+];
 /** Standardmäßig aus, bis ein Admin sie einschaltet (wie `club_config.DEFAULT_OFF` auf dem Server). */
 export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'attendance', 'videos', 'personal_api', 'apps'];
 export const MODULE_KEYS = MODULES.map((m) => m.key);

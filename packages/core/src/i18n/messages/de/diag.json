@@ -102,7 +102,9 @@
     "no_version": "ohne Angabe",
     "too_old": "zu alt",
     "none": "Noch keine Angaben.",
-    "help": "Versionen von App und Server im Einsatz"
+    "help": "Versionen von App und Server im Einsatz",
+    "how": "So wird gezählt",
+    "more": "Erklärung"
   },
   "platform": {
     "ios": "iPhone und iPad",

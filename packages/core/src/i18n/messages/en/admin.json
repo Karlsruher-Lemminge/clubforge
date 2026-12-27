@@ -145,7 +145,19 @@
     "meet": "Video meetings",
     "meetSub": "Create Google Meet links right at the {event}",
     "sourceServiceOn": "{name}, turned on",
-    "sourceServiceOff": "{name}, not turned on"
+    "sourceServiceOff": "{name}, not turned on",
+    "setup": {
+      "title": "Still to set up",
+      "open": "Set up",
+      "second_admin": "Second club admin",
+      "second_admin_help": "If the only person is unavailable, nobody else can get into the admin area.",
+      "legal": "Required privacy details",
+      "legal_help": "The public page still shows placeholders.",
+      "logo": "Club logo",
+      "logo_help": "At the moment the clubforge logo is shown.",
+      "mail": "Sending email",
+      "mail_help": "Without a mail server there are no sign-in links and no email notifications. Whoever runs the server sets this up."
+    }
   },
   "modules": {
     "stateOn": "On",
@@ -232,7 +244,15 @@
       }
     },
     "unavailableVideo": "Not available on this server: the video conversion service is not running. Your technical team can set it up.",
-    "needsAttachments": "Needs the “Attachments” module."
+    "needsAttachments": "Needs the “Attachments” module.",
+    "topic": {
+      "events": "{^events}",
+      "exchange": "Communication",
+      "members": "{^members}",
+      "connect": "Connections"
+    },
+    "settings": "Settings",
+    "settingsNamed": "Settings for {name}"
   },
   "legal": {
     "subtitle": "Details on the public pages Privacy and Delete account",
@@ -259,20 +279,19 @@
     "noText": "No addition.",
     "saved": "Privacy details saved.",
     "reset": "Privacy details reset.",
-    "open": "View page"
+    "open": "View page",
+    "missing": "Still missing on the public privacy page: {list}."
   },
   "content": {
     "subtitle": "Under “Me” and in the sidebar for all {members}",
     "pages": "Info pages",
-    "markdown": "Formatting: *bold*, _italic_, [link](https://…), lists with “- ”, quotes with “> ”, headings with “## ”.",
+    "markdown": "Also possible: _italic_, quotes with “> ”, headings with “## ”.",
     "removePage": "Remove page",
     "addPage": "Add page",
-    "savePages": "Save info pages",
     "savedPages": "Info pages saved.",
     "links": "Links",
     "https": "Please enter an address that starts with https://.",
     "addLink": "Add link",
-    "saveLinks": "Save links",
     "savedLinks": "Links saved.",
     "pageCount": "{count} of {max} pages",
     "noPages": "No info page yet.",
@@ -282,10 +301,16 @@
       "other": "{count} words"
     },
     "titleMissing": "Every page needs a title.",
-    "bodyLabel": "Text in Markdown",
+    "bodyLabel": "Text",
     "preview": "Preview, as members see it",
     "linksHint": "Open in the browser. Only addresses with https://.",
-    "removeLinkNamed": "Remove {name}"
+    "removeLinkNamed": "Remove {name}",
+    "markText": "text",
+    "mark": {
+      "bold": "Bold",
+      "list": "List",
+      "link": "Link"
+    }
   },
   "places": {
     "filterActive": "Offered",
@@ -316,7 +341,6 @@
     "removeNamed": "Remove {name}",
     "preview": "What a profile looks like",
     "previewEmpty": "No field switched on: profiles only show name and picture.",
-    "saveNote": "Applies to all profiles immediately and is recorded in the audit log.",
     "subtitle": "What {members} can put on their profile",
     "fields": "Fields on offer",
     "disciplinesHint": "“Disciplines” only appears when sports are listed below.",
@@ -340,7 +364,10 @@
     "ownOptionsPlaceholder": "e.g. bronze, silver, gold",
     "ownHint": "Each person enters this themselves and decides who sees it. It isn't verified.",
     "ownRemove": "If you remove a field and save, clubforge deletes all entries for it within an hour.",
-    "ownNeedsOptions": "A choice needs at least one option, each only once."
+    "ownNeedsOptions": "A choice needs at least one option, each only once.",
+    "addSport": "Add sport",
+    "addOwn": "Add custom field",
+    "renameNamed": "Rename {name}"
   },
   "profileField": {
     "phone": "Phone",
@@ -363,7 +390,6 @@
     "created": "{name} created.",
     "assign": "Assign {groups} to {departments}",
     "assignHint": "Which {group} belongs to which {department}. With a member source, the members of {deptGen} are added from it automatically.",
-    "assigned": "Assigned.",
     "manageGroups": "Create and archive {groups}",
     "roles": "Club roles",
     "visible": "visible on the profile",
@@ -381,12 +407,21 @@
     "newRole": "New role",
     "rolePlaceholder": "for example youth lead",
     "roleCreated": "Role created.",
-    "rolesHint": "You assign roles under “{members}”."
+    "rolesHint": "You assign roles under “{members}”.",
+    "addDept": "Add {one}",
+    "addRole": "Add role",
+    "without": "No {one}",
+    "pickFirst": "Tick {groups}, then assign",
+    "tabEmpty": "Nothing here right now.",
+    "assignedCount": {
+      "one": "{count} assigned: {name}.",
+      "other": "{count} assigned: {name}."
+    }
   },
   "club": {
     "code": "Color code",
     "codeOf": "{label}, color code",
-    "ratioOk": "Readable, {ratio} : 1",
+    "ratioOk": "Easy to read, {ratio} : 1",
     "ratioLow": "Will be adjusted, {ratio} : 1",
     "ratioHint": "The values on the right show the contrast before adjustment (main, dark, and signal color against white, accent against the dark color). The target is at least 4.5 : 1.",
     "preview": "Preview",
@@ -416,11 +451,9 @@
       "light": "Light"
     },
     "schemeStartHint": "Anyone who chooses under Me › Display keeps their choice. App versions before this setting follow the device.",
-    "brandSave": "Save brand",
     "auditNote": "Every change is recorded in the audit log, with the state before and after.",
     "fileChoose": "Choose file",
     "fileOther": "Choose another file",
-    "termWhat": "For",
     "genderTitle": "Gender",
     "title": "Club and brand",
     "subtitle": "Name, colors, font, logos, and terms. Applies in the app and on the web for everyone as soon as you save.",
@@ -461,9 +494,13 @@
       "f": "die (feminine)",
       "n": "das (neuter)"
     },
-    "termsSave": "Save terms",
     "termsSaved": "Terms saved.",
-    "termsReset": "Terms reset."
+    "termsReset": "Terms reset.",
+    "tab": {
+      "colors": "Name and colors",
+      "look": "Logo and font",
+      "terms": "Terms"
+    }
   },
   "term": {
     "group": "Group",
@@ -548,7 +585,30 @@
       "inactive": "left",
       "blocked": "blocked (source)",
       "unknown": "unknown"
-    }
+    },
+    "tabAll": "All",
+    "added": {
+      "one": "{count} person added: {group}.",
+      "other": "{count} people added: {group}."
+    },
+    "already": {
+      "one": "{count} was already in it.",
+      "other": "{count} were already in it."
+    },
+    "skipped": {
+      "one": "{count} skipped (no longer active).",
+      "other": "{count} skipped (no longer active)."
+    },
+    "privateGroup": "private only ({one})",
+    "noGroup": "{^none}",
+    "allGrouped": "Everyone already has {a}.",
+    "pickAll": "Tick all shown",
+    "pickNone": "Clear selection",
+    "pick": "Select {name}",
+    "pickFirst": "Tick people",
+    "chooseGroup": "Choose {one}",
+    "chosenGroup": "{^one}: {name}, change",
+    "add": "Add"
   },
   "search": {
     "synonyms": "Synonyms",
@@ -627,7 +687,8 @@
       "app": "Apps",
       "screen": "Screens",
       "meet": "Video meetings",
-      "address_owner": "Shared addresses"
+      "address_owner": "Shared addresses",
+      "rudel": "{^groups}"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -759,7 +820,8 @@
       "meet_connect": "Google account for video meetings connected",
       "meet_disconnect": "Google account for video meetings disconnected",
       "address_owner_set": "Shared address assigned",
-      "address_owner_unset": "Address assignment removed"
+      "address_owner_unset": "Address assignment removed",
+      "rudel_add_members": "Several people added"
     },
     "field": {
       "name": "Name",
@@ -832,7 +894,10 @@
     "colField": "Field",
     "colBefore": "Before",
     "colAfter": "After",
-    "noChanges": "No fields changed."
+    "noChanges": "No fields changed.",
+    "actorLabel": "Person",
+    "times": "{action}, {count} times",
+    "bySince": "{name}, since {time}"
   },
   "maintenance": {
     "subtitle": "Every device gets maintenance windows and notices by sync beforehand and shows them even without a connection.",
@@ -874,7 +939,9 @@
     "noticeRemoved": "Notice removed.",
     "visible": "Visible",
     "noNotice": "No notice visible.",
-    "noticeNoExpiry": "{level}, no expiry"
+    "noticeNoExpiry": "{level}, no expiry",
+    "evening": "This evening, 8 to 10 pm",
+    "morning": "Tomorrow morning, 6 to 8 am"
   },
   "reports": {
     "title": "Reports",
@@ -909,7 +976,20 @@
       "other": "escalated"
     },
     "statOldest": "the oldest has been waiting",
-    "willBump": "Changed text becomes version {version}. All members then confirm the new text."
+    "willBump": "Changed text becomes version {version}. All members then confirm the new text.",
+    "tabQueue": "To review",
+    "tabRules": "Rules and filters",
+    "noRules": "No rules yet",
+    "changeWords": "Change words",
+    "filterBase": {
+      "one": "{count} word from the basic list",
+      "other": "{count} words from the basic list"
+    },
+    "filterOwn": {
+      "one": "{count} of your own",
+      "other": "{count} of your own"
+    },
+    "filterNoOwn": "none of your own"
   },
   "deletion": {
     "intro": "{^members} ask here to delete their account and data. Remove the person in the member system; the next sync locks access, and 30 days later the server anonymizes them. With “message contents”, their message texts are deleted too. Then mark the request as done.",
@@ -953,11 +1033,6 @@
     "on": "On",
     "off": "Off",
     "always": "Always",
-    "changed": {
-      "one": "{count} channel differs from the product default",
-      "other": "{count} channels differ from the product default"
-    },
-    "unchanged": "Matches the product default. “Important” always goes by email too.",
     "newEvents": "New {events}",
     "waitlist": "Waitlist",
     "guests": "Guests allowed",
@@ -998,11 +1073,28 @@
     "videoSeconds": "Maximum length in seconds",
     "videoParallel": "Convert at the same time",
     "videoInvalid": "Please enter a whole number from {min} to {max}.",
-    "videosSaved": "Saved: videos up to {max} seconds"
+    "videosSaved": "Saved: videos up to {max} seconds",
+    "deviations": {
+      "one": "{count} change from the usual setting",
+      "other": "{count} changes from the usual settings"
+    },
+    "eventCount": {
+      "one": "{count} event, usual settings",
+      "other": "{count} events, usual settings"
+    },
+    "eventsShort": "Waiting list: {waitlist}, guests: {guests}, sign-up deadline: {deadline}, reminder: {reminder}",
+    "dmHistoryShortOn": "New people in a group direct message see earlier messages",
+    "dmHistoryShortOff": "New people in a group direct message do not see earlier messages",
+    "membersShortHidden": "Visible only after the first sign-in",
+    "membersShortShown": "Visible to everyone right away",
+    "membersShortMail": "emails before that too",
+    "membersShortNoMail": "emails only after that",
+    "filesShort": "{count} GB per person",
+    "videosShort": "Up to {max} seconds, {count} at a time"
   },
   "gcal": {
     "subtitle": "Copy {events} into the club’s calendars automatically",
-    "off": "Google Calendar is turned off. Turn it on under Admin › Modules.",
+    "off": "Google Calendar is turned off.",
     "intro": "{^events} for the club go into the shared Google Calendar automatically, and {events} of open {groups} only into a calendar explicitly assigned to {groupGen} or {deptGen}. Private {events} and private {groups} are never copied, and neither are participant names. How to set up access is in the operations guide under “Google Calendar”.",
     "access": "Access",
     "on": "turned on",
@@ -1048,7 +1140,8 @@
     "today": "today {time}",
     "meetingLinks": "Include links to video meetings",
     "meetingLinksHelp": "Off: the calendar only says that there is a video meeting and the link is in the app. On: everyone who can read the calendar can also join.",
-    "meetingLinksSaved": "Saved. The calendar is being synced again."
+    "meetingLinksSaved": "Saved. The calendar is being synced again.",
+    "assignNew": "Assign a calendar"
   },
   "integrations": {
     "eventsBlocked": "This program may not change events for now: too many cancellations, moves or deletions within an hour. Check first what it changed.",
@@ -1058,7 +1151,7 @@
     "eventsKeep": "Keep them",
     "eventsCancel": "Cancel upcoming ones",
     "subtitle": "Service accounts, tokens, webhooks, and extension data",
-    "off": "Integrations are turned off. Turn them on under Admin › Modules.",
+    "off": "Integrations are turned off.",
     "intro": "External tools use a token to call the integration API and receive events by webhook. What a service account may do is set by its permissions; limited to {scope}, it only reads and writes there. Docs: /api/v1/integration/docs",
     "none": "No service account yet.",
     "log": "Delivery log",
@@ -1080,7 +1173,6 @@
     "new": "Create service account",
     "nameHelp": "Shown as the sender “Integration …”",
     "wholeClub": "Whole club",
-    "onlyName": "Only {name}",
     "tokenTitle": "New token",
     "secretTitle": "Secret for the signature",
     "secretBody": "{title}: visible only now. Only a hash is stored.",
@@ -1122,7 +1214,9 @@
     "colAnswer": "Response",
     "colStatus": "Status",
     "managedByPlugin": "Belongs to a plugin and is managed there.",
-    "toPlugins": "Go to plugins"
+    "toPlugins": "Go to plugins",
+    "oneGroup": "Only {group}",
+    "newWebhook": "Create webhook"
   },
   "ms": {
     "statLabel": {
@@ -1419,13 +1513,9 @@
       }
     }
   },
-  "toModules": "Turn on under Modules",
   "auth": {
     "title": "Sign-in",
     "subtitle": "How members sign in: link by email and accounts at Google, Microsoft or your own identity service.",
-    "on": "On",
-    "off": "Off",
-    "enabled": "Offer this sign-in method",
     "reason": {
       "no_smtp": "No email delivery set up",
       "zitadel_missing": "Zitadel is not running",
@@ -1438,7 +1528,9 @@
       "socialNoSmtp": "Google or Microsoft is active, but the server does not send email. Nobody receives the email link, so anyone without an account for one of the other sign-in methods cannot sign in. Your technical team sets up email delivery (SMTP) in the server environment.",
       "sources": "These addresses receive a link",
       "sourcesHelp": "Addresses from the member source. An address that belongs to several members never receives a link.",
-      "required": "Google or Microsoft is active. The email link must then be available too, for everyone without such an account."
+      "required": "Google or Microsoft is active. The email link must then be available too, for everyone without such an account.",
+      "toAll": "To all addresses from the member source",
+      "toSome": "To: {names}"
     },
     "source": {
       "primary": "Main address",
@@ -1483,7 +1575,20 @@
     "add": "Add sign-in method",
     "id": "Short name",
     "idHelp": "Lowercase letters, digits and hyphens; part of the redirect address.",
-    "create": "Create"
+    "create": "Create",
+    "notSetUp": "not set up yet",
+    "setUp": "Set up",
+    "ready": "set up",
+    "moreOptions": "More settings",
+    "lessOptions": "Hide more settings",
+    "step": {
+      "google": "In the Google Cloud Console, open “Clients” and create a new client of type “Web application”.",
+      "microsoft": "In the Microsoft Entra admin center, open “App registrations” and create a new registration.",
+      "other": "In your identity service, create a new OIDC application of type “web” with a client secret.",
+      "redirect": "Enter this address there as the redirect URI:",
+      "credentials": "Paste the client ID and secret here.",
+      "test": "Save and check the connection, then switch it on above."
+    }
   },
   "plugins": {
     "earlierEvents": "Events from an earlier installation still exist ({count}). Take them over, otherwise the service creates them again.",
@@ -1711,7 +1816,8 @@
       "one": "Anything not reviewed is deleted after one day.",
       "other": "Anything not reviewed is deleted after {count} days."
     },
-    "formBound": "As long as the plugin is limited to {other}, no form can be opened."
+    "formBound": "As long as the plugin is limited to {other}, no form can be opened.",
+    "moduleOff": "Plugins need the “Integrations” module. It is turned off."
   },
   "access": {
     "target": {
@@ -1754,7 +1860,12 @@
     "removed": "Screen removed",
     "removeConfirm": "Really remove?",
     "seen": "Last opened: {when}",
-    "never": "Not opened yet"
+    "never": "Not opened yet",
+    "preview": "Preview",
+    "previewEmpty": "No {events} in this period",
+    "previewNews": "News",
+    "allDay": "All day",
+    "cancelled": "Cancelled"
   },
   "meet": {
     "intro": "Everyone can paste links from Google Meet, Teams, Zoom and others at the {event} without any setup. With a connected Google account the app can create a Google Meet link itself.",
@@ -1784,5 +1895,19 @@
       "forbidden": "Only club admins can connect the account.",
       "meet_unreachable": "Google is not responding right now. Please try again later."
     }
+  },
+  "form": {
+    "unsaved": "Not saved yet",
+    "allSaved": "Everything saved",
+    "discard": "Discard",
+    "change": "Change",
+    "searchGroups": "Search {groups}",
+    "searchPlaceholder": "Name",
+    "noHits": "Nothing found.",
+    "picked": "Selected: {names}",
+    "nonePicked": "Nothing selected",
+    "max": "At most {count}.",
+    "moduleOn": "Turn on “{name}”",
+    "selected": "{count} selected"
   }
 }
