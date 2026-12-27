@@ -8,6 +8,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Neu
 
+- **Aus anderen Apps teilen:** In Fotos, Browser oder Dateien auf „Teilen“ tippen, clubforge wählen und einen Chat aussuchen. Text, Link, Bild oder Datei
+  liegen dort bereit, gesendet wird erst, wenn du auf Senden tippst. Das geht mit den Apps für iPhone und Android und mit der unter
+  Android installierten Web-App (Chrome, Edge). Auf dem iPhone kann Safari Web-Apps nicht zum Teilen anbieten.
 - **Ansprechpersonen:** Unter „Verein“ steht, wer wofür da ist, etwa Vorstand und Trainer:innen, und wer bei der App hilft. Ein Tipp führt zum Profil.
 - **Vereins-Admins erkennen:** Im Verzeichnis und im Profil tragen sie ein eigenes Zeichen, im Rollenfilter gibt es sie als Eintrag. Ein Tipp auf
   eine Rolle im Profil erklärt sie und zeigt, wer sie noch hat.

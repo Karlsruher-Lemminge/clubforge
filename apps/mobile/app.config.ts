@@ -158,6 +158,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   ]);
   // Mitteilungen über das Push-Gateway (CF_NATIVE_PUSH=0 baut ohne) und eigener Android-Release-Schlüssel
   plugins.push(['./plugins/with-native-push', { icon: './assets/brand/icon-notification.png', color: '#d9540c' }]);
+  // Teilen aus anderen Apps (CF_SHARE_EXTENSION=0 baut ohne)
+  plugins.push('./plugins/with-share');
   plugins.push('./plugins/with-android-signing');
   // Exportkontrolle (ITSAppUsesNonExemptEncryption): nur HTTPS und die Kryptografie des Systems (expo-crypto), damit
   // ausgenommen. Auch Mitteilungen entschlüsselt die App mit der Kryptografie des Systems (CryptoKit, push-crypto).

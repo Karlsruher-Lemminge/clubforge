@@ -15,17 +15,15 @@ import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type ChatRow, useArchivedChatCount, useChats, useNowIso, usePolls, useTopicGroups } from '../../src/data';
 import { useDisplay } from '../../src/display';
-import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { leave, leaveFromSheet } from '../../src/ui/back';
 import { useGroupCounts } from '../../src/ui/calendar-groups';
-import { conversationTitle } from '../../src/ui/chat';
+import { ChatPicture, chatTitle, isGroupDm } from '../../src/ui/chat-picture';
 import { rowA11yActions, type RowSwipe, type SwipeAction, SwipeList, SwipeRow, useRowSwipe } from '../../src/ui/chat-row-swipe';
 import { FS } from '../../src/ui/fonts';
-import { Archive, ArrowUpDown, CalendarDays, Car, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Hash, type IconType, ListChecks, MessageCircle, Moon, Newspaper, Plus, Search, Users } from '../../src/ui/icons';
-import { GroupAvatar } from '../../src/ui/group-icon';
-import { Avatar, Badge, CONTROL_TEXT_MAX, EmptyState, Group, HeaderBrand, IconButton, ListRow, NavyHeader, Screen, ScreenHeader, Segmented, Text, useTextScale } from '../../src/ui/kit';
+import { Archive, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Hash, type IconType, ListChecks, MessageCircle, Moon, Plus, Search, Users } from '../../src/ui/icons';
+import { Badge, CONTROL_TEXT_MAX, EmptyState, Group, HeaderBrand, IconButton, ListRow, NavyHeader, Screen, ScreenHeader, Segmented, Text, useTextScale } from '../../src/ui/kit';
 import { ListPlaceholders, useFirstSync } from '../../src/ui/list-placeholders';
 import { CHAT_OPENED, CHAT_RESTING, groupsTab, type GroupsTab, type RestingChat, useRemembered, useStored } from '../../src/ui/remember';
 import { Sheet } from '../../src/ui/sheet';
@@ -40,23 +38,6 @@ type Filter = (typeof FILTERS)[number];
 
 const matches = (c: ChatRow, f: Filter) =>
   f === 'all' || (f === 'dm' && c.kind === 'dm') || (f === 'rudel' && (c.kind === 'channel' || c.kind === 'topic')) || (f === 'event' && c.kind === 'event') || (f === 'ride' && c.kind === 'ride');
-
-/** Die andere Person einer Direktnachricht (für Profilbild und Farbe). */
-const otherOf = (raw: string | null, me: string): string | null => {
-  try {
-    return (raw ? (JSON.parse(raw) as string[]) : []).find((id) => id !== me) ?? null;
-  } catch {
-    return null;
-  }
-};
-
-const peopleOf = (raw: string | null): number => {
-  try {
-    return raw ? (JSON.parse(raw) as string[]).length : 0;
-  } catch {
-    return 0;
-  }
-};
 
 /** Zeit der letzten Aktivität: heute als Uhrzeit, sonst als Tag. */
 function when(iso: string | null, locale: 'de' | 'en'): string {
@@ -213,10 +194,6 @@ function NewSheet({ options, onClose }: { options: NewOption[]; onClose: () => v
     </Sheet>
   );
 }
-
-/** Titel einer Zeile, nach dem auch „Name, A bis Z“ ordnet. */
-const chatTitle = (c: ChatRow, tr: ReturnType<typeof useI18n>['t'], terms: ReturnType<typeof useAllTerms>, locale: 'de' | 'en'): string =>
-  c.kind === 'event' ? (c.event_title ?? cap(terms.event.one)) : c.kind === 'ride' ? tr('chat.kind.rideTitle', { event: c.event_title ?? terms.event.one }) : conversationTitle(c, tr, terms, locale);
 
 function ChatList({ archived }: { archived: boolean }) {
   const { t: tr, locale } = useI18n();
@@ -379,10 +356,8 @@ function ChatSection({ testID, title, rows, selected, line }: { testID: string; 
 function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture }) {
   const db = usePowerSync();
   const archive = useArchiveChat();
-  const tone = useGroupTone();
   const t = useTheme();
   const { t: tr, locale } = useI18n();
-  const g = useTerms();
   const terms = useAllTerms();
   const me = useMe();
   const dl = dateLocale(locale);
@@ -390,44 +365,11 @@ function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture 
   const dated = (c.kind === 'event' || c.kind === 'ride') && !!c.event_start;
   const day = c.event_start ? fmtDay(c.event_start, dl) : null;
   const title = chatTitle(c, tr, terms, locale);
-  const people = peopleOf(c.participant_ids);
-  const group = c.kind === 'dm' && people > 2;
-  // Art der Unterhaltung: im Bild zu sehen, für Screenreader am Bild benannt
-  const kind =
-    c.kind === 'channel'
-      ? fmtTerms(tr('chat.meta.channelOf'), g, terms)
-      : c.kind === 'topic'
-        ? tr('chat.meta.topicIn', { topic: terms.topic.one, name: c.rudel_name ?? terms.group.one })
-        : c.kind === 'event'
-          ? fmtTerms(tr('chat.eventChat'), g, terms)
-          : c.kind === 'ride'
-            ? tr('chat.rideChat')
-            : group
-              ? c.subject && c.dm_names ? tr('chat.meta.groupWith', { names: c.dm_names }) : tr('chat.meta.people', { count: people })
-              : tr('chat.filters.dm');
+  const group = isGroupDm(c);
   const plain = (body: string) => markdownToPlain(body, { chat: true });
   // Zu zweit steht der Name schon im Titel
   const preview = lastMessageLine(c, me, tr, locale, c.kind !== 'dm' || group);
   const mention = c.mentioned > 0 && !c.mention_blocked;
-  const size = 44;
-  const leading =
-    c.kind === 'event' ? (
-      <Avatar icon={CalendarDays} size={size} />
-    ) : c.kind === 'ride' ? (
-      <Avatar icon={Car} size={size} />
-    ) : c.kind === 'channel' ? (
-      <GroupAvatar id={c.rudel_id} name={c.rudel_name ?? title} color={tone(c.rudel_id, c.rudel_color) ?? t.primary} size={size} />
-    ) : c.kind === 'topic' ? (
-      // Thema: in der Farbe seiner Gruppe, mit Raute statt der Initiale der Gruppe
-      <Avatar icon={Hash} color={tone(c.rudel_id, c.rudel_color) ?? t.primary} size={size} />
-    ) : c.kind === 'news' ? (
-      <Avatar icon={Newspaper} size={size} />
-    ) : group ? (
-      <Avatar icon={Users} size={size} />
-    ) : (
-      // Personen rund (mit Profilbild und ihrer Farbe), Gruppen eckig
-      <Avatar id={otherOf(c.participant_ids, me)} color={c.dm_color} name={c.dm_names ?? title} size={size} />
-    );
   // Beides gibt es für jede Unterhaltung in dieser Liste, dieselben Commands wie in ihren Details
   const actions: SwipeAction[] = [
     {
@@ -473,9 +415,7 @@ function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture 
         pressed && { opacity: 0.85 },
       ]}
     >
-      <View accessible accessibilityRole="image" accessibilityLabel={kind}>
-        {leading}
-      </View>
+      <ChatPicture c={c} title={title} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <View style={stack ? { gap: 2 } : { flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
           <View style={stack ? { gap: 2 } : { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>

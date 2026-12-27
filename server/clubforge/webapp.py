@@ -6,6 +6,9 @@ Vereinsmarke: Name, Kurzname und Farbe wie im Instanz-Manifest (Admin-Bereich vo
 `start_url` und `scope` `/` (die Anmeldung über `/api/v1/auth/callback` liegt im Bereich und kommt so im installierten
 Fenster zurück). Öffentlich wie `/.well-known/clubforge.json`, ohne Mitgliederdaten.
 
+`share_target` (F-CHAT-12) macht die installierte App zum Ziel von „Teilen“. Das Formular nimmt der Service Worker auf
+dem Gerät an (apps/mobile/public/sw.js), der Server bekommt nichts davon; ohne Worker leitet Caddy nur zur Seite weiter.
+
 Symbole: aus dem ersten Rasterbild der Marke (Favicon, Logo, Logo für hellen Grund; erst aus der Datenbank, dann die
 Dateien unter /branding aus CLUB_*), mit Pillow auf eine deckende Fläche gesetzt: iOS füllt Transparenz schwarz, und
 `maskable` verlangt eine volle Fläche, deren Inhalt in der Schutzzone (Kreis mit 80 % Durchmesser) liegt. Ein SVG wird
@@ -53,6 +56,23 @@ ICONS = {
 }
 # Anteil der Kante, den das Logo einnimmt: maskable bleibt im Kreis der Schutzzone, die anderen mit etwas Rand
 FIT = {"any": 0.86, "apple": 0.86, "maskable": 0.66}
+
+# Was andere Apps zum Teilen anbieten dürfen, wie ACCEPT_* in packages/core/src/attachments.ts: Typ und Endung, weil
+# manche Dateimanager keinen Typ nennen
+SHARE_FILES = [
+    "image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif", "application/pdf",
+    "application/zip", "application/gpx+xml", "application/msword", "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.spreadsheet",
+    ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif",
+    ".pdf", ".zip", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".doc", ".xls", ".gpx",
+]
+SHARE_VIDEOS = [
+    "video/mp4", "video/quicktime", "video/webm", "video/x-matroska", "video/3gpp",
+    ".mp4", ".m4v", ".mov", ".webm", ".mkv", ".3gp",
+]
 
 
 @dataclass(frozen=True)
@@ -218,6 +238,15 @@ def icon_version(cfg: dict) -> str:
     return hashlib.sha256(repr((src.key, dark)).encode()).hexdigest()[:12]
 
 
+def share_target(cfg: dict) -> dict:
+    """Ziel für „Teilen“ (W3C Web Share Target): Text und Links immer, Dateien nur, wo sie sich anhängen lassen."""
+    on = club_config.modules(cfg)
+    params: dict = {"title": "title", "text": "text", "url": "url"}
+    if on["attachments"]:
+        params["files"] = [{"name": "files", "accept": SHARE_FILES + (SHARE_VIDEOS if on["videos"] else [])}]
+    return {"action": "/share", "method": "POST", "enctype": "multipart/form-data", "params": params}
+
+
 def build_webmanifest(cfg: dict) -> dict:
     """Web-App-Manifest (W3C Web Application Manifest) aus der Vereinskonfiguration und CLUB_*."""
     name, short_name = club_names(settings.club, _brand(cfg))
@@ -239,6 +268,7 @@ def build_webmanifest(cfg: dict) -> dict:
         "theme_color": color,
         "background_color": color,
         "icons": icons,
+        "share_target": share_target(cfg),
     }
 
 

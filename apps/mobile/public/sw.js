@@ -12,6 +12,10 @@
  * Nie aus dem Cache: API (auch Dateien unter /api/v1/files), Instanz-Manifest, Karten (/maps/), Vereinslogos
  * (/branding/), Plugins (/plugins/), öffentliche Formulare, Bildschirme und Kalender (/form/, /screen/,
  * /embed/calendar/), Seiten des Servers und alles von anderen Ursprüngen (PowerSync, Anmeldung).
+ *
+ * Teilen (F-CHAT-12): Das System schickt Geteiltes als Formular an /share (`share_target`, server/clubforge/webapp.py). Der Worker
+ * legt es in den Cache `cf-share` und öffnet die Auswahlseite, der Server bekommt nichts davon. Auch eine fremde Seite könnte
+ * dieses Formular abschicken: Mehr als die Auswahlseite löst es nicht aus, senden muss die Person selbst.
  */
 
 const BUILD = 'dev';
@@ -21,6 +25,14 @@ const CACHE = PREFIX + BUILD;
 const REV = new Map(PRECACHE);
 const NETWORK = ['/api/', '/.well-known/', '/maps/', '/branding/', '/plugins/', '/form/', '/screen/', '/embed/calendar/'];
 const SERVER_PAGES = new Set(['/privacy', '/delete-account', '/datenschutz', '/konto-loeschen', '/mcp', '/sw.js']);
+
+const SHARE = '/share';
+const SHARE_CACHE = 'cf-share';
+const SHARE_TTL_MS = 60 * 60 * 1000;
+const SHARE_KEEP = 5; // ältere, nie abgeholte Vorgänge
+const SHARE_FILES = 10; // wie an einer Nachricht, weitere nennt die Seite nur
+const SHARE_BYTES = 1024 * 1024 * 1024;
+const SHARE_TEXT = 200000; // die Seite lehnt schon weit darunter ab, nennt aber die Länge
 
 const keyFor = (path, rev) => `${path}?cf-rev=${rev}`;
 
@@ -85,9 +97,58 @@ async function fromCache(key, request) {
   return hit || fetch(request);
 }
 
+/** Abgelaufenes und Überzähliges löschen; Kennung und Zeit stehen in der Adresse, der Inhalt muss dafür nicht gelesen werden. */
+async function pruneShares(cache) {
+  const keys = await cache.keys();
+  const at = new Map();
+  for (const k of keys) {
+    const m = /^\/share\/([^/]+)\/meta$/.exec(new URL(k.url).pathname);
+    if (m) at.set(m[1], Number(new URL(k.url).searchParams.get('at')) || 0);
+  }
+  const fresh = [...at].filter(([, t]) => Math.abs(Date.now() - t) < SHARE_TTL_MS).sort((a, b) => b[1] - a[1]);
+  const keep = new Set(fresh.slice(0, SHARE_KEEP - 1).map(([id]) => id));
+  await Promise.all(keys.filter((k) => !keep.has(new URL(k.url).pathname.split('/')[2])).map((k) => cache.delete(k)));
+}
+
+async function takeShare(request) {
+  try {
+    const form = await request.formData();
+    const cache = await caches.open(SHARE_CACHE);
+    await pruneShares(cache);
+    const id = crypto.randomUUID();
+    const text = (name) => String(form.get(name) || '').slice(0, SHARE_TEXT);
+    const files = [];
+    for (const f of form.getAll('files')) {
+      if (typeof f === 'string' || (!f.name && !f.size)) continue; // leeres Dateifeld
+      const n = files.length;
+      const stored =
+        n < SHARE_FILES &&
+        f.size <= SHARE_BYTES &&
+        // Kein Platz: Die Seite nennt die Datei und sagt, dass sie nicht übernommen wurde
+        (await cache.put(`${SHARE}/${id}/${n}`, new Response(f)).then(
+          () => true,
+          () => false,
+        ));
+      files.push({ name: f.name, type: f.type, size: f.size, stored });
+    }
+    const at = Date.now();
+    const meta = { id, at, title: text('title'), text: text('text'), url: text('url'), files };
+    await cache.put(`${SHARE}/${id}/meta?at=${at}`, new Response(JSON.stringify(meta), { headers: { 'Content-Type': 'application/json' } }));
+    return Response.redirect(`${SHARE}?id=${id}`, 303);
+  } catch (e) {
+    return Response.redirect(`${SHARE}?failed=1`, 303);
+  }
+}
+
 self.addEventListener('fetch', (event) => {
-  if (BUILD === 'dev') return;
   const request = event.request;
+  // Auch im Entwicklungs-Worker, sonst ließe sich Teilen dort nicht ausprobieren. Nie in einem Rahmen einer anderen Seite
+  if (request.method === 'POST' && request.mode === 'navigate' && request.destination === 'document') {
+    const to = new URL(request.url);
+    if (to.origin === self.location.origin && to.pathname === SHARE) event.respondWith(takeShare(request));
+    return;
+  }
+  if (BUILD === 'dev') return;
   if (request.method !== 'GET' || request.headers.has('range')) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;

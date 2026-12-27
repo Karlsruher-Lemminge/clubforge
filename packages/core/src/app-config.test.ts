@@ -1,5 +1,6 @@
 /** Build-Konfiguration der App (apps/mobile/app.config.ts): Angaben, an denen eine Store-Prüfung sonst scheitert. */
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -73,6 +74,22 @@ describe('app.config', () => {
     expect(new Set(keys.filter((k) => k.startsWith('NSLocation')))).toEqual(new Set(['NSLocationWhenInUseUsageDescription']));
     const plugin = (c as unknown as { plugins: unknown[] }).plugins.find((p) => Array.isArray(p) && p[0] === 'expo-location') as [string, Record<string, unknown>];
     expect(plugin[1]).toMatchObject({ locationAlwaysAndWhenInUsePermission: false, locationAlwaysPermission: false, isIosBackgroundLocationEnabled: false, isAndroidBackgroundLocationEnabled: false });
+  });
+
+  it('nimmt Geteiltes in einer eigenen Activity an, die MainActivity bleibt dafür zu', async () => {
+    expect((await build({})).plugins).toContain('./plugins/with-share');
+    const { setActivity, ACTIVITY } = createRequire(import.meta.url)('../../../apps/mobile/plugins/with-share.js') as {
+      setActivity: (m: object) => { manifest: { application: { activity: { $: Record<string, string>; 'intent-filter'?: { action: { $: Record<string, string> }[]; data: { $: Record<string, string> }[] }[] }[] }[] } };
+      ACTIVITY: string;
+    };
+    const manifest = () => ({ manifest: { application: [{ $: { 'android:name': '.MainApplication' }, activity: [{ $: { 'android:name': '.MainActivity' } }] }] } });
+    const once = setActivity(manifest());
+    const all = setActivity(once).manifest.application[0].activity; // prebuild --no-clean
+    expect(all.map((a) => a.$['android:name'])).toEqual(['.MainActivity', ACTIVITY]);
+    const [filter] = all[1]['intent-filter']!;
+    expect(filter.action.map((a) => a.$['android:name'])).toEqual(['android.intent.action.SEND', 'android.intent.action.SEND_MULTIPLE']);
+    expect(filter.data.map((d) => d.$['android:mimeType'])).toEqual(['text/plain', 'image/*', 'video/*', 'application/*']);
+    expect(all[0]['intent-filter']).toBeUndefined();
   });
 
   it('maskiert Anführungszeichen im Vereinsnamen nur für InfoPlist.strings', async () => {

@@ -19,6 +19,7 @@ import { wipes } from './db/wipes';
 import { watchSync } from './diagnostics';
 import { forgetLost, noteLost, noteReportDropped, wasLost } from './lost';
 import { leavePush } from './push';
+import { clearShares } from './share-inbox';
 
 type State =
   | { status: 'loading' }
@@ -153,6 +154,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         diag.setOwner(null);
         diag.log(reason ? 'auth.ended' : 'auth.logout');
       } // sonst ist schon ein anderer Verein offen, dem das Protokoll jetzt gehört
+      if (how === 'clear') clearShares(); // selbst abgemeldet; endet die Sitzung von allein, geht es nach der Anmeldung weiter
       const who = meRef.current;
       await release(how);
       setUnsent(false); // sonst bekäme die nächste Person die Rückfrage und löschte mit ihr das eigene Ungesendete

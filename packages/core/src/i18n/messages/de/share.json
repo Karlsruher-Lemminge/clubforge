@@ -1,0 +1,30 @@
+{
+  "title": "Teilen",
+  "into": "In {club}",
+  "preview": "Das teilst du",
+  "where": "Wohin?",
+  "search": "Chat suchen",
+  "hint": "Tippe auf einen Chat. Dort liegt der Inhalt bereit, gesendet wird er erst, wenn du auf Senden tippst.",
+  "fileName": "Datei",
+  "tooMany": "An eine Nachricht passen höchstens {count} Dateien. Übernommen werden die ersten {count}.",
+  "unreadable": "Die Datei ließ sich nicht übernehmen.",
+  "empty": {
+    "title": "Hier liegt nichts zum Teilen",
+    "text": "Tippe in einer anderen App auf „Teilen“ und wähle dort diese App aus."
+  },
+  "failed": {
+    "title": "Das ist nicht angekommen",
+    "text": "Teile es bitte noch einmal. Klappt es wieder nicht, öffne die App kurz und versuche es danach erneut."
+  },
+  "nothing": {
+    "title": "Das lässt sich nicht teilen",
+    "text": "Der Grund steht oben beim Inhalt."
+  },
+  "noChats": {
+    "title": "Noch kein Chat zum Schreiben",
+    "text": "Starte einen Chat und teile den Inhalt danach noch einmal."
+  },
+  "noHits": "Kein Chat gefunden",
+  "toChats": "Zu den Chats",
+  "offline": "Ohne Verbindung lassen sich keine Dateien anhängen. Der Inhalt bleibt hier, bis du wieder online bist."
+}

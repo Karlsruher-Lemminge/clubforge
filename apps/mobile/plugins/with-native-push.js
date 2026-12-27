@@ -11,6 +11,8 @@ const { AndroidConfig, withAndroidManifest, withDangerousMod, withEntitlementsPl
 
 const plist = require('@expo/plist').default;
 
+const { addExtensionTarget, extensionInfo } = require('./ios-extension');
+
 const TARGET = 'ClubforgePush';
 const GROUP_KEY = 'CFPushKeychainGroup';
 const MODULE_IOS = path.join(__dirname, '../modules/push-crypto/ios');
@@ -76,18 +78,7 @@ function withExtensionFiles(config) {
       const group = pushGroup(c.ios.bundleIdentifier);
       fs.writeFileSync(
         path.join(dir, 'Info.plist'),
-        plist.build({
-          CFBundleDevelopmentRegion: '$(DEVELOPMENT_LANGUAGE)',
-          CFBundleDisplayName: c.name,
-          CFBundleExecutable: '$(EXECUTABLE_NAME)',
-          CFBundleIdentifier: '$(PRODUCT_BUNDLE_IDENTIFIER)',
-          CFBundleInfoDictionaryVersion: '6.0',
-          CFBundleName: '$(PRODUCT_NAME)',
-          CFBundlePackageType: 'XPC!',
-          // Apple verlangt in App und Extension dieselbe Version
-          CFBundleShortVersionString: c.version,
-          CFBundleVersion: c.ios.buildNumber ?? '1',
-          ITSAppUsesNonExemptEncryption: false,
+        extensionInfo(c, {
           [GROUP_KEY]: group,
           NSExtension: {
             NSExtensionPointIdentifier: 'com.apple.usernotifications.service',
@@ -103,34 +94,7 @@ function withExtensionFiles(config) {
 
 function withExtensionTarget(config) {
   return withXcodeProject(config, (c) => {
-    const project = c.modResults;
-    if (project.pbxTargetByName(TARGET)) return c; // prebuild --no-clean
-    const swift = sources().map((f) => path.basename(f));
-    const group = project.addPbxGroup([...swift, 'Info.plist', `${TARGET}.entitlements`], TARGET, TARGET);
-    project.addToPbxGroup(group.uuid, project.getFirstProject().firstProject.mainGroup);
-    // Fehlen diese Abschnitte, lässt `xcode` die Abhängigkeit der App vom neuen Ziel still weg
-    const { objects } = project.hash.project;
-    objects.PBXTargetDependency ??= {};
-    objects.PBXContainerItemProxy ??= {};
-    const target = project.addTarget(TARGET, 'app_extension', TARGET, `${c.ios.bundleIdentifier}.push`);
-    project.addBuildPhase(swift, 'PBXSourcesBuildPhase', 'Sources', target.uuid);
-    project.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', target.uuid);
-    project.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', target.uuid);
-    const list = objects.XCConfigurationList[target.pbxNativeTarget.buildConfigurationList];
-    for (const { value } of list.buildConfigurations) {
-      Object.assign(objects.XCBuildConfiguration[value].buildSettings, {
-        APPLICATION_EXTENSION_API_ONLY: 'YES',
-        CLANG_ENABLE_MODULES: 'YES',
-        CODE_SIGN_ENTITLEMENTS: `${TARGET}/${TARGET}.entitlements`,
-        CODE_SIGN_STYLE: 'Automatic',
-        INFOPLIST_FILE: `${TARGET}/Info.plist`,
-        IPHONEOS_DEPLOYMENT_TARGET: c.ios.deploymentTarget ?? '16.4',
-        PRODUCT_BUNDLE_IDENTIFIER: `"${c.ios.bundleIdentifier}.push"`,
-        SWIFT_VERSION: '5.0',
-        TARGETED_DEVICE_FAMILY: '"1,2"',
-        ...(c.ios.appleTeamId ? { DEVELOPMENT_TEAM: c.ios.appleTeamId } : {}),
-      });
-    }
+    addExtensionTarget(c, { target: TARGET, suffix: 'push', swift: sources().map((f) => path.basename(f)), infoPlist: 'Info.plist' });
     return c;
   });
 }
