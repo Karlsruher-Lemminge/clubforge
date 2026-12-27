@@ -70,7 +70,9 @@ test('Onboarding: beim ersten Login einmal, jeder Schritt überspringbar, im Pro
     // Gruppen: antippen, mit einem Knopf beitreten; wieder abgewählt heißt der Knopf „Weiter“
     await expect(page.getByTestId('onboarding-rudel')).toBeVisible();
     const pick = page.getByTestId(`onboarding-pick-${group.id}`);
-    if (await page.getByTestId('onboarding-rudel-all').isVisible()) await page.getByTestId('onboarding-rudel-all').click();
+    const all = page.getByTestId('onboarding-rudel-all');
+    await expect(pick.or(all).first()).toBeVisible();
+    if (await all.isVisible()) await all.click();
     await pick.click();
     await expect(pick).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('onboarding-next')).toHaveText('Beitreten');
