@@ -24,6 +24,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Chatliste:** Nach rechts wischen öffnet den Chat nicht mehr.
 - **Kalender, Monat:** Die Vorschau zeigt auch Termine anderer Gruppen, wenn sie eingeschaltet sind.
 - **Termin anlegen:** Lehnt der Server ab, steht der Grund jetzt am Knopf.
+- **Plätze, „Andere Zahl“:** Du kannst sofort tippen, und ohne Zahl entsteht kein Termin ohne Grenze.
 - **Anmelden mit Code:** Bei einem falschen Code steht die Meldung am Feld, und du kannst gleich neu tippen.
 
 ## [0.8.17] - 2026-12-27

@@ -623,6 +623,7 @@ export function EventForm({
   const endError = durationError(tr, v.duration_min);
   const untilInvalid = v.repeat.kind !== 'none' && v.repeat.end === 'until' && (!isDateValue(v.repeat.until) || v.repeat.until < v.date);
   const untilError = untilInvalid ? tr('calendar.untilError') : null;
+  const [otherSeats, setOtherSeats] = useState(() => !!initial.capacity && !SEAT_CHIPS.includes(Number(initial.capacity)));
   // Sichtbarkeit „Gruppe“ ohne Auswahl lässt der Server nicht zu; ohne Hinweis bleibt „Anlegen“ stumm grau.
   let blockReason: string | null = null;
   if (!v.title.trim()) blockReason = tr('calendar.needTitle');
@@ -642,6 +643,8 @@ export function EventForm({
   if (!blockReason && opens.kind === 'day' && !isTime(opens.time)) blockReason = tr('calendar.form.opensTime');
   else if (!blockReason && opensTooLate(opensRule, v.date, v.time, v.rsvp_deadline_min ?? 0)) blockReason = opensError = tr('calendar.form.opensTooLate');
   if (!blockReason && meet.creating) blockReason = tr('calendar.video.creating');
+  // „Andere Zahl“ gewählt, aber keine eingetragen: sonst entstünde der Termin wortlos ohne Grenze
+  if (!blockReason && otherSeats && !Number(v.capacity)) blockReason = tr('calendar.form.needSeats');
   const valid = blockReason == null;
 
   useEffect(() => {
@@ -714,7 +717,6 @@ export function EventForm({
   const [otherDay, setOtherDay] = useState(false);
   const showDate = otherDay || !dayStrip.includes(v.date);
   const [allRepeat, setAllRepeat] = useState(() => !['none', 'weekly', 'daily'].includes(initial.repeat.kind));
-  const [otherSeats, setOtherSeats] = useState(() => !!initial.capacity && !SEAT_CHIPS.includes(Number(initial.capacity)));
   const own = useMyEventTemplates();
   // Offen ist, was zum Anlegen fehlt
   const [open, setOpen] = useState<Record<string, boolean>>(() => ({
@@ -954,7 +956,7 @@ export function EventForm({
             ))}
             <MoreChip testID="ev-capacity-other" label={tr('calendar.form.otherNumber')} onPress={() => setOtherSeats(true)} />
           </View>
-          {otherSeats ? <Field label={tr('calendar.form.seats')} value={v.capacity} onChange={(x) => set('capacity', x.replace(/\D/g, ''))} testID="ev-capacity" numeric /> : null}
+          {otherSeats ? <TextField testID="ev-capacity" label={tr('calendar.form.seats')} value={v.capacity} onChangeText={(x) => set('capacity', x.replace(/\D/g, ''))} keyboardType="number-pad" autoFocus={!v.capacity} /> : null}
           {v.capacity ? (
             <SwitchRow testID="ev-waitlist" label={tr('calendar.waitlist')} help={tr('calendar.form.waitlistHelp')} value={v.waitlist} onChange={(x) => set('waitlist', x)} />
           ) : null}
