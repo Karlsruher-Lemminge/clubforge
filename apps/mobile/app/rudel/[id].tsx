@@ -55,6 +55,7 @@ import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { GroupAvatar } from '../../src/ui/group-icon';
+import { Hash, Users } from '../../src/ui/icons';
 import { ReportGroupImage, useSaveGroupImage } from '../../src/ui/group-image';
 import { Avatar, Badge, Button, Chip, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, ListRow, Loading, NavyHeader, SwitchFace, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
@@ -97,7 +98,7 @@ export function RudelView({ id, resting }: { id: string; resting?: boolean }) {
     return (
       <View testID="rudel-page" style={{ flex: 1, backgroundColor: t.bg }}>
         <NavyHeader onBack={back} />
-        {isLoading ? <Loading /> : <EmptyState>{fmtTerms(tr('rudel.notFound'), g)}</EmptyState>}
+        {isLoading ? <Loading /> : <EmptyState icon={Users} title={fmtTerms(tr('rudel.notFoundTitle'), g)}>{tr('rudel.notFound')}</EmptyState>}
       </View>
     );
 
@@ -254,7 +255,9 @@ function TopicsTab({ rudel, archived }: { rudel: RudelRow; archived: boolean }) 
           <Button testID="topic-create" label={tr('rudel.create', { one: T.one })} disabled={!subject.trim()} onPress={() => void create()} />
         </View>
       ) : null}
-      {topics.data.length === 0 ? <EmptyState>{fmtTerms(tr('rudel.topics.empty'), T)}</EmptyState> : null}
+      {!topics.isLoading && topics.data.length === 0 ? (
+        <EmptyState icon={Hash} title={fmtTerms(tr('rudel.topics.emptyTitle'), T)}>{archived ? undefined : fmtTerms(tr('rudel.topics.empty'), T)}</EmptyState>
+      ) : null}
       {topics.data.length ? (
         <Group>
           {topics.data.map((c) => (
@@ -319,8 +322,8 @@ function MembersTab({ rudel, member, canManage }: { rudel: RudelRow; member: boo
                 title={q.display_name ?? unknown}
                 subtitle={
                   <View style={[wrap, { marginTop: 6 }]}>
-                    <Button testID={`request-accept-${q.id}`} label={tr('rudel.members.accept')} disabled={q.pending > 0} onPress={() => void decideJoinRequest(db, q.id, true)} />
-                    <Button testID={`request-reject-${q.id}`} kind="secondary" label={tr('rudel.members.reject')} disabled={q.pending > 0} onPress={() => void decideJoinRequest(db, q.id, false)} />
+                    <Button testID={`request-accept-${q.id}`} kind="secondary" label={tr('rudel.members.accept')} disabled={q.pending > 0} onPress={() => void decideJoinRequest(db, q.id, true)} />
+                    <Button testID={`request-reject-${q.id}`} kind="ghost" label={tr('rudel.members.reject')} disabled={q.pending > 0} onPress={() => void decideJoinRequest(db, q.id, false)} />
                   </View>
                 }
               />

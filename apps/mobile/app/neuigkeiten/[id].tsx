@@ -13,7 +13,7 @@ import { runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
 import { AttachmentBlock } from '../../src/ui/attachments';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import { ChevronRight, Flag, MessageCircle, Pencil } from '../../src/ui/icons';
+import { ChevronRight, Flag, MessageCircle, Newspaper, Pencil } from '../../src/ui/icons';
 import { Avatar, Button, DetailScreen, EmptyState, Loading, NavyHeader, Screen, StatusPill, Tag, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
 import { newsHintKey } from '../../src/ui/home/news';
@@ -61,7 +61,7 @@ export default function NewsDetail() {
   if (!post)
     return (
       <DetailScreen testID="news-detail" title={tr('news.item')} back="/neuigkeiten">
-        {isLoading ? <Loading /> : <EmptyState>{tr('news.notFound')}</EmptyState>}
+        {isLoading ? <Loading /> : <EmptyState icon={Newspaper} title={tr('news.notFoundTitle')}>{tr('news.notFound')}</EmptyState>}
       </DetailScreen>
     );
 
@@ -131,11 +131,11 @@ export default function NewsDetail() {
               </Text>
             ) : (
               <View key={m.id} style={{ flexDirection: 'row', gap: 10 }}>
-                <Avatar name={m.display_name} size={32} />
+                <Avatar id={m.author_id} name={m.display_name} color={m.avatar_color} size={32} />
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Text style={{ fontSize: FS.sm }}>
                     <Text style={{ fontWeight: '700', color: t.text }}>{m.display_name ?? ''}</Text>
-                    <Text style={{ color: t.muted }}>{`  ${whenText(m.created_at, loc)}`}</Text>
+                    <Text style={{ color: t.muted }}>{` · ${whenText(m.created_at, loc)}`}</Text>
                   </Text>
                   <Text numberOfLines={3} style={{ fontSize: FS.md, lineHeight: 22, color: m.deleted_at ? t.muted : t.text }}>
                     {m.deleted_at ? tr('news.messageDeleted') : markdownToPlain(m.body, { chat: true })}

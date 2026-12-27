@@ -15,7 +15,7 @@
   "createHint": "The app also creates the channel and default permissions. You become a {compound} admin and can adjust permissions later under “Info”.",
   "emptyMine": "Open {other} to join are under “Discover”.",
   "emptyDiscover": "You have already joined everything that is open. Private {other} are not listed here.",
-  "notFound": "{^this.nom} does not exist (for you).",
+  "notFound": "Either deleted or private.",
   "infos": "Info",
   "name": "Name",
   "description": "Description, optional",
@@ -575,10 +575,11 @@
     "off": "off",
     "subject": "Subject",
     "adminsOnly": "Only admins can post",
-    "empty": "No {other} yet. Use “{new}” to create {a.acc}.",
+    "empty": "Use “{new}” to create {a.acc}.",
     "locked": "locked",
     "adminsOnlyPill": "admins only",
-    "lastAt": "last {day} {time}"
+    "lastAt": "last {day} {time}",
+    "emptyTitle": "No {other} yet"
   },
   "members": {
     "listHint": "Only {member.other} can see the full list. The admins of {the.gen} are listed here.",
@@ -629,5 +630,7 @@
   },
   "emptyMineTitle": "Not in {a.dat} yet",
   "toDiscover": "Discover",
-  "emptyDiscoverTitle": "Nothing to discover"
+  "emptyDiscoverTitle": "Nothing to discover",
+  "createOnlyAdminsTitle": "Club admins only",
+  "notFoundTitle": "{^this.nom} does not exist for you"
 }

@@ -165,5 +165,6 @@
     "attachment": "Report attachment"
   },
   "send": "Send report",
-  "pickReason": "Choose a reason first"
+  "pickReason": "Choose a reason first",
+  "retry": "Try again"
 }

@@ -433,7 +433,7 @@ export function NewsForm({
           <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text }}>{tr('news.form.sendConfirm', { count: confirm })}</Text>
           <Text style={{ fontSize: FS.md, lineHeight: 22, color: t.muted }}>{tr('news.form.importantMail')}</Text>
           <Button testID="news-confirm-send" label={tr('news.form.sendTo', { count: confirm })} disabled={busy} onPress={() => void run(confirm)} style={{ minHeight: 52 }} />
-          <Button kind="secondary" label={tr('news.form.keepEditing')} onPress={() => setConfirm(null)} style={{ minHeight: 52 }} />
+          <Button kind="ghost" label={tr('news.form.keepEditing')} onPress={() => setConfirm(null)} />
         </View>
       ) : null}
       {setFooter ? null : <View style={[styles.footer, { borderTopColor: t.divider }]}>{footer}</View>}

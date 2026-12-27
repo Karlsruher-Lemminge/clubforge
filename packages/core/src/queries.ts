@@ -498,7 +498,7 @@ export const Q_TOPICS = `
 
 /** Der Chat zu einem Termin, falls schon einer existiert (Vorschau mit den letzten Nachrichten, F-EVT AK4). */
 export const Q_EVENT_CHAT_PREVIEW = `
-  SELECT x.id, x.body, x.created_at, x.deleted_at, m.display_name,
+  SELECT x.id, x.body, x.created_at, x.deleted_at, x.author_id, m.display_name, m.avatar_color,
          (SELECT count(*) FROM member_block b WHERE b.member_id = ?3 AND b.blocked_member_id = x.author_id) AS blocked
   FROM message x LEFT JOIN member m ON m.id = x.author_id
   WHERE x.conversation_id = ?1 AND x.system_type IS NULL AND ${LIVE('x', '?2')}

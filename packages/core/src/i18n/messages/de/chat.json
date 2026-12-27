@@ -319,5 +319,9 @@
     "hours8": "8 Stunden",
     "day1": "1 Tag"
   },
-  "emptyThreadTitle": "Noch keine Nachrichten"
+  "emptyThreadTitle": "Noch keine Nachrichten",
+  "day": {
+    "today": "Heute",
+    "yesterday": "Gestern"
+  }
 }

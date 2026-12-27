@@ -1,5 +1,5 @@
 /** Meldung prüfen und entscheiden (F-CHAT-08 AK5/AK6). Braucht eine Verbindung; die Rechte prüft der Server (`can`). */
-import { dateLocale, fmtWhen, type Locale, msg, MsgError, MUTE_DAYS } from '@clubforge/core';
+import { dateLocale, fmtDay, fmtTime, fmtWhen, type Locale, msg, MsgError, MUTE_DAYS } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Children, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Image, Linking, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -12,7 +12,8 @@ import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { FAMILY } from '../../src/ui/fonts';
-import { Button, DetailScreen, Muted, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Flag } from '../../src/ui/icons';
+import { Button, DetailScreen, EmptyState, Loading, Muted, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 import { VideoPlayer } from '../../src/ui/video';
 
@@ -95,6 +96,12 @@ function whenText(iso: string, locale: Locale): string {
   return fmtWhen(iso, dl);
 }
 
+/** Im Satz („bis So., 17. Januar, 18:00“) */
+function whenIn(iso: string, locale: Locale): string {
+  const dl = dateLocale(locale);
+  return `${fmtDay(iso, dl)}, ${fmtTime(iso, dl)}`;
+}
+
 function reasonLabel(tr: Tr, key: string): string {
   switch (key) {
     case 'insult':
@@ -146,7 +153,7 @@ function sanctionLabel(tr: Tr, kind: Detail['sanctions'][number]['kind']): strin
 }
 
 function sanctionHeading(tr: Tr, s: Detail['sanctions'][number], locale: Locale): string {
-  const until = s.until ? tr('moderation.untilSuffix', { when: whenText(s.until, locale) }) : '';
+  const until = s.until ? tr('moderation.untilSuffix', { when: whenIn(s.until, locale) }) : '';
   const club = !s.rudel_id && s.kind === 'mute' ? tr('moderation.clubWideParen') : '';
   return `${sanctionLabel(tr, s.kind)}${until}${club}`;
 }
@@ -267,11 +274,9 @@ export default function ReviewPage() {
     return (
       <DetailScreen testID="review" title={tr('moderation.title')} back="/">
         {error ? (
-          <Text testID="review-error" style={{ fontSize: FS.sm, color: t.danger }}>
-            {error}
-          </Text>
+          <EmptyState testID="review-error" icon={Flag} title={error} action={{ label: tr('moderation.retry'), onPress: () => void load() }} />
         ) : (
-          <Muted>{tr('moderation.loading')}</Muted>
+          <Loading label={tr('moderation.loading')} />
         )}
       </DetailScreen>
     );
@@ -338,7 +343,7 @@ export default function ReviewPage() {
             <Text style={small}>
               {d.target_author_name ?? d.snapshot.author_name ?? tr('moderation.unknown')}
               {reportedAt ? ` · ${whenText(reportedAt, locale)}` : ''}
-              {editedAt ? tr('moderation.editedSuffix', { when: whenText(editedAt, locale) }) : ''}
+              {editedAt ? tr('moderation.editedSuffix', { when: whenIn(editedAt, locale) }) : ''}
             </Text>
             {d.snapshot.poll ? <Tag label={tr('moderation.poll')} tone="chip" /> : null}
             {removed ? (
@@ -368,7 +373,7 @@ export default function ReviewPage() {
                 <Text style={[small, { fontWeight: '700' }]}>{tr('moderation.history')}</Text>
                 {d.current.edits.map((e, i) => (
                   <View key={`${e.at}-${i}`} testID={`review-history-${i}`} style={{ gap: 2 }}>
-                    <Text style={small}>{tr('moderation.historyItem', { when: whenText(e.at, locale) })}</Text>
+                    <Text style={small}>{tr('moderation.historyItem', { when: whenIn(e.at, locale) })}</Text>
                     <Text style={[body, { color: t.muted }]}>{e.body || tr('moderation.noText')}</Text>
                   </View>
                 ))}

@@ -14,7 +14,7 @@ import { GroupAvatar } from './group-icon';
 import { type GroupImageChange, GroupImageField, useGroupImageEdit } from './group-image';
 import { Button, Chip, CONTROL_TEXT_MAX, readableOn, Text, TextField } from './kit';
 import { iconLabel, iconWords, PALETTE, VISIBILITY } from './rudel-meta';
-import { CARD_RADIUS, focusRing, RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, focusRing, RADIUS, useChoiceLook, useTheme } from './theme';
 
 export interface RudelFormValues {
   name: string;
@@ -135,7 +135,7 @@ export function RudelForm({
   const { data: departments } = useDepartments();
   const set = <K extends keyof RudelFormValues>(k: K, x: RudelFormValues[K]) => setV((p) => ({ ...p, [k]: x }));
   const valid = v.name.trim().length >= 2;
-  const ring = t.text;
+  const look = useChoiceLook();
   const department = v.department_id ? departments.find((d) => d.id === v.department_id)?.name : forAll(D);
   const previewMeta = [department, VISIBILITY[v.visibility].label, `${memberCount} ${memberCount === 1 ? M.one : M.other}`].filter(Boolean).join(', ');
   return (
@@ -212,14 +212,14 @@ export function RudelForm({
                   onPress={() => set('visibility', k)}
                   style={(s) => [
                     styles.choice,
-                    { backgroundColor: on ? t.surface2 : t.surface, borderColor: on ? ring : t.dark ? 'transparent' : t.divider },
+                    look(on).box,
                     (s as { focused?: boolean }).focused && focusRing(t),
                   ]}
                 >
-                  <View style={[styles.radio, on ? { borderWidth: 6, borderColor: ring } : { borderWidth: 2, borderColor: t.faint }]} />
+                  <View style={[styles.radio, on ? { borderWidth: 6, borderColor: look(on).ink } : { borderWidth: 2, borderColor: t.faint }]} />
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ fontSize: 17, fontWeight: '700', color: t.text }}>{VISIBILITY[k].label}</Text>
-                    <Text style={{ fontSize: FS.sm, color: t.muted }}>{VISIBILITY[k].hint(g)}</Text>
+                    <Text style={{ fontSize: 17, fontWeight: '700', color: look(on).ink }}>{VISIBILITY[k].label}</Text>
+                    <Text style={{ fontSize: FS.sm, color: look(on, t.muted).ink }}>{VISIBILITY[k].hint(g)}</Text>
                   </View>
                 </Pressable>
               );
@@ -231,7 +231,7 @@ export function RudelForm({
       {hint ? <Text style={{ fontSize: 15, lineHeight: 21, color: t.muted }}>{hint}</Text> : null}
 
       <View style={[styles.wrap, { flexWrap: 'nowrap' }]}>
-        {onCancel ? <Button testID="rudel-cancel" kind="secondary" label={tr('common.cancel')} onPress={onCancel} /> : null}
+        {onCancel ? <Button testID="rudel-cancel" kind="ghost" label={tr('common.cancel')} onPress={onCancel} /> : null}
         <Button
           testID="rudel-save"
           label={submitLabel}

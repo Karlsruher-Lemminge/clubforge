@@ -32,7 +32,7 @@ import { conversationTitle } from '../../src/ui/chat';
 import { DateField, TimeField } from '../../src/ui/date-field';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Plus, X } from '../../src/ui/icons';
-import { Button, IconButton, NavyHeader, Screen, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
+import { Button, Group, IconButton, NavyHeader, Screen, SwitchRow, Text, TextField, TextInput, useTextScale } from '../../src/ui/kit';
 import { CARD_RADIUS, focusRing, INPUT_RADIUS, markInk, type Theme, useChoiceLook, useTheme } from '../../src/ui/theme';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -68,6 +68,8 @@ export default function PollNew() {
   const db = usePowerSync();
   const me = useMe();
   const dl = dateLocale(locale);
+  // Große Schrift: alles untereinander, der Fuß gehört dann zum Inhalt, sonst bliebe zum Ausfüllen kaum Platz
+  const stack = useTextScale() >= 1.5;
   const { conv, occ, ride } = useLocalSearchParams<{ conv: string; occ?: string; ride?: string }>();
   const { conversation } = useConversation(conv ?? '');
   const [kind, setKind] = useState<PollKind>('choice');
@@ -148,6 +150,17 @@ export default function PollNew() {
   const where = conversation ? conversationTitle(conversation, tr, terms, locale) : null;
   const addLabel = count >= POLL_MAX_OPTIONS ? tr('polls.maxOptions', { count: POLL_MAX_OPTIONS }) : scheduling ? tr('polls.addDate') : tr('polls.addOption');
 
+  const send = (
+    <>
+      {problems.length ? (
+        <Text testID="poll-new-problems" accessibilityLiveRegion="polite" style={{ color: t.muted, fontSize: FS.md - 1 }}>
+          {problems.join(' · ')}
+        </Text>
+      ) : null}
+      <Button testID="poll-new-submit" label={tr('polls.submit')} disabled={problems.length > 0} onPress={submit} style={{ minHeight: 52, alignSelf: 'stretch' }} />
+    </>
+  );
+
   return (
     <View testID="poll-new" style={{ flex: 1, backgroundColor: t.bg }}>
       <NavyHeader title={tr('polls.title')} subtitle={where ? tr('polls.in', { name: where }) : undefined} onBack={back} />
@@ -160,7 +173,7 @@ export default function PollNew() {
                 ['scheduling', tr('polls.scheduling'), tr('polls.schedulingHelp')],
               ] as const
             ).map(([k, label, help]) => (
-              <Choice key={k} t={t} testID={`poll-kind-${k}`} role="tab" on={kind === k} onPress={() => setKind(k)} style={styles.kind}>
+              <Choice key={k} t={t} testID={`poll-kind-${k}`} role="tab" on={kind === k} onPress={() => setKind(k)} style={[styles.kind, stack && styles.full]}>
                 <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: choice(kind === k).ink }}>{label}</Text>
                 <Text style={{ fontSize: FS.sm - 1, fontWeight: '500', color: choice(kind === k, t.muted).ink }}>{help}</Text>
               </Choice>
@@ -182,29 +195,33 @@ export default function PollNew() {
             <Head t={t}>{scheduling ? tr('polls.suggestions') : tr('polls.options')}</Head>
             {scheduling
               ? dates.map((d, i) => (
-                  <View key={i} style={[styles.dateCard, { backgroundColor: t.surface }]}>
-                    <DateBlock t={t} date={d.date} dl={dl} />
-                    <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' }}>
-                      <View style={{ flex: 2, minWidth: 170 }}>
+                  <View key={i} style={[styles.dateCard, { backgroundColor: t.surface }, stack && styles.dateStack]}>
+                    {stack ? null : <DateBlock t={t} date={d.date} dl={dl} />}
+                    <View style={stack ? { gap: 12 } : { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' }}>
+                      <View style={stack ? null : { flex: 2, minWidth: 170 }}>
                         <DateField testID={`poll-new-date-${i}`} label={tr('polls.dateLabel', { n: i + 1 })} min={today} value={d.date} onChange={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, date: x } : o)))} />
                       </View>
-                      <View style={{ flex: 1, minWidth: 120 }}>
+                      <View style={stack ? null : { flex: 1, minWidth: 120 }}>
                         <TimeField testID={`poll-new-time-${i}`} label={tr('polls.start')} emptyText={tr('polls.allDay')} help={tr('polls.optional')} clearLabel={tr('polls.allDay')} value={d.time} onChange={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, time: x, end: x ? o.end : '' } : o)))} />
                       </View>
                       {d.time ? (
-                        <View style={{ flex: 1, minWidth: 120 }}>
+                        <View style={stack ? null : { flex: 1, minWidth: 120 }}>
                           <TimeField testID={`poll-new-end-${i}`} label={tr('polls.end')} emptyText={tr('polls.noEnd')} help={tr('polls.optional')} clearLabel={tr('polls.noEnd')} value={d.end} onChange={(x) => setDates(dates.map((o, j) => (j === i ? { ...o, end: x } : o)))} error={d.end && d.end <= d.time ? tr('polls.afterStart') : null} />
                         </View>
                       ) : null}
                     </View>
-                    {dates.length > 2 ? <IconButton icon={X} label={tr('polls.removeDate', { n: i + 1 })} onPress={() => setDates(dates.filter((_, j) => j !== i))} /> : null}
+                    {dates.length > 2 ? (
+                      <View style={stack ? { alignSelf: 'flex-end' } : null}>
+                        <IconButton icon={X} label={tr('polls.removeDate', { n: i + 1 })} onPress={() => setDates(dates.filter((_, j) => j !== i))} />
+                      </View>
+                    ) : null}
                   </View>
                 ))
               : choices.map((c, i) => (
                   <OptionInput
                     key={i}
                     t={t}
-                    n={i + 1}
+                    n={stack ? undefined : i + 1}
                     testID={`poll-new-option-${i}`}
                     label={tr('polls.optionLabel', { n: i + 1 })}
                     value={c}
@@ -224,38 +241,26 @@ export default function PollNew() {
 
           <View accessibilityLabel={tr('polls.settings')} style={{ gap: 8 }}>
             <Head t={t}>{tr('polls.settings')}</Head>
-            {!scheduling ? (
-              <Setting t={t}>
-                <SwitchRow testID="poll-new-secret" label={tr('polls.secret')} help={tr('polls.secretHelp')} value={secret} onChange={setSecret} />
-              </Setting>
-            ) : null}
-            {!scheduling && !secret ? (
-              <Setting t={t}>
-                <SwitchRow testID="poll-new-multi" label={tr('polls.multi')} help={tr('polls.multiHelp')} value={multi} onChange={setMulti} />
-              </Setting>
-            ) : null}
-            {!secret ? (
-            <Setting t={t}>
-              <SwitchRow
-                testID="poll-new-allow-add"
-                label={scheduling ? tr('polls.allowAddDates') : tr('polls.allowAdd')}
-                help={scheduling ? tr('polls.allowAddDatesHelp') : tr('polls.allowAddHelp')}
-                value={allowAdd}
-                onChange={setAllowAdd}
-              />
-            </Setting>
-            ) : null}
-            {!scheduling && !secret ? (
-              <Setting t={t}>
-                <SwitchRow testID="poll-new-anonymous" label={tr('polls.anonymous')} help={tr('polls.anonymousHelp')} value={anonymous} onChange={setAnonymous} />
-              </Setting>
-            ) : null}
+            <Group>
+              {!scheduling ? <SwitchRow testID="poll-new-secret" label={tr('polls.secret')} help={tr('polls.secretHelp')} value={secret} onChange={setSecret} /> : null}
+              {!scheduling && !secret ? <SwitchRow testID="poll-new-multi" label={tr('polls.multi')} help={tr('polls.multiHelp')} value={multi} onChange={setMulti} /> : null}
+              {!secret ? (
+                <SwitchRow
+                  testID="poll-new-allow-add"
+                  label={scheduling ? tr('polls.allowAddDates') : tr('polls.allowAdd')}
+                  help={scheduling ? tr('polls.allowAddDatesHelp') : tr('polls.allowAddHelp')}
+                  value={allowAdd}
+                  onChange={setAllowAdd}
+                />
+              ) : null}
+              {!scheduling && !secret ? <SwitchRow testID="poll-new-anonymous" label={tr('polls.anonymous')} help={tr('polls.anonymousHelp')} value={anonymous} onChange={setAnonymous} /> : null}
+            </Group>
 
             {!secret ? <Head t={t}>{tr('polls.resultsVisible')}</Head> : null}
             {secret ? null : (
               <View accessibilityRole="radiogroup" style={styles.grid}>
                 {VISIBILITIES.map((k) => (
-                  <Choice key={k} t={t} testID={`poll-new-vis-${k}`} on={visibility === k} onPress={() => setVisibility(k)} style={styles.third}>
+                  <Choice key={k} t={t} testID={`poll-new-vis-${k}`} on={visibility === k} onPress={() => setVisibility(k)} style={[styles.third, stack && styles.full]}>
                     <ChoiceLabel t={t} on={visibility === k}>
                       {tr(`polls.visibility.${k}`)}
                     </ChoiceLabel>
@@ -267,7 +272,7 @@ export default function PollNew() {
             <Head t={t}>{tr('polls.deadlineHead')}</Head>
             <View accessibilityRole="radiogroup" style={styles.grid}>
               {deadlineOptions.map(([k, label]) => (
-                <Choice key={k} t={t} testID={`poll-new-deadline-${k}`} on={deadlineMode === k} onPress={() => pickDeadline(k)} style={styles.half}>
+                <Choice key={k} t={t} testID={`poll-new-deadline-${k}`} on={deadlineMode === k} onPress={() => pickDeadline(k)} style={[styles.half, stack && styles.full]}>
                   <ChoiceLabel t={t} on={deadlineMode === k}>
                     {label}
                   </ChoiceLabel>
@@ -275,35 +280,31 @@ export default function PollNew() {
               ))}
             </View>
             {deadlineMode === 'custom' ? (
-              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                <View style={{ flex: 2, minWidth: 170 }}>
+              <View style={stack ? { gap: 12 } : { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                <View style={stack ? null : { flex: 2, minWidth: 170 }}>
                   <DateField testID="poll-new-deadline" label={tr('polls.deadline')} min={today} clearLabel={tr('polls.noDeadline')} value={deadlineDate} onChange={setDeadlineDate} />
                 </View>
                 {deadlineDate ? (
-                  <View style={{ flex: 1, minWidth: 120 }}>
+                  <View style={stack ? null : { flex: 1, minWidth: 120 }}>
                     <TimeField testID="poll-new-deadline-time" label={tr('polls.time')} value={deadlineTime} onChange={setDeadlineTime} />
                   </View>
                 ) : null}
               </View>
             ) : null}
             {deadline ? (
-              <Setting t={t}>
+              <Group>
                 <SwitchRow testID="poll-new-remind" label={tr('polls.remind')} help={tr('polls.remindHelp')} value={remind} onChange={setRemind} />
-              </Setting>
+              </Group>
             ) : null}
           </View>
+          {stack ? send : null}
         </View>
       </Screen>
-      <View style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
-        <View style={styles.band}>
-          {problems.length ? (
-            <Text testID="poll-new-problems" accessibilityLiveRegion="polite" style={{ color: t.muted, fontSize: FS.md - 1 }}>
-              {problems.join(' · ')}
-            </Text>
-          ) : null}
-          <Button testID="poll-new-submit" label={tr('polls.submit')} disabled={problems.length > 0} onPress={submit} style={{ minHeight: 52, alignSelf: 'stretch' }} />
+      {stack ? null : (
+        <View style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
+          <View style={styles.band}>{send}</View>
         </View>
-      </View>
+      )}
     </View>
   );
 }
@@ -316,7 +317,7 @@ function Head({ t, children }: { t: Theme; children: ReactNode }) {
   );
 }
 
-/** Wahlknopf des Entwurfs: gewählt gefüllt in der Primärfarbe, sonst mit Rahmen. */
+/** Wahl als Fläche (`choiceLook`): gewählt dunkel gefüllt. */
 function Choice({ t, on, onPress, testID, role = 'radio', style, children }: { t: Theme; on: boolean; onPress: () => void; testID: string; role?: 'radio' | 'tab'; style?: object; children: ReactNode }) {
   const look = useChoiceLook()(on);
   return (
@@ -340,11 +341,7 @@ function Choice({ t, on, onPress, testID, role = 'radio', style, children }: { t
 
 function ChoiceLabel({ on, children }: { t: Theme; on: boolean; children: ReactNode }) {
   const look = useChoiceLook()(on);
-  return <Text style={{ fontSize: FS.sm, lineHeight: 17, fontWeight: look.weight === '400' ? '700' : look.weight, textAlign: 'center', color: look.ink }}>{children}</Text>;
-}
-
-function Setting({ t, children }: { t: Theme; children: ReactNode }) {
-  return <View style={{ backgroundColor: t.surface, borderRadius: CARD_RADIUS, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>{children}</View>;
+  return <Text style={{ fontSize: FS.sm, fontWeight: look.weight === '400' ? '700' : look.weight, textAlign: 'center', color: look.ink }}>{children}</Text>;
 }
 
 function OptionInput({
@@ -357,7 +354,8 @@ function OptionInput({
   remove,
 }: {
   t: Theme;
-  n: number;
+  /** Nummer davor; bei großer Schrift nennt sie nur das Feld */
+  n?: number;
   testID: string;
   label: string;
   value: string;
@@ -367,9 +365,11 @@ function OptionInput({
   const [focused, setFocused] = useState(false);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Text accessibilityElementsHidden importantForAccessibility="no" style={{ width: 28, textAlign: 'center', fontFamily: FAMILY.display, fontSize: 20, color: t.muted }}>
-        {n}
-      </Text>
+      {n ? (
+        <Text accessibilityElementsHidden importantForAccessibility="no" style={{ width: 28, textAlign: 'center', fontFamily: FAMILY.display, fontSize: 20, color: t.muted }}>
+          {n}
+        </Text>
+      ) : null}
       <TextInput
         testID={testID}
         accessibilityLabel={label}
@@ -387,7 +387,7 @@ function OptionInput({
           Platform.OS === 'web' && ({ outlineStyle: focused ? 'solid' : 'none' } as object),
         ]}
       />
-      {remove ? <IconButton icon={X} label={remove.label} onPress={remove.onPress} size={18} /> : <View style={{ width: 44 }} />}
+      {remove ? <IconButton icon={X} label={remove.label} onPress={remove.onPress} size={18} /> : null}
     </View>
   );
 }
@@ -430,10 +430,12 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   choice: { minHeight: 44, borderRadius: INPUT_RADIUS, borderWidth: 1, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   kind: { flexBasis: '45%', flexGrow: 1, minHeight: 56, alignItems: 'flex-start', paddingHorizontal: 12, paddingVertical: 6 },
+  full: { flexBasis: '100%' },
   third: { flexBasis: '30%', flexGrow: 1 },
   half: { flexBasis: '45%', flexGrow: 1 },
   dateCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, borderRadius: CARD_RADIUS },
-  input: { flex: 1, minHeight: 48, borderRadius: INPUT_RADIUS, borderWidth: 1, paddingHorizontal: 12, fontSize: FS.md + 1 },
+  dateStack: { flexDirection: 'column', alignItems: 'stretch' },
+  input: { flex: 1, minWidth: 0, minHeight: 48, borderRadius: INPUT_RADIUS, borderWidth: 1, paddingHorizontal: 12, fontSize: FS.md + 1 },
   add: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: INPUT_RADIUS, borderWidth: 1 },
   footer: { borderTopWidth: 1, paddingTop: 12, paddingBottom: 16, paddingHorizontal: 16 },
 });

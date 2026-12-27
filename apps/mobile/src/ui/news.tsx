@@ -6,7 +6,7 @@
  * die volle Breite, Titel halbfett, Auszug gedämpft, unten Verfasser, Tag, Reaktionen und Kommentare. „Wichtig“ hebt die
  * ganze Karte mit dem Signalton hervor. Die Karte steht so in Kalender, Gruppenseite und „Alle Neuigkeiten“.
  */
-import { dateLocale, dismissBanner, fmtDay, fmtTerms, fmtTime, type Locale, markdownToPlain, setNewsReaction, translate } from '@clubforge/core';
+import { dateLocale, dismissBanner, fmtDay, fmtNear, fmtTerms, fmtTime, type Locale, markdownToPlain, setNewsReaction, translate } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
@@ -41,7 +41,7 @@ export function newsMeta(n: NewsRow, locale: Locale = activeLocale()): string {
 function newsByline(n: NewsRow, locale: Locale): string {
   const loc = dateLocale(locale);
   let when = translate(locale, 'news.draft');
-  if (n.published_at) when = fmtDay(n.published_at, loc);
+  if (n.published_at) when = fmtNear(n.published_at, loc);
   else if (n.publish_at) {
     when = translate(locale, 'news.metaScheduled', { day: fmtDay(n.publish_at, loc), time: fmtTime(n.publish_at, loc) });
   }
@@ -227,6 +227,8 @@ export function NewsSection() {
       ) : (
         <EmptyState
           testID="news-home-empty"
+          icon={Newspaper}
+          title={tr('news.empty')}
           action={canWrite ? { label: tr('news.write'), onPress: () => router.push('/neuigkeiten/neu'), testID: 'news-home-write' } : undefined}
         >
           {tr('news.homeEmpty')}
@@ -271,7 +273,7 @@ export function ChannelNews({ rudelId }: { rudelId: string }) {
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
             {n.pinned ? `${tr('news.pinned')}, ` : ''}
-            {fmtTerms(tr('news.channelCard'), g)}, {fmtDay(n.published_at ?? n.created_at, locale)}
+            {fmtTerms(tr('news.channelCard'), g)} · {fmtNear(n.published_at ?? n.created_at, dateLocale(locale))}
           </Text>
           <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
             {n.title}

@@ -105,11 +105,12 @@
   "list": {
     "open": "Open",
     "ended": "Ended",
-    "empty": "No polls yet.",
+    "empty": "No polls yet",
     "endedOn": "ended {day}",
     "voted": "voted",
     "yours": "Your vote is missing",
-    "range": "Polls from the last 90 days."
+    "range": "Polls from the last 90 days.",
+    "emptyHelp": "Create a poll in a chat, next to the message field."
   },
   "owner": {
     "missing": "Who is missing?",
@@ -118,6 +119,7 @@
     "export": "Save as CSV",
     "you": "{name} (you)",
     "complete": "Everyone has voted.",
-    "progress": "{voted} of {readers} have voted."
+    "progress": "{voted} of {readers} have voted.",
+    "all": "Show all {count}"
   }
 }

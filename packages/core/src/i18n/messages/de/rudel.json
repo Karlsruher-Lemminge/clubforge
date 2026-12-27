@@ -15,7 +15,7 @@
   "createHint": "Kanal und Standardrechte legt die App mit an. Du wirst {compound}-Admin und kannst die Rechte danach unter „Infos“ anpassen.",
   "emptyMine": "Unter „Entdecken“ findest du offene {other} zum Beitreten.",
   "emptyDiscover": "Du bist schon überall dabei, wo du selbst beitreten kannst. Private {other} stehen hier nicht.",
-  "notFound": "{^this.nom} gibt es (für dich) nicht.",
+  "notFound": "Entweder gelöscht oder privat.",
   "infos": "Infos",
   "name": "Name",
   "description": "Beschreibung, freiwillig",
@@ -575,10 +575,11 @@
     "off": "aus",
     "subject": "Betreff",
     "adminsOnly": "Nur Admins schreiben",
-    "empty": "Noch keine {other}. Über „{new}“ legst du {a.acc} an.",
+    "empty": "Über „{new}“ legst du {a.acc} an.",
     "locked": "gesperrt",
     "adminsOnlyPill": "nur Admins",
-    "lastAt": "zuletzt {day} {time}"
+    "lastAt": "zuletzt {day} {time}",
+    "emptyTitle": "Noch keine {other}"
   },
   "members": {
     "listHint": "Die vollständige Liste sehen nur {member.other}. Hier stehen die Admins {the.gen}.",
@@ -629,5 +630,7 @@
   },
   "emptyMineTitle": "Noch in {none.dat}",
   "toDiscover": "Entdecken",
-  "emptyDiscoverTitle": "Nichts zu entdecken"
+  "emptyDiscoverTitle": "Nichts zu entdecken",
+  "createOnlyAdminsTitle": "Nur für Vereins-Admins",
+  "notFoundTitle": "{^this.nom} gibt es für dich nicht"
 }

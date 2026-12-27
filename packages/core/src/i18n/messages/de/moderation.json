@@ -165,5 +165,6 @@
     "attachment": "Anhang melden"
   },
   "send": "Meldung senden",
-  "pickReason": "Erst einen Grund wählen"
+  "pickReason": "Erst einen Grund wählen",
+  "retry": "Noch einmal versuchen"
 }

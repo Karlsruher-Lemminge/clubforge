@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { useTerms } from '../../src/clubs/branding';
 import { useIsClubAdmin } from '../../src/data';
 import { useI18n } from '../../src/i18n';
+import { Lock } from '../../src/ui/icons';
 import { DetailScreen, EmptyState, Tag } from '../../src/ui/kit';
 import { useSaveGroupImage } from '../../src/ui/group-image';
 import { RudelForm } from '../../src/ui/rudel-form';
@@ -22,7 +23,7 @@ export default function RudelNew() {
   if (!isAdmin)
     return (
       <DetailScreen testID="rudel-new" title={title} back="/rudel">
-        <EmptyState>{fmtTerms(tr('rudel.createOnlyAdmins'), g)}</EmptyState>
+        <EmptyState icon={Lock} title={tr('rudel.createOnlyAdminsTitle')}>{fmtTerms(tr('rudel.createOnlyAdmins'), g)}</EmptyState>
       </DetailScreen>
     );
   return (

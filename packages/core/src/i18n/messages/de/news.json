@@ -9,12 +9,12 @@
   "channelHide": "Neuigkeit im Kanal ausblenden",
   "channelMore": "Alle {count}",
   "drafts": "Entwürfe und geplante",
-  "emptyFor": "Keine Neuigkeiten an {this.acc}.",
-  "empty": "Noch keine Neuigkeiten.",
-  "homeEmpty": "Noch keine Neuigkeiten – hier erscheinen Ankündigungen aus dem Verein.",
+  "emptyFor": "Keine Neuigkeiten an {this.acc}",
+  "empty": "Noch keine Neuigkeiten",
+  "homeEmpty": "Hier erscheinen Ankündigungen aus dem Verein.",
   "editTitle": "Neuigkeit bearbeiten",
   "moderatedDeleteOnly": "Die Moderation hat diese Neuigkeit entfernt; du kannst sie nur noch löschen.",
-  "notFound": "Diese Neuigkeit gibt es (für dich) nicht.",
+  "notFound": "Vielleicht wurde sie gelöscht, oder sie ging an andere.",
   "removed": "Entfernt",
   "scheduled": "Geplant",
   "draft": "Entwurf",
@@ -92,5 +92,8 @@
     "summaryNow": "Erscheint sofort für alle in der Zielgruppe.",
     "keepEditing": "Weiter bearbeiten",
     "sendTo": "An {count} senden"
-  }
+  },
+  "emptyRead": "Hier erscheinen Ankündigungen aus dem Verein.",
+  "emptyWrite": "Mit „Schreiben“ oben informierst du andere.",
+  "notFoundTitle": "Neuigkeit nicht gefunden"
 }

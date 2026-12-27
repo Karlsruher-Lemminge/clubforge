@@ -654,7 +654,7 @@ export function useMyBlocks() {
 }
 
 export const useEventChatPreview = (conversationId: string) =>
-  useQuery<{ id: string; body: string; created_at: string; deleted_at: string | null; display_name: string | null; blocked: number }>(Q_EVENT_CHAT_PREVIEW, [conversationId, useNowIso(), useMe()]);
+  useQuery<{ id: string; body: string; created_at: string; deleted_at: string | null; author_id: string | null; display_name: string | null; avatar_color: string | null; blocked: number }>(Q_EVENT_CHAT_PREVIEW, [conversationId, useNowIso(), useMe()]);
 
 // ---------------------------------------------------------------- Verzeichnis und Profil (F-MEM)
 

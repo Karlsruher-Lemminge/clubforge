@@ -9,12 +9,12 @@
   "channelHide": "Hide news in the channel",
   "channelMore": "All {count}",
   "drafts": "Drafts and scheduled",
-  "emptyFor": "No news for {this.acc}.",
-  "empty": "No news yet.",
-  "homeEmpty": "No news yet – announcements from the club show up here.",
+  "emptyFor": "No news for {this.acc}",
+  "empty": "No news yet",
+  "homeEmpty": "Announcements from the club show up here.",
   "editTitle": "Edit news",
   "moderatedDeleteOnly": "Moderation removed this news post; you can only delete it.",
-  "notFound": "This news post does not exist (for you).",
+  "notFound": "It may have been deleted, or it was meant for others.",
   "removed": "Removed",
   "scheduled": "Scheduled",
   "draft": "Draft",
@@ -92,5 +92,8 @@
     "summaryNow": "Appears right away for everyone in the audience.",
     "keepEditing": "Keep editing",
     "sendTo": "Send to {count}"
-  }
+  },
+  "emptyRead": "Announcements from the club show up here.",
+  "emptyWrite": "Use “Write” above to inform others.",
+  "notFoundTitle": "News post not found"
 }

@@ -8,6 +8,7 @@ import { useTerms } from '../../src/clubs/branding';
 import { useI18n } from '../../src/i18n';
 import { useNewsDrafts, useNewsFeed, useNewsFilterRudel, useNewsTargets } from '../../src/news';
 import { FS } from '../../src/ui/fonts';
+import { Newspaper } from '../../src/ui/icons';
 import { DetailScreen, EmptyState, PrimaryAction, Segmented, Text } from '../../src/ui/kit';
 import { NewsCard, NewsColorsProvider, NewsDraftRow } from '../../src/ui/news';
 import { useTheme } from '../../src/ui/theme';
@@ -59,7 +60,9 @@ export default function NewsFeed() {
           </View>
         ) : null}
         {!isLoading && !data.length ? (
-          <EmptyState testID="news-feed-empty">{filter ? fmtTerms(tr('news.emptyFor'), g) : tr('news.empty')}</EmptyState>
+          <EmptyState testID="news-feed-empty" icon={Newspaper} title={filter ? fmtTerms(tr('news.emptyFor'), g) : tr('news.empty')}>
+            {canWrite ? tr('news.emptyWrite') : tr('news.emptyRead')}
+          </EmptyState>
         ) : (
           <View style={{ gap: 10 }}>
             {data.map((n) => (

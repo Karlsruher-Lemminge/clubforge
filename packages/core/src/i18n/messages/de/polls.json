@@ -105,11 +105,12 @@
   "list": {
     "open": "Offen",
     "ended": "Beendet",
-    "empty": "Noch keine Umfragen.",
+    "empty": "Noch keine Umfragen",
     "endedOn": "beendet {day}",
     "voted": "abgestimmt",
     "yours": "Deine Stimme fehlt",
-    "range": "Umfragen der letzten 90 Tage."
+    "range": "Umfragen der letzten 90 Tage.",
+    "emptyHelp": "Eine Umfrage legst du im Chat an, neben dem Eingabefeld."
   },
   "owner": {
     "missing": "Wer fehlt noch?",
@@ -118,6 +119,7 @@
     "export": "Als CSV speichern",
     "you": "{name} (du)",
     "complete": "Alle haben abgestimmt.",
-    "progress": "{voted} von {readers} haben abgestimmt."
+    "progress": "{voted} von {readers} haben abgestimmt.",
+    "all": "Alle {count} anzeigen"
   }
 }

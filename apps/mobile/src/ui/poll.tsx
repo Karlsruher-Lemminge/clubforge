@@ -43,7 +43,7 @@ import { useMe, useSession } from '../session';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Check, ChevronDown, ChevronUp, ListChecks } from './icons';
-import { Avatar, Button, EmptyState, Group, ListRow, Loading, Muted, readableOn, Row, Section, Tag, Text, TextInput } from './kit';
+import { Avatar, Button, EmptyState, Group, ListRow, Loading, Muted, readableOn, Row, Section, Tag, Text, TextInput, useTextScale } from './kit';
 import { useKeepReplyDragOff } from './reply-drag';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RAIL_RADIUS, statusColor, statusDot, type Theme, useTheme } from './theme';
 
@@ -218,6 +218,9 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
   );
 }
 
+/** So viele Namen stehen unter „Wer fehlt noch?“, bevor man alle aufklappt */
+const NAMES_FIRST = 10;
+
 interface Missing {
   /** `null`: anonym oder geheim, dann nur Zahlen */
   names: { id: string; name: string }[] | null;
@@ -238,6 +241,7 @@ function PollOwner({ poll, phase, voted }: { poll: PollRow; phase: PollPhase; vo
   const me = useMe();
   const { auth } = useSession();
   const [missing, setMissing] = useState<Missing | null>(null);
+  const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const nameless = !!(poll.anonymous || poll.secret);
@@ -264,7 +268,7 @@ function PollOwner({ poll, phase, voted }: { poll: PollRow; phase: PollPhase; vo
           kind="ghost"
           label={missing ? tr('polls.owner.hide') : nameless ? tr('polls.owner.turnout') : tr('polls.owner.missing')}
           disabled={busy}
-          onPress={() => (missing ? setMissing(null) : void run(async () => setMissing(await auth.apiGet<Missing>(`${path}/missing`))))}
+          onPress={() => (missing ? (setMissing(null), setAll(false)) : void run(async () => setMissing(await auth.apiGet<Missing>(`${path}/missing`))))}
         />
         {resultsShown(poll.results_visibility, voted, phase === 'closed') && !(poll.secret && (poll.voters ?? 0) < SECRET_MIN_VOTES) ? (
           <Button testID="poll-export" kind="ghost" label={tr('polls.owner.export')} disabled={busy} onPress={() => void run(() => saveCsv(auth, `${path}/results.csv`, 'umfrage.csv'))} />
@@ -272,7 +276,12 @@ function PollOwner({ poll, phase, voted }: { poll: PollRow; phase: PollPhase; vo
       </Row>
       {missing ? (
         <View testID="poll-missing-list" style={{ gap: 2 }}>
-          {names?.length ? <Text style={{ color: t.text, fontSize: FS.md, lineHeight: 21 }}>{names.join(', ')}</Text> : null}
+          {names?.length ? <Text style={{ color: t.text, fontSize: FS.md, lineHeight: 21 }}>{(all ? names : names.slice(0, NAMES_FIRST)).join(', ')}</Text> : null}
+          {names && names.length > NAMES_FIRST && !all ? (
+            <View style={{ alignSelf: 'flex-start' }}>
+              <Button testID="poll-missing-all" kind="ghost" label={tr('polls.owner.all', { count: names.length })} onPress={() => setAll(true)} />
+            </View>
+          ) : null}
           <Muted>
             {missing.pending
               ? tr('polls.afterEnd')
@@ -390,6 +399,9 @@ function SchedulingOption({
   const c = counts[o.id] ?? { yes: 0, maybe: 0, no: 0 };
   const { t: tr, locale } = useI18n();
   const E = useAllTerms().event;
+  // Große Schrift: drei Antworten nebeneinander wären abgeschnitten
+  const stack = useTextScale() >= 1.5;
+  const bestTag = best ? <Tag testID="poll-best" label={tr('polls.best')} tone="chip" /> : null;
   const createEvent = () => {
     // Formular vorbelegen (F-POLL-02 AK4): Titel, Datum und Zeit der Option, Rudel der Unterhaltung
     const start = o.starts_at ?? new Date().toISOString();
@@ -419,10 +431,11 @@ function SchedulingOption({
           </View>
         ) : null}
         <Text style={{ flex: 1, color: t.text, fontSize: FS.md - 1, fontWeight: '700' }}>{optionLabel(o, locale)}</Text>
-        {best ? <Tag testID="poll-best" label={tr('polls.best')} tone="chip" /> : null}
+        {stack ? null : bestTag}
       </Row>
+      {stack && bestTag ? <View style={{ alignSelf: 'flex-start' }}>{bestTag}</View> : null}
       {/* Gleiche Form wie die Antwort am Termin (`AnswerBar`) */}
-      <Row style={{ gap: 2, padding: 4, borderRadius: RAIL_RADIUS, backgroundColor: t.rail }}>
+      <View style={{ flexDirection: stack ? 'column' : 'row', gap: 2, padding: 4, borderRadius: RAIL_RADIUS, backgroundColor: t.rail }}>
         {ANSWERS.map((a) => {
           const on = mine === a;
           const color = statusColor(t, ANSWER_STATUS[a]);
@@ -436,6 +449,7 @@ function SchedulingOption({
               onPress={() => onAnswer(o.id, a)}
               style={({ pressed, ...st }) => [
                 styles.answer,
+                !stack && { flex: 1 },
                 { borderColor: 'transparent', borderRadius: RAIL_RADIUS - 3, backgroundColor: t.thumb },
                 on && { borderColor: color, backgroundColor: color },
                 (st as { focused?: boolean }).focused && focusRing(t),
@@ -450,7 +464,7 @@ function SchedulingOption({
             </Pressable>
           );
         })}
-      </Row>
+      </View>
       {shown ? (
         <Muted testID={`poll-tally-${i}`}>
           {tr('polls.tally', { yes: c.yes, maybe: c.maybe, no: c.no })}
@@ -516,6 +530,7 @@ function AddOption({ pollId, scheduling }: { pollId: string; scheduling: boolean
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState('');
   const [time, setTime] = useState('');
+  const stack = useTextScale() >= 1.5;
   if (!open) return <Button testID="poll-add-option" kind="ghost" label={tr('polls.addOption')} onPress={() => setOpen(true)} />;
   const validDate = isDateValue(label);
   const validTime = time === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
@@ -539,10 +554,10 @@ function AddOption({ pollId, scheduling }: { pollId: string; scheduling: boolean
     scheduling ? (
       <View style={{ gap: 8 }}>
         <Row style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          <View style={{ flex: 2, minWidth: 170 }}>
+          <View style={{ flexGrow: 2, flexBasis: stack ? '100%' : 170 }}>
             <DateField testID="poll-add-input" label={tr('polls.newDate')} min={todayValue()} value={label} onChange={setLabel} />
           </View>
-          <View style={{ flex: 1, minWidth: 120 }}>
+          <View style={{ flexGrow: 1, flexBasis: stack ? '100%' : 120 }}>
             <TimeField testID="poll-add-time" label={tr('polls.time')} emptyText={tr('polls.allDay')} help={tr('polls.optional')} clearLabel={tr('polls.allDay')} value={time} onChange={setTime} />
           </View>
         </Row>
@@ -630,7 +645,7 @@ export function PollList() {
   const { data, isLoading } = usePolls();
   const dl = dateLocale(locale);
   if (isLoading) return <Loading label={tr('common.loading')} />;
-  if (!data.length) return <EmptyState testID="polls-empty">{tr('polls.list.empty')}</EmptyState>;
+  if (!data.length) return <EmptyState testID="polls-empty" icon={ListChecks} title={tr('polls.list.empty')}>{tr('polls.list.emptyHelp')}</EmptyState>;
   const row = (p: PollListRow) => {
     const kind = p.secret ? tr('polls.secret') : p.kind === 'scheduling' ? tr('polls.scheduling') : null;
     const when = p.open
@@ -677,7 +692,7 @@ const styles = StyleSheet.create({
   fill: { height: 6, borderRadius: 1 },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   box: { width: 18, height: 18, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  answer: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: INPUT_RADIUS, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  answer: { minHeight: 44, borderWidth: 1, borderRadius: INPUT_RADIUS, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   answerDot: { width: 8, height: 8, borderRadius: 2 },
   matrixRow: { flexDirection: 'row', alignItems: 'center' },
   nameCell: { width: 110, paddingVertical: 4, paddingRight: 6 },
