@@ -142,7 +142,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Festgelegte Adressen (`email_owner`: Adresse, Mitglied, wer es festgelegt hat und wann; lesbar für Vereins-Admins) | bis ein Admin die Festlegung aufhebt oder die Anonymisierung | `lifecycle.anonymize_due` |
 | Abgleich der Mitgliederquelle | hochgeladene CSV 7 Tage, Berichte 1 Jahr | `member_sync.cleanup` |
 | Konflikte der Mitgliederquelle | erledigte 30 Tage nach der Erledigung; abgelehnte Anmeldungen schließen nach 30 Tagen, also höchstens 60 Tage. Bei der Anonymisierung verlieren Konflikte Text und Adresse, Berichte die Einträge der Person | `member_sync.cleanup`, `member_sync.forget` |
-| Dateien gelöschter Anhänge (Object Storage) | Anhang sofort weg von den Geräten; die Datei bei gelöschten Nachrichten und von der Moderation entfernten Neuigkeiten 30 Tage danach, sonst (Besitzer gelöscht, Anhang entfernt, Anonymisierung) sofort | Trigger bzw. `cf_drop_attachments` setzen `file.purge_after`, `files.purge_files` (Worker, jede Minute) |
+| Dateien gelöschter Anhänge (Object Storage) | Anhang sofort weg von den Geräten; die Datei bei gelöschten Nachrichten und von der Moderation entfernten Neuigkeiten 30 Tage danach, sonst (Besitzer gelöscht, Anhang entfernt, Profil- oder Gruppenbild ersetzt, Gruppe archiviert, Anonymisierung) sofort | Trigger bzw. `cf_drop_attachments` setzen `file.purge_after`, `files.purge_files` (Worker, jede Minute) |
 | Nie angehängte Uploads | 7 Tage | `files.purge_files` |
 | Protokoll der App (nur auf dem Gerät: feste Ereigniscodes, keine Namen, Inhalte, Adressen) | Arbeitsspeicher, die letzten 200 Einträge; ein Absturz-Eintrag höchstens 24 Stunden; das ausführliche Protokoll nur nach Einschalten und höchstens 7 Tage; gelöscht beim Abmelden, bei beendeter Sitzung und beim Wechsel von Person oder Verein | `packages/core/src/diag-log.ts` |
 | Zuletzt gesuchte Wörter (nur auf dem Gerät, gehen nie an den Server) | die letzten 6; jederzeit löschbar, sonst beim Abmelden | lokale Tabelle `recent_search` |
@@ -188,6 +188,9 @@ Der Server bereinigt Anhänge vor dem Speichern:
 - **Videos** im Chat (Modul „Videos“, standardmäßig aus) wandelt der Vereinsserver selbst um, kein fremder Dienst. Aufnahmeort,
   Zeit und Gerät fallen dabei weg; die hochgeladene Datei wird nach dem Umwandeln gelöscht.
 - **GPX-Dateien** verlieren Zeitstempel, Herzfrequenz und ähnliche Sensordaten; es bleibt die Strecke.
+
+Das **eigene Bild einer Gruppe** sehen alle, die die Gruppe sehen, das einer privaten Gruppe nur ihre Mitglieder. Gespeichert ist nur der
+zugeschnittene Ausschnitt. Es gehört der Gruppe und bleibt, wenn die Person, die es hochgeladen hat, den Verein verlässt.
 
 **Gemeldete Bilder und Videos** sind ab der ersten Meldung für alle ausgeblendet, bis die Moderation entscheidet; sehen können sie dann nur die
 Person, die sie hochgeladen hat, und die Prüfenden. Schaltet der Verein „Bilder und Videos erst nach Freigabe zeigen“ ein (Verwaltung ›

@@ -240,9 +240,10 @@ Als Mitglied entscheide ich, was andere über mich sehen.
 
 **F-RUD-05: Rudel anlegen und verwalten**
 - AK1: Vereins-Admins legen Rudel an: Name, Beschreibung (Markdown-light), Abteilung, Icon (aus einem kuratierten Satz: Schwimmen, Rad, Laufen, Langlauf, Kraft, Allgemein, Vorstand …), Farbe (aus der Palette), Sichtbarkeit.
-- AK2: Rudel-Admins dürfen Beschreibung, Icon, Farbe und Capabilities ändern, Vereins-Admins zusätzlich Sichtbarkeit und Abteilung.
+- AK2: Rudel-Admins dürfen Beschreibung, Icon, Bild, Farbe und Capabilities ändern, Vereins-Admins zusätzlich Sichtbarkeit und Abteilung.
 - AK3: Archivierte Rudel bleiben lesbar und durchsuchbar, aber es ist kein Schreiben, keine Termin-Anlage und kein Beitritt mehr möglich.
 - AK4: Bei Anlage entsteht automatisch der Kanal des Rudels.
+- AK5: Statt des Icons lässt sich ein eigenes Bild hochladen, quadratisch zuschneiden, ersetzen und entfernen (wie das Icon: Rudel-Admins und Vereins-Admins, § 8.7). Es steht überall, wo die Kachel des Rudels steht; solange es lädt, fehlt oder die Instanz keinen Object Storage hat, erscheinen Icon oder Anfangsbuchstaben. Sichtbar ist es wie das Rudel selbst, das eines privaten also nur für dessen Mitglieder. Es lässt sich melden (F-CHAT-08); gemeldet ist es bis zur Entscheidung ausgeblendet, ersetzen kann es dann nur, wer es hochgeladen hat. Ersetzen, Entfernen, Archivieren und Löschen des Rudels löschen die Datei.
 
 **F-RUD-06: Capabilities pro Rudel**
 Als Rudel-Admin lege ich fest, wer in meinem Rudel was darf.
@@ -917,7 +918,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | `message_mention` | `message_id`, `member_id` bzw. `scope` (`rudel`/`all`) | |
 | `message_reaction` | `message_id`, `member_id`, `emoji` | PK über alle drei |
 | `pinned_message` | `conversation_id`, `message_id`, `by` | max. 5 |
-| `attachment` | `id`, `owner_type`, `owner_id`, `file_id`, `sort` | an Nachricht, Event, Termin oder Neuigkeit |
+| `attachment` | `id`, `owner_type`, `owner_id`, `file_id`, `sort` | an Nachricht, Event, Termin oder Neuigkeit; dazu Profilbild (`member`) und Bild eines Rudels (`rudel`) |
 | `file` | `id`, `storage_key`, `mime`, `size`, `width`, `height`, `variants` (jsonb), `uploaded_by`, `scan_status` | |
 | `member_block` | `member_id`, `blocked_member_id` | |
 | `report` | `id`, `target_type` (`message`/`news_post`/`poll`/`member_profile`), `target_id`, `reporter_id`, `reason` (enum), `comment`, `scope` (`rudel`/`club`), `rudel_id`, `status` (`open`/`escalated`/`dismissed`/`actioned`), `escalated_at`, `decided_by`, `decided_at`, `decision_note`, `created_at` | F-CHAT-08; unique (`target_type`, `target_id`, `reporter_id`) |
