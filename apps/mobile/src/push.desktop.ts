@@ -23,8 +23,9 @@ export function bindPushClub(host: string, manifest: ClubManifest | null): void 
 
 const DEVICE_NAMES: Record<string, string> = { macos: 'clubforge Desktop (macOS)', windows: 'clubforge Desktop (Windows)' };
 
+/** Ohne Gateway beim Verein gibt es am Desktop keine Mitteilungen: kein Schalter, der nichts kann. */
 export function pushSupport(): PushSupport {
-  return 'ok';
+  return active?.manifest?.endpoints.push_gateway ? 'ok' : 'unsupported';
 }
 
 export function notificationPermission(): NotificationPermission {

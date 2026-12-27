@@ -135,7 +135,7 @@ export function WeekView({
                     />
                   ))}
                   {/* Hält die Spalten der zweiten Reihe so breit wie die der ersten */}
-                  {twoRows && row.length < 4 ? <View style={{ flex: 1 }} /> : null}
+                  {twoRows && row.length < 4 ? <View style={styles.dayGap} /> : null}
                 </View>
               ))}
             </View>
@@ -233,6 +233,8 @@ const styles = StyleSheet.create({
   weekWrap: { flexDirection: 'row', gap: 16, alignItems: 'flex-start', zIndex: 1 },
   weekSide: { width: 212, gap: 18, paddingTop: 4 },
   day: { flex: 1, minWidth: 0, minHeight: 240, borderWidth: 1, borderRadius: CARD_RADIUS, padding: 8, gap: 8 },
+  // Rand und Innenabstand wie `day`: `flex: 1` verteilt nur, was danach übrig ist
+  dayGap: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: 'transparent', padding: 8 },
   // Der dickere Rahmen nimmt sich den Platz vom Abstand, sonst wären die Kacheln des Tages schmaler
   dayMarked: { borderWidth: 2, padding: 7 },
   weekHead: { flexDirection: 'row', alignItems: 'baseline', gap: 5, paddingLeft: 2 },

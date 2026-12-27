@@ -62,14 +62,17 @@ export default function Devices() {
   const support = pushSupport();
   const denied = notificationPermission() === 'denied';
 
-  const load = useCallback(async () => {
+  // `keepError`: Nach einer gescheiterten Aktion bleibt deren Meldung stehen, das Neuladen der Liste räumt sie nicht weg
+  const load = useCallback(async (keepError = false) => {
     try {
       const [list, endpoint] = await Promise.all([listDevices(auth), thisBrowserEndpoint()]);
       setDevices(list);
       setMine(endpoint);
+      if (keepError) return;
       setError(null);
       setFromPush(false);
     } catch (e) {
+      if (keepError) return;
       setError(e);
       setFromPush(false);
     }
@@ -80,16 +83,18 @@ export default function Devices() {
 
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
+    let failed = false;
     try {
       await fn();
       setError(null);
       setFromPush(false);
     } catch (e) {
+      failed = true;
       setError(e);
       setFromPush(true);
     } finally {
       setBusy(false);
-      await load();
+      await load(failed);
     }
   };
 
@@ -108,7 +113,7 @@ export default function Devices() {
         {panel ? (
           <Panel testID="push-this-browser">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <IconTile icon={Smartphone} size={48} filled={!!thisOne} />
+              <IconTile icon={DESKTOP ? Monitor : Smartphone} size={48} filled={!!thisOne} />
               <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.lg, fontWeight: '700', color: t.text }}>
                 {DESKTOP ? tr('profile.devices.thisApp') : SAME_ORIGIN ? tr('profile.devices.thisBrowser') : tr('profile.devices.thisDevice')}
               </Text>

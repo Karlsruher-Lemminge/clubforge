@@ -84,7 +84,7 @@ impl Downloads {
     }
 }
 
-fn english() -> bool {
+pub fn english() -> bool {
     sys_locale::get_locale().is_some_and(|l| l.to_lowercase().starts_with("en"))
 }
 
@@ -162,6 +162,30 @@ pub fn reveal(app: &AppHandle, path: &str) {
     }
 }
 
+/// Gibt dem Webview die Tastatur zurück, wenn der Vollbildmodus gewechselt hat (nicht bei jeder Größenänderung).
+#[cfg(target_os = "macos")]
+pub fn refocus_after_fullscreen(window: &tauri::Window) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static FULL: AtomicBool = AtomicBool::new(false);
+    let Ok(full) = window.is_fullscreen() else {
+        return;
+    };
+    if FULL.swap(full, Ordering::Relaxed) == full {
+        return;
+    }
+    let app = window.app_handle().clone();
+    let label = window.label().to_string();
+    // Erst nach der Animation: vorher nimmt das System die Tastatur wieder weg
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(900));
+        if let Some(w) = app.get_webview_window(&label) {
+            if w.is_focused().unwrap_or(false) {
+                let _ = w.as_ref().set_focus();
+            }
+        }
+    });
+}
+
 /// Baut das Hauptfenster aus `tauri.conf.json` (dort `create: false`) mit den Haken für Navigation und Downloads.
 pub fn build_main(app: &AppHandle, label: &str) -> tauri::Result<()> {
     let config = app
@@ -178,6 +202,7 @@ pub fn build_main(app: &AppHandle, label: &str) -> tauri::Result<()> {
     let dev_new = dev_url.clone();
     let (nav_app, new_app, dl_app) = (app.clone(), app.clone(), app.clone());
     WebviewWindowBuilder::from_config(app, &config)?
+        .initialization_script_for_all_frames(include_str!("keys.js"))
         .on_navigation(move |url| match classify(url, dev_url.as_ref()) {
             Target::Own => true,
             Target::External => {

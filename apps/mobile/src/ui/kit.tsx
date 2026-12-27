@@ -461,8 +461,8 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
   return (
     <View style={[styles.screenHeader, narrow && { columnGap: 8 }]}>
       {brand}
-      {/* Schmal genug, dass am Handy auch mit Vereinswechsel und vier Knöpfen (Kalender) alles in einer Zeile bleibt */}
-      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: narrow ? 88 : 120, minWidth: narrow ? 88 : 100 }}>
+      {/* Im Fenster am Rechner rutschen eher die Knöpfe in die nächste Zeile, als dass der Titel gekürzt wird. Schmal genug, dass am Handy auch mit Vereinswechsel und vier Knöpfen (Kalender) alles in einer Zeile bleibt */}
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: narrow ? 88 : Platform.OS === 'web' ? 'auto' : 120, minWidth: narrow ? 88 : 100 }}>
         <Text accessibilityRole="header" testID={testID} numberOfLines={1} {...(Platform.OS === 'web' ? null : { adjustsFontSizeToFit: true, minimumFontScale: 0.7 })} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: size, lineHeight: 34, color: t.text }]}>
           {title}
         </Text>

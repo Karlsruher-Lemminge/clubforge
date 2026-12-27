@@ -287,7 +287,8 @@ function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | 
     >
       {active ? <View style={[styles.activeBar, { backgroundColor: t.accent }]} /> : null}
       <Icon size={20} color={active ? t.onNavy : t.mutedOnNavy} strokeWidth={active ? 2 : 1.8} />
-      <Text numberOfLines={1} style={{ flex: 1, color: active ? t.onNavy : t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>
+      {/* Zwei Zeilen: „Benachrichtigungen“ mit Zähler passt bei „Gut lesbar“ nicht in eine */}
+      <Text numberOfLines={2} style={{ flex: 1, color: active ? t.onNavy : t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>
         {item.label}
       </Text>
       {count > 0 ? <Badge testID={item.testID === 'nav-chats' ? 'chats-badge' : undefined} count={count} /> : null}

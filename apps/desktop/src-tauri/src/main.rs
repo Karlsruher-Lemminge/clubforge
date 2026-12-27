@@ -6,6 +6,8 @@
 
 mod ece;
 mod gateway;
+#[cfg(target_os = "macos")]
+mod menu;
 mod push;
 mod secrets;
 mod webview;
@@ -71,8 +73,7 @@ fn badge_dot() -> tauri::image::Image<'static> {
 }
 
 fn tray_labels() -> (&'static str, &'static str) {
-    let en = sys_locale::get_locale().is_some_and(|l| l.to_lowercase().starts_with("en"));
-    if en {
+    if webview::english() {
         ("Open clubforge", "Quit")
     } else {
         ("clubforge öffnen", "Beenden")
@@ -259,6 +260,8 @@ fn main() {
             app.manage(push.clone());
             tauri::async_runtime::spawn(gateway::supervise(handle.clone(), push));
 
+            #[cfg(target_os = "macos")]
+            app.set_menu(menu::build(&handle, webview::english())?)?;
             webview::build_main(&handle, MAIN)?;
             build_tray(&handle)?;
 
@@ -273,6 +276,11 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // macOS: Beim Wechsel in den Vollbildmodus und zurück verliert der Webview die Tastatur bis zum nächsten Klick
+            #[cfg(target_os = "macos")]
+            if let WindowEvent::Resized(_) = event {
+                webview::refocus_after_fullscreen(window);
+            }
             // Schließen heißt ausblenden: Mitteilungen kommen weiter an, „Beenden“ steht im Tray
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == MAIN {
