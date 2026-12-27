@@ -866,7 +866,7 @@ def test_avatar_replaces_previous(client, owner):
 
 
 
-# ---------------------------------------------------------------- Gruppenbild (F-RUD-05 AK4, ohne S3)
+# ---------------------------------------------------------------- Gruppenbild (F-RUD-05 AK5, ohne S3)
 
 
 @pytest.fixture

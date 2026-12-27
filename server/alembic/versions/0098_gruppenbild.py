@@ -1,4 +1,4 @@
-"""Eigenes Bild je Gruppe (F-RUD-05 AK4): ein Anhang mit der Besitzerart `rudel`.
+"""Eigenes Bild je Gruppe (F-RUD-05 AK5): ein Anhang mit der Besitzerart `rudel`.
 
 Das Bild ist sichtbar wie die Gruppe selbst: offene und Anfrage-Gruppen sieht jedes Mitglied (`aud_club`), private nur,
 wer dabei ist (`aud_rudel`). Damit reichen die vorhandenen Stream-Abfragen auf `attachment`. Wird die Gruppe privat oder

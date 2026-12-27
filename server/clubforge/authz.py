@@ -522,7 +522,7 @@ class Visibility:
 
     def attachment_owner(self, m: UUID, aid: UUID) -> bool:
         """F-EVT-10, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04: sichtbar, wer den Besitzer sieht; Profilbilder alle,
-        das Bild einer Gruppe (F-RUD-05 AK4), wer die Gruppe sieht."""
+        das Bild einer Gruppe (F-RUD-05 AK5), wer die Gruppe sieht."""
         a = self.ds.rows["attachment"][aid]
         o = a["owner_id"]
         match a["owner_type"]:

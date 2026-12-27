@@ -8,7 +8,7 @@ hochladende Person). `attachment.add` hängt sie danach an einen Besitzer, auch 
   Auf Wunsch zusätzlich `original` in voller Auflösung und im Format der Quelle, ebenfalls neu kodiert (`_original`);
   das gibt es nur als Download.
   Profilbilder quadratisch aus der Mitte zugeschnitten, 512 und 128 px (F-MEM-04), ebenso das
-  Bild einer Gruppe (F-RUD-05 AK4), das die App schon quadratisch zugeschnitten schickt.
+  Bild einer Gruppe (F-RUD-05 AK5), das die App schon quadratisch zugeschnitten schickt.
 - GPX: bereinigt und beim Upload ausgewertet (`gpx.py`); bösartige Dateien (DTD, Entitäten), Dateien, die kein GPX
   sind, und Strecken über 100.000 Punkte werden abgelehnt. GPX ohne Strecke bleibt als Anhang mit
   `route.status = failed` (F-EVT-11 AK6), neu geschrieben: Gespeichert wird nie, was hochgeladen wurde.
