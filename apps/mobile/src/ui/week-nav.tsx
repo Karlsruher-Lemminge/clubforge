@@ -200,7 +200,7 @@ export function WeekStrip({
   );
 
   return (
-    <View testID="week-strip" style={{ maxWidth: 720, gap: 6 }}>
+    <View testID="week-strip" style={{ gap: 6 }}>
       {onJump ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Pressable

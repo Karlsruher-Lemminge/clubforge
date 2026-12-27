@@ -17,7 +17,7 @@
   "failed": "Die Suche beim Server hat nicht geklappt: gesucht wurde nur auf diesem Gerät.",
   "all": "Alle Treffer für „{q}“",
   "external": "öffnet {host}",
-  "by": "{name}, {day}",
+  "by": "{day}, {name}",
   "page": {
     "today": "Heute",
     "displayWords": "Hell, dunkel, gut lesbar, Schrift"

@@ -17,6 +17,8 @@ describe('softHyphens', () => {
     for (const s of ['Lauftreff', 'IOS P5', '10-km-Lauf', '', '🏊 Bad']) expect(softHyphens(s)).toBe(s);
   });
 
+  it('trennt für sehr schmale Spalten auch kürzere Wörter', () => expect(softHyphens('Lauftreff am See', 8).replaceAll('\u00ad', '-')).toBe('Lauf-treff am See'));
+
   it('ändert nur unsichtbare Zeichen', () => {
     const s = 'Mitgliederversammlung (öffentlich), Übungsleiterinnen';
     expect(softHyphens(s).replaceAll('\u00ad', '')).toBe(s);

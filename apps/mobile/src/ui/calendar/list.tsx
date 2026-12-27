@@ -13,7 +13,8 @@ import { useI18n } from '../../i18n';
 import { daysBetween } from '../dates';
 import { type PreviewRow } from '../event-preview';
 import { FAMILY, FS } from '../fonts';
-import { Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, EmptyState, ScreenScroll, Text, useTextScale } from '../kit';
+import { CalendarDays, Check } from '../icons';
+import { CHROME_TEXT_MAX, CONTROL_TEXT_MAX, EmptyState, ScreenScroll, Text, useTextScale } from '../kit';
 import { useWidthClass } from '../layout';
 import { ListPlaceholders } from '../list-placeholders';
 import { RouteBadge } from '../occurrence-attachments';
@@ -66,15 +67,21 @@ export function ListView({
   if (isLoading && days.length === 0) return <ListPlaceholders testID="calendar-loading" />;
   if (days.length === 0)
     return only !== 'all' ? (
-      <View testID={`calendar-${only}-empty`} style={{ gap: 8, alignItems: 'flex-start', maxWidth: 720 }}>
-        <EmptyState>{only === 'open' ? tr('calendar.filter.emptyOpen') : tr('calendar.filter.emptyMine')}</EmptyState>
-        <Button testID="filter-show-all" kind="secondary" label={tr('calendar.filter.showAll', { events: terms.event.other })} onPress={onShowAll} />
-      </View>
+      <EmptyState
+        testID={`calendar-${only}-empty`}
+        icon={only === 'open' ? Check : CalendarDays}
+        title={tr(only === 'open' ? 'calendar.filter.emptyOpenTitle' : 'calendar.filter.emptyMineTitle')}
+        action={{ label: tr('calendar.filter.showAll', { events: terms.event.other }), onPress: onShowAll, testID: 'filter-show-all' }}
+      >
+        {only === 'open' ? tr('calendar.filter.emptyOpen') : tr('calendar.filter.emptyMine')}
+      </EmptyState>
     ) : (
-      <EmptyState>{tr('calendar.emptyRange', { none: terms.event.none.nom })}</EmptyState>
+      <EmptyState icon={CalendarDays} title={tr('calendar.emptyRangeTitle', { none: terms.event.none.nom })}>
+        {tr('calendar.emptyRange')}
+      </EmptyState>
     );
   return (
-    <View style={{ maxWidth: 720, width: '100%' }}>
+    <View style={{ width: '100%' }}>
       {days.map((d) => (
         <DaySection
           key={d.key}
@@ -117,7 +124,7 @@ export function DaySection({
     <View ref={onRef} testID={`day-${dayKey}`}>
       <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} accessibilityRole="header" style={{ marginTop: 14, marginBottom: 2, fontSize: FS.sm, fontWeight: selected ? '900' : '700', color: selected ? t.text : t.muted }}>
         {head}
-        {holiday ? <Text testID={`holiday-${dayKey}`} style={{ fontWeight: '400', color: t.muted }}>{` · ${holiday}`}</Text> : null}
+        {holiday ? <Text testID={`holiday-${dayKey}`} style={{ fontWeight: '400', color: t.muted }}>{`, ${holiday}`}</Text> : null}
       </Text>
       {entries.length ? null : (
         <Text testID={`day-free-${dayKey}`} style={{ paddingVertical: 8, fontSize: FS.sm, color: t.faint, borderBottomWidth: 1, borderBottomColor: t.divider }}>

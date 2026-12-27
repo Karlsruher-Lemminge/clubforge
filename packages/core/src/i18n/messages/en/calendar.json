@@ -18,7 +18,7 @@
   "createOne": "Create {one}",
   "editOne": "Edit {one}",
   "createOnDate": "Create an event on {date}",
-  "emptyRange": "There is {none} in the next 90 days.",
+  "emptyRange": "Nothing is planned for the next 90 days.",
   "cancelled": "Cancelled",
   "cancelledReason": "Cancelled: {reason}",
   "sending": "sending",
@@ -72,7 +72,6 @@
   "endAfterStart": "The end must be after the start.",
   "maxDays": "At most 14 days.",
   "duration": "Duration {duration}",
-  "missingForYou": "{^thisAcc} does not exist (for you).",
   "cannotEdit": "You cannot edit {thisAcc}.",
   "whatToChange": "What do you want to change?",
   "onlyThis": "Only {thisAcc}",
@@ -302,7 +301,7 @@
   "sheetSync": "The {events} show up in the calendar once your device has synced.",
   "sheetOffline": "You are offline: the request to join is sent once you are back online; after that the {events} show up.",
   "seeAllGroups": "View all {groups}",
-  "notVisible": "{^thisAcc} does not exist (for you). {^events} of {aGen} are visible only to their {members}; after you join they show up here.",
+  "notVisible": "{^events} of {aGen} are visible only to their {members}; after you join they show up here.",
   "weekNav": {
     "weekLong": "Week {week}",
     "showList": "Back to the list",
@@ -343,7 +342,6 @@
   },
   "previewPage": {
     "only": "Preview, title and time only",
-    "locked": "Place, description and participants after you join",
     "forTheseGroups": "For these {other}",
     "forThisGroup": "For {thisAcc}",
     "requested": "Request sent. The admins decide, and you will hear back in the bell.",
@@ -446,7 +444,9 @@
     "emptyOpen": "You have replied to everything in the next 90 days.",
     "emptyMine": "You haven’t said yes to anything in the next 90 days.",
     "emptyMineDay": "You haven’t said yes to anything on this day.",
-    "showAll": "Show all {events}"
+    "showAll": "Show all {events}",
+    "emptyOpenTitle": "All answered",
+    "emptyMineTitle": "Nothing accepted yet"
   },
   "gesture": {
     "said": "{title}: {answer}",
@@ -462,7 +462,9 @@
     "loading": "Loading older {events} …",
     "error": "Older {events} could not be loaded.",
     "note": "From the archive, read only.",
-    "detailOffline": "Older {events} can only be viewed online."
+    "detailOffline": "Older {events} can only be viewed online.",
+    "offlineTitle": "You are offline",
+    "errorTitle": "That did not work"
   },
   "video": {
     "name": "Video meeting",
@@ -539,5 +541,7 @@
     },
     "note": "Only visible to people who may edit here. Entries are kept for 13 months.",
     "retry": "Try again"
-  }
+  },
+  "notVisibleTitle": "{^thisAcc} does not exist (for you)",
+  "emptyRangeTitle": "{^none} coming up"
 }

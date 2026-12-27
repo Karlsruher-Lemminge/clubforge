@@ -5,7 +5,7 @@
  * Tipp führt zu einer schmalen Seite mit „Beitreten“ bzw. „Anfragen“. Nach dem Beitritt kommt der echte Termin per Sync,
  * dann verschwindet die Vorschau (Q_EVENT_PREVIEWS).
  */
-import { CALENDAR_PREVIEWS_OFF, cap, dateLocale, dismissBanner, fmtDayLong, fmtTime, joinRudel, Q_EVENT_PREVIEW, Q_EVENT_PREVIEWS, type RudelVisibility } from '@clubforge/core';
+import { CALENDAR_PREVIEWS_OFF, cap, dateLocale, dismissBanner, fmtNear, fmtTime, fmtWhen, joinRudel, Q_EVENT_PREVIEW, Q_EVENT_PREVIEWS, type RudelVisibility } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -18,11 +18,10 @@ import { useI18n } from '../i18n';
 import { type EventGroup, eventGroups, useDismissed } from '../data';
 import { useMe } from '../session';
 import { NotVisibleEvent } from './calendar-groups';
-import { FAMILY, FS } from './fonts';
-import { Info } from './icons';
+import { FS } from './fonts';
 import { GroupAvatar } from './group-icon';
-import { Button, GroupChips, Loading, NavyHeader, Screen, SwitchRow, Tag, Text } from './kit';
-import { RADIUS, statusFill, useTheme } from './theme';
+import { Button, CONTROL_TEXT_MAX, Group, ListRow, Loading, NavyHeader, Screen, SwitchRow, Tag, Text } from './kit';
+import { CARD_RADIUS, statusFill, useTheme } from './theme';
 
 export interface PreviewRow {
   id: string;
@@ -59,7 +58,7 @@ export function PreviewToggle({ shown, onChange }: { shown: boolean; onChange: (
   const g = useTerms();
   const E = useAllTerms().event;
   return (
-    <View testID="calendar-previews" style={{ maxWidth: 720 }}>
+    <View testID="calendar-previews">
       <SwitchRow
         testID="calendar-previews-toggle"
         label={tr('calendar.showOtherEvents', { events: E.other, groups: g.other })}
@@ -74,7 +73,7 @@ export function PreviewToggle({ shown, onChange }: { shown: boolean; onChange: (
 const back = () => (router.canGoBack() ? router.back() : router.replace('/kalender'));
 
 /**
- * Seite einer Vorschau (Entwurf „Terminvorschau“): gestrichelte Karte mit Titel und Zeit, der Hinweis auf Ort und
+ * Seite einer Vorschau (Entwurf „Terminvorschau“): Titel und Zeit im Kopf wie beim Termin, der Hinweis auf Ort und
  * Details, darunter die Gruppen mit „Beitreten“ bzw. „Anfragen“ und nach dem Tippen die Bestätigung.
  */
 export function PreviewScreen({ id }: { id: string }) {
@@ -105,7 +104,6 @@ export function PreviewScreen({ id }: { id: string }) {
 
   const groups = eventGroups(p) as PreviewGroup[];
   const join = (r: PreviewGroup) => void joinRudel(db, me, r.id, r.visibility).then(() => setJoined((j) => [...j, r.id]));
-  const accent = t.text;
   // Bestätigung: beigetreten (offen) sagt, dass der Termin per Sync kommt; nur angefragt, dass die Admins entscheiden
   const joinedOpen = groups.some((r) => joined.includes(r.id) && r.visibility === 'open');
   const done = !joined.length
@@ -115,66 +113,59 @@ export function PreviewScreen({ id }: { id: string }) {
       : joinedOpen
         ? tr('calendar.previewSync', { theNom: cap(E.the.nom) })
         : tr('calendar.previewPage.requested');
+  const from = p.all_day ? fmtNear(p.start_at, fmtLocale) : fmtWhen(p.start_at, fmtLocale);
+  const struck = p.cancelled_at ? 'line-through' : 'none';
   return (
     <View testID="preview-screen" style={{ flex: 1, backgroundColor: t.bg }}>
-      <NavyHeader onBack={back} backLabel={tr('common.back')} title={tr('calendar.preview')} />
+      <NavyHeader
+        onBack={back}
+        backLabel={tr('common.back')}
+        title={p.title}
+        titleStyle={{ textDecorationLine: struck }}
+        subtitle={
+          <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, color: t.mutedOnNavy, fontVariant: ['tabular-nums'], textDecorationLine: struck }}>
+            {`${from}${p.all_day ? `, ${tr('calendar.allDay')}` : ` ${tr('calendar.home.until', { time: fmtTime(p.end_at, fmtLocale) })}`}`}
+          </Text>
+        }
+      />
       <Screen>
-        <View style={{ gap: 16, maxWidth: 720, width: '100%' }}>
-          <View testID="preview-card" style={[styles.hero, { borderColor: t.border }]}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              <Tag tone="muted" label={tr('calendar.previewPage.only')} />
-              {p.cancelled_at ? <Tag testID="preview-cancelled" tone="signal" label={tr('calendar.cancelled')} /> : null}
-            </View>
-            <Text
-              accessibilityRole="header"
-              style={{ marginTop: 4, fontFamily: FAMILY.display, fontSize: FS.xxxl, lineHeight: 40, color: t.text, textDecorationLine: p.cancelled_at ? 'line-through' : 'none' }}
-            >
-              {p.title}
-            </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14 }}>
-              {p.all_day ? null : (
-                <Text style={{ fontFamily: FAMILY.display, fontSize: 60, lineHeight: 58, color: accent, fontVariant: ['tabular-nums'] }}>{fmtTime(p.start_at, fmtLocale)}</Text>
-              )}
-              <View style={{ paddingBottom: 2, flexShrink: 1 }}>
-                <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{fmtDayLong(p.start_at, fmtLocale, 'always')}</Text>
-                <Text style={{ fontSize: FS.md - 1, color: t.muted }}>
-                  {p.all_day ? tr('calendar.allDay') : tr('calendar.home.until', { time: fmtTime(p.end_at, fmtLocale) })}
-                </Text>
-              </View>
-            </View>
-            <GroupChips testID="preview-groups" groups={groups} />
-            <View style={[styles.locked, { backgroundColor: t.surface }]}>
-              <Info size={16} color={t.muted} strokeWidth={2} />
-              <Text style={{ flex: 1, fontSize: FS.md - 1, color: t.muted }}>{tr('calendar.previewPage.locked')}</Text>
-            </View>
+        <View style={{ gap: 16 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            <Tag tone="muted" label={tr('calendar.previewPage.only')} />
+            {p.cancelled_at ? <Tag testID="preview-cancelled" tone="signal" label={tr('calendar.cancelled')} /> : null}
           </View>
           <Text testID="preview-note" style={{ fontSize: FS.md, lineHeight: 23, color: t.text }}>
             {tr('calendar.previewNote', { members: M.other, theNom: E.the.nom })}
           </Text>
           <View style={{ gap: 8 }}>
-            <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '500', color: t.muted }}>
-              {groups.length > 1 ? tr('calendar.previewPage.forTheseGroups', { other: g.other }) : tr('calendar.previewPage.forThisGroup', { thisAcc: g.this.acc })}
-            </Text>
+          <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '500', color: t.muted }}>
+            {groups.length > 1 ? tr('calendar.previewPage.forTheseGroups', { other: g.other }) : tr('calendar.previewPage.forThisGroup', { thisAcc: g.this.acc })}
+          </Text>
+          <Group>
             {groups.map((r) => {
               const member = !!r.member || (joined.includes(r.id) && r.visibility === 'open');
               const pending = !!r.requested || (joined.includes(r.id) && r.visibility === 'request');
               return (
-                <View key={r.id} testID={`preview-rudel-${r.id}`} style={[styles.group, { backgroundColor: t.surface }]}>
-                  <GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={40} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{r.name}</Text>
-                    <Text style={{ fontSize: FS.sm, color: t.muted }}>{r.visibility === 'open' ? tr('calendar.openJoin') : tr('calendar.requestJoin')}</Text>
-                  </View>
-                  {member ? (
-                    <Tag testID={`preview-joined-${r.id}`} tone="chip" label={tr('calendar.joined')} />
-                  ) : pending ? (
-                    <Tag testID={`preview-requested-${r.id}`} tone="outline" label={tr('calendar.requested')} />
-                  ) : (
-                    <Button testID={`preview-join-${r.id}`} label={r.visibility === 'open' ? tr('calendar.join') : tr('calendar.request')} onPress={() => join(r)} />
-                  )}
-                </View>
+                <ListRow
+                  key={r.id}
+                  testID={`preview-rudel-${r.id}`}
+                  chevron={false}
+                  leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={40} />}
+                  title={r.name}
+                  subtitle={r.visibility === 'open' ? tr('calendar.openJoin') : tr('calendar.requestJoin')}
+                  trailing={
+                    member ? (
+                      <Tag testID={`preview-joined-${r.id}`} tone="chip" label={tr('calendar.joined')} />
+                    ) : pending ? (
+                      <Tag testID={`preview-requested-${r.id}`} tone="outline" label={tr('calendar.requested')} />
+                    ) : (
+                      <Button testID={`preview-join-${r.id}`} kind={groups.length > 1 ? 'secondary' : 'primary'} label={r.visibility === 'open' ? tr('calendar.join') : tr('calendar.request')} onPress={() => join(r)} />
+                    )
+                  }
+                />
               );
             })}
+          </Group>
           </View>
           {done ? (
             <View testID="preview-sync" style={[styles.done, { backgroundColor: statusFill(t).bg }]}>
@@ -189,9 +180,5 @@ export function PreviewScreen({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
-  // Mindestbreite statt fester Breite: die Uhrzeit bricht sonst je nach Schriftpaar und „Gut lesbar“ um
-  hero: { padding: 16, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', gap: 8 },
-  locked: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36, paddingVertical: 6, paddingHorizontal: 12, borderRadius: RADIUS, marginTop: 8 },
-  group: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: RADIUS },
-  done: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS },
+  done: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS },
 });

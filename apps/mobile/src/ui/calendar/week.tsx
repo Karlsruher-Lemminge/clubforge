@@ -1,5 +1,5 @@
 /** Wochenansicht ab Tablet-Breite (F-EVT-01 AK2, Entwurf 0.8.3). */
-import { addDays, dateLocale, dayEntries, fmtDateValue, fmtTime, isoWeek, localDate, placeLabel, softHyphens, WEEK_GAP, weekBlocks, weekInTwoRows, weekRange } from '@clubforge/core';
+import { addDays, dateLocale, dayEntries, fmtDateValue, fmtTime, isoWeek, localDate, placeLabel, softHyphens, WEEK_GAP, weekBlocks, weekColumn, weekInTwoRows, weekRange } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type Dispatch, type ReactNode, type SetStateAction, useCallback, useMemo, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -18,6 +18,11 @@ import { useRowGestures } from '../row-answers';
 import { CARD_RADIUS, RADIUS, useTheme } from '../theme';
 import { dayStartIso, Legend, MiniMonth, StepNav, useSlide, useWeekKeys, type WeekBounds, weekMonday, WeekPanel } from '../week-nav';
 import { ArchiveNote, MyStatus, type OccurrenceFilter, pressed } from './parts';
+
+/** Ab dieser Spaltenbreite passt der Ort lesbar unter den Titel */
+const WEEK_PLACE_MIN = 130;
+/** Ab dieser Länge bekommt ein Wort in der schmalen Spalte Trennstellen */
+const WEEK_WORD = 8;
 
 /** Unterzeile der Woche: „KW 43, 2026, diese Woche“. */
 export function useWeekSub(monday: string, offset: number): string {
@@ -63,7 +68,10 @@ export function WeekView({
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const now = useNowIso(60_000);
-  const twoRows = weekInTwoRows(useWindowDimensions().width, useTextScale());
+  const { width } = useWindowDimensions();
+  const scale = useTextScale();
+  const twoRows = weekInTwoRows(width, scale);
+  const roomy = weekColumn(width, twoRows ? 4 : 7) >= WEEK_PLACE_MIN * Math.max(1, scale);
   const monday = weekMonday(todayKey, offset);
   const blocks = useMemo(() => weekBlocks(monday, 2), [monday]);
   const from = useMemo(() => dayStartIso(monday), [monday]);
@@ -134,6 +142,7 @@ export function WeekView({
                       items={data.filter((o) => localDate(o.start_at) === key)}
                       previews={others.filter((o) => localDate(o.start_at) === key)}
                       focused={key === focus}
+                      roomy={roomy}
                     />
                   ))}
                   {/* Hält die Spalten der zweiten Reihe so breit wie die der ersten */}
@@ -148,7 +157,7 @@ export function WeekView({
   );
 }
 
-function DayColumn({ day, todayKey, now, items, previews, focused }: { day: string; todayKey: string; now: string; items: UpcomingRow[]; previews: PreviewRow[]; focused: boolean }) {
+function DayColumn({ day, todayKey, now, items, previews, focused, roomy }: { day: string; todayKey: string; now: string; items: UpcomingRow[]; previews: PreviewRow[]; focused: boolean; roomy: boolean }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
@@ -182,20 +191,21 @@ function DayColumn({ day, todayKey, now, items, previews, focused }: { day: stri
       </View>
       {holiday ? (
         <Text testID={`holiday-${day}`} style={{ marginTop: -4, paddingLeft: 2, fontSize: FS.xs + 1, lineHeight: 16, color: t.muted }}>
-          {softHyphens(holiday)}
+          {softHyphens(holiday, WEEK_WORD)}
         </Text>
       ) : null}
-      {dayEntries(items, previews).map((e) => (e.kind === 'occurrence' ? <Tile key={e.row.id} o={e.row} now={now} /> : <PreviewTile key={e.row.id} p={e.row} />))}
+      {dayEntries(items, previews).map((e) => (e.kind === 'occurrence' ? <Tile key={e.row.id} o={e.row} now={now} roomy={roomy} /> : <PreviewTile key={e.row.id} p={e.row} />))}
     </View>
   );
 }
 
-function Tile({ o: row, now }: { o: UpcomingRow; now: string }) {
+/** `roomy`: Spalte breit genug für den Ort; sonst steht er nur im Termin. */
+function Tile({ o: row, now, roomy }: { o: UpcomingRow; now: string; roomy: boolean }) {
   const { shown: o, press } = useRowGestures(row, now);
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const tone = useGroupTone();
-  const place = placeLabel(o, tr('calendar.video.name'));
+  const place = roomy ? placeLabel(o, tr('calendar.video.name')) : null;
   const cancelled = !!o.cancelled_at;
   return (
     <Pressable
@@ -206,8 +216,8 @@ function Tile({ o: row, now }: { o: UpcomingRow; now: string }) {
       style={(s) => [styles.weekItem, { backgroundColor: t.surface2, borderLeftColor: occurrenceColors(o, tone)[0] ?? t.muted }, ...pressed(t)(s as never)]}
     >
       <Text style={{ fontFamily: FAMILY.display, fontSize: FS.md, lineHeight: 20, color: cancelled ? t.muted : t.text }}>{fmtTime(o.start_at, dateLocale(locale))}</Text>
-      <Text numberOfLines={4} style={{ color: cancelled ? t.muted : t.text, fontSize: FS.sm, lineHeight: 18, fontWeight: '700', textDecorationLine: cancelled ? 'line-through' : 'none' }}>
-        {softHyphens(o.title)}
+      <Text numberOfLines={4} style={{ color: cancelled ? t.muted : t.text, fontSize: FS.sm - 1, lineHeight: 17, letterSpacing: -0.2, fontWeight: '700', textDecorationLine: cancelled ? 'line-through' : 'none' }}>
+        {softHyphens(o.title, WEEK_WORD)}
       </Text>
       {place ? (
         <Text numberOfLines={2} style={{ color: t.muted, fontSize: FS.xs + 1, lineHeight: 17 }}>
@@ -231,7 +241,7 @@ function PreviewTile({ p }: { p: PreviewRow }) {
       style={(s) => [styles.weekItem, styles.weekPreview, { borderColor: t.border }, ...pressed(t)(s as never)]}
     >
       <Text numberOfLines={4} style={{ color: t.muted, fontSize: FS.xs + 1, lineHeight: 17, fontWeight: '700' }}>
-        {tr('calendar.previewLine', { time: fmtTime(p.start_at, dateLocale(locale)), title: softHyphens(p.title) })}
+        {tr('calendar.previewLine', { time: fmtTime(p.start_at, dateLocale(locale)), title: softHyphens(p.title, WEEK_WORD) })}
       </Text>
     </Pressable>
   );
@@ -242,12 +252,12 @@ const styles = StyleSheet.create({
   // Über dem, was auf der Seite folgt: das Monatsblatt liegt darüber
   weekWrap: { flexDirection: 'row', gap: 16, alignItems: 'flex-start', zIndex: 1 },
   weekSide: { width: 212, gap: 18, paddingTop: 4 },
-  day: { flex: 1, minWidth: 0, minHeight: 240, borderWidth: 1, borderRadius: CARD_RADIUS, padding: 8, gap: 8 },
+  day: { flex: 1, minWidth: 0, minHeight: 240, borderWidth: 1, borderRadius: CARD_RADIUS, padding: 6, gap: 6 },
   // Rand und Innenabstand wie `day`: `flex: 1` verteilt nur, was danach übrig ist
-  dayGap: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: 'transparent', padding: 8 },
+  dayGap: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: 'transparent', padding: 6 },
   // Der dickere Rahmen nimmt sich den Platz vom Abstand, sonst wären die Kacheln des Tages schmaler
-  dayMarked: { borderWidth: 2, padding: 7 },
+  dayMarked: { borderWidth: 2, padding: 5 },
   weekHead: { flexDirection: 'row', alignItems: 'baseline', gap: 5, paddingLeft: 2 },
-  weekItem: { minHeight: 44, borderRadius: RADIUS, borderLeftWidth: 5, padding: 8, gap: 3 },
+  weekItem: { minHeight: 44, borderRadius: RADIUS, borderLeftWidth: 4, paddingVertical: 8, paddingHorizontal: 6, gap: 3 },
   weekPreview: { borderLeftWidth: 1, borderWidth: 1, borderStyle: 'dashed' },
 });

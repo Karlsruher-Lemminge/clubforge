@@ -17,7 +17,7 @@
   "failed": "Searching the server failed: only this device was searched.",
   "all": "All results for “{q}”",
   "external": "opens {host}",
-  "by": "{name}, {day}",
+  "by": "{day}, {name}",
   "page": {
     "today": "Today",
     "displayWords": "Light, dark, easy to read, font"

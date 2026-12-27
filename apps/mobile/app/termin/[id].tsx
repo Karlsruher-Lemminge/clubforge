@@ -60,9 +60,15 @@ export default function OccurrenceScreen() {
   if (isLoading || !o)
     return (
       <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
-        <NavyHeader onBack={back} backLabel={tr('common.back')} />
         {/* Nicht auf dem Gerät: älter als das Sync-Fenster oder nicht sichtbar; online nachlesen (archive.ts) */}
-        {isLoading ? <Loading label={tr('common.loading')} /> : <ArchivedOccurrenceView id={id} />}
+        {isLoading ? (
+          <>
+            <NavyHeader onBack={back} backLabel={tr('common.back')} />
+            <Loading label={tr('common.loading')} />
+          </>
+        ) : (
+          <ArchivedOccurrenceView id={id} onBack={back} />
+        )}
       </View>
     );
 

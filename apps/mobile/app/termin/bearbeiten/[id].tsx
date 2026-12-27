@@ -18,7 +18,7 @@ import { Choice, dayText, durationError, EventForm, type EventValues, fromRRule,
 import { useMeet, VideoField } from '../../../src/ui/video-field';
 import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Loading, Tag, Text } from '../../../src/ui/kit';
 import { FS } from '../../../src/ui/fonts';
-import { ChevronRight } from '../../../src/ui/icons';
+import { CalendarDays, ChevronRight } from '../../../src/ui/icons';
 import { CARD_RADIUS, useTheme } from '../../../src/ui/theme';
 import { Field } from '../../../src/ui/rudel-form';
 import { DateField } from '../../../src/ui/date-field';
@@ -134,9 +134,9 @@ export default function EditOccurrence() {
     </DetailScreen>
   );
   if (isLoading) return plain(<Loading label={tr('common.loading')} />);
-  if (!o) return plain(<EmptyState>{tr('calendar.missingForYou', { thisAcc: cap(E.this.acc) })}</EmptyState>);
-  if (!ev) return plain(error ? <EmptyState>{error}</EmptyState> : <Loading label={tr('common.loading')} />);
-  if (!ev.can_edit) return plain(<EmptyState>{tr('calendar.cannotEdit', { thisAcc: E.this.acc })}</EmptyState>);
+  if (!o) return plain(<EmptyState icon={CalendarDays} title={tr('calendar.notVisibleTitle', { thisAcc: E.this.acc })} />);
+  if (!ev) return plain(error ? <EmptyState icon={CalendarDays} title={tr('calendar.archive.errorTitle')}>{error}</EmptyState> : <Loading label={tr('common.loading')} />);
+  if (!ev.can_edit) return plain(<EmptyState icon={CalendarDays} title={tr('calendar.cannotEdit', { thisAcc: E.this.acc })} />);
   const back = () => router.replace(`/termin/${o.id}`);
   const day = dayText(berlin(o.start_at, { year: 'numeric', month: '2-digit', day: '2-digit' }), dateLocale(locale));
   const summary = <EventSummary title={o.title} start={o.start_at} end={o.end_at} series={!!ev.rrule} cancelled={!!o.cancelled_at} color={ev.color} />;

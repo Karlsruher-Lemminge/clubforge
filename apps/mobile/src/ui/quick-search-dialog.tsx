@@ -12,9 +12,8 @@ import {
   dateLocale,
   extMenus,
   type ExtRecordRow,
-  fmtDay,
-  fmtDayLong,
-  fmtTime,
+  fmtNear,
+  fmtWhen,
   foldedHit,
   matchEntries,
   moveKey,
@@ -154,7 +153,7 @@ function useQuickResults(typed: string): { sections: QuickSection[]; pending: bo
     const folded = foldedHit(h, ctx.files.get(h.id), ctx);
     if (folded) return { key, kind: h.type, title: tr(folded), href };
     const by = h.author_id ? ctx.members.get(h.author_id)?.display_name : (h.source_name ?? undefined);
-    const day = h.at ? (h.type === 'event' ? `${fmtDayLong(h.at, dl, 'other')}, ${fmtTime(h.at, dl)}` : fmtDay(h.at, dl)) : '';
+    const day = h.at ? (h.type === 'event' ? fmtWhen(h.at, dl) : fmtNear(h.at, dl)) : '';
     // Der Server nennt jede Nachricht nur „Nachricht“, der Ausschnitt sagt mehr
     return { key, kind: h.type, title: (h.type === 'message' ? h.snippet : '') || h.title || h.snippet, sub: by && day ? tr('quick.by', { name: by, day }) : by || day || undefined, href };
   };

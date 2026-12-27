@@ -270,7 +270,7 @@ export function CalendarScreen() {
           {compact ? <View style={{ flexDirection: 'row' }}>{modes}</View> : null}
           {grid ? (
             // Am Handy steht der Filter sonst mit den Pfeilen unter der Leiste, ab Tablet in der Zeile der Pfeile
-            wide ? null : <View style={{ flexDirection: 'row', maxWidth: 720 }}>{filter}</View>
+            wide ? null : <View style={{ flexDirection: 'row' }}>{filter}</View>
           ) : (
             <WeekStrip
               offset={offset}
@@ -297,12 +297,12 @@ export function CalendarScreen() {
             />
           ) : null}
           {wide || month || !settled || !titleHint.shown ? null : (
-            <View testID="calendar-title-hint" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 720, marginVertical: -10 }}>
+            <View testID="calendar-title-hint" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginVertical: -10 }}>
               <Text style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>{tr('calendar.weekNav.titleHint')}</Text>
               <IconButton testID="calendar-title-hint-close" icon={X} size={16} label={tr('calendar.hideHint')} onPress={titleHint.done} />
             </View>
           )}
-          {wide && !grid && settled ? <View style={{ flexDirection: 'row', maxWidth: 720 }}>{filter}</View> : null}
+          {wide && !grid && settled ? <View style={{ flexDirection: 'row' }}>{filter}</View> : null}
           {month ? (
             <MonthView state={months} previews={showPreviews && only === 'all'} match={match} wide={wide} onWeek={openWeek} filter={wide ? filter : null} />
           ) : week ? (

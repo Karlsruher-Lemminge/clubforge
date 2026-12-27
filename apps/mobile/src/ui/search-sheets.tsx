@@ -11,7 +11,7 @@ import { useAllTerms } from '../club-config';
 import { useDirectory, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
-import { ChevronLeft, ChevronRight, type IconType, X } from './icons';
+import { ChevronLeft, ChevronRight, type IconType, Users, X } from './icons';
 import { GroupAvatar } from './group-icon';
 import { Avatar, Button, Chip, COMPACT_TARGET, CompactFace, Group, IconButton, ListRow, Text, TextInput } from './kit';
 import { Sheet } from './sheet';
@@ -190,13 +190,11 @@ export function GroupSheet({ onPick, onClose }: { onPick: (id: string | null) =>
   return (
     <Sheet title={cap(terms.group.one)} testID="group-sheet" onClose={onClose}>
       <Group>
+        <ListRow testID="group-any" chevron={false} icon={Users} title={tr('search.groupSheet.any', { groups: terms.group.other })} onPress={() => onPick(null)} />
         {groups.map((r) => (
           <ListRow key={r.id} testID={`group-${r.id}`} chevron={false} leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={36} />} title={r.name} onPress={() => onPick(r.id)} />
         ))}
       </Group>
-      <View style={{ flexDirection: 'row' }}>
-        <Button testID="group-any" kind="ghost" label={tr('search.groupSheet.any', { groups: terms.group.other })} onPress={() => onPick(null)} />
-      </View>
     </Sheet>
   );
 }

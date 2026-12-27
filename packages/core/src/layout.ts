@@ -47,9 +47,13 @@ export const formColumns = (width: number): boolean => contentWidth(width) >= FO
 
 export const weekSide = (width: number): boolean => mainWidth(width) >= WEEK_SIDE_MIN;
 
+/** Breite einer Tagesspalte bei `columns` Tagen nebeneinander. */
+export const weekColumn = (width: number, columns: number): number =>
+  (Math.min(GRID_MAX, mainWidth(width)) - 2 * CONTENT_PAD - (columns - 1) * WEEK_GAP) / columns;
+
 /** Die Woche in zwei Reihen (vier und drei Tage), wenn sieben Spalten zu schmal würden. `textScale` wie bei `answerSticks`. */
 export const weekInTwoRows = (width: number, textScale: number): boolean =>
-  (Math.min(GRID_MAX, mainWidth(width)) - 2 * CONTENT_PAD - 6 * WEEK_GAP) / 7 < WEEK_COLUMN_MIN * Math.max(1, textScale);
+  weekColumn(width, 7) < WEEK_COLUMN_MIN * Math.max(1, textScale);
 
 /**
  * Textgröße aus der Basis-Schriftgröße des Browsers (Einstellung „Schriftgröße“, Standard 16 px). Die App rechnet in px;

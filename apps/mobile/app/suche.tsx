@@ -22,9 +22,10 @@ import {
   fmtBytes,
   fmtClock,
   fmtDay,
-  fmtDayLong,
+  fmtNear,
   fmtDistance,
   fmtTime,
+  fmtWhen,
   foldedHit,
   hasFilters,
   highlightParts,
@@ -219,7 +220,7 @@ function BestHit({ h, o, words }: { h: Hit; o: SearchOccurrenceRow; words: strin
             </View>
           ) : null}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontSize: FS.sm, fontWeight: '700', color: band.muted }}>{tr('search.best', { day: fmtDay(o.start_at, dl) })}</Text>
+            <Text style={{ fontSize: FS.sm, fontWeight: '700', color: band.muted }}>{tr('search.best', { day: fmtNear(o.start_at, dl) })}</Text>
             <Text style={{ fontFamily: FAMILY.display, fontSize: 52, lineHeight: 56, color: band.time, fontVariant: ['tabular-nums'] }}>{fmtTime(o.start_at, dl)}</Text>
           </View>
           {route ? (
@@ -284,7 +285,7 @@ function EventHit({ h, o, words, nowIso }: { h: Hit; o?: SearchOccurrenceRow; wo
           <Marked text={h.title} words={words} style={s.title} />
           {h.at ? (
             <Text testID="search-hit-date" numberOfLines={1} style={s.sub}>
-              {`${fmtDayLong(h.at, dl, 'always')}, ${fmtTime(h.at, dl)}`}
+              {fmtWhen(h.at, dl)}
             </Text>
           ) : null}
           {h.snippet ? <Marked text={h.snippet} words={words} style={s.sub} lines={2} /> : null}
@@ -368,15 +369,6 @@ function RideHit({ h, r, words }: { h: Hit; r?: SearchRideRow; words: string[] }
   );
 }
 
-/** Zeit einer Nachricht: heute die Uhrzeit, gestern „Gestern“, sonst der Tag. */
-function when(iso: string, tr: ReturnType<typeof useI18n>['t'], dl: string): string {
-  const day = localDate(iso);
-  const now = Date.now();
-  if (day === localDate(new Date(now).toISOString())) return fmtTime(iso, dl);
-  if (day === localDate(new Date(now - 86_400_000).toISOString())) return tr('chat.day.yesterday');
-  return fmtDay(iso, dl);
-}
-
 function MessageHit({ h, c, author, words }: { h: Hit; c?: SearchConversationRow; author?: { display_name: string; avatar_color: string | null }; words: string[] }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -384,7 +376,7 @@ function MessageHit({ h, c, author, words }: { h: Hit; c?: SearchConversationRow
   const terms = useAllTerms();
   const s = useTextStyles();
   const place = c ? tr('search.inConversation', { name: conversationTitle(c, tr, terms, locale) }) : '';
-  const head = [place, h.at ? when(h.at, tr, dl) : ''].filter(Boolean).join(', ');
+  const head = [h.at ? fmtNear(h.at, dl) : '', place].filter(Boolean).join(', ');
   return (
     <HitRow testID="search-hit" to={hitTarget(h)}>
       <Avatar id={h.author_id} name={author?.display_name} color={author?.avatar_color} size={40} icon={author ? undefined : h.source_name ? Plug : MessageCircle} />
@@ -404,7 +396,7 @@ function NewsHit({ h, author, words }: { h: Hit; author?: { display_name: string
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const s = useTextStyles();
-  const head = [author?.display_name, h.at ? fmtDay(h.at, dateLocale(locale)) : ''].filter(Boolean).join(', ');
+  const head = [h.at ? fmtNear(h.at, dateLocale(locale)) : '', author?.display_name].filter(Boolean).join(', ');
   return (
     <HitRow testID="search-hit" to={hitTarget(h)}>
       <IconBox icon={Newspaper} />
@@ -597,7 +589,7 @@ function BrowseList({ what, nowIso }: { what: Browse; nowIso: string }) {
     return { occurrences: of('event', (h) => h.occurrence_id), conversations: of('message', (h) => h.conversation_id), rides: [], files: of('file', (h) => h.id), members: [...new Set(hits.map((h) => h.author_id).filter((x): x is string => !!x))] };
   }, [hits]);
   const ctx = useSearchContext(ids);
-  if (!hits.length) return <EmptyState>{tr(`search.browse.${what}Empty`)}</EmptyState>;
+  if (!hits.length) return <EmptyState icon={what === 'week' ? CalendarDays : what === 'mentions' ? AtSign : FileText} title={tr(`search.browse.${what}Empty`)}>{tr(`search.browse.${what}EmptyHint`)}</EmptyState>;
   return (
     <View testID={`search-browse-${what}-list`}>
       {hits.map((h) => (
@@ -1000,7 +992,7 @@ export default function Search() {
         </View>
       ) : null}
       {serverPending && !offline ? <Loading spinner label={tr('search.running')} /> : null}
-      {active && !searching && items.length === 0 && !failed && !widen ? <EmptyState>{tr('search.emptyHint')}</EmptyState> : null}
+      {active && !searching && items.length === 0 && !failed && !widen ? <EmptyState icon={SearchIcon} title={tr('search.emptyTitle')}>{tr('search.emptyHint')}</EmptyState> : null}
     </View>
   );
 

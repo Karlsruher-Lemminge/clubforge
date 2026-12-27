@@ -18,7 +18,7 @@
   "createOne": "{^one} anlegen",
   "editOne": "{^one} bearbeiten",
   "createOnDate": "Termin am {date} anlegen",
-  "emptyRange": "In den nächsten 90 Tagen steht {none} an.",
+  "emptyRange": "In den nächsten 90 Tagen steht nichts an.",
   "cancelled": "Abgesagt",
   "cancelledReason": "Abgesagt: {reason}",
   "sending": "wird gesendet",
@@ -72,7 +72,6 @@
   "endAfterStart": "Das Ende muss nach dem Beginn liegen.",
   "maxDays": "Höchstens 14 Tage.",
   "duration": "Dauer {duration}",
-  "missingForYou": "{^thisAcc} gibt es (für dich) nicht.",
   "cannotEdit": "Du darfst {thisAcc} nicht bearbeiten.",
   "whatToChange": "Was möchtest du ändern?",
   "onlyThis": "Nur {thisAcc}",
@@ -302,7 +301,7 @@
   "sheetSync": "Die {events} erscheinen im Kalender, sobald dein Gerät synchronisiert hat.",
   "sheetOffline": "Du bist offline: Der Beitritt wird gesendet, sobald du wieder online bist; danach erscheinen die {events}.",
   "seeAllGroups": "Alle {groups} ansehen",
-  "notVisible": "{^thisAcc} gibt es (für dich) nicht. {^events} {aGen} sehen nur ihre {members}; nach dem Beitritt erscheinen sie hier.",
+  "notVisible": "{^events} {aGen} sehen nur ihre {members}; nach dem Beitritt erscheinen sie hier.",
   "weekNav": {
     "weekLong": "Kalenderwoche {week}",
     "showList": "Zurück zur Liste",
@@ -343,7 +342,6 @@
   },
   "previewPage": {
     "only": "Vorschau, nur Titel und Zeit",
-    "locked": "Ort, Beschreibung und Teilnehmende nach dem Beitritt",
     "forTheseGroups": "Für diese {other}",
     "forThisGroup": "Für {thisAcc}",
     "requested": "Anfrage gesendet. Die Admins entscheiden, du bekommst Bescheid in der Glocke.",
@@ -444,9 +442,11 @@
     "mine": "Meine",
     "open": "Ohne Antwort",
     "emptyOpen": "In den nächsten 90 Tagen fehlt nirgends deine Antwort.",
-    "emptyMine": "Du hast in den nächsten 90 Tagen noch nichts zugesagt.",
+    "emptyMine": "In den nächsten 90 Tagen hast du noch nichts zugesagt.",
     "emptyMineDay": "An diesem Tag hast du nichts zugesagt.",
-    "showAll": "Alle {events} zeigen"
+    "showAll": "Alle {events} zeigen",
+    "emptyOpenTitle": "Alles beantwortet",
+    "emptyMineTitle": "Noch nichts zugesagt"
   },
   "gesture": {
     "said": "{title}: {answer}",
@@ -462,7 +462,9 @@
     "loading": "Ältere {events} werden geladen …",
     "error": "Ältere {events} konnten nicht geladen werden.",
     "note": "Aus dem Archiv, nur zum Nachlesen.",
-    "detailOffline": "Ältere {events} lassen sich nur mit Verbindung nachlesen."
+    "detailOffline": "Ältere {events} lassen sich nur mit Verbindung nachlesen.",
+    "offlineTitle": "Du bist offline",
+    "errorTitle": "Das hat nicht geklappt"
   },
   "video": {
     "name": "Videotreffen",
@@ -539,5 +541,7 @@
     },
     "note": "Sichtbar nur für alle, die hier bearbeiten dürfen. Einträge bleiben 13 Monate.",
     "retry": "Noch einmal versuchen"
-  }
+  },
+  "notVisibleTitle": "{^thisAcc} gibt es (für dich) nicht",
+  "emptyRangeTitle": "{^none} in Sicht"
 }

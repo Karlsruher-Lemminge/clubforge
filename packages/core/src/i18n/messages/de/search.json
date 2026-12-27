@@ -9,7 +9,7 @@
   "unavailable": "Die Suche ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.",
   "running": "Suche läuft …",
   "empty": "Nichts gefunden. Probier einen anderen Begriff.",
-  "emptyHint": "Nichts gefunden. Probier einen anderen Begriff, zum Beispiel nur einen Wortteil.",
+  "emptyHint": "Probier einen anderen Begriff, zum Beispiel nur einen Wortteil.",
   "recent": "Zuletzt gesucht",
   "recentClear": "Leeren",
   "browse": {
@@ -18,9 +18,12 @@
     "week": "{^events} diese Woche",
     "mentions": "Nachrichten, die dich erwähnen",
     "files": "Dateien und Strecken",
-    "weekEmpty": "Diese Woche steht nichts an.",
-    "mentionsEmpty": "Auf diesem Gerät liegt keine Nachricht, die dich erwähnt.",
-    "filesEmpty": "Auf diesem Gerät liegen keine Dateien."
+    "weekEmpty": "Diese Woche steht nichts an",
+    "mentionsEmpty": "Noch keine Erwähnungen",
+    "filesEmpty": "Noch keine Dateien",
+    "weekEmptyHint": "Weitere Wochen zeigt der Kalender.",
+    "mentionsEmptyHint": "Nachrichten, die dich erwähnen, erscheinen hier.",
+    "filesEmptyHint": "Dateien aus Chats und vom Kalender erscheinen hier, sobald sie auf diesem Gerät sind."
   },
   "all": "Alle",
   "tabCount": "{label} {count}",
@@ -121,5 +124,6 @@
     "empty": "Wähle einen Treffer, um ihn hier zu sehen.",
     "label": "Vorschau"
   },
-  "kinds": "Art"
+  "kinds": "Art",
+  "emptyTitle": "Nichts gefunden"
 }

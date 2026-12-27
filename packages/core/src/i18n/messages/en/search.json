@@ -9,7 +9,7 @@
   "unavailable": "Search is not available right now. Please try again in a moment.",
   "running": "Searching …",
   "empty": "Nothing found. Try another term.",
-  "emptyHint": "Nothing found. Try another term, for example just part of a word.",
+  "emptyHint": "Try another term, for example just part of a word.",
   "recent": "Recent searches",
   "recentClear": "Clear",
   "browse": {
@@ -18,9 +18,12 @@
     "week": "{^events} this week",
     "mentions": "Messages that mention you",
     "files": "Files and routes",
-    "weekEmpty": "Nothing planned this week.",
-    "mentionsEmpty": "There are no messages mentioning you on this device.",
-    "filesEmpty": "There are no files on this device."
+    "weekEmpty": "Nothing on this week",
+    "mentionsEmpty": "No mentions yet",
+    "filesEmpty": "No files yet",
+    "weekEmptyHint": "The calendar shows further weeks.",
+    "mentionsEmptyHint": "Messages that mention you appear here.",
+    "filesEmptyHint": "Files from chats and the calendar appear here once they are on this device."
   },
   "all": "All",
   "tabCount": "{label} {count}",
@@ -121,5 +124,6 @@
     "empty": "Pick a hit to see it here.",
     "label": "Preview"
   },
-  "kinds": "Kind"
+  "kinds": "Kind",
+  "emptyTitle": "Nothing found"
 }

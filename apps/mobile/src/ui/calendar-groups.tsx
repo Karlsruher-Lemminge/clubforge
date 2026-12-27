@@ -4,7 +4,7 @@
  * Private Gruppen stehen nicht darin (sie sind nicht synchronisiert). Die Rechte bleiben, wie sie sind: Termine einer
  * Gruppe kommen erst nach dem Beitritt per Sync.
  */
-import { CALENDAR_GROUPS_HINT, calendarGroupsHint, cap, dismissHint, joinRudel, parseDismissedHints, Q_JOINABLE_RUDEL, Q_MY_DISMISSED_HINTS, type RudelVisibility } from '@clubforge/core';
+import { CALENDAR_GROUPS_HINT, calendarGroupsHint, dismissHint, joinRudel, parseDismissedHints, Q_JOINABLE_RUDEL, Q_MY_DISMISSED_HINTS, type RudelVisibility } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -16,7 +16,7 @@ import { useDiscoverRudel, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
-import { Info, Users, X } from './icons';
+import { CalendarDays, Info, Users, X } from './icons';
 import { GroupAvatar } from './group-icon';
 import { Button, EmptyState, Group, IconButton, ListRow, Tag, Text } from './kit';
 import { Sheet } from './sheet';
@@ -160,7 +160,7 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
                 chevron={false}
                 leading={<GroupAvatar id={r.id} name={r.name} color={r.color} size={36} />}
                 title={r.name}
-                subtitle={[r.description, `${r.member_count} ${M.other}, ${tr(`calendar.visibility.${r.visibility}`)}`].filter(Boolean).join(' · ')}
+                subtitle={`${r.member_count} ${M.other}, ${tr(`calendar.visibility.${r.visibility}`)}`}
                 trailing={
                   member ? (
                     <Tag testID={`sheet-joined-${r.id}`} tone="chip" label={tr('calendar.joined')} />
@@ -182,7 +182,7 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
             : tr('calendar.sheetOffline', { events: E.other })}
         </Text>
       ) : null}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+      <View style={{ flexDirection: 'row' }}>
         <Button
           testID="groups-sheet-all"
           kind="ghost"
@@ -192,7 +192,6 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
             router.push('/rudel');
           }}
         />
-        <Button testID="groups-sheet-done" label={tr('common.done')} onPress={onClose} />
       </View>
     </Sheet>
   );
@@ -212,9 +211,11 @@ export function NotVisibleEvent() {
     <>
       <EmptyState
         testID="occurrence-missing"
+        icon={CalendarDays}
+        title={tr('calendar.notVisibleTitle', { thisAcc: E.this.acc })}
         action={counts.joinable > 0 ? { label: tr('calendar.discover', { groups: g.other }), onPress: () => setOpen(true), testID: 'occurrence-missing-discover' } : undefined}
       >
-        {tr('calendar.notVisible', { thisAcc: cap(E.this.acc), events: E.other, aGen: g.a.gen, members: M.other })}
+        {tr('calendar.notVisible', { events: E.other, aGen: g.a.gen, members: M.other })}
       </EmptyState>
       {open ? <JoinGroupsSheet onClose={() => setOpen(false)} /> : null}
     </>
@@ -222,5 +223,5 @@ export function NotVisibleEvent() {
 }
 
 const styles = StyleSheet.create({
-  hint: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: CARD_RADIUS, maxWidth: 720 },
+  hint: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: CARD_RADIUS },
 });
