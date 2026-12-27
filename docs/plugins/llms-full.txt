@@ -4749,7 +4749,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `upload_quota` | 429 | `rejected` mit `details.problem` | „Zu viele abgelehnte Uploads, bitte später noch einmal versuchen“ |
 | `storage_error` | 502 | `offline` | „Die Datei konnte nicht gespeichert werden“ |
 | `attachments_off` | 503 | `unavailable` | „Anhänge sind auf diesem Server nicht eingerichtet“ |
-| `upload_busy` | 503 | `offline` | „Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen“ |
+| `upload_busy` | 503 | `offline` | „Das Hochladen hat zu lange gedauert, bitte noch einmal versuchen“, „Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen“ |
 
 Nicht aufgeführt sind allgemeine Störungen: ohne Verbindung und bei Status 502 bis 504 kommt `offline`, bei 429 `rate_limited`.
 

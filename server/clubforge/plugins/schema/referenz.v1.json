@@ -971,6 +971,7 @@
         "status": 503,
         "code": "upload_busy",
         "texts": [
+          "Das Hochladen hat zu lange gedauert, bitte noch einmal versuchen",
           "Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen"
         ]
       }

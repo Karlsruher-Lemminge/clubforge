@@ -779,7 +779,7 @@ def test_plan_released_person_comes_back():
     assert ops(p) == {"x1": "new"} and p.returning == {p.changes[0].member_id: b.id} and p.suppressed == 0
     # von Hand wieder angelegt (CLI) und dann freigegeben: verknüpft statt doppelt
     alive = cur(1, None, emails=("a@example.org",))
-    p = plan({alive.id: alive}, [rec("x1", emails=("a@example.org",))], {}, [b])
+    p = plan({alive.id: alive}, [rec("x1", emails=("a@example.org",), n=1)], {}, [b])
     assert ops(p) == {"x1": "update"} and p.returning == {alive.id: b.id}
 
 

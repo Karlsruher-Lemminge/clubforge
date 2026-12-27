@@ -386,7 +386,7 @@ def test_plan_links_by_unique_address_and_refuses_ambiguity():
         cur(2, None, emails=("familie@example.org",)),
         cur(3, None, emails=("familie@example.org", "drei@example.org")),
     )}
-    p = plan(current, [rec("x1", emails=("SOLO@example.org".lower(),)), rec("x2", emails=("familie@example.org",))],
+    p = plan(current, [rec("x1", emails=("solo@example.org",), n=1), rec("x2", emails=("familie@example.org",))],
              {})
     link = next(c for c in p.changes if c.member_id == UUID(int=1))
     assert link.op == "update" and link.fields["external_id"] == (None, "x1")
@@ -405,7 +405,7 @@ def test_plan_never_hands_over_an_admin_or_a_person_claimed_twice():
         ("ambiguous_match", "ext:x9", [str(admin.id)])
     ]
     p = plan({admin.id: admin}, [rec("x9", emails=("vorstand@example.org",))], {}, distinct={"x9": {admin.id}})
-    assert [(c.kind, c.record.external_id) for c in p.changes] == [("new", "x9")]  # laut Admin jemand anderes
+    assert [(c.op, c.record.external_id) for c in p.changes] == [("new", "x9")]  # laut Admin jemand anderes
     solo = cur(2, None, emails=("familie@example.org",))
     p = plan({solo.id: solo}, [rec("a", emails=("familie@example.org",), first="Kind", last="Nach2")], {})
     assert p.changes == [] and [c["key"] for c in p.conflicts] == ["ext:a"]  # anderer Name
