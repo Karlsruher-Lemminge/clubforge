@@ -121,7 +121,7 @@ def test_department_auto_defaults(owner):
 
 
 def test_create_makes_channel_grants_and_admin(client, owner):
-    rid = new_rudel(client, "private", description="Nur für Pytest", icon="kraft")
+    rid = new_rudel(client, "private", description="Nur für Pytest", icon="hand-coins")
     r = one(owner, "SELECT member_count, visibility, department_id FROM rudel WHERE id = :r", r=rid)
     assert (r.member_count, r.visibility) == (1, "private")
     assert one(
@@ -136,7 +136,7 @@ def test_create_requires_club_admin_and_validates(client):
     assert cmd(client, MIA, "rudel.create", {"id": str(uuid7()), "name": "Nope"}).status_code == 403
     assert cmd(client, ADA, "rudel.create", {"id": str(uuid7()), "name": "X"}).status_code == 422
     assert cmd(client, ADA, "rudel.create", {"id": str(uuid7()), "name": "Okay", "color": "rot"}).status_code == 422
-    assert cmd(client, ADA, "rudel.create", {"id": str(uuid7()), "name": "Okay", "icon": "ufo"}).status_code == 422
+    assert cmd(client, ADA, "rudel.create", {"id": str(uuid7()), "name": "Okay", "icon": "../ufo"}).status_code == 422
     assert cmd(
         client, ADA, "rudel.create", {"id": str(uuid7()), "name": "Okay", "kind": "all_members"}
     ).status_code == 422

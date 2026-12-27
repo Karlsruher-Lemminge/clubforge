@@ -17,7 +17,8 @@ import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
 import { Info, Users, X } from './icons';
-import { Avatar, Button, EmptyState, Group, IconButton, ListRow, Tag, Text } from './kit';
+import { GroupAvatar } from './group-icon';
+import { Button, EmptyState, Group, IconButton, ListRow, Tag, Text } from './kit';
 import { Sheet } from './sheet';
 import { accentText, CARD_RADIUS, useTheme } from './theme';
 
@@ -157,7 +158,7 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
                 key={r.id}
                 testID={`sheet-rudel-${r.id}`}
                 chevron={false}
-                leading={<Avatar name={r.name} color={r.color} size={36} />}
+                leading={<GroupAvatar id={r.id} name={r.name} color={r.color} size={36} />}
                 title={r.name}
                 subtitle={[r.description, `${r.member_count} ${M.other}, ${tr(`calendar.visibility.${r.visibility}`)}`].filter(Boolean).join(' · ')}
                 trailing={

@@ -3,8 +3,8 @@
  * gilt das vor der Wahl der Person; „Gut lesbar“ kann kein Verein sperren (F-DAR-02 AK3). Ohne eigene Wahl gilt der
  * Start des jeweiligen Vereins (`club`, F-DAR-02 AK4).
  */
-import { resolveDark, type SchemeDefault, type SchemePref } from '@clubforge/core';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { GROUP_SORTS, type GroupSort, resolveDark, type SchemeDefault, type SchemePref } from '@clubforge/core';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 
 import { useBranding } from './clubs/branding';
@@ -14,11 +14,22 @@ export type { SchemePref };
 export interface DisplayPrefs {
   scheme: SchemePref;
   readable: boolean;
+  /** Reihenfolge der Gruppenliste; `null`: Standard (`groupSortFor`) */
+  groupSort: GroupSort | null;
 }
 
-export const DEFAULT_DISPLAY: DisplayPrefs = { scheme: 'club', readable: false };
+export const DEFAULT_DISPLAY: DisplayPrefs = { scheme: 'club', readable: false, groupSort: null };
 /** Textgröße bei „Gut lesbar“ (SPEC-darstellung § 2: „Groß“). Die Textgröße des Systems wirkt zusätzlich. */
 export const READABLE_SCALE = 1.18;
+
+function safe(raw: string): object | null {
+  try {
+    const v: unknown = JSON.parse(raw);
+    return typeof v === 'object' ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 function parse(raw: string | null): DisplayPrefs {
   try {
@@ -26,6 +37,7 @@ function parse(raw: string | null): DisplayPrefs {
     return {
       scheme: v.scheme === 'light' || v.scheme === 'dark' || v.scheme === 'system' ? v.scheme : 'club',
       readable: v.readable === true,
+      groupSort: GROUP_SORTS.find((s) => s === v.groupSort) ?? null,
     };
   } catch {
     return DEFAULT_DISPLAY;
@@ -49,20 +61,25 @@ const DisplayContext = createContext<DisplayState>({ prefs: DEFAULT_DISPLAY, set
 export function DisplayProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState(DEFAULT_DISPLAY);
   const [stored, setStored] = useState<{ loaded: boolean; chosen: boolean }>({ loaded: false, chosen: false });
+  const chosen = useRef(false);
   useEffect(() => {
     void loadDisplay().then((raw) => {
       setPrefs(parse(raw));
-      setStored({ loaded: true, chosen: raw !== null });
+      setStored({ loaded: true, chosen: raw !== null && 'scheme' in (safe(raw) ?? {}) });
+      chosen.current = raw !== null && 'scheme' in (safe(raw) ?? {});
     });
   }, []);
   // Jede Änderung speichert den ganzen Stand, auch „Standard“ bei der ersten Wahl: Danach gilt das Gerät als gewählt
+  // (die Reihenfolge der Gruppen allein ist keine Wahl der Darstellung)
   const set = useCallback((p: Partial<DisplayPrefs>) => {
+    if ('scheme' in p || 'readable' in p) chosen.current = true;
+    const picked = chosen.current;
     setPrefs((cur) => {
       const next = { ...cur, ...p };
-      void saveDisplay(JSON.stringify(next)).catch(() => {});
+      void saveDisplay(JSON.stringify(picked ? next : { groupSort: next.groupSort })).catch(() => {});
       return next;
     });
-    setStored({ loaded: true, chosen: true });
+    setStored({ loaded: true, chosen: picked });
   }, []);
   const value = useMemo(() => ({ prefs, set, ...stored }), [prefs, set, stored]);
   useEffect(focusOnlyByKeyboard, []);

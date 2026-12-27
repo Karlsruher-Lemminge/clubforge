@@ -15,6 +15,8 @@ import { BELL_BUNDLES } from '../bell';
 import { AUTH_EMAIL_SOURCES, AUTH_PROVIDER_REASONS, AUTH_TEMPLATES } from '../auth-flow';
 import { MODULES, TERM_KEYS } from '../club-config';
 import { ADDRESS_STATES, CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, CONTACT_FIELDS, CSV_FIELDS, RUN_STATUSES } from '../member-source';
+import { GROUP_ICONS } from '../group-icons';
+import { GROUP_SORTS } from '../group-sort';
 import { REPORT_REASONS } from '../moderation';
 import { RANGE_PRESETS } from '../search-filters';
 import { NOTIFICATION_LEVELS } from '../notification-levels';
@@ -87,6 +89,8 @@ describe('Katalog deckt den Code ab', () => {
       ...NOTIFICATION_LEVELS.flatMap((l) => [`notify.level.${l}.title`, `notify.level.${l}.body`]),
       ...Object.keys(BELL_BUNDLES).map((k) => `notify.bundle.${k}`),
       ...REMINDER_OPTIONS.flatMap((r) => [`notify.reminders.${r.min}`, `calendar.reminder.${r.min}`]),
+      ...GROUP_SORTS.map((k) => `rudel.sort.${k}`),
+      ...GROUP_ICONS.flatMap((k) => [`rudel.icons.${k}`, `rudel.iconWords.${k}`]),
       ...REPORT_REASONS.map((r) => `moderation.reason.${r}`),
       ...PROFILE_FIELDS.flatMap((f) => [`profile.field.${f}`, `admin.profileField.${f}`, `directory.field.${f}`]),
       ...PROFILE_VISIBILITIES.map((v) => `profile.visibility.${v}`),

@@ -1,6 +1,6 @@
 /** Formular zum Anlegen und Bearbeiten einer Gruppe (F-RUD-05). Gruppen-Admins ändern Beschreibung, Icon und Farbe,
  *  Vereins-Admins zusätzlich Name, Sichtbarkeit und Abteilung (`full`). */
-import { cap, forAll, type RudelVisibility } from '@clubforge/core';
+import { cap, findGroupIcons, forAll, GROUP_ICONS_FIRST, type RudelVisibility } from '@clubforge/core';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -10,8 +10,9 @@ import { useDepartments } from '../data';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { Check } from './icons';
-import { Avatar, Button, Chip, readableOn, Text, TextField } from './kit';
-import { ICONS, PALETTE, VISIBILITY } from './rudel-meta';
+import { GroupAvatar } from './group-icon';
+import { Button, Chip, CONTROL_TEXT_MAX, readableOn, Text, TextField } from './kit';
+import { iconLabel, iconWords, PALETTE, VISIBILITY } from './rudel-meta';
 import { CARD_RADIUS, focusRing, RADIUS, useTheme } from './theme';
 
 export interface RudelFormValues {
@@ -46,6 +47,54 @@ function Label({ children }: { children: string }) {
     <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '500', color: t.muted }}>
       {children}
     </Text>
+  );
+}
+
+/** Symbole zum Antippen; „Weitere Symbole“ öffnet die Suche über alle. Ein gewähltes aus der Suche bleibt vorn sichtbar. */
+function IconPicker({ value, name, color, onChange }: { value: string; name: string; color: string; onChange: (key: string) => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const [more, setMore] = useState(false);
+  const [query, setQuery] = useState('');
+  const first = GROUP_ICONS_FIRST.includes(value) ? GROUP_ICONS_FIRST : [value, ...GROUP_ICONS_FIRST];
+  const shown = more ? findGroupIcons(query, iconLabel, iconWords) : first;
+  return (
+    <View style={{ gap: 10 }}>
+      {more ? <Field label={tr('rudel.iconSearch')} value={query} onChange={setQuery} testID="icon-search" /> : null}
+      <View accessibilityRole="radiogroup" accessibilityLabel={tr('rudel.icon')} style={styles.icons}>
+        {shown.map((k) => {
+          const on = k === value;
+          return (
+            <Pressable
+              key={k}
+              testID={`icon-${k}`}
+              accessibilityRole="radio"
+              accessibilityLabel={iconLabel(k)}
+              accessibilityState={{ checked: on }}
+              onPress={() => onChange(k)}
+              style={(s) => [styles.icon, { borderColor: on ? t.text : 'transparent' }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.7 }]}
+            >
+              <GroupAvatar name={name} color={color} icon={k} size={44} />
+              <Text numberOfLines={2} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.xs, textAlign: 'center', color: on ? t.text : t.muted }}>
+                {iconLabel(k)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {shown.length ? null : <Text testID="icon-none" style={{ fontSize: FS.sm, color: t.muted }}>{tr('rudel.iconNone')}</Text>}
+      <View style={{ alignSelf: 'flex-start' }}>
+        <Button
+          testID="icon-more"
+          kind="ghost"
+          label={tr(more ? 'rudel.iconLess' : 'rudel.iconMore')}
+          onPress={() => {
+            setMore(!more);
+            setQuery('');
+          }}
+        />
+      </View>
+    </View>
   );
 }
 
@@ -86,7 +135,7 @@ export function RudelForm({
   return (
     <View testID="rudel-form" style={{ gap: 18 }}>
       <View testID="rudel-form-preview" style={[styles.preview, { backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }]}>
-        <Avatar name={v.name.trim() || g.new} color={v.color} size={48} />
+        <GroupAvatar name={v.name.trim() || g.new} color={v.color} icon={v.icon} size={48} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text numberOfLines={1} style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
             {v.name.trim() || g.new}
@@ -100,17 +149,13 @@ export function RudelForm({
 
       <View style={styles.block}>
         <Label>{tr('rudel.icon')}</Label>
-        <View style={styles.wrap}>
-          {ICONS.map((i) => (
-            <Chip key={i.key} testID={`icon-${i.key}`} label={`${i.emoji} ${i.label}`} selected={v.icon === i.key} onPress={() => set('icon', i.key)} />
-          ))}
-        </View>
+        <IconPicker value={v.icon} name={v.name.trim() || g.new} color={v.color} onChange={(x) => set('icon', x)} />
       </View>
 
       <View style={styles.block}>
         <Label>{tr('rudel.color')}</Label>
         <View style={styles.wrap}>
-          {PALETTE.map((c) => {
+          {(PALETTE.includes(initial.color) ? PALETTE : [initial.color, ...PALETTE]).map((c) => {
             const on = v.color === c;
             return (
               <Pressable
@@ -191,6 +236,8 @@ export function RudelForm({
 }
 
 const styles = StyleSheet.create({
+  icons: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  icon: { width: 84, alignItems: 'center', gap: 5, paddingVertical: 7, paddingHorizontal: 2, borderWidth: 2, borderRadius: RADIUS },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
   block: { gap: 8 },
   preview: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS },

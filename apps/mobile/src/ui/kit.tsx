@@ -1461,7 +1461,7 @@ export function GroupChips({ groups, onNavy, testID }: { groups: { id: string; n
  * Form wie im Entwurf: Quadrat mit der gemeinsamen Rundung, Initialen in der Titel-Schrift.
  */
 /** Quadrat mit Initialen, Foto oder Icon; `round` für Personen in Listen, in denen auch Gruppen stehen (Chats). */
-export function Avatar({ name, color, size = 32, id, icon: Icon, round }: { name?: string | null; color?: string | null; size?: number; id?: string | null; icon?: IconType; round?: boolean }) {
+export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5, round }: { name?: string | null; color?: string | null; size?: number; id?: string | null; icon?: IconType; iconScale?: number; round?: boolean }) {
   const t = useTheme();
   const photoId = useMemberPhoto(Icon ? null : id);
   const { url } = useFileUrl(photoId, size > 64 ? '512' : '128');
@@ -1492,7 +1492,7 @@ export function Avatar({ name, color, size = 32, id, icon: Icon, round }: { name
       }}
     >
       {Icon ? (
-        <Icon size={size * 0.5} color={readableOn(bg, t)} strokeWidth={2} />
+        <Icon size={size * iconScale} color={readableOn(bg, t)} strokeWidth={2} />
       ) : (
         // Initialen wachsen mit dem Quadrat, nicht mit der Systemschrift
         <Text maxFontSizeMultiplier={1} style={{ fontFamily: FAMILY.display, color: readableOn(bg, t), fontSize: size * 0.42, lineHeight: size * 0.5 }}>{initials || '?'}</Text>

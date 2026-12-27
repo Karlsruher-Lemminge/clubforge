@@ -16,6 +16,7 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Flag, MessageCircle } from '../../src/ui/icons';
+import { GroupAvatar } from '../../src/ui/group-icon';
 import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Tag, Text } from '../../src/ui/kit';
 import { LAST_OPENED, useStored } from '../../src/ui/remember';
 import { BlockDialog } from '../../src/ui/block';
@@ -165,7 +166,7 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
                     testID={`profile-rudel-${r.id}`}
                     onPress={() => router.push(`/rudel/${r.id}`)}
                     chevron={false}
-                    leading={<Avatar name={r.name} color={tone(r.id, r.color)} size={36} />}
+                    leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={36} />}
                     title={r.name}
                     titleStyle={{ fontWeight: '400' }}
                     trailing={

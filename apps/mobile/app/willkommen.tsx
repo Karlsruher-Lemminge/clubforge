@@ -24,7 +24,8 @@ import { DigestChoice } from '../src/ui/digest';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { LogoTile } from '../src/ui/brand';
 import { Check } from '../src/ui/icons';
-import { Avatar, Button, Screen, Tag, Text, TextField } from '../src/ui/kit';
+import { GroupAvatar } from '../src/ui/group-icon';
+import { Button, Screen, Tag, Text, TextField } from '../src/ui/kit';
 import { Markdown } from '../src/ui/markdown';
 import { ProfilePhoto } from '../src/ui/profile-photo';
 import { accentText, CARD_RADIUS, focusRing, useTheme } from '../src/ui/theme';
@@ -256,7 +257,7 @@ function RudelStep() {
             const sub = [r.matches ? match : r.department_name, r.description].filter(Boolean).join(' · ');
             return (
               <View key={r.id} testID={`onboarding-rudel-${r.id}`} style={[styles.rudel, { backgroundColor: t.surface }]}>
-                <Avatar name={r.name} color={tone(r.id, r.color)} size={44} />
+                <GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={44} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{r.name}</Text>
                   {sub ? (

@@ -1,5 +1,5 @@
 /** Gruppe anlegen (F-RUD-05, nur Vereins-Admins). Kanal und Standard-Capabilities legt der Server an. */
-import { createRudel, fmtTerms } from '@clubforge/core';
+import { createRudel, fmtTerms, NO_GROUP_ICON } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { View } from 'react-native';
@@ -37,7 +37,7 @@ export default function RudelNew() {
       <RudelForm
         full
         submitLabel={title}
-        initial={{ name: '', description: '', department_id: null, icon: 'allgemein', color: PALETTE[0], visibility: 'open' }}
+        initial={{ name: '', description: '', department_id: null, icon: NO_GROUP_ICON, color: PALETTE[0], visibility: 'open' }}
         hint={tr('rudel.createHint', { compound: g.compound })}
         onSubmit={(v) => {
           void createRudel(db, { ...v, description: v.description || null }).then(() => router.replace('/rudel'));

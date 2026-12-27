@@ -1,4 +1,4 @@
-/** Beschriftungen und Auswahllisten für Rudel/Gruppen (Begriff des Vereins: GroupTerms) (F-RUD-05: kuratierte Icons und Palette). */
+/** Beschriftungen und Auswahllisten für Rudel/Gruppen (Begriff des Vereins: GroupTerms) (F-RUD-05: Palette, Symbole in `group-icon.tsx`). */
 import { fmtTerms, translate, type Capability, type GroupTerms } from '@clubforge/core';
 
 import { activeLocale } from '../locale-active';
@@ -8,23 +8,10 @@ function text(key: string): string {
   return translate(activeLocale(), key);
 }
 
-function iconLabel(key: string): string {
-  return text(`rudel.icons.${key}`);
-}
+export const iconLabel = (key: string): string => text(`rudel.icons.${key}`);
+export const iconWords = (key: string): string => text(`rudel.iconWords.${key}`);
 
-export const ICONS = [
-  { key: 'schwimmen', emoji: '🏊', get label() { return iconLabel('schwimmen'); } },
-  { key: 'rad', emoji: '🚴', get label() { return iconLabel('rad'); } },
-  { key: 'laufen', emoji: '🏃', get label() { return iconLabel('laufen'); } },
-  { key: 'langlauf', emoji: '⛷️', get label() { return iconLabel('langlauf'); } },
-  { key: 'kraft', emoji: '🏋️', get label() { return iconLabel('kraft'); } },
-  { key: 'allgemein', emoji: '💬', get label() { return iconLabel('allgemein'); } },
-  { key: 'vorstand', emoji: '🏛️', get label() { return iconLabel('vorstand'); } },
-];
-
-export const iconEmoji = (key?: string | null): string => ICONS.find((i) => i.key === key)?.emoji ?? '💬';
-
-export const PALETTE = ['#095291', '#021934', '#2a7fc1', '#3a9a5b', '#e0662b', '#8a5cc2', '#c23b5c', '#a0522d'];
+export const PALETTE = ['#095291', '#021934', '#2a7fc1', '#3a9a5b', '#e0662b', '#8a5cc2', '#c23b5c', '#a0522d', '#f49c3c', '#f4c444', '#9c9c3c', '#446c2c', '#54bcd4', '#ec5484'];
 
 export const VISIBILITY = {
   open: {

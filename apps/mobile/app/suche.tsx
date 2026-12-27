@@ -74,6 +74,7 @@ import { conversationTitle } from '../src/ui/chat';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { AtSign, CalendarDays, Car, ChevronRight, FileText, History, type IconType, ImageIcon, MessageCircle, Newspaper, Plug, RouteIcon, Search as SearchIcon, User, Users, VideoIcon, WifiOff, X } from '../src/ui/icons';
 import { Photo } from '../src/ui/image-viewer';
+import { GroupAvatar } from '../src/ui/group-icon';
 import { Avatar, Button, EmptyState, GroupChips, Loading, NarrowPane, RsvpBar, Screen, ScreenHeader, Segmented, Tag, Text, TextInput } from '../src/ui/kit';
 import { useRemembered } from '../src/ui/remember';
 import { RideHint } from '../src/ui/rides';
@@ -513,7 +514,7 @@ function GroupHit({ r, words }: { r: RudelRow; words: string[] }) {
   const color = HEX.test(shown) ? shown : t.primary;
   return (
     <HitRow testID="search-hit-rudel" to={`/rudel/${r.id}`}>
-      <Avatar name={r.name} color={color} size={40} />
+      <GroupAvatar id={r.id} name={r.name} color={color} size={40} />
       <View style={styles.main}>
         <Marked text={r.name} words={words} style={s.title} />
         <Text style={s.sub}>{tr('search.groupMembers', { count: r.member_count, group: terms.group.one, member: terms.member.one, members: terms.member.other })}</Text>

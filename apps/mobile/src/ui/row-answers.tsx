@@ -155,7 +155,8 @@ export function RowAnswersHost({ children }: { children: ReactNode }) {
   return (
     <RowAnswers.Provider value={value}>
       {children}
-      {said ? <UndoNotice key={said.n} said={said} onUndo={() => undo(said.id)} /> : null}
+      {/* Auf „Heute“ bietet die Zeile selbst „Rückgängig“ an */}
+      {said && path !== '/' ? <UndoNotice key={said.n} said={said} onUndo={() => undo(said.id)} /> : null}
       {menu ? <RowSheet row={menu} onClose={() => setMenu(null)} /> : null}
     </RowAnswers.Provider>
   );

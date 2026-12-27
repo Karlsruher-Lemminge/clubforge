@@ -26,6 +26,7 @@ import {
   setRudelPreview,
   setRudelRole,
   updateRudel,
+  NO_GROUP_ICON,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -52,6 +53,7 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
+import { GroupAvatar } from '../../src/ui/group-icon';
 import { Avatar, Badge, Button, Chip, CHROME_TEXT_MAX, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, ListRow, Loading, NavyHeader, readableOn, SwitchFace, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
 import { GroupPlugins } from '../../src/ui/extensions';
@@ -59,8 +61,8 @@ import { ImageApprovals } from '../../src/ui/image-approvals';
 import { LAST_OPENED, useStored } from '../../src/ui/remember';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { RudelForm } from '../../src/ui/rudel-form';
-import { CAPABILITY_LABEL, iconEmoji, PALETTE, VISIBILITY } from '../../src/ui/rudel-meta';
-import { accentText, CARD_RADIUS, focusRing, FONT, RADIUS, useTheme } from '../../src/ui/theme';
+import { CAPABILITY_LABEL, PALETTE, VISIBILITY } from '../../src/ui/rudel-meta';
+import { accentText, CARD_RADIUS, focusRing, FONT, useTheme } from '../../src/ui/theme';
 
 type Tab = 'kanal' | 'themen' | 'mitglieder' | 'info';
 type Tr = ReturnType<typeof useI18n>['t'];
@@ -146,13 +148,7 @@ function GroupBand({ rudel, archived, member }: { rudel: RudelRow; archived: boo
     <View style={{ backgroundColor: bg }}>
       <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16, gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={{ width: 56, height: 56, borderRadius: RADIUS, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Text maxFontSizeMultiplier={1} style={{ fontSize: 30, lineHeight: 36 }}>{iconEmoji(rudel.icon)}</Text>
-          </View>
+          <GroupAvatar id={rudel.id} name={rudel.name} color={t.bg} size={56} />
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: 32, lineHeight: 34, color: fg }]}>
               {rudel.name}
@@ -520,7 +516,7 @@ function InfoTab({ rudel, member, canManage, isClubAdmin }: { rudel: RudelRow; m
           {rudel.description || tr('rudel.noDescription')}
         </Text>
         <Text style={{ fontSize: FS.sm, lineHeight: 20, color: t.muted }}>
-          {iconEmoji(rudel.icon)} {rudel.department_name ?? forAll(terms.department)}, {VISIBILITY[rudel.visibility].label}: {VISIBILITY[rudel.visibility].hint(g)}
+          {rudel.department_name ?? forAll(terms.department)}, {VISIBILITY[rudel.visibility].label}: {VISIBILITY[rudel.visibility].hint(g)}
         </Text>
       </View>
 
@@ -580,7 +576,7 @@ function InfoTab({ rudel, member, canManage, isClubAdmin }: { rudel: RudelRow; m
                   name: rudel.name,
                   description: rudel.description ?? '',
                   department_id: rudel.department_id,
-                  icon: rudel.icon ?? 'allgemein',
+                  icon: rudel.icon ?? NO_GROUP_ICON,
                   color: rudel.color ?? PALETTE[0],
                   visibility: rudel.visibility,
                 }}

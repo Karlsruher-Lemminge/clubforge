@@ -37,6 +37,7 @@ import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
 import { BlockDialog } from '../../src/ui/block';
+import { GroupAvatar } from '../../src/ui/group-icon';
 import { Avatar, Body, Button, CHROME_TEXT_MAX, HeaderSync, IconButton, KEYBOARD_SCROLL, Muted, Row, Segmented, Text, TextField, TextInput } from '../../src/ui/kit';
 import { CHAT_OPENED, useStored } from '../../src/ui/remember';
 import { focusRing, FONT, headerBg, PatchTheme, RADIUS, usePaperPatch, useChoiceLook, useTheme } from '../../src/ui/theme';
@@ -128,7 +129,7 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
   const h = paper ? ({ ...t, ...paper } as typeof t) : t;
   // Quadrat links im Kopf wie in der Chat-Liste: Gruppe in ihrer Farbe, Termin als Datum, Personen mit Bild
   let mark: ReactNode = null;
-  if (c?.kind === 'channel' || c?.kind === 'topic') mark = <Avatar name={c.rudel_name ?? title} color={tone(c.rudel_id, rudel?.color) ?? t.primary} size={40} />;
+  if (c?.kind === 'channel' || c?.kind === 'topic') mark = <GroupAvatar id={c.rudel_id} name={c.rudel_name ?? title} color={tone(c.rudel_id, rudel?.color) ?? t.primary} size={40} />;
   else if ((c?.kind === 'event' || c?.kind === 'ride') && c.event_start) mark = <DateSquare iso={c.event_start} size={40} onNavy />;
   else if (c?.kind === 'news') mark = <Avatar icon={Newspaper} size={40} />;
   else if (other) mark = <Avatar name={title} id={other} color={c?.dm_color} size={40} />;

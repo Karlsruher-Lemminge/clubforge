@@ -18,7 +18,8 @@ import { ClubLinks } from './club-links';
 import { ExtCards, ExtMenu, HomeBlocks, useHasApps } from './extensions';
 import { FS } from './fonts';
 import { Contact, type IconType, Newspaper, Settings, Users } from './icons';
-import { Avatar, Button, Group, ListRow, Screen, ScreenHeader, Section, Text, useTextScale } from './kit';
+import { GroupAvatar } from './group-icon';
+import { Button, Group, ListRow, Screen, ScreenHeader, Section, Text, useTextScale } from './kit';
 import { useWidthClass } from './layout';
 import { CARD_RADIUS, focusRing, useTheme } from './theme';
 
@@ -139,7 +140,7 @@ function MyGroups({ navId }: { navId: string | undefined }) {
           <ListRow
             key={r.id}
             testID={`club-rudel-${r.id}`}
-            leading={<Avatar name={r.name} color={tone(r.id, r.color)} size={36} />}
+            leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={36} />}
             title={r.name}
             subtitle={next.has(r.id) ? tr('home.club.next', { when: when(next.get(r.id)!) }) : `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}
             onPress={() => router.push(`/rudel/${r.id}`)}

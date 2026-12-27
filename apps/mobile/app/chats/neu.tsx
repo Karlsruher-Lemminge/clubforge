@@ -17,9 +17,10 @@ import { type FrequentContact, useFrequentContacts } from '../../src/frequent-co
 import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
-import { FAMILY, FS } from '../../src/ui/fonts';
+import { FS } from '../../src/ui/fonts';
 import { Check, Search, X } from '../../src/ui/icons';
-import { Avatar, Button, KeyboardSafe, NavyHeader, readableOn, Screen, Tag, Text, TextField, TextInput } from '../../src/ui/kit';
+import { GroupAvatar } from '../../src/ui/group-icon';
+import { Avatar, Button, KeyboardSafe, NavyHeader, Screen, Tag, Text, TextField, TextInput } from '../../src/ui/kit';
 import { focusRing, INPUT_RADIUS, markInk, RADIUS, statusFill, type Theme, useTheme } from '../../src/ui/theme';
 
 const MAX_OTHERS = 9; // zusammen mit mir höchstens 10 Personen
@@ -41,14 +42,6 @@ function contextLine(c: FrequentContact | undefined, tr: Tr, dl: string): string
 
 const firstName = (name: string) => name.split(/\s+/)[0] || name;
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .map((p) => /[\p{L}\p{N}]/u.exec(p)?.[0] ?? '')
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
 
 export default function NewChat() {
   const t = useTheme();
@@ -215,11 +208,7 @@ export default function NewChat() {
                   kind="radio"
                   selected={on}
                   onPress={() => pickRudel(r)}
-                  leading={
-                    <View style={[styles.square, { backgroundColor: color }]}>
-                      <Text style={{ fontFamily: FAMILY.display, fontSize: 17, color: readableOn(color, t) }}>{initials(r.name)}</Text>
-                    </View>
-                  }
+                  leading={<GroupAvatar id={r.id} name={r.name} color={color} size={40} />}
                   title={r.name}
                   subtitle={fmtTerms(tr('chat.new.memberCount', { count: r.member_count }), g, terms)}
                   trailing={<Radio t={t} on={on} />}
@@ -351,7 +340,6 @@ const styles = StyleSheet.create({
   tokens: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   token: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 10, borderRadius: RADIUS },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, paddingHorizontal: 10, marginHorizontal: -10, borderRadius: RADIUS },
-  square: { width: 40, height: 40, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   box: { width: 26, height: 26, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   radio: { width: 22, height: 22, borderRadius: 11 },
   footer: { borderTopWidth: 1, paddingTop: 12, paddingBottom: 16, paddingHorizontal: 16 },

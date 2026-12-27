@@ -12,6 +12,7 @@ import { useDirectory, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { ChevronLeft, ChevronRight, type IconType, X } from './icons';
+import { GroupAvatar } from './group-icon';
 import { Avatar, Button, Chip, COMPACT_TARGET, CompactFace, Group, IconButton, ListRow, Text, TextInput } from './kit';
 import { Sheet } from './sheet';
 import { focusRing, FONT, INPUT_RADIUS, RADIUS, useTheme } from './theme';
@@ -190,7 +191,7 @@ export function GroupSheet({ onPick, onClose }: { onPick: (id: string | null) =>
     <Sheet title={cap(terms.group.one)} testID="group-sheet" onClose={onClose}>
       <Group>
         {groups.map((r) => (
-          <ListRow key={r.id} testID={`group-${r.id}`} chevron={false} leading={<Avatar name={r.name} color={tone(r.id, r.color)} size={36} />} title={r.name} onPress={() => onPick(r.id)} />
+          <ListRow key={r.id} testID={`group-${r.id}`} chevron={false} leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={36} />} title={r.name} onPress={() => onPick(r.id)} />
         ))}
       </Group>
       <View style={{ flexDirection: 'row' }}>

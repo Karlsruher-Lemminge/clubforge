@@ -21,6 +21,7 @@ import { conversationTitle } from '../../src/ui/chat';
 import { rowA11yActions, type RowSwipe, type SwipeAction, SwipeList, SwipeRow, useRowSwipe } from '../../src/ui/chat-row-swipe';
 import { FS } from '../../src/ui/fonts';
 import { Archive, CalendarDays, Car, ChevronLeft, ChevronRight, Hash, Newspaper, Plus, Users } from '../../src/ui/icons';
+import { GroupAvatar } from '../../src/ui/group-icon';
 import { Avatar, Badge, CONTROL_TEXT_MAX, EmptyState, HeaderBrand, IconButton, NavyHeader, Screen, ScreenHeader, Segmented, Text } from '../../src/ui/kit';
 import { ListPlaceholders, useFirstSync } from '../../src/ui/list-placeholders';
 import { CHAT_OPENED, CHAT_RESTING, type RestingChat, useRemembered, useStored } from '../../src/ui/remember';
@@ -307,7 +308,7 @@ function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture 
     ) : c.kind === 'ride' ? (
       <Avatar icon={Car} size={size} />
     ) : c.kind === 'channel' ? (
-      <Avatar name={c.rudel_name ?? title} color={tone(c.rudel_id, c.rudel_color) ?? t.primary} size={size} />
+      <GroupAvatar id={c.rudel_id} name={c.rudel_name ?? title} color={tone(c.rudel_id, c.rudel_color) ?? t.primary} size={size} />
     ) : c.kind === 'topic' ? (
       // Thema: in der Farbe seiner Gruppe, mit Raute statt der Initiale der Gruppe
       <Avatar icon={Hash} color={tone(c.rudel_id, c.rudel_color) ?? t.primary} size={size} />

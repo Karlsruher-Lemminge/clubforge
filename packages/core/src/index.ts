@@ -68,6 +68,8 @@ export * from './store';
 export * from './sync-confirm';
 export * from './terms';
 export * from './text-format';
+export * from './group-icons';
+export * from './group-sort';
 export * from './group-tones';
 export * from './theme';
 export * from './wallclock';
