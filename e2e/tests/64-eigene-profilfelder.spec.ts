@@ -12,6 +12,7 @@ test('Eigene Profilfelder: anlegen, ausfüllen, freigeben, streichen', async ({ 
     await own.getByTestId('own-add').click();
     await own.getByRole('radio', { name: kind }).last().click();
   };
+  await own.getByTestId('own-open').click();
   await add('Schwimmabzeichen', 'Auswahl');
   await expect(ada.page.getByTestId('profile-config-save')).toBeDisabled(); // noch ohne Möglichkeiten
   await own.getByTestId('own-options-schwimmabzeichen').fill('Bronze, Silber');

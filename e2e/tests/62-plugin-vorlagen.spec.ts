@@ -241,7 +241,7 @@ test('Vorlage web-app: eintragen, eigene Einträge löschen; Menüpunkt als Link
   const row = ada.page.locator('[data-testid^="menu-link-"]').last();
   await row.locator('[data-testid^="link-title-"]').fill('Brett im Test');
   await row.locator('[data-testid^="link-url-"]').fill(new URL(`/erweiterung/${slug}/start`, ada.page.url()).href);
-  await ada.page.getByRole('button', { name: 'Links speichern' }).click();
+  await ada.page.getByTestId('info-save').click();
   await expect(ada.page.getByText('Links gespeichert.')).toBeVisible();
   await ole.page.goto('/profil');
   await expect(ole.page.getByText('Brett im Test')).toBeVisible({ timeout: 60_000 });
@@ -250,7 +250,7 @@ test('Vorlage web-app: eintragen, eigene Einträge löschen; Menüpunkt als Link
   const target = (await popup) ?? ole.page;
   await expect(target).toHaveURL(new RegExp(`/erweiterung/${slug}/start`));
   await ada.page.getByRole('button', { name: 'Brett im Test entfernen' }).click();
-  await ada.page.getByRole('button', { name: 'Links speichern' }).click();
+  await ada.page.getByTestId('info-save').click();
   await expect(ada.page.getByText('Links gespeichert.')).toBeVisible();
   for (const s of [mia, ole]) await s.close();
   await ada.page.context().close();

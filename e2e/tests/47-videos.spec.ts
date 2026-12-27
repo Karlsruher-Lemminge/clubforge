@@ -49,8 +49,9 @@ test.afterAll(async () => {
 test('Verwaltung: Videos sind aus, Ada schaltet sie ein und stellt die Höchstdauer ein', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'ada');
   await page.goto('/admin/standards');
+  await page.getByTestId('def-topic-files-toggle').click({ timeout: 60_000 });
   await expect(page.getByTestId('def-person-gb')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId('video-defaults')).toHaveCount(0);
+  await expect(page.getByTestId('def-topic-videos')).toHaveCount(0);
   await page.goto('/admin/module');
   const toggle = page.getByTestId('module-videos');
   await expect(page.getByTestId('module-row-videos')).toContainText('Neue Videos sind nicht möglich', { timeout: 60_000 });
@@ -58,6 +59,7 @@ test('Verwaltung: Videos sind aus, Ada schaltet sie ein und stellt die Höchstda
   await expect.poll(async () => (await setting('modules'))?.videos).toBe(true);
 
   await page.goto('/admin/standards');
+  await page.getByTestId('def-topic-videos-toggle').click({ timeout: 60_000 });
   const seconds = page.getByTestId('def-video-seconds');
   await expect(seconds).toHaveValue('30', { timeout: 60_000 });
   await expect(page.getByTestId('def-video-parallel')).toHaveValue('1');

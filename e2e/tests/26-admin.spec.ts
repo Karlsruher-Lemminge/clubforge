@@ -16,6 +16,8 @@ test('Admin: Begriff „Team“ und Mitfahrten aus → Mitglied sieht den neuen 
   // Ada: Verein › Verwaltung › Verein: „Team“ statt des Standards „Gruppe“
   await viaClub(a.page, 'club-admin');
   await a.page.getByTestId('admin-verein').click();
+  await a.page.getByTestId('club-tab-terms').click();
+  await a.page.getByTestId('term-group-edit').click();
   await a.page.getByTestId('term-group-one').fill('Team');
   await a.page.getByTestId('term-group-other').fill('Teams');
   await a.page.getByTestId('term-group-gender-n').click();
@@ -42,6 +44,7 @@ test('Admin: Begriff „Team“ und Mitfahrten aus → Mitglied sieht den neuen 
   await expect(a.page.getByTestId('admin-done')).toHaveText('Eingeschaltet.');
   await a.page.goBack();
   await a.page.getByTestId('admin-verein').click();
+  await a.page.getByTestId('club-tab-terms').click();
   await a.page.getByTestId('terms-reset').click();
   await expect(a.page.getByTestId('admin-done')).toHaveText('Begriffe zurückgesetzt.');
   await expect(b.page.getByTestId('rides')).toBeVisible({ timeout: 60_000 });
@@ -219,6 +222,7 @@ test('Speicher pro Person: Ada stellt ihn ein, Ungültiges lässt sich nicht spe
   await ownerSql(`DELETE FROM club_setting WHERE key = 'files'`);
   const { ctx, page } = await openApp(browser, 'ada');
   await page.goto('/admin/standards');
+  await page.getByTestId('def-topic-files-toggle').click({ timeout: 60_000 });
   const field = page.getByTestId('def-person-gb');
   await expect(field).toHaveValue('2', { timeout: 60_000 });
   for (const bad of ['', '0', '1001', '2,5']) {

@@ -349,6 +349,7 @@ test('Jeder angemeldete Aufruf im Web nennt die Person, die der Tab zeigt', asyn
       await page.waitForTimeout(1500); // Aufrufe der Seite; „networkidle“ gibt es wegen des Syncs nicht
     }
     await page.goto('/admin/verein');
+    await page.getByTestId('club-tab-look').click({ timeout: 60_000 });
     await expect(page.getByTestId('brand-logos')).toBeVisible({ timeout: 60_000 });
     await page.getByTestId('brand-logos').locator('input[type=file]').first().setInputFiles(png);
     await expect.poll(() => named.has('POST /api/v1/admin/assets')).toBe(true);

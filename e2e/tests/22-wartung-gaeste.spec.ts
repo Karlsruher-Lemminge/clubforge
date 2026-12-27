@@ -11,6 +11,7 @@ test('Wartung: Admin kündigt an, Mitglied sieht den Hinweis; Fenster jetzt → 
   await viaClub(a.page, 'club-admin');
   await a.page.getByTestId('admin-wartung').click();
   await expect(a.page.getByTestId('maintenance-admin')).toBeVisible();
+  await a.page.getByTestId('maint-open').click();
   await a.page.getByTestId('maint-message').fill(tag);
   await a.page.getByTestId('maint-create').click();
   await expect(a.page.getByTestId('admin-done')).toHaveText('Wartungsfenster angelegt.');
@@ -23,6 +24,7 @@ test('Wartung: Admin kündigt an, Mitglied sieht den Hinweis; Fenster jetzt → 
   await expect(banner).toHaveCount(0);
 
   // Fenster ab jetzt: deutlicher Zustand, nicht wegklickbar
+  await a.page.getByTestId('maint-open').click();
   await a.page.getByTestId('maint-message').fill(`${tag} jetzt`);
   await a.page.getByTestId('maint-now').click();
   await expect(a.page.getByTestId('admin-done')).toHaveText('Wartungsfenster angelegt.');

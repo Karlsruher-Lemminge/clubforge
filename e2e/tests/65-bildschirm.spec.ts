@@ -7,6 +7,7 @@ test('Bildschirm: Link erstellen, ohne Konto öffnen, widerrufen', async ({ brow
   await ownerSql("DELETE FROM screen WHERE name = 'Vereinsheim E2E'");
   const ada = await openApp(browser, 'ada');
   await ada.page.goto('/admin/bildschirme');
+  await ada.page.getByTestId('screen-add').click();
   await ada.page.getByTestId('screen-name').fill('Vereinsheim E2E');
   await ada.page.getByTestId('screen-days-14').click();
   await ada.page.getByTestId('screen-form').getByText('Schwimmen Frühgruppe', { exact: true }).click(); // Training jede Woche

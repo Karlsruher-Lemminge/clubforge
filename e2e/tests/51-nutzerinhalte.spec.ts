@@ -162,6 +162,7 @@ test('Bilder erst nach Freigabe: Text sofort, Bild nach „Freigeben“', async 
   const text = `E2E Freigabe ${Date.now()}`;
   try {
     await ada.page.goto('/admin/meldungen');
+    await ada.page.getByTestId('reports-tab-rules').click();
     await ada.page.getByTestId('image-approval').click();
     await expect(ada.page.getByText('Neue Bilder und Videos warten jetzt auf Freigabe.')).toBeVisible({ timeout: 30_000 });
     for (const s of [ole, mia]) await openChannel(s.page, CHANNEL);
@@ -183,6 +184,8 @@ test('Wortfilter: offline geschrieben, danach Hinweis und Text zurück im Eingab
   const ole = await openApp(browser, 'ole', undefined, true);
   try {
     await ada.page.goto('/admin/meldungen');
+    await ada.page.getByTestId('reports-tab-rules').click();
+    await ada.page.getByTestId('word-filter-toggle').click();
     await ada.page.getByTestId('filter-extra').fill('Quaxel');
     await ada.page.getByTestId('filter-save').click();
     await expect(ada.page.getByTestId('filter-saved')).toBeVisible({ timeout: 30_000 });
