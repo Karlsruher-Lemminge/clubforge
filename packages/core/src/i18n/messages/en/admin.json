@@ -2020,7 +2020,7 @@
   },
   "webcal": {
     "intro": "Shows upcoming {events} on your website. You copy a piece of code and paste it there.",
-    "who": "Everyone on the internet sees {events} for the whole club with title, time and place. Names, replies and descriptions never appear.",
+    "who": "Everyone on the internet sees {events} for the whole club with title, time, place and who they are for. Names, replies and descriptions never appear.",
     "none": "No calendar yet",
     "new": "New calendar",
     "name": "Heading",

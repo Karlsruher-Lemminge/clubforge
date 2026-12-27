@@ -2020,7 +2020,7 @@
   },
   "webcal": {
     "intro": "Zeigt kommende {events} auf eurer Website. Du kopierst dafür ein Stück Code und fügst es dort ein.",
-    "who": "Alle im Internet sehen {events} des ganzen Vereins mit Titel, Zeit und Ort. Namen, Zusagen und Beschreibungen stehen nie dort.",
+    "who": "Alle im Internet sehen {events} des ganzen Vereins mit Titel, Zeit, Ort und für wen sie sind. Namen, Zusagen und Beschreibungen stehen nie dort.",
     "none": "Noch kein Kalender",
     "new": "Neuer Kalender",
     "name": "Überschrift",
