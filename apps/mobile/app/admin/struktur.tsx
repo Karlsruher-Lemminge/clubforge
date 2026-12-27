@@ -14,10 +14,10 @@ import { useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
-import { AddPanel, CheckRow, SelectionBar } from '../../src/ui/admin-forms';
-import { FAMILY, FS } from '../../src/ui/fonts';
-import { ChevronDown } from '../../src/ui/icons';
-import { Button, IconButton, Section, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
+import { AddPanel, CheckRow, SelectionBar, Topic } from '../../src/ui/admin-forms';
+import { FS } from '../../src/ui/fonts';
+import { ChevronDown, ChevronUp, Pencil } from '../../src/ui/icons';
+import { Button, Group, IconButton, Section, SwitchRow, Tabs, Text, TextField } from '../../src/ui/kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Dept {
@@ -52,6 +52,7 @@ export default function AdminStructure() {
   const [addDept, setAddDept] = useState(false);
   const [addRole, setAddRole] = useState(false);
   const [deptName, setDeptName] = useState('');
+  const [openDept, setOpenDept] = useState<string | null>(null);
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [roleName, setRoleName] = useState('');
   const [roleEdit, setRoleEdit] = useState<Role | null>(null);
@@ -72,8 +73,6 @@ export default function AdminStructure() {
   };
   const D = terms.department;
 
-  const panel = { borderRadius: CARD_RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider } as const;
-
   return (
     <AdminPage testID="admin-structure" title={tr('admin.home.structure')} subtitle={tr('admin.home.structureHelp', { departments: D.other, groups: terms.group.other })} action={a}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
@@ -82,28 +81,32 @@ export default function AdminStructure() {
             <View style={{ gap: 12 }}>
               <Hint>{tr('admin.structure.orderHint', { groups: terms.group.other })}</Hint>
               {depts.length ? (
-                <View style={panel}>
+                <Group>
                   {depts.map((d, i) => {
-                    const changed = edit[d.id] !== undefined && edit[d.id].trim() !== '' && edit[d.id] !== d.name;
+                    const name = edit[d.id] ?? d.name;
                     return (
-                      <View key={d.id} testID={`dept-${d.id}`} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 10, paddingHorizontal: 12, flexWrap: 'wrap', borderTopWidth: i > 0 ? 1 : 0, borderTopColor: t.divider }}>
-                        <Text style={{ width: 28, fontFamily: FAMILY.display, fontSize: 24, lineHeight: 48, color: t.muted, textAlign: 'center', fontVariant: ['tabular-nums'] }}>{i + 1}</Text>
-                        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 110, minWidth: 110 }}>
-                          <TextField label={tr('admin.structure.nameOf', { gen: D.the.gen })} value={edit[d.id] ?? d.name} onChangeText={(v) => setEdit({ ...edit, [d.id]: v })} maxLength={80} />
-                        </View>
-                        <View style={{ flexDirection: 'row', gap: 4 }}>
-                          <View style={{ transform: [{ rotate: '180deg' }], opacity: i === 0 || a.busy ? 0.4 : 1 }}>
-                            <IconButton icon={ChevronDown} label={tr('admin.up', { name: d.name })} onPress={() => (i === 0 || a.busy ? undefined : move(i, -1))} />
+                      <Topic
+                        key={d.id}
+                        testID={`dept-${d.id}`}
+                        title={d.name}
+                        open={openDept === d.id}
+                        onToggle={() => (setEdit({}), setOpenDept(openDept === d.id ? null : d.id))}
+                        trailing={
+                          <View style={{ flexDirection: 'row' }}>
+                            <IconButton icon={ChevronUp} label={tr('admin.up', { name: d.name })} disabled={i === 0 || a.busy} onPress={() => move(i, -1)} />
+                            <IconButton icon={ChevronDown} label={tr('admin.down', { name: d.name })} disabled={i === depts.length - 1 || a.busy} onPress={() => move(i, 1)} />
                           </View>
-                          <View style={{ opacity: i === depts.length - 1 || a.busy ? 0.4 : 1 }}>
-                            <IconButton icon={ChevronDown} label={tr('admin.down', { name: d.name })} onPress={() => (i === depts.length - 1 || a.busy ? undefined : move(i, 1))} />
-                          </View>
+                        }
+                        arrow={Pencil}
+                      >
+                        <TextField label={tr('admin.structure.nameOf', { gen: D.the.gen })} value={name} onChangeText={(v) => setEdit({ [d.id]: v })} maxLength={80} />
+                        <View style={{ alignSelf: 'flex-start' }}>
+                          <Button label={tr('common.save')} disabled={a.busy || !name.trim() || name.trim() === d.name} onPress={() => void a.run('department.update', { id: d.id, name: name.trim() }, tr('admin.saved')).then((r) => r && (setOpenDept(null), setEdit({})))} />
                         </View>
-                        {changed ? <Button label={tr('common.save')} disabled={a.busy} onPress={() => void a.run('department.update', { id: d.id, name: edit[d.id].trim() }, tr('admin.saved'))} /> : null}
-                      </View>
+                      </Topic>
                     );
                   })}
-                </View>
+                </Group>
               ) : null}
               <AddPanel testID="dept-add-open" label={tr('admin.structure.addDept', { one: D.one })} open={addDept} onOpen={(v) => (setAddDept(v), setDeptName(''))}>
                 <TextField testID="dept-new" label={tr('admin.structure.newDept', { one: D.one })} value={deptName} onChangeText={setDeptName} maxLength={80} />
@@ -128,28 +131,22 @@ export default function AdminStructure() {
       <Section title={tr('admin.structure.roles')} testID="roles">
         <View style={{ gap: 12 }}>
           <Hint>{tr('admin.structure.rolesHint', { members: terms.member.other })}</Hint>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>
+          {roles.length ? (
+            <Group>
             {roles.map((r) => {
               const isOpen = roleEdit?.id === r.id;
               return (
-                <View
+                <Topic
                   key={r.id}
                   testID={`role-${r.id}`}
-                  style={{ flexGrow: 1, flexBasis: isOpen ? '100%' : 280, minWidth: 0, gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: 1, borderColor: isOpen ? t.text : t.dark ? t.surface : t.divider }}
+                  toggleID={`role-open-${r.id}`}
+                  title={r.name}
+                  sub={[r.description, tr(r.show_in_profile ? 'admin.structure.visible' : 'admin.structure.hidden'), r.may_send_important ? tr('admin.structure.mayImportant') : null].filter(Boolean).join(', ')}
+                  open={isOpen}
+                  onToggle={() => editRole(isOpen ? null : r)}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{r.name}</Text>
-                      {r.description ? <Text style={{ fontSize: FS.sm, color: t.muted }} numberOfLines={isOpen ? undefined : 2}>{r.description}</Text> : null}
-                    </View>
-                    <Button testID={`role-open-${r.id}`} kind="secondary" label={isOpen ? tr('admin.structure.close') : tr('admin.structure.edit')} onPress={() => editRole(isOpen ? null : r)} />
-                  </View>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    <Tag tone={r.show_in_profile ? 'chip' : 'outline'} label={r.show_in_profile ? tr('admin.structure.visible') : tr('admin.structure.hidden')} />
-                    {r.may_send_important ? <Tag tone="chip" label={tr('admin.structure.mayImportant')} /> : null}
-                  </View>
                   {isOpen && roleEdit ? (
-                    <View testID="role-edit" style={{ gap: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.divider }}>
+                    <View testID="role-edit" style={{ gap: 12 }}>
                       <TextField testID="role-edit-name" label={tr('admin.name')} value={roleEdit.name} onChangeText={(v) => setRoleEdit({ ...roleEdit, name: v })} maxLength={80} />
                       <TextField label={tr('admin.description')} value={roleEdit.description ?? ''} onChangeText={(v) => setRoleEdit({ ...roleEdit, description: v })} maxLength={500} multiline />
                       <View style={{ borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider }}>
@@ -168,7 +165,6 @@ export default function AdminStructure() {
                               .then((res) => res && editRole(null))
                           }
                         />
-                        <Button kind="secondary" label={tr('common.cancel')} onPress={() => editRole(null)} />
                         {inUse ? null : <Button testID="role-delete" kind="ghost" color={t.danger} label={tr('admin.structure.deleteRole')} disabled={a.busy} onPress={() => void askDelete(roleEdit.id)} />}
                       </View>
                       {inUse?.id === roleEdit.id ? (
@@ -190,10 +186,11 @@ export default function AdminStructure() {
                       ) : null}
                     </View>
                   ) : null}
-                </View>
+                </Topic>
               );
             })}
-          </View>
+            </Group>
+          ) : null}
           <AddPanel testID="role-add-open" label={tr('admin.structure.addRole')} open={addRole} onOpen={(v) => (setAddRole(v), setRoleName(''))}>
             <TextField testID="role-new" label={tr('admin.structure.newRole')} value={roleName} onChangeText={setRoleName} maxLength={80} placeholder={tr('admin.structure.rolePlaceholder')} />
             <View style={{ alignSelf: 'flex-start' }}>

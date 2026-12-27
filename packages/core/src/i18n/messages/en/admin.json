@@ -22,8 +22,6 @@
   "pause": "Pause",
   "enabledDone": "Turned on.",
   "disabledDone": "Turned off.",
-  "when": "{day}, {time}",
-  "whenUhr": "{day}, {time}",
   "up": "Move {name} up",
   "down": "Move {name} down",
   "singleAdmin": "Only one person manages the club. Reports against them then have nobody to review them. We recommend at least two club admins.",
@@ -72,31 +70,28 @@
     "brandTitle": "Club and brand",
     "structure": "Structure",
     "structureHelp": "Assign {departments}, club roles, and {groups}",
-    "waiting": "Waiting for you",
-    "all": "All areas",
+    "waiting": "To do",
     "recent": "Recently changed",
     "recentAll": "Full audit log",
-    "sourceOpen": "Open",
-    "sourceConflictsOpen": "Review conflicts",
     "stat": {
       "reports": {
-        "one": "Open report",
-        "other": "Open reports"
+        "one": "Review a report",
+        "other": "Review reports"
       },
       "deletions": {
-        "one": "Open deletion request",
-        "other": "Open deletion requests"
+        "one": "Deletion request",
+        "other": "Deletion requests"
       },
       "conflicts": {
-        "one": "Conflict in the source",
-        "other": "Conflicts in the source"
+        "one": "Conflict in the member source",
+        "other": "Conflicts in the member source"
       },
       "plugins": {
         "one": "Plugin missing required settings",
         "other": "Plugins missing required settings"
       }
     },
-    "subtitle": "Only for club admins. Changes apply immediately on every device.",
+    "subtitle": "Changes apply immediately on every device.",
     "brand": "Name, colors, logos, font, and terms",
     "modules": "Modules",
     "modulesSub": "Turn features on and off, for example rides or polls",
@@ -147,104 +142,101 @@
     "sourceServiceOn": "{name}, turned on",
     "sourceServiceOff": "{name}, not turned on",
     "setup": {
-      "title": "Still to set up",
-      "open": "Set up",
       "second_admin": "Second club admin",
-      "second_admin_help": "If the only person is unavailable, nobody else can get into the admin area.",
+      "second_admin_help": "If the only person is unavailable, nobody can get into the admin area.",
       "legal": "Required privacy details",
-      "legal_help": "The public page still shows placeholders.",
+      "legal_help": "Placeholders are still there.",
       "logo": "Club logo",
-      "logo_help": "At the moment the clubforge logo is shown.",
+      "logo_help": "So far the clubforge logo is shown.",
       "mail": "Sending email",
-      "mail_help": "Without a mail server there are no sign-in links and no email notifications. Whoever runs the server sets this up."
-    }
+      "mail_help": "Without a mail server there are no sign-in links and no emails. Whoever runs the server sets this up."
+    },
+    "sourceSynced": "Synced: {when}",
+    "nothing": "Nothing to do right now."
   },
   "modules": {
-    "stateOn": "On",
-    "stateOff": "Off",
-    "stateUnavailable": "Not available",
     "unavailableNote": "Not available on this server: no file storage (S3) is set up. Your technical team can add it.",
-    "subtitle": "Turn features on and off for the whole club",
-    "keep": "Turning a feature off deletes nothing. The app hides it and the server stops accepting new entries. Existing data (for example rides, direct messages, directory details) stays saved and keeps syncing to devices; after you turn it on again, it is visible once more.",
+    "subtitle": "Features for the whole club.",
+    "keep": "Turning a feature off deletes nothing. Everything is back once you turn it on again.",
     "item": {
       "rides": {
         "label": "Rides",
-        "help": "Offer rides to events and join them",
+        "help": "Offer rides to events and join them.",
         "off": "The app hides rides. Existing rides and ride chats stay stored."
       },
       "polls": {
         "label": "Polls",
-        "help": "Polls and finding a time in conversations",
+        "help": "Votes and scheduling in conversations.",
         "off": "No new polls. Existing ones remain visible as messages."
       },
       "news": {
         "label": "News",
-        "help": "Announcements to the club or to groups",
+        "help": "Announcements to the club or to groups.",
         "off": "The news section disappears. Existing news stays stored."
       },
       "attachments": {
         "label": "Attachments",
-        "help": "Images and files in messages",
+        "help": "Pictures and files in messages.",
         "off": "No new attachments. Existing files remain."
       },
       "guests": {
         "label": "Guests",
-        "help": "“+ guest” when you RSVP",
+        "help": "“+ Guest” when accepting.",
         "off": "RSVPs without guests. Guests already added stay."
       },
       "direct_messages": {
         "label": "Direct messages",
-        "help": "New conversations between members",
+        "help": "New conversations between members.",
         "off": "Nobody can start new direct chats. Existing ones stay readable."
       },
       "directory": {
         "label": "Directory",
-        "help": "Member list with profiles",
+        "help": "Member list with profiles.",
         "off": "The directory disappears. Profiles remain on messages and participant lists."
       },
       "ical": {
         "label": "Calendar subscription",
-        "help": "Subscribe to events in your own calendar",
+        "help": "Subscribe to events in your own calendar.",
         "off": "Existing subscription addresses no longer deliver events."
       },
       "integrations": {
         "label": "Integrations",
-        "help": "External tools with service accounts, webhooks, and their own cards (off by default)",
+        "help": "External tools with service accounts and webhooks.",
         "off": "Tokens and webhooks are paused, nothing is deleted."
       },
       "gcal": {
         "label": "Google Calendar",
-        "help": "Copy events into the club’s Google calendars. Turning this off leaves what was already copied in Google; remove everything from Google first",
-        "off": "Whatever was already transferred stays in Google."
+        "help": "Copy events into the club’s Google calendars.",
+        "off": "What has already been copied stays in Google. To clean up, use “Remove everything from Google” before turning it off."
       },
       "link_previews": {
         "label": "Link previews",
-        "help": "Title and image for links in chats. The club server fetches the linked page for this, including links in direct messages; the page learns that someone in the club shared it, but not who",
+        "help": "Title and image for links in chats, including direct messages. The club server fetches the page; the page does not learn who shared it.",
         "off": "New links get no preview. Existing previews stay."
       },
       "attendance": {
         "label": "Attendance",
-        "help": "The people responsible mark who was at an event. Only they, club admins and the person concerned can see it",
+        "help": "Organizers tick off who was there. Only they, club admins and the person themselves can see it.",
         "off": "Attendance already marked is kept until the retention period ends."
       },
       "personal_api": {
         "label": "Access for programs",
-        "help": "Members create keys that let their own programs and assistants access the club in their name. You decide who may do so under Admin › Access for programs; at first club admins may read and nobody else may do anything",
+        "help": "Members’ own programs and assistants act on their behalf with a key. You decide in the settings who may do so.",
         "off": "All keys are paused. They work again once this is turned on, unless they have expired."
       },
       "videos": {
         "label": "Videos",
-        "help": "Short videos in chats. The club server converts them, which takes a lot of computing time and storage (off by default). Set the maximum length under “Defaults”",
+        "help": "Short videos in chats. Needs a lot of processing time and storage.",
         "off": "New videos are not possible. Existing ones can still be played."
       },
       "apps": {
         "label": "Apps",
-        "help": "Members sign in to the club’s apps with their club account. You choose which apps exist and who may use them under Administration › Apps",
+        "help": "Sign in to the club’s apps with the club account.",
         "off": "Nobody can sign in to an app any more. Anyone already signed in there stays signed in until the app’s session ends."
       },
       "live_location": {
         "label": "Live location",
-        "help": "Members share where they are for a limited time in event, ride and direct chats. Only the latest point is stored, never the route. Sending only works while the app is open (off by default)",
+        "help": "Show where you are for a limited time. Only the last point is stored, and it is sent only while the app is open.",
         "off": "Running shares end and their points are deleted."
       }
     },
@@ -255,12 +247,10 @@
       "exchange": "Communication",
       "members": "{^members}",
       "connect": "Connections"
-    },
-    "settings": "Settings",
-    "settingsNamed": "Settings for {name}"
+    }
   },
   "legal": {
-    "subtitle": "Details on the public pages Privacy and Delete account",
+    "subtitle": "Details on your public pages.",
     "startHint": "Empty fields: the start value of the installation applies, otherwise a placeholder in square brackets. The pages are public, without sign-in.",
     "responsible": "Responsible",
     "address": "Address of the club",
@@ -288,7 +278,7 @@
     "missing": "Still missing on the public privacy page: {list}."
   },
   "content": {
-    "subtitle": "Under “Me” and in the sidebar for all {members}",
+    "subtitle": "Under “Me” and in the sidebar.",
     "pages": "Info pages",
     "markdown": "Also possible: _italic_, quotes with “> ”, headings with “## ”.",
     "removePage": "Remove page",
@@ -299,7 +289,7 @@
     "addLink": "Add link",
     "savedLinks": "Links saved.",
     "pageCount": "{count} of {max} pages",
-    "noPages": "No info page yet.",
+    "noPages": "No info page yet",
     "untitled": "Untitled",
     "words": {
       "one": "1 word",
@@ -315,22 +305,18 @@
       "bold": "Bold",
       "list": "List",
       "link": "Link"
-    }
+    },
+    "noPagesHelp": "For example the statutes, venue hours or contacts."
   },
   "places": {
     "filterActive": "Offered",
     "filterArchived": "Archived",
     "filterAll": "All",
-    "colName": "Name and address",
-    "colMap": "Map",
     "noAddress": "No address",
-    "onMap": "On the map",
     "noCoords": "No coordinates",
-    "editNamed": "Edit {name}",
     "newTitle": "New place",
-    "editTitle": "Edit place",
     "coordsHint": "With coordinates the app shows the place on the map and opens navigation.",
-    "none": "No places yet.",
+    "none": "No places yet",
     "noneArchived": "No archived places.",
     "saved": "Place saved.",
     "lat": "Latitude (optional)",
@@ -340,13 +326,14 @@
     "deleteConfirm": "Delete place permanently",
     "deleted": "Place deleted.",
     "add": "Add place",
-    "hint": "Archived places are no longer offered for new {events}."
+    "hint": "Archived places are no longer offered for new {events}.",
+    "noneHelp": "People creating {events} can then pick the place from the list."
   },
   "profile": {
     "removeNamed": "Remove {name}",
     "preview": "What a profile looks like",
     "previewEmpty": "No field switched on: profiles only show name and picture.",
-    "subtitle": "What {members} can put on their profile",
+    "subtitle": "What {members} can put on their profile.",
     "fields": "Fields on offer",
     "disciplinesHint": "“Disciplines” only appears when sports are listed below.",
     "keep": "Turning a field off deletes nothing. Saved details stay and keep syncing; the app just hides them.",
@@ -387,7 +374,6 @@
   "structure": {
     "orderHint": "The order applies to the {groups} overview and the directory.",
     "autoGroup": "Department {group}, filled from the source",
-    "edit": "Edit",
     "close": "Close",
     "nameOf": "Name of {gen}",
     "orderSaved": "Order saved.",
@@ -417,7 +403,7 @@
     "addRole": "Add role",
     "without": "No {one}",
     "pickFirst": "Tick {groups}, then assign",
-    "tabEmpty": "Nothing here right now.",
+    "tabEmpty": "Nothing here right now",
     "assignedCount": {
       "one": "{count} assigned: {name}.",
       "other": "{count} assigned: {name}."
@@ -461,7 +447,7 @@
     "fileOther": "Choose another file",
     "genderTitle": "Gender",
     "title": "Club and brand",
-    "subtitle": "Name, colors, font, logos, and terms. Applies in the app and on the web for everyone as soon as you save.",
+    "subtitle": "Applies to everyone as soon as you save.",
     "colors": "Name and colors",
     "clubName": "Club name",
     "short": "Short name",
@@ -519,12 +505,12 @@
     "statusTitle": "Status",
     "lastLoginTitle": "Last signed in",
     "noRoles": "None",
-    "subtitle": "Search, roles, club admin, sessions, and block",
+    "subtitle": "Roles, access and sessions.",
     "search": "Search",
     "searchPlaceholder": "Name or email",
     "hits": "{total} results",
     "hitsMore": "{total} results, the first {shown}",
-    "lastLogin": "last sign-in {day}, {time}",
+    "lastLogin": "Last: {when}",
     "never": "never signed in",
     "neverFilter": "Never signed in",
     "hidden": "hidden until first sign-in",
@@ -606,7 +592,7 @@
     },
     "privateGroup": "private only ({one})",
     "noGroup": "{^none}",
-    "allGrouped": "Everyone already has {a}.",
+    "allGrouped": "Everyone already has {a}",
     "pickAll": "Tick all shown",
     "pickNone": "Clear selection",
     "pick": "Select {name}",
@@ -628,7 +614,7 @@
     "reindexNow": "Reindex now",
     "accepted": "Job accepted.",
     "running": "Running …",
-    "last": "Last reindexed: {day}, {time}{actor}{ms}",
+    "last": "Last reindexed: {when}{actor}{ms}",
     "actor": " ({name})",
     "ms": ", {ms} ms",
     "never": "Never reindexed.",
@@ -645,7 +631,7 @@
     }
   },
   "audit": {
-    "subtitle": "Who changed what, and when",
+    "subtitle": "Who changed what, and when.",
     "span": {
       "d7": "7 days",
       "d30": "30 days",
@@ -896,7 +882,7 @@
       "one": "1 entry",
       "other": "{count} entries, newest first"
     },
-    "empty": "No entries in this selection.",
+    "empty": "No entries in this selection",
     "time": "{time}",
     "colField": "Field",
     "colBefore": "Before",
@@ -907,7 +893,7 @@
     "bySince": "{name}, since {time}"
   },
   "maintenance": {
-    "subtitle": "Every device gets maintenance windows and notices by sync beforehand and shows them even without a connection.",
+    "subtitle": "Shown on every device, even offline.",
     "announce": "Announce a maintenance window",
     "intro": "A notice appears from 48 hours beforehand, and during maintenance it says “Maintenance in progress”. Shut down only when it starts: until then the server works as usual.",
     "day": "Day",
@@ -958,7 +944,7 @@
     "version": "Version {version}",
     "savedVersion": "Saved as version {version}: everyone confirms the new text.",
     "unchanged": "No change, version {version} stays.",
-    "subtitle": "Reported content from the whole club. {^compound} admins only see reports from the {groups} they manage; anything left there escalates here.",
+    "subtitle": "Reported content from the whole club.",
     "by": {
       "message": "Message by {name}",
       "news_post": "News by {name}",
@@ -987,7 +973,6 @@
     "tabQueue": "To review",
     "tabRules": "Rules and filters",
     "noRules": "No rules yet",
-    "changeWords": "Change words",
     "filterBase": {
       "one": "{count} word from the basic list",
       "other": "{count} words from the basic list"
@@ -996,14 +981,15 @@
       "one": "{count} of your own",
       "other": "{count} of your own"
     },
-    "filterNoOwn": "none of your own"
+    "filterNoOwn": "none of your own",
+    "escalates": "{^compound} admins only see reports from their own {groups}. Anything left there comes here."
   },
   "deletion": {
-    "intro": "{^members} ask here to delete their account and data. Remove the person in the member system; the next sync locks access, and 30 days later the server anonymizes them. With “message contents”, their message texts are deleted too. Then mark the request as done.",
+    "intro": "People who want their account and data deleted.",
     "open": "Open",
     "all": "All",
-    "emptyOpen": "No open deletion requests.",
-    "empty": "No deletion requests.",
+    "emptyOpen": "No open deletion requests",
+    "empty": "No deletion requests",
     "note": "Note (optional)",
     "done": "Mark as done",
     "doneAt": "Done on {day}",
@@ -1026,13 +1012,13 @@
       "block": "The next sync locks access",
       "anonymize": "Anonymized after 30 days"
     },
-    "footer": "New requests go to the bell and by email to all club admins. “Done” is recorded in the audit log.",
+    "footer": "“Message contents” means that the person’s texts are deleted too. After removing them in your membership software, mark the request as done; this is recorded in the audit log. New requests reach all club admins via the bell and by email.",
     "requestedOn": "Filed on {day}",
     "eraseWish": "Also wants message contents deleted",
     "quote": "“{note}”"
   },
   "defaults": {
-    "subtitle": "Presets for new {events} and the default notification channels. Whatever a person set themselves takes precedence.",
+    "subtitle": "A person’s own settings take precedence.",
     "eventsHint": "Everything can be changed when creating an event.",
     "waitlistHelp": "Whoever RSVPs when all spots are taken moves up automatically",
     "guestsHelp": "Members can bring guests when they RSVP",
@@ -1106,7 +1092,7 @@
     "receiptsOff": "Read receipts are off for everyone."
   },
   "gcal": {
-    "subtitle": "Copy {events} into the club’s calendars automatically",
+    "subtitle": "{^events} appear in the calendar automatically.",
     "off": "Google Calendar is turned off.",
     "intro": "{^events} for the club go into the shared Google Calendar automatically, and {events} of open {groups} only into a calendar explicitly assigned to {groupGen} or {deptGen}. Private {events} and private {groups} are never copied, and neither are participant names. How to set up access is in the operations guide under “Google Calendar”.",
     "access": "Access",
@@ -1150,7 +1136,6 @@
     "statMapped": "{^events} in Google",
     "statQueue": "Waiting to transfer",
     "serviceAccount": "Service account:",
-    "today": "today {time}",
     "meetingLinks": "Include links to video meetings",
     "meetingLinksHelp": "Off: the calendar only says that there is a video meeting and the link is in the app. On: everyone who can read the calendar can also join.",
     "meetingLinksSaved": "Saved. The calendar is being synced again.",
@@ -1163,10 +1148,10 @@
     "eventsFate": "When removing: what happens to its own events ({count})?",
     "eventsKeep": "Keep them",
     "eventsCancel": "Cancel upcoming ones",
-    "subtitle": "Service accounts, tokens, webhooks, and extension data",
+    "subtitle": "Access for other programs.",
     "off": "Integrations are turned off.",
     "intro": "External tools use a token to call the integration API and receive events by webhook. What a service account may do is set by its permissions; limited to {scope}, it only reads and writes there. Docs: /api/v1/integration/docs",
-    "none": "No service account yet.",
+    "none": "No service account yet",
     "log": "Delivery log",
     "test": "Send test",
     "again": "Send again",
@@ -1197,8 +1182,8 @@
     "noRights": "no permissions",
     "onlyGroup": " · only {group} {name}",
     "whole": " · whole club",
-    "revoked": "revoked {when}",
-    "tokenMeta": "valid until {until} · last used {used} · {count} requests",
+    "revoked": "revoked: {when}",
+    "tokenMeta": "valid until: {until} · last used: {used} · {count} requests",
     "revoke": "Revoke",
     "days": "{count} days",
     "anotherToken": "Another token",
@@ -1227,7 +1212,6 @@
     "colAnswer": "Response",
     "colStatus": "Status",
     "managedByPlugin": "Belongs to a plugin and is managed there.",
-    "toPlugins": "Go to plugins",
     "oneGroup": "Only {group}",
     "newWebhook": "Create webhook"
   },
@@ -1240,10 +1224,10 @@
       "conflicts": "conflicts"
     },
     "title": "Import members",
-    "subtitle": "You keep names, status, addresses and {departments} in your membership software. clubforge picks them up.",
+    "subtitle": "clubforge picks up members from your membership software.",
     "source": "Where do your {members} come from?",
     "token": "API token",
-    "tokenKeep": "Stored since {when}; leave empty to keep it.",
+    "tokenKeep": "Stored: {when}. Leave empty to keep it.",
     "provision": "Prepare sign-in (Zitadel)",
     "provisionHelp": "Creates an account for each {member} with the highest-priority address, locks it when they leave, and unlocks it when they rejoin.",
     "invite": "Email invitation for new accounts",
@@ -1264,8 +1248,8 @@
       "delivered": "Delivery · {when}"
     },
     "resolved": "Mapping saved.",
-    "preview": "Preview from {when}",
-    "report": "Report from {when}",
+    "preview": "Preview: {when}",
+    "report": "Report: {when}",
     "summary": "{status} · {records} records · {summary}",
     "guard": "Deletion guard: {deactivated} deactivations, {limit} are allowed. Apply only with confirmation.",
     "unmapped": "No mapping to {dept}: {groups}",
@@ -1528,7 +1512,7 @@
   },
   "auth": {
     "title": "Sign-in",
-    "subtitle": "How members sign in: link by email and accounts at Google, Microsoft or your own identity service.",
+    "subtitle": "How members sign in.",
     "reason": {
       "no_smtp": "No email delivery set up",
       "zitadel_missing": "Zitadel is not running",
@@ -1589,9 +1573,8 @@
     "id": "Short name",
     "idHelp": "Lowercase letters, digits and hyphens; part of the redirect address.",
     "create": "Create",
-    "notSetUp": "not set up yet",
-    "setUp": "Set up",
-    "ready": "set up",
+    "notSetUp": "Not set up yet",
+    "ready": "Set up",
     "moreOptions": "More settings",
     "lessOptions": "Hide more settings",
     "step": {
@@ -1615,7 +1598,7 @@
     "sub": "Install, approve and update extensions",
     "intro": "A plugin adds its own pages, data or a service to clubforge. It only runs once you approve its permissions. Install only plugins from publishers you trust.",
     "installed": "Installed",
-    "none": "No plugin installed yet.",
+    "none": "No plugin installed yet",
     "upload": "Upload plugin",
     "uploadHelp": "ZIP package or manifest (JSON). Upload a new version of an installed plugin the same way.",
     "uploadWeb": "Uploading only works in the browser.",
@@ -1846,14 +1829,14 @@
     "clubAdminsHelp": "Club admins are not included automatically. They can still change all settings.",
     "people": "Search for a person",
     "groupsHidden": "Others you selected are now private or archived: {count}. They no longer count.",
-    "summary": "Who can use it: {names}"
+    "summary": "Who can use it: {names}",
+    "title": "Who may use it"
   },
   "screens": {
-    "intro": "A screen shows upcoming {events} on a TV or tablet, for example at the clubhouse. You only open the link there, no sign-in needed.",
+    "intro": "Shows upcoming {events} on a TV or tablet, for example at the clubhouse. You only open the link there.",
     "who": "Anyone with the link sees {events} for the whole club with title, time and place. Names, replies and descriptions never appear.",
-    "none": "No screen yet.",
+    "none": "No screen yet",
     "new": "New screen",
-    "edit": "Edit screen",
     "name": "Name",
     "namePh": "e.g. clubhouse",
     "days": "Period",
@@ -1913,7 +1896,6 @@
     "unsaved": "Not saved yet",
     "allSaved": "Everything saved",
     "discard": "Discard",
-    "change": "Change",
     "searchGroups": "Search {groups}",
     "searchPlaceholder": "Name",
     "noHits": "Nothing found.",

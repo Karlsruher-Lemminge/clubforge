@@ -12,10 +12,11 @@ import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { DateField, TimeField } from '../../src/ui/date-field';
-import { AdminPage } from '../../src/ui/admin';
+import { AdminPage, Hint } from '../../src/ui/admin';
 import { AddPanel } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
-import { Button, ConfirmButton, Group, Section, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Button, ConfirmButton, Group, Section, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { ChoiceGrid } from '../../src/ui/profile-kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 const HOUR = 3_600_000;
@@ -105,7 +106,7 @@ export default function MaintenanceAdmin() {
         <View style={[styles.column, { flexBasis: 360 }]}>
           <Section title={current.kind === 'active' ? tr('admin.maintenance.openRunning') : tr('admin.maintenance.open')} testID="maintenance-open">
             {open.length === 0 ? (
-              <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.maintenance.none')}</Text>
+              <Hint>{tr('admin.maintenance.none')}</Hint>
             ) : (
               <View style={{ gap: 8 }}>
                 {open.map((w) => {
@@ -132,9 +133,9 @@ export default function MaintenanceAdmin() {
             {past.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.maintenance.recent', { list: recent })}</Text> : null}
           </Section>
 
-          <AddPanel testID="maint-open" kind="primary" label={tr('admin.maintenance.announce')} open={adding === 'window'} onOpen={(v) => setAdding(v ? 'window' : null)}>
+          <AddPanel testID="maint-open" label={tr('admin.maintenance.announce')} open={adding === 'window'} onOpen={(v) => setAdding(v ? 'window' : null)}>
             <View style={{ gap: 14 }}>
-              <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>{tr('admin.maintenance.intro')}</Text>
+              <Hint>{tr('admin.maintenance.intro')}</Hint>
               <View style={styles.buttons}>
                 {evening > new Date(now).toISOString() ? <Button testID="maint-quick-evening" kind="secondary" label={tr('admin.maintenance.evening')} onPress={() => pick(todayValue(), '20:00', '22:00')} /> : null}
                 <Button testID="maint-quick-morning" kind="secondary" label={tr('admin.maintenance.morning')} onPress={() => pick(addDays(todayValue(), 1), '06:00', '08:00')} />
@@ -190,20 +191,20 @@ export default function MaintenanceAdmin() {
                         <Text style={{ fontSize: FS.sm, color: t.muted }}>{subtitle}</Text>
                       </View>
                       {n.level === 'warning' ? <Tag label={levelLabel} tone="signal" /> : null}
-                      <Button testID={`notice-remove-${n.id}`} kind="secondary" color={t.danger} label={tr('admin.remove')} disabled={busy} onPress={() => void run('notice.remove', { id: n.id }, tr('admin.maintenance.noticeRemoved'))} />
+                      <Button testID={`notice-remove-${n.id}`} kind="ghost" color={t.danger} label={tr('admin.remove')} disabled={busy} onPress={() => void run('notice.remove', { id: n.id }, tr('admin.maintenance.noticeRemoved'))} />
                     </View>
                   );
                 })}
               </View>
             ) : (
-              <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.maintenance.noNotice')}</Text>
+              <Hint>{tr('admin.maintenance.noNotice')}</Hint>
             )}
           </Section>
 
           <AddPanel testID="notice-open" label={tr('admin.maintenance.notice')} open={adding === 'notice'} onOpen={(v) => setAdding(v ? 'notice' : null)}>
             <View style={{ gap: 14 }}>
               <TextField testID="notice-text" label={tr('admin.text')} value={notice} onChangeText={setNotice} maxLength={500} multiline placeholder={tr('admin.maintenance.noticePh')} />
-              <Segmented
+              <ChoiceGrid
                 value={level}
                 onChange={setLevel}
                 options={[
@@ -211,8 +212,7 @@ export default function MaintenanceAdmin() {
                   { key: 'warning', label: tr('admin.warning'), testID: 'notice-level-warning' },
                 ]}
               />
-              <Segmented
-                radio
+              <ChoiceGrid
                 value={String(expiry)}
                 onChange={(k) => setExpiry(Number(k) as 0 | 1 | 7)}
                 options={([0, 1, 7] as const).map((d) => ({ key: String(d), label: expiryLabel(d, tr), testID: `notice-expiry-${d}` }))}

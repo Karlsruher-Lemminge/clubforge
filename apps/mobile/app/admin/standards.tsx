@@ -14,7 +14,8 @@ import { AdminPage, Hint, TableHead, useAdminAction, useAdminWide } from '../../
 import { Topic, UnsavedBar, useDraft, useInstant } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { HolidaySetting } from '../../src/ui/holiday-setting';
-import { Button, Group, Section, Segmented, Switch, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Button, Group, Section, Switch, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { ChoiceGrid } from '../../src/ui/profile-kit';
 import { useTheme } from '../../src/ui/theme';
 
 const DEADLINE_MIN = [null, 60, 180, 1440] as const;
@@ -88,8 +89,7 @@ export default function AdminDefaults() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
               <View style={half}>
                 <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.defaults.deadlineTitle')}</Text>
-                <Segmented
-                  radio
+                <ChoiceGrid
                   label={tr('admin.defaults.deadlineTitle')}
                   value={String(ev.rsvp_deadline_min ?? 'none')}
                   onChange={(k) => setEv({ rsvp_deadline_min: DEADLINE_MIN.find((m) => String(m) === k) ?? null })}
@@ -99,8 +99,7 @@ export default function AdminDefaults() {
               <View style={half}>
                 <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.defaults.reminder', { eventDat: terms.event.the.dat })}</Text>
                 {/* notify.reminder ist der Matrix-Satz; die Minuten stehen deshalb unter notify.reminders */}
-                <Segmented
-                  radio
+                <ChoiceGrid
                   label={tr('admin.defaults.reminder', { eventDat: terms.event.the.dat })}
                   value={String(ev.reminder_min)}
                   onChange={(k) => setEv({ reminder_min: Number(k) })}

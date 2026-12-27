@@ -6,20 +6,18 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useAllTerms } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { useMemberSource } from '../../src/member-source/actions';
 import { SourceEveryday } from '../../src/member-source/everyday';
 import { SourceSetup } from '../../src/member-source/setup';
 import { AdminPage } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Loading, Text } from '../../src/ui/kit';
+import { Skeleton, Text } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 export default function MemberSourceAdmin() {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const { department: D } = useAllTerms();
   const src = useMemberSource();
   const { state, error, done } = src;
   const [edit, setEdit] = useState(false);
@@ -35,7 +33,7 @@ export default function MemberSourceAdmin() {
   const setup = !!state && (edit || begun || !ready);
 
   return (
-    <AdminPage testID="member-source-admin" title={tr('admin.ms.title')} subtitle={tr('admin.ms.subtitle', { departments: D.other })}>
+    <AdminPage testID="member-source-admin" title={tr('admin.ms.title')} subtitle={tr('admin.ms.subtitle')}>
       {error || done ? (
         <View accessibilityRole="alert" style={{ gap: 4 }}>
           {error ? <Text testID="ms-error" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
@@ -43,7 +41,7 @@ export default function MemberSourceAdmin() {
         </View>
       ) : null}
       {!state ? (
-        error ? null : <Loading label={tr('common.loading')} />
+        error ? null : <Skeleton />
       ) : setup ? (
         <SourceSetup
           src={src}

@@ -9,7 +9,7 @@ import { useIsClubAdmin, useRules } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
-import { AdminPage, useAdminAction } from '../../src/ui/admin';
+import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { Topic, UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { ImageApprovals } from '../../src/ui/image-approvals';
@@ -31,7 +31,7 @@ export default function AdminReports() {
   const [waiting, setWaiting] = useState(0);
   const toggle = (k: 'rules' | 'filter') => () => setOpen(open === k ? null : k);
   return (
-    <AdminPage testID="admin-reports" title={tr('admin.reports.title')} subtitle={isClubAdmin ? tr('admin.reports.subtitle', { compound: g.compound, groups: g.other }) : undefined} action={images}>
+    <AdminPage testID="admin-reports" title={tr('admin.reports.title')} subtitle={isClubAdmin ? tr('admin.reports.subtitle') : undefined} action={images}>
       <Tabs
         label={tr('admin.reports.title')}
         value={tab}
@@ -45,6 +45,7 @@ export default function AdminReports() {
         <>
           <ImageApprovals onCount={setWaiting} />
           <ReportQueue summary onPending={setPending} />
+          {isClubAdmin ? <Hint>{tr('admin.reports.escalates', { compound: g.compound, groups: g.other })}</Hint> : null}
         </>
       ) : (
         <View style={{ maxWidth: 760 }}>
@@ -128,7 +129,7 @@ function RulesTopic({ open, onToggle }: { open: boolean; onToggle: () => void })
   const bumps = version > 0 && body.trim() !== stored.body.trim();
   const sub = missing ? tr('admin.reports.noRules') : draft.dirty && !open ? tr('admin.form.unsaved') : tr('admin.reports.version', { version });
   return (
-    <Topic testID="rules" title={tr('admin.reports.rules')} sub={sub} open={open} onToggle={onToggle} action={tr('admin.structure.edit')}>
+    <Topic testID="rules" title={tr('admin.reports.rules')} sub={sub} open={open} onToggle={onToggle}>
       <View style={{ gap: 12 }}>
         {missing && proposed ? (
           <Text testID="rules-proposal" style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>

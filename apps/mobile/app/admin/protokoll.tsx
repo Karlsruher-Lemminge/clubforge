@@ -13,9 +13,9 @@ import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown } from '../../src/ui/icons';
-import { Button, Text } from '../../src/ui/kit';
+import { Button, EmptyState, Skeleton, Text } from '../../src/ui/kit';
 import { SelectLine } from '../../src/ui/select-line';
-import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
+import { useTheme } from '../../src/ui/theme';
 
 interface Entry {
   id: string;
@@ -148,11 +148,10 @@ export default function AdminAudit() {
           options={[{ key: '', label: tr('admin.audit.areaAll'), testID: 'audit-actor-all' }, ...(page?.actors ?? []).map((x) => ({ key: x.id, label: x.name ?? tr('admin.unknown'), testID: `audit-actor-${x.id}` }))]}
         />
       </View>
+      {!page && !a.error ? <Skeleton /> : null}
       {page ? <Hint testID="audit-count">{tr('admin.audit.count', { count: page.total })}</Hint> : null}
       {page && page.entries.length === 0 ? (
-        <View testID="audit-empty" style={[styles.empty, { borderColor: t.border }]}>
-          <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.audit.empty')}</Text>
-        </View>
+        <EmptyState testID="audit-empty" title={tr('admin.audit.empty')} />
       ) : null}
       {days.map(([day, list]) => (
         <View key={day} testID={`audit-day-${day}`}>
@@ -266,5 +265,4 @@ const styles = StyleSheet.create({
   diffRow: { flexDirection: 'row', gap: 10, paddingVertical: 8 },
   field: { width: '30%', flexShrink: 0 },
   value: { flex: 1, minWidth: 0 },
-  empty: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS },
 });

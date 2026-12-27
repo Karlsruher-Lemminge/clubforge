@@ -12,10 +12,10 @@ import { useI18n } from '../i18n';
 import { type AdminAction, Hint } from './admin';
 import { useLeaveGuard } from './back';
 import { FS } from './fonts';
-import { Check } from './icons';
-import { Button, ScreenFooter, SwitchRow, Text, TextField, useTextScale } from './kit';
+import { Check, ChevronDown, ChevronRight, ChevronUp, type IconType, Plus, X } from './icons';
+import { Button, CONTROL_TEXT_MAX, IconButton, ScreenFooter, SwitchRow, Text, TextField, useTextScale } from './kit';
 import { Panel } from './profile-kit';
-import { CARD_RADIUS, focusRing, onFill, useTheme } from './theme';
+import { CARD_RADIUS, focusRing, useTheme } from './theme';
 
 /**
  * Entwurf über einem gespeicherten Wert: Ohne eigene Änderung gilt der gespeicherte, auch wenn er sich gerade erst durch
@@ -81,7 +81,8 @@ export function SelectionBar({ text, children, testID }: { text: string; childre
 /** Nur das Kästchen, für Zeilen, die selbst die Rolle tragen. */
 export function CheckFace({ checked, disabled, round }: { checked: boolean; disabled?: boolean; round?: boolean }) {
   const t = useTheme();
-  const on = onFill(t);
+  // Wahl in einem Formular: dunkel gefüllt wie `choiceLook`, Grün bleibt „an“ und „dabei“
+  const on = { bg: t.text, fg: t.bg };
   return (
     <View style={{ width: 24, height: 24, borderRadius: round ? 12 : 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center', borderColor: checked ? on.bg : t.muted, backgroundColor: checked ? on.bg : 'transparent', opacity: disabled ? 0.4 : 1 }}>
       {checked ? <Check size={16} color={on.fg} strokeWidth={3} /> : null}
@@ -194,21 +195,30 @@ export function GroupPicker({ groups, value, onChange, single, max, label, testI
   );
 }
 
-/** Anlegen erst auf Knopfdruck: zu ist nur der Knopf da, offen das Formular mit „Abbrechen“. */
-export function AddPanel({ label, title, open, onOpen, testID, children, kind = 'secondary' }: { label: string; title?: string; open: boolean; onOpen: (v: boolean) => void; testID: string; children: ReactNode; kind?: 'primary' | 'secondary' }) {
-  const t = useTheme();
-  const { t: tr } = useI18n();
+/** Anlegen erst auf Knopfdruck: zu ist nur der ruhige Knopf da, offen das Formular; das X schließt es. */
+export function AddPanel({ label, title, open, onOpen, testID, children }: { label: string; title?: string; open: boolean; onOpen: (v: boolean) => void; testID: string; children: ReactNode }) {
   if (!open)
     return (
       <View style={{ alignSelf: 'flex-start' }}>
-        <Button testID={testID} kind={kind} label={label} onPress={() => onOpen(true)} />
+        <Button testID={testID} kind="secondary" icon={Plus} label={label} onPress={() => onOpen(true)} />
       </View>
     );
   return (
-    <Panel testID={`${testID}-panel`}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-        <Text accessibilityRole="header" style={{ flexGrow: 1, flexShrink: 1, fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{title ?? label}</Text>
-        <Button testID={`${testID}-cancel`} kind="ghost" label={tr('common.cancel')} onPress={() => onOpen(false)} />
+    <ClosablePanel testID={`${testID}-panel`} closeID={`${testID}-cancel`} title={title ?? label} onClose={() => onOpen(false)}>
+      {children}
+    </ClosablePanel>
+  );
+}
+
+/** Formular in der Seite mit Überschrift und X. */
+export function ClosablePanel({ title, onClose, testID, closeID, children }: { title: string; onClose: () => void; testID?: string; closeID?: string; children: ReactNode }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <Panel testID={testID}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: -6, marginRight: -8 }}>
+        <Text accessibilityRole="header" style={{ flex: 1, minWidth: 0, fontSize: FS.lg, fontWeight: '700', color: t.text }}>{title}</Text>
+        <IconButton testID={closeID} icon={X} label={tr('admin.structure.close')} onPress={onClose} />
       </View>
       {children}
     </Panel>
@@ -230,25 +240,45 @@ export function ModuleOff({ module, text, action, testID, onDone }: { module: Mo
   );
 }
 
-/** Ein Thema als Zeile: Kurzfassung, „Ändern“ klappt nur dieses auf. */
-export function Topic({ title, sub, open, onToggle, testID, children, action, trailing }: { title: string; sub?: string; open: boolean; onToggle: () => void; testID: string; children?: ReactNode; /** statt „Ändern“ */ action?: string; trailing?: ReactNode }) {
+/**
+ * Ein Thema als Zeile: Name und Kurzfassung, die ganze Zeile klappt es auf. `trailing` (ein Schalter) bleibt ein eigenes
+ * Ziel daneben. `leads`: Der Tipp führt weiter, statt aufzuklappen (Pfeil nach rechts).
+ */
+export function Topic({ title, sub, open, onToggle, testID, toggleID = testID && `${testID}-toggle`, subID = testID && `${testID}-sub`, children, leads, arrow, leading, trailing }: { title: string; sub?: string; open: boolean; onToggle: () => void; testID?: string; toggleID?: string; subID?: string; children?: ReactNode; leads?: boolean; /** statt des Pfeils, solange zu */ arrow?: IconType; leading?: ReactNode; trailing?: ReactNode }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
-  const label = open ? tr('admin.structure.close') : (action ?? tr('admin.form.change'));
-  return (
-    <View testID={testID} style={{ paddingVertical: 12, paddingHorizontal: 14, gap: 14 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 130, minWidth: 0, gap: 2 }}>
-          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{title}</Text>
-          {sub ? <Text testID={`${testID}-sub`} style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{sub}</Text> : null}
-        </View>
-        {/* bleiben zusammen, auch wenn sie bei großer Schrift unter den Text rutschen */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 'auto' }}>
-          {children === undefined ? null : <Button testID={`${testID}-toggle`} kind="secondary" label={label} a11yLabel={`${label}: ${title}`} onPress={onToggle} />}
-          {trailing}
-        </View>
+  const Arrow = leads ? ChevronRight : open ? ChevronUp : (arrow ?? ChevronDown);
+  const face = (
+    <>
+      {leading}
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{title}</Text>
+        {sub ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} testID={subID} style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{sub}</Text> : null}
       </View>
-      {open ? children : null}
+    </>
+  );
+  const box = { flex: 1, minWidth: 0, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 } as const;
+  return (
+    <View testID={testID}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: trailing ? 14 : 0 }}>
+        {children === undefined && !leads ? (
+          <View style={box}>{face}</View>
+        ) : (
+          <Pressable
+            testID={toggleID}
+            accessibilityRole="button"
+            accessibilityLabel={sub ? `${title}, ${sub}` : title}
+            accessibilityState={leads ? undefined : { expanded: open }}
+            aria-expanded={leads ? undefined : open}
+            onPress={onToggle}
+            style={(s) => [box, { opacity: s.pressed ? 0.8 : 1 }, (s as { focused?: boolean }).focused ? focusRing(t) : null]}
+          >
+            {face}
+            <Arrow size={18} color={t.muted} strokeWidth={2.2} />
+          </Pressable>
+        )}
+        {trailing}
+      </View>
+      {open && children ? <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 16, gap: 14 }}>{children}</View> : null}
     </View>
   );
 }

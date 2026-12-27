@@ -1,6 +1,6 @@
 {
   "title": "Access for programs",
-  "hint": "Keys for your own programs and assistants",
+  "hint": "Keys and connected assistants",
   "subtitle": "Programs and assistants access the club in your name, with a key or as a connected assistant. They never see or do more than you may yourself, and never anything from private areas.",
   "off": "The club has turned off access for programs. Your keys and connections are paused; you can still end them.",
   "notAllowed": "The club has not granted you access for programs. Please contact the club admins if you need it.",
@@ -40,10 +40,9 @@
   "revokeConfirm": "Really revoke?",
   "admin": {
     "sub": "Who may create keys for their own programs and assistants",
-    "subtitle": "Members connect their own programs and assistants with a key. For each permission you decide who may do so.",
+    "subtitle": "For each permission you decide who may create keys.",
     "off": "The module is off and all keys are paused. You can already set the permissions.",
     "provider": "Whatever an assistant reads is processed by its provider. Private areas always stay out. Anyone who loses a permission can no longer use it from the next request on.",
-    "edit": "Change",
     "save": "Save",
     "saved": "Permission saved",
     "keys": "Members’ keys",

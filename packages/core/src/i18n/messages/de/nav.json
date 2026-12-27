@@ -48,8 +48,8 @@
     "calendar": "Wähle links {acc}."
   },
   "notFound": {
-    "title": "Seite nicht gefunden",
-    "body": "Diese Seite gibt es nicht. Vielleicht ist der Link alt oder unvollständig.",
-    "home": "Zu „Heute“"
+    "title": "Diesen Link gibt es nicht mehr",
+    "body": "Vielleicht wurde der Inhalt gelöscht.",
+    "home": "Zur Startseite"
   }
 }

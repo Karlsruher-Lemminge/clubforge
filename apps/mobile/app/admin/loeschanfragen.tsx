@@ -14,7 +14,8 @@ import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { AdminPage } from '../../src/ui/admin';
-import { Avatar, Button, Loading, Segmented, Tag, Text, TextField } from '../../src/ui/kit';
+import { Check } from '../../src/ui/icons';
+import { Avatar, Button, EmptyState, Skeleton, Segmented, Tag, Text, TextField } from '../../src/ui/kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function DeletionRequests() {
@@ -48,8 +49,7 @@ export default function DeletionRequests() {
 
   const steps = [tr('admin.deletion.steps.request'), tr('admin.deletion.steps.remove', { members: M.other }), tr('admin.deletion.steps.block'), tr('admin.deletion.steps.anonymize')];
   return (
-    <AdminPage testID="deletion-admin" title={tr('admin.home.deletions')}>
-      <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{tr('admin.deletion.intro', { members: M.other })}</Text>
+    <AdminPage testID="deletion-admin" title={tr('admin.home.deletions')} subtitle={tr('admin.deletion.intro')}>
       {/* Ablauf einer Löschung in vier Schritten (Entwurf „Startblock“): am Desktop nebeneinander, am Handy zu zweit */}
       <View accessibilityRole="list" accessibilityLabel={tr('admin.deletion.steps.label')} style={styles.steps}>
         {steps.map((s, i) => (
@@ -73,13 +73,11 @@ export default function DeletionRequests() {
         </Text>
       ) : null}
       {rows === null ? (
-        <Loading label={tr('common.loading')} />
+        <Skeleton />
       ) : !rows.length ? (
-        <View style={[styles.empty, { borderColor: t.border }]}>
-          <Text testID="deletion-empty" style={{ fontSize: FS.md, color: t.muted }}>
-            {filter === 'open' ? tr('admin.deletion.emptyOpen') : tr('admin.deletion.empty')}
-          </Text>
-        </View>
+        error ? null : (
+          <EmptyState testID="deletion-empty" icon={Check} title={filter === 'open' ? tr('admin.deletion.emptyOpen') : tr('admin.deletion.empty')} />
+        )
       ) : (
         <View testID="deletion-list" style={{ gap: 10 }}>
           {rows.map((r) => (
@@ -139,7 +137,7 @@ function AppAccounts() {
           <View style={{ flexGrow: 1, flexBasis: 260, minWidth: 0 }}>
             <TextField testID="app-accounts-identifier" label={tr('appAccount.admin.identifier')} value={identifier} onChangeText={setIdentifier} maxLength={320} autoCapitalize="none" />
           </View>
-          <Button testID="app-accounts-release" label={tr('appAccount.admin.release')} disabled={busy || !identifier.trim()} onPress={() => void send('release', { identifier }, tr('appAccount.admin.releaseDone'))} />
+          <Button testID="app-accounts-release" kind="secondary" label={tr('appAccount.admin.release')} disabled={busy || !identifier.trim()} onPress={() => void send('release', { identifier }, tr('appAccount.admin.releaseDone'))} />
           <Text style={[small, { flexBasis: '100%' }]}>{tr('appAccount.admin.identifierHelp')}</Text>
         </View>
       ) : null}
@@ -212,7 +210,7 @@ function RequestCard({ r, onDone }: { r: AdminDeletionRequest; onDone: () => voi
           <View style={{ flexGrow: 1, flexBasis: 260, minWidth: 0 }}>
             <TextField testID="deletion-note" label={tr('admin.deletion.note')} value={note} onChangeText={setNote} maxLength={1000} />
           </View>
-          <Button testID="deletion-done" label={tr('admin.deletion.done')} disabled={busy} onPress={() => void done()} />
+          <Button testID="deletion-done" kind="secondary" label={tr('admin.deletion.done')} disabled={busy} onPress={() => void done()} />
         </View>
       ) : doneText ? (
         <View style={[styles.actions, { borderTopColor: t.divider }]}>
@@ -227,7 +225,6 @@ function RequestCard({ r, onDone }: { r: AdminDeletionRequest; onDone: () => voi
 const styles = StyleSheet.create({
   steps: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   step: { flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 130, padding: 12, borderRadius: CARD_RADIUS, gap: 4 },
-  empty: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS },
   card: { padding: 16, borderRadius: CARD_RADIUS, gap: 10 },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10, borderTopWidth: 1, paddingTop: 12 },

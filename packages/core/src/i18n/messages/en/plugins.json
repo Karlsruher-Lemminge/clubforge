@@ -1,8 +1,8 @@
 {
   "title": "Plugins",
-  "hint": "What your club's extensions learn about you",
+  "hint": "What extensions learn about you",
   "subtitle": "See what your club's plugins learn about you and may do on your behalf. You can revoke this at any time.",
-  "none": "Your club does not use any plugins.",
+  "none": "Your club does not use any plugins",
   "off": "switched off or not available to you",
   "anonymous": "This plugin does not learn who you are.",
   "noGrants": "You have not allowed anything yet. The plugin asks you when you open it for the first time.",
@@ -60,7 +60,7 @@
   },
   "page": {
     "stolen": "The plugin was closed. It kept interfering with the question on the screen. Nothing was agreed to.",
-    "missing": "This page does not exist, or the plugin is switched off or not available to you.",
+    "missing": "This page does not exist or is not available to you",
     "unsupported": "The app cannot show this page yet.",
     "browserOnly": "“{name}” opens in the browser. You do not need to sign in there.",
     "link": "This page opens outside clubforge.",
@@ -99,9 +99,9 @@
   "submissions": {
     "title": "Review submissions",
     "intro": "From people without an account, through a public form. Who they are has not been verified.",
-    "empty": "Nothing is waiting right now.",
-    "none": "There is nothing for you to review here.",
-    "at": "Received {when}, will be deleted on {until}",
+    "empty": "Nothing is waiting right now",
+    "none": "There is nothing for you to review here",
+    "at": "Received: {when}. Will be deleted on {until}.",
     "accept": "Accept",
     "reject": "Reject",
     "rejectConfirm": "Delete for good",

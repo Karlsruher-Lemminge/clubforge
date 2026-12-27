@@ -1,8 +1,8 @@
 {
   "title": "Plugins",
-  "hint": "Was Erweiterungen des Vereins über dich erfahren",
+  "hint": "Was Erweiterungen über dich erfahren",
   "subtitle": "Hier siehst du, was die Plugins deines Vereins über dich erfahren und in deinem Namen tun dürfen. Du kannst das jederzeit widerrufen.",
-  "none": "Dein Verein nutzt keine Plugins.",
+  "none": "Dein Verein nutzt keine Plugins",
   "off": "abgeschaltet oder nicht für dich freigegeben",
   "anonymous": "Dieses Plugin erfährt nicht, wer du bist.",
   "noGrants": "Du hast noch nichts freigegeben. Das Plugin fragt dich, wenn du es zum ersten Mal öffnest.",
@@ -60,7 +60,7 @@
   },
   "page": {
     "stolen": "Das Plugin wurde beendet. Es hat die Frage auf dem Bildschirm immer wieder gestört. Zugestimmt wurde nichts.",
-    "missing": "Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.",
+    "missing": "Diese Seite gibt es nicht, oder sie ist nicht für dich freigegeben",
     "unsupported": "Diese Seite kann die App noch nicht anzeigen.",
     "browserOnly": "„{name}“ öffnet im Browser. Du musst dich dort nicht anmelden.",
     "link": "Diese Seite öffnet außerhalb von clubforge.",
@@ -99,9 +99,9 @@
   "submissions": {
     "title": "Einsendungen prüfen",
     "intro": "Von Leuten ohne Konto, über ein öffentliches Formular. Wer sie sind, ist nicht geprüft.",
-    "empty": "Gerade wartet nichts.",
-    "none": "Hier gibt es für dich nichts zu prüfen.",
-    "at": "Eingegangen {when}, wird am {until} gelöscht",
+    "empty": "Gerade wartet nichts",
+    "none": "Hier gibt es für dich nichts zu prüfen",
+    "at": "Eingegangen: {when}. Wird am {until} gelöscht.",
     "accept": "Übernehmen",
     "reject": "Ablehnen",
     "rejectConfirm": "Endgültig löschen",

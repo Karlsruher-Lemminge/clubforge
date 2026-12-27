@@ -3,24 +3,22 @@
   "remove": "Remove",
   "clubSection": "Club",
   "editOpen": "Edit profile",
-  "editOpenHint": "Display name and details such as phone or Strava. You decide for each field who can see it.",
   "notifications": "Notification settings",
-  "notificationsHint": "Push, email, and the bell for each event, plus your quiet hours.",
   "devicesOpen": "Devices and push",
-  "devicesOpenHint": "Turn on push in this browser and manage your devices.",
+  "devicesOpenHint": "Push in this browser and your devices",
   "help": "Help & rules",
-  "helpHint": "The club's rules of conduct and a contact for reports.",
+  "helpHint": "Rules of conduct and contact",
   "reportsOpen": "My reports",
-  "reportsOpenHint": "What you reported and what came of it.",
+  "reportsOpenHint": "What came of them",
   "exportOpen": "Download my data",
-  "exportOpenHint": "Everything the app has stored about you, as a ZIP file.",
-  "privacyHint": "Which data the club processes in the app and which rights you have.",
+  "exportOpenHint": "Everything the app knows about you, as a ZIP",
+  "privacyHint": "What data the club processes",
   "deleteOpen": "Delete account and data",
-  "deleteOpenHint": "Delete it yourself, or ask the club to do it.",
+  "deleteOpenHint": "Delete it yourself or ask the club",
   "intro": "See the introduction again",
-  "introHint": "Display name, joining, notifications, email digest, and calendar in a few steps.",
+  "introHint": "The first steps once more",
   "aboutOpen": "About the app",
-  "aboutOpenHint": "Version, server, license, and source.",
+  "aboutOpenHint": "Version, license and source code",
   "adminHint": "Club admins only: set up the club, modules, {member.other}, roles, and places.",
   "maintenance": "Maintenance and notices",
   "maintenanceHint": "Club admins only: announce maintenance windows and set notices for everyone.",
@@ -85,9 +83,8 @@
     "choose": "Please choose one of the options."
   },
   "edit": {
-    "add": "Add",
     "title": "My profile",
-    "subtitle": "Other people see your display name, name, {department.other}, and roles. You only share anything else if you choose to. The default is “Nobody”.",
+    "subtitle": "All members see your name, {department.other} and roles. For everything else you decide field by field.",
     "fromSource": "From the membership records",
     "departments": "{^department.other}: {list}",
     "memberSince": "{^member.one} since {year}",
@@ -104,11 +101,11 @@
     "consent": "Record of what you shared",
     "consentHint": "Every change to who can see a field is stored with the time.",
     "consentEmpty": "No changes yet.",
-    "stamp": "{day}, {time}",
     "nameHelp": "2 to 40 characters; this is how you appear in chats and lists.",
-    "share": "What do you share?",
+    "share": "What others see",
     "removedField": "Removed field",
-    "noChoice": "Nothing selected yet"
+    "noChoice": "Nothing selected yet",
+    "moreTitle": "Anything to add?"
   },
   "photo": {
     "title": "Profile photo",
@@ -117,11 +114,12 @@
     "change": "Change picture",
     "upload": "Upload picture",
     "confirm": "Really remove?",
-    "onlyImage": "A profile photo has to be an image (JPEG, PNG, WebP, or GIF)."
+    "onlyImage": "A profile photo has to be an image (JPEG, PNG, WebP, or GIF).",
+    "remove": "Remove"
   },
   "rules": {
     "heading": "Rules of conduct",
-    "empty": "The club has not added rules of conduct yet.",
+    "empty": "No rules of conduct yet",
     "version": "Version {version} from {day}",
     "contact": "Contact for reports",
     "accept": "Read and agreed",
@@ -133,7 +131,7 @@
     "howBody": "Long-press a message or open the menu of a news post, profile, or attachment, then choose “Report”. You can follow the status under “My reports”."
   },
   "reports": {
-    "empty": "You have not reported anything yet.",
+    "empty": "You have not reported anything yet",
     "profileOf": "Profile of {name}",
     "unknown": "unknown",
     "news": "News post",
@@ -162,7 +160,7 @@
   },
   "devices": {
     "title": "Devices",
-    "subtitle": "Push notifications go to the devices you turn on here. You set email and the bell under Notifications.",
+    "subtitle": "Push notifications arrive on the devices you turn on here.",
     "thisBrowser": "This browser",
     "needsInstall": "On iPhone and iPad, push only works for apps on the Home Screen. In Safari tap “Share” and “Add to Home Screen”, open the app from there, and then turn push on here.",
     "unsupported": "This browser cannot receive push notifications.",
@@ -172,7 +170,6 @@
     "disable": "Turn off push in this browser",
     "enable": "Turn on push in this browser",
     "list": "Devices with push",
-    "loading": "Loading …",
     "empty": "No device yet.",
     "browser": "Browser",
     "setup": "Set up {when}{delivered}",
@@ -195,7 +192,7 @@
       "failed": "Push could not be turned on. Check your connection and try again.",
       "enable": "Turn on push on this device",
       "disable": "Turn off push on this device",
-      "openHint": "Turn on push on this device and manage your devices.",
+      "openHint": "Push on this device and your devices",
       "listHint": "See which devices get push notifications.",
       "listSubtitle": "These devices get push notifications. You set email and the bell under Notifications."
     }
@@ -207,7 +204,6 @@
     "start": "Request export",
     "yours": "Your exports",
     "empty": "No export yet.",
-    "when": "{day}, {time}",
     "row": "Export from {when}",
     "readyMeta": "{size} · until {until}",
     "download": "Download",
@@ -278,8 +274,7 @@
     "menu": "Integration “{source}”, opens {host}"
   },
   "info": {
-    "fallback": "Info",
-    "missing": "This page does not exist (anymore)."
+    "missing": "This page no longer exists"
   },
   "participants": {
     "busy": "Exporting …",
@@ -333,17 +328,17 @@
     "choiceLater": "You can change this any time under Me › Display."
   },
   "visibilityShort": {
-    "nobody": "Only you",
-    "my_rudel": "Your {other} can see it",
-    "members": "All members can see it"
+    "nobody": "only for you",
+    "my_rudel": "for your {other}",
+    "members": "for all members"
   },
   "identities": {
     "title": "Sign-in methods",
-    "hint": "Accounts you sign in with",
-    "subtitle": "These are the ways you get into the app. Link more accounts if you want to sign in another way too.",
+    "hint": "How you sign in",
+    "subtitle": "These get you into the app.",
     "emailTo": "Link and code go to: {addresses}",
     "emailNone": "The club has no address on file for you.",
-    "lastUsed": "Last used on {day}",
+    "lastUsed": "Last used: {day}",
     "neverUsed": "Not used yet",
     "fromSource": "Assigned by the club; only the member administration can change it.",
     "unlink": "Unlink",
@@ -356,5 +351,6 @@
     "title": "My read receipts",
     "help": "Others see whether you have read their message. If you turn this off, you cannot see theirs either.",
     "offline": "Not reachable right now. You need a connection to change this."
-  }
+  },
+  "notificationsQuiet": "{level}, quiet hours from {from}"
 }

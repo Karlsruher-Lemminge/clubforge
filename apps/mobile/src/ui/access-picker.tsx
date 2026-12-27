@@ -4,15 +4,17 @@
  */
 import { type Access, accessSummary, cap } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useTerms } from '../clubs/branding';
 import { useI18n } from '../i18n';
 import { Hint } from './admin';
-import { GroupPicker } from './admin-forms';
+import { GroupPicker, Topic } from './admin-forms';
 import { MemberPicker } from './event-form';
 import { FS } from './fonts';
-import { Button, Chip, Segmented, Text } from './kit';
+import { Button, Chip, Text } from './kit';
+import { ChoiceGrid } from './profile-kit';
 import { useTheme } from './theme';
 
 /** Gruppen, die sich freigeben lassen; der Server lehnt private und archivierte ab */
@@ -20,30 +22,35 @@ export const Q_OPEN_GROUPS = `SELECT id, name FROM rudel WHERE kind <> 'all_memb
 
 type Row = { id: string; name: string };
 
-/** `closed` zeigt nur die Zusammenfassung, für Seiten mit mehreren Freigaben. */
-export function AccessPicker({ value, onChange, testID, closed }: { value: Access; onChange: (a: Access) => void; testID: string; closed?: boolean }) {
-  const t = useTheme();
+/** „Nutzen dürfen es: …“; null, solange die Namen laden. */
+function useAccessSummary(value: Access): string | null {
   const { t: tr, locale } = useI18n();
-  const g = useTerms();
   const roles = useQuery<Row>('SELECT id, name FROM club_role ORDER BY name');
   const groups = useQuery<Row>(Q_OPEN_GROUPS);
   const people = useQuery<Row>('SELECT id, display_name AS name FROM member WHERE id IN (SELECT value FROM json_each(?)) ORDER BY display_name', [JSON.stringify(value.member_ids)]);
-  const loading = roles.isLoading || groups.isLoading || people.isLoading;
+  if (roles.isLoading || groups.isLoading || people.isLoading) return null;
+  return tr('admin.access.summary', { names: accessSummary(value, { club_roles: roles.data, rudel_ids: groups.data, member_ids: people.data }, locale) });
+}
+
+export function AccessPicker({ value, onChange, testID }: { value: Access; onChange: (a: Access) => void; testID: string }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const g = useTerms();
+  const roles = useQuery<Row>('SELECT id, name FROM club_role ORDER BY name');
+  const groups = useQuery<Row>(Q_OPEN_GROUPS);
+  const summary = useAccessSummary(value);
   const hidden = groups.isLoading ? [] : value.rudel_ids.filter((id) => !groups.data.some((r) => r.id === id));
   const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const label = (text: string) => <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{text}</Text>;
   return (
     <View testID={testID} style={{ gap: 12 }}>
-      {closed ? null : (
-        // die Auswahl bleibt stehen, falls „Alle“ ein Versehen war; der Server verwirft sie beim Speichern
-        <Segmented
-          radio
+      {/* die Auswahl bleibt stehen, falls „Alle“ ein Versehen war; der Server verwirft sie beim Speichern */}
+        <ChoiceGrid
           value={value.everyone ? 'everyone' : 'selection'}
           onChange={(k) => onChange({ ...value, everyone: k === 'everyone' })}
           options={(['everyone', 'selection'] as const).map((k) => ({ key: k, label: tr(`admin.access.${k}`), testID: `${testID}-${k}` }))}
         />
-      )}
-      {closed || value.everyone ? null : (
+      {value.everyone ? null : (
         <>
           <View style={{ gap: 6 }}>
             {label(tr('admin.structure.roles'))}
@@ -69,12 +76,31 @@ export function AccessPicker({ value, onChange, testID, closed }: { value: Acces
           <MemberPicker testID={`${testID}-people`} label={tr('admin.access.people')} selected={value.member_ids} onChange={(ids) => onChange({ ...value, member_ids: ids })} />
         </>
       )}
-      {loading ? null : (
+      {summary === null ? null : (
         <Text testID={`${testID}-summary`} accessibilityLiveRegion="polite" style={{ fontSize: FS.md, color: t.text }}>
-          {tr('admin.access.summary', { names: accessSummary(value, { club_roles: roles.data, rudel_ids: groups.data, member_ids: people.data }, locale) })}
+          {summary}
         </Text>
       )}
     </View>
+  );
+}
+
+/** Freigabe als Zeile: zu nur, wer darf; ein Tipp klappt die Auswahl auf. Zuklappen verwirft, was nicht gespeichert ist. */
+export function AccessTopic({ title, help, stored, busy, onSave, testID, children }: { title: string; help?: string; stored: Access; busy: boolean; onSave: (v: Access) => Promise<boolean>; testID: string; children?: ReactNode }) {
+  const { t: tr } = useI18n();
+  const summary = useAccessSummary(stored);
+  const [draft, setDraft] = useState(stored);
+  const [open, setOpen] = useState(false);
+  useEffect(() => setDraft(stored), [stored]);
+  return (
+    <Topic title={title} sub={open ? undefined : (summary ?? ' ')} subID={`${testID}-picker-summary`} toggleID={`${testID}-edit`} open={open} onToggle={() => (setDraft(stored), setOpen(!open))}>
+      {help ? <Hint>{help}</Hint> : null}
+      <AccessPicker testID={`${testID}-picker`} value={draft} onChange={setDraft} />
+      <View style={styles.row}>
+        <Button testID={`${testID}-save`} label={tr('common.save')} disabled={busy || draft === stored} onPress={() => void onSave(draft).then((ok) => ok && setOpen(false))} />
+        {children}
+      </View>
+    </Topic>
   );
 }
 

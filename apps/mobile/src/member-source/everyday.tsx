@@ -52,8 +52,8 @@ export function SourceEveryday({ src, state, onEdit }: { src: SourceActions; sta
           <Text testID="ms-state" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
             {csv ? tr('admin.ms.csvState') : tr(state.enabled ? 'admin.ms.connected' : 'admin.ms.paused', { name })}
           </Text>
-          <Hint>{tr('admin.ms.lastSync', { when: whenUhr(state.applied_at, tr, locale) })}</Hint>
-          {state.kind === 'service' && state.delivered_at ? <Hint>{tr('admin.ms.serviceDelivered', { when: whenUhr(state.delivered_at, tr, locale) })}</Hint> : null}
+          <Hint>{tr('admin.ms.lastSync', { when: whenUhr(state.applied_at, locale) })}</Hint>
+          {state.kind === 'service' && state.delivered_at ? <Hint>{tr('admin.ms.serviceDelivered', { when: whenUhr(state.delivered_at, locale) })}</Hint> : null}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {state.kind === 'easyverein' ? <Button testID="ms-sync-now" label={tr('admin.ms.syncNow')} disabled={busy || !state.enabled} onPress={() => void sync()} /> : null}

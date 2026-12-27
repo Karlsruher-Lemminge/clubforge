@@ -15,8 +15,9 @@ import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
 import { AddPanel, CheckRow, GroupPicker } from './admin-forms';
 import { FS, MONO } from './fonts';
-import { ChevronDown } from './icons';
-import { Button, Chip, ConfirmButton, EmptyState, Section, Segmented, StatusPill, Tag, Text, TextField } from './kit';
+import { ChevronDown, WebhookIcon } from './icons';
+import { Button, Chip, ConfirmButton, EmptyState, Group, ListRow, Section, Skeleton, StatusPill, Tag, Text, TextField } from './kit';
+import { ChoiceGrid } from './profile-kit';
 import { CARD_RADIUS, useTheme } from './theme';
 
 interface TokenInfo {
@@ -200,8 +201,7 @@ export function EventsFate({ id, count, value, onChange }: { id: string; count: 
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.eventsFate', { count })}</Text>
-      <Segmented
-        radio
+      <ChoiceGrid
         label={tr('admin.integrations.eventsFate', { count })}
         value={value}
         onChange={(k) => onChange(k === 'cancel' ? 'cancel' : 'keep')}
@@ -254,7 +254,7 @@ export function IntegrationsPanel() {
     }
   };
 
-  if (!data) return error ? <Text testID="admin-error" style={{ color: t.danger }}>{error}</Text> : null;
+  if (!data) return error ? <Text testID="admin-error" style={{ color: t.danger }}>{error}</Text> : <Skeleton />;
 
   return (
     <View testID="integrations-panel" style={{ gap: 24 }}>
@@ -263,7 +263,7 @@ export function IntegrationsPanel() {
 
       <Section title={tr('admin.integrations.accounts')} testID="integration-accounts">
         <View style={{ gap: 10 }}>
-          {data.accounts.length === 0 ? <EmptyState>{tr('admin.integrations.none')}</EmptyState> : null}
+          {data.accounts.length === 0 ? <EmptyState icon={WebhookIcon} title={tr('admin.integrations.none')} /> : null}
           {data.accounts.map((a) => a.plugin ? (
             <PluginAccount key={a.id} a={a} />
           ) : (
@@ -377,8 +377,7 @@ function NewAccount({
         <View style={{ gap: 14 }}>
           <TextField testID="integration-name" label={tr('admin.name')} help={tr('admin.integrations.nameHelp')} value={name} onChangeText={setName} maxLength={60} />
           <ScopePicker testID="integration-scope" scopes={scopes} value={chosen} onChange={setChosen} />
-          <Segmented
-            radio
+          <ChoiceGrid
             label={tr('admin.integrations.area')}
             value={limited ? 'group' : 'club'}
             onChange={(k) => (setLimited(k === 'group'), setRudelId(null))}
@@ -413,15 +412,12 @@ function NewAccount({
 }
 
 function PluginAccount({ a }: { a: AccountInfo }) {
-  const t = useTheme();
   const { t: tr } = useI18n();
   return (
-    <View testID={`account-${a.id}`} style={[styles.item, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
-      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 }}>
-        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{a.name}</Text>
-        <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.integrations.managedByPlugin')}</Text>
-      </View>
-      <Button kind="secondary" testID={`account-plugin-${a.id}`} label={tr('admin.integrations.toPlugins')} onPress={() => router.push('/admin/plugins' as never)} />
+    <View testID={`account-${a.id}`}>
+      <Group>
+        <ListRow testID={`account-plugin-${a.id}`} title={a.name} subtitle={tr('admin.integrations.managedByPlugin')} onPress={() => router.push('/admin/plugins' as never)} />
+      </Group>
     </View>
   );
 }
@@ -505,9 +501,7 @@ function AccountCard({
             ))}
             <View style={[styles.row, { gap: 6, alignItems: 'center' }]}>
               <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.validFor')}</Text>
-              <Segmented
-                radio
-                compact
+              <ChoiceGrid
                 label={tr('admin.integrations.validFor')}
                 value={String(days)}
                 onChange={(k) => setDays(Number(k) as 30 | 90 | 365)}
@@ -515,6 +509,7 @@ function AccountCard({
               />
               <Button
                 testID={`token-create-${a.id}`}
+                kind="secondary"
                 label={live.length ? tr('admin.integrations.anotherToken') : tr('admin.integrations.newToken')}
                 disabled={busy}
                 onPress={() =>

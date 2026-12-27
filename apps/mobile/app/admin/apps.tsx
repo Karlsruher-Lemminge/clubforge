@@ -3,21 +3,21 @@
  * Adressen, Angaben, Freigabe und Rollen; das Geheimnis zeigt der Server genau einmal. Nur online.
  */
 import { type Access, type AdminApp, APP_CLAIMS, APP_ICONS, APP_ROLE_KEY, type AppInput, appInput, NEW_APP, PERSONAL_RIGHTS, uriLines } from '@clubforge/core';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
 import { useIsClubAdmin } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { AccessPicker } from '../../src/ui/access-picker';
+import { AccessTopic } from '../../src/ui/access-picker';
 import { type AdminAction, AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
-import { ModuleOff } from '../../src/ui/admin-forms';
+import { ClosablePanel, ModuleOff, Topic } from '../../src/ui/admin-forms';
 import { APP_ICON } from '../../src/ui/app-icons';
 import { FS, MONO } from '../../src/ui/fonts';
 import { AppWindow } from '../../src/ui/icons';
 import { SecretBox, whenText } from '../../src/ui/integrations-admin';
-import { Button, Chip, ConfirmButton, EmptyState, Loading, Section, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Button, Chip, ConfirmButton, EmptyState, Group, Loading, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { IconTile, Panel } from '../../src/ui/profile-kit';
 import { useTheme } from '../../src/ui/theme';
 
@@ -92,11 +92,11 @@ export default function AppsAdmin() {
             <ModuleOff testID="apps-admin-off" module="apps" text={tr('apps.admin.off')} action={a} onDone={() => void load()} />
           )}
           {adding ? (
-            <Section title={tr('apps.admin.addTitle')} testID="app-new">
-              <AppForm acts={data.api_enabled} stored={NEW_APP} busy={a.busy} label={tr('apps.admin.create')} onSave={create} onCancel={() => setAdding(false)} />
-            </Section>
+            <ClosablePanel testID="app-new" title={tr('apps.admin.addTitle')} onClose={() => setAdding(false)}>
+              <AppForm acts={data.api_enabled} stored={NEW_APP} busy={a.busy} label={tr('apps.admin.create')} onSave={create} />
+            </ClosablePanel>
           ) : null}
-          {data.apps.length || adding ? null : <EmptyState testID="apps-admin-none">{tr('apps.admin.none')}</EmptyState>}
+          {data.apps.length || adding ? null : <EmptyState testID="apps-admin-none" icon={AppWindow} title={tr('apps.admin.none')}>{tr('apps.admin.noneHelp')}</EmptyState>}
           {data.apps.map((x) => (
             <AppPanel
               key={x.id}
@@ -149,7 +149,6 @@ function AppPanel({
   onSecret: (value: string | null) => void;
   reload: () => Promise<void>;
 }) {
-  const t = useTheme();
   const { t: tr } = useI18n();
   const { auth } = useSession();
   const url = `${BASE}/${app.id}`;
@@ -164,20 +163,19 @@ function AppPanel({
   };
   const id = `admin-app-${app.id}`;
   return (
-    <Panel testID={id} style={{ gap: 16 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-        <IconTile icon={APP_ICON[app.icon] ?? AppWindow} />
-        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180, gap: 4 }}>
-          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{app.name}</Text>
-          <View style={row}>
-            {app.enabled ? null : <Tag label={tr('apps.admin.stateOff')} tone="muted" />}
-            {app.local ? <Tag label={tr('apps.admin.stateLocal')} tone="muted" /> : null}
-            {empty(app.access) ? <Tag label={tr('apps.admin.stateNobody')} tone="muted" /> : null}
-          </View>
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('apps.admin.people', { count: app.people })}</Text>
-        </View>
-        <Button testID={`${id}-toggle`} kind="secondary" label={tr(open ? 'apps.admin.close' : 'apps.admin.edit')} a11yLabel={`${tr(open ? 'apps.admin.close' : 'apps.admin.edit')}: ${app.name}`} onPress={onToggle} />
-      </View>
+    <Panel testID={id} style={{ gap: 0, padding: 0 }}>
+      <Topic
+        toggleID={`${id}-toggle`}
+        leading={<IconTile icon={APP_ICON[app.icon] ?? AppWindow} />}
+        title={app.name}
+        sub={[app.enabled ? null : tr('apps.admin.stateOff'), app.local ? tr('apps.admin.stateLocal') : null, empty(app.access) ? tr('apps.admin.stateNobody') : null, tr('apps.admin.people', { count: app.people })].filter(Boolean).join(', ')}
+        open={open}
+        onToggle={onToggle}
+      >
+        {null}
+      </Topic>
+      {app.logout.failed || app.logout.open || secret || open ? (
+      <View style={{ gap: 16, padding: 16, paddingTop: 4 }}>
       {app.logout.failed ? <Warning testID={`${id}-logout-failed`}>{tr('apps.admin.logoutFailed', { count: app.logout.failed, error: app.logout.last_error ?? '' })}</Warning> : null}
       {app.logout.open ? <Hint>{tr('apps.admin.logoutOpen', { count: app.logout.open })}</Hint> : null}
       {secret ? <SecretBox s={{ kind: 'secret', value: secret }} body={tr('apps.admin.secretShown')} onDone={() => onSecret(null)} /> : null}
@@ -191,28 +189,29 @@ function AppPanel({
             </View>
             {app.local ? <Hint>{tr('apps.admin.local')}</Hint> : null}
           </Section>
-          <Section title={tr('apps.admin.access')}>
-            <Grant testID={`${id}-access`} name={app.name} stored={app.access} busy={a.busy} onSave={(v) => act('PUT', '/access', tr('apps.admin.accessSaved'), v)} />
-          </Section>
+          <Group>
+            <AccessTopic testID={`${id}-access`} title={tr('apps.admin.access')} stored={app.access} busy={a.busy} onSave={(v) => act('PUT', '/access', tr('apps.admin.accessSaved'), v)} />
+          </Group>
           <AppForm acts={acts} stored={appInput(app)} busy={a.busy} label={tr('apps.admin.save')} onSave={(v) => act('PUT', '', tr('apps.admin.saved'), v)} />
           <Section title={tr('apps.admin.roles')} testID={`${id}-roles`}>
             <Hint>{tr('apps.admin.rolesHelp')}</Hint>
+            <Group>
             {app.roles.map((r) => (
-              <Panel key={r.id} testID={`app-role-${r.key}`}>
-                <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
-                  {r.label} <Text style={{ fontFamily: MONO, fontWeight: '400', color: t.muted }}>{r.key}</Text>
-                </Text>
-                <Grant testID={`app-role-${r.key}-access`} name={r.label} stored={r.access} busy={a.busy} onSave={(v) => act('PUT', `/roles/${r.id}/access`, tr('apps.admin.accessSaved'), v)}>
+              <View key={r.id} testID={`app-role-${r.key}`}>
+                <AccessTopic testID={`app-role-${r.key}-access`} title={r.label} help={`${tr('apps.admin.roleKey')}: ${r.key}`} stored={r.access} busy={a.busy} onSave={(v) => act('PUT', `/roles/${r.id}/access`, tr('apps.admin.accessSaved'), v)}>
                   <ConfirmButton testID={`app-role-${r.key}-delete`} label={tr('apps.admin.roleDelete')} confirm={tr('apps.admin.roleDeleteConfirm')} disabled={a.busy} onPress={() => void act('DELETE', `/roles/${r.id}`, tr('apps.admin.roleDeleted'))} />
-                </Grant>
-              </Panel>
+                </AccessTopic>
+              </View>
             ))}
+            </Group>
             <NewRole taken={app.roles.map((r) => r.key)} busy={a.busy} onSave={(v) => act('POST', '/roles', tr('apps.admin.roleAdded'), v)} />
           </Section>
           <View style={{ alignSelf: 'flex-start' }}>
             <ConfirmButton testID={`${id}-delete`} label={tr('apps.admin.delete')} confirm={tr('apps.admin.deleteConfirm')} disabled={a.busy} onPress={() => void act('DELETE', '', tr('apps.admin.deleted'))} />
           </View>
         </>
+      ) : null}
+      </View>
       ) : null}
     </Panel>
   );
@@ -226,32 +225,6 @@ function Fact({ label, value, testID }: { label: string; value: string; testID: 
       <Text testID={testID} selectable style={{ fontFamily: MONO, fontSize: FS.sm + 1, color: t.text }}>
         {value}
       </Text>
-    </View>
-  );
-}
-
-/** Freigabe der App oder einer Rolle: zugeklappt nur, wer darf. */
-function Grant({ stored, name, busy, onSave, testID, children }: { stored: Access; name: string; busy: boolean; onSave: (v: Access) => Promise<boolean>; testID: string; children?: ReactNode }) {
-  const { t: tr } = useI18n();
-  const [draft, setDraft] = useState(stored);
-  const [open, setOpen] = useState(false);
-  useEffect(() => setDraft(stored), [stored]);
-  return (
-    <View style={{ gap: 12 }}>
-      <AccessPicker testID={`${testID}-picker`} value={draft} onChange={setDraft} closed={!open} />
-      <View style={row}>
-        {open ? (
-          <>
-            <Button testID={`${testID}-save`} label={tr('apps.admin.save')} disabled={busy || draft === stored} onPress={() => void onSave(draft).then((ok) => ok && setOpen(false))} />
-            <Button kind="ghost" label={tr('common.cancel')} disabled={busy} onPress={() => (setDraft(stored), setOpen(false))} />
-          </>
-        ) : (
-          <>
-            <Button testID={`${testID}-edit`} kind="secondary" label={tr('apps.admin.change')} a11yLabel={`${tr('apps.admin.change')}: ${name}`} onPress={() => setOpen(true)} />
-            {children}
-          </>
-        )}
-      </View>
     </View>
   );
 }
@@ -273,7 +246,7 @@ function NewRole({ taken, busy, onSave }: { taken: string[]; busy: boolean; onSa
 }
 
 /** Angaben einer App. Ob eine Adresse geht, sagt der Server: Seine Regeln stehen nur dort. */
-function AppForm({ stored, acts, busy, label, onSave, onCancel }: { stored: AppInput; acts: boolean; busy: boolean; label: string; onSave: (v: AppInput) => Promise<unknown>; onCancel?: () => void }) {
+function AppForm({ stored, acts, busy, label, onSave }: { stored: AppInput; acts: boolean; busy: boolean; label: string; onSave: (v: AppInput) => Promise<unknown> }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const terms = useAllTerms();
@@ -335,7 +308,6 @@ function AppForm({ stored, acts, busy, label, onSave, onCancel }: { stored: AppI
       <SwitchRow testID="app-enabled" label={tr('apps.admin.enabled')} help={tr('apps.admin.enabledHelp')} value={d.enabled} onChange={(enabled) => set({ enabled })} />
       <View style={row}>
         <Button testID="app-save" label={label} disabled={busy || !value.name || !value.start_url || !value.redirect_uris.length} onPress={() => void onSave(value)} />
-        {onCancel ? <Button kind="ghost" label={tr('common.cancel')} disabled={busy} onPress={onCancel} /> : null}
       </View>
     </View>
   );

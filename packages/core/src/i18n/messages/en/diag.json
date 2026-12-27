@@ -103,8 +103,7 @@
     "too_old": "too old",
     "none": "Nothing reported yet.",
     "help": "App and server versions in use",
-    "how": "How this is counted",
-    "more": "Explanation"
+    "how": "How this is counted"
   },
   "platform": {
     "ios": "iPhone and iPad",
@@ -117,11 +116,11 @@
   },
   "admin": {
     "title": "Problem reports",
-    "subtitle": "What members sent through “Report a problem”. Reports are deleted after 90 days.",
+    "subtitle": "Sent through “Report a problem”, deleted after 90 days.",
     "open": "Open",
     "all": "All",
-    "empty_open": "No open reports.",
-    "empty_all": "No reports yet.",
+    "empty_open": "No open reports",
+    "empty_all": "No reports yet",
     "status_open": "open",
     "status_done": "done",
     "done": "Done",

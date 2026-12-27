@@ -14,7 +14,8 @@ import { AdminPage, Hint, useAdminAction, useAdminWide } from '../../src/ui/admi
 import { AddPanel, UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown, Pencil, X } from '../../src/ui/icons';
-import { Avatar, Button, IconButton, Section, Segmented, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { Avatar, Button, IconButton, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { ChoiceGrid } from '../../src/ui/profile-kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 /** Eigenes Feld beim Bearbeiten: die Möglichkeiten als Text, mit Komma getrennt */
@@ -166,7 +167,7 @@ export default function AdminProfile() {
                     <IconButton testID={`own-remove-${f.id}`} icon={X} label={tr('admin.profile.removeNamed', { name: f.label })} onPress={() => setOwn(own.filter((_, j) => j !== i))} />
                   </View>
                   {f.isNew ? (
-                    <Segmented radio label={tr('admin.profile.ownKind')} value={f.kind} onChange={(kind) => edit(i, { kind })} options={(['text', 'select', 'date'] as const).map((k) => ({ key: k, label: tr(`admin.profile.ownKinds.${k}`), testID: `own-kind-${f.id}-${k}` }))} />
+                    <ChoiceGrid label={tr('admin.profile.ownKind')} value={f.kind} onChange={(kind) => edit(i, { kind })} options={(['text', 'select', 'date'] as const).map((k) => ({ key: k, label: tr(`admin.profile.ownKinds.${k}`), testID: `own-kind-${f.id}-${k}` }))} />
                   ) : (
                     <Hint>{`${tr('admin.profile.ownKind')}: ${tr(`admin.profile.ownKinds.${f.kind}`)}`}</Hint>
                   )}

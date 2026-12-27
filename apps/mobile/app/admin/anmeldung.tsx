@@ -14,7 +14,7 @@ import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
 import { AddPanel, Topic } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
-import { Button, Chip, ConfirmButton, Group, Segmented, Switch, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { Button, Chip, ConfirmButton, Group, Skeleton, Switch, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 const SOURCES = AUTH_EMAIL_SOURCES;
@@ -123,14 +123,14 @@ export default function AuthAdmin() {
               ),
             )}
             {SUGGESTED.filter((k) => !data.providers.some((p) => p.template === k || p.id === k)).map((k) => (
-              <Topic key={k} testID={`auth-suggest-${k}`} title={tr(`admin.auth.template.${k}`)} sub={tr('admin.auth.notSetUp')} action={tr('admin.auth.setUp')} open={false} onToggle={() => !action.busy && void create(k, k)}>
-                {null}
-              </Topic>
+              <Topic key={k} testID={`auth-suggest-${k}`} title={tr(`admin.auth.template.${k}`)} sub={tr('admin.auth.notSetUp')} leads open={false} onToggle={() => !action.busy && void create(k, k)} />
             ))}
           </Group>
           <AddProvider busy={action.busy} existing={data.providers.map((p) => p.id)} create={create} />
         </>
-      ) : null}
+      ) : action.error ? null : (
+        <Skeleton />
+      )}
     </AdminPage>
   );
 }
@@ -160,7 +160,6 @@ function EmailProvider({ p, smtp, required, busy, patch, open, onToggle }: { p: 
         testID="auth-email-row"
         title={tr('admin.auth.email.title')}
         sub={[status, all ? tr('admin.auth.email.toAll') : tr('admin.auth.email.toSome', { names })].filter(Boolean).join('. ')}
-        action={tr('common.edit')}
         open={open}
         onToggle={onToggle}
         trailing={<Switch testID="auth-email-enabled" label={tr('admin.auth.email.title')} disabled={(required && p.enabled) || busy} value={p.enabled} onChange={(v) => void patch(p.id, { enabled: v })} />}
@@ -244,6 +243,7 @@ function OidcProvider({
   const { t: tr } = useI18n();
   const status = useStatus()(p);
   const [more, setMore] = useState(false);
+  const named = tr(`admin.auth.template.${p.template}`) === p.label;
   const [label, setLabel] = useState(p.label);
   const [issuer, setIssuer] = useState(p.issuer ?? '');
   const [clientId, setClientId] = useState(p.client_id ?? '');
@@ -303,8 +303,7 @@ function OidcProvider({
       <Topic
         testID={`auth-${p.id}-row`}
         title={p.label}
-        sub={[tr(`admin.auth.template.${p.template}`) === p.label ? null : tr(`admin.auth.template.${p.template}`), status ?? tr('admin.auth.ready')].filter(Boolean).join(', ')}
-        action={p.available ? tr('common.edit') : tr('admin.auth.setUp')}
+        sub={[named ? null : tr(`admin.auth.template.${p.template}`), status ?? (named ? tr('admin.auth.ready') : null)].filter(Boolean).join(', ')}
         open={open}
         onToggle={onToggle}
         trailing={<Switch testID={`auth-${p.id}-enabled`} label={p.label} value={p.enabled} disabled={busy || (!p.available && !p.enabled)} onChange={(v) => void patch(p.id, { enabled: v })} />}
@@ -351,7 +350,7 @@ function OidcProvider({
               <SwitchRow testID={`auth-${p.id}-by-email`} label={tr('admin.auth.byEmail')} help={tr('admin.auth.byEmailHelp')} value={byEmail} onChange={setByEmail} />
               <Text style={[styles.meta, { color: t.muted }]}>{`${tr('admin.auth.id')}: ${p.id}`}</Text>
               <View style={styles.row}>
-                <Button testID={`auth-${p.id}-save-more`} label={tr('common.save')} disabled={busy || !label.trim()} onPress={save} />
+                <Button testID={`auth-${p.id}-save-more`} kind="secondary" label={tr('common.save')} disabled={busy || !label.trim()} onPress={save} />
                 <ConfirmButton testID={`auth-${p.id}-delete`} label={tr('common.delete')} confirm={tr('admin.auth.deleteConfirm')} disabled={busy} onPress={() => void remove()} />
               </View>
             </View>
@@ -371,17 +370,20 @@ function AddProvider({ busy, existing, create }: { busy: boolean; existing: stri
   const valid = /^[a-z][a-z0-9-]{1,30}$/.test(id) && !existing.includes(id);
   return (
     <AddPanel testID="auth-add" label={tr('admin.auth.add')} open={open} onOpen={setOpen}>
-      <Segmented
-        compact
-        radio
-        label={tr('admin.auth.add')}
-        options={TEMPLATES.map((k) => ({ key: k, label: tr(`admin.auth.template.${k}`), testID: `auth-add-${k}` }))}
-        value={template}
-        onChange={(k) => {
-          setTemplate(k);
-          setId(k === 'generic' ? '' : k);
-        }}
-      />
+      <View accessibilityRole="radiogroup" accessibilityLabel={tr('admin.auth.add')} style={styles.chips}>
+        {TEMPLATES.map((k) => (
+          <Chip
+            key={k}
+            testID={`auth-add-${k}`}
+            label={tr(`admin.auth.template.${k}`)}
+            selected={template === k}
+            onPress={() => {
+              setTemplate(k);
+              setId(k === 'generic' ? '' : k);
+            }}
+          />
+        ))}
+      </View>
       <TextField testID="auth-add-id" label={tr('admin.auth.id')} help={tr('admin.auth.idHelp')} value={id} onChangeText={(v) => setId(v.toLowerCase())} autoCapitalize="none" autoCorrect={false} maxLength={31} />
       <View style={{ alignSelf: 'flex-start' }}>
         <Button testID="auth-add-create" label={tr('admin.auth.create')} disabled={busy || !valid} onPress={() => void create(template, id).then(() => setOpen(false))} />

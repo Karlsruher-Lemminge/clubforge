@@ -1,8 +1,8 @@
 {
   "title": "Apps",
-  "hint": "Your club’s apps that you sign in to with this account",
+  "hint": "Open club apps with your account",
   "subtitle": "You sign in there with your club account, without a separate password.",
-  "none": "No app is currently available to you.",
+  "none": "No app is currently available to you",
   "open": "Open",
   "openLabel": "Open {name} in the browser",
   "learns": "Learns about you: {claims}",
@@ -42,15 +42,13 @@
   },
   "admin": {
     "sub": "The club’s own apps, with sign-in through clubforge",
-    "subtitle": "Members sign in to the club’s apps with their club account.",
+    "subtitle": "Members sign in there with their club account.",
     "off": "The “Apps” module is switched off. Nobody can sign in to an app; everything here is kept.",
-    "none": "No app added yet.",
+    "none": "No app added yet",
     "add": "Add app",
     "addTitle": "New app",
     "create": "Create app",
     "save": "Save",
-    "edit": "Edit",
-    "close": "Close",
     "created": "App created. Now choose who may use it.",
     "saved": "App saved",
     "accessSaved": "Access saved",
@@ -84,7 +82,6 @@
     "newSecret": "New secret",
     "newSecretConfirm": "The old one stops working immediately. Renew?",
     "access": "Who may use it?",
-    "change": "Change",
     "roles": "Roles in the app",
     "rolesHelp": "The app reads the key and decides what the person may do there. Roles only take effect if “Roles in this app” is switched on above.",
     "roleKey": "Key",
@@ -105,6 +102,7 @@
     "logoutOpen": "Sign-outs on their way: {count}",
     "logoutFailed": "Sign-outs the app did not accept: {count}. These people may still be signed in there. Last error: {error}",
     "forgotten": "Deleted people",
-    "forgottenHelp": "These identifiers no longer belong to anyone. Delete whatever the app still stores for them. Entries disappear after 90 days."
+    "forgottenHelp": "These identifiers no longer belong to anyone. Delete whatever the app still stores for them. Entries disappear after 90 days.",
+    "noneHelp": "For example a till or file storage that supports OpenID Connect."
   }
 }

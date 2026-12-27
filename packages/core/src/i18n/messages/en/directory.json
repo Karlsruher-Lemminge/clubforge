@@ -6,8 +6,8 @@
   "searchName": "Search by name",
   "searchPlaceholder": "First or last name",
   "resetFilters": "Reset filters",
-  "none": "No one found.",
-  "notFound": "This profile does not exist (anymore).",
+  "none": "No one found",
+  "notFound": "This profile no longer exists",
   "sendMessage": "Send a message",
   "chatWith": "Chat with {name}",
   "memberSince": "{^member} since {year}",
@@ -26,5 +26,7 @@
     "instagram": "Instagram",
     "about": "About me",
     "disciplines": "Disciplines"
-  }
+  },
+  "noneHelp": "Check the spelling or remove a filter.",
+  "notFoundHelp": "The person may have left the club."
 }

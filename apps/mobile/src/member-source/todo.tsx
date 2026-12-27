@@ -116,7 +116,7 @@ function SharedAddress({ c, src }: { c: SyncConflict; src: SourceActions }) {
           </View>
           <Hint>{tr('admin.ms.shared.warning')}</Hint>
           <View style={{ alignItems: 'flex-start' }}>
-            <Button testID={`ms-shared-save-${c.id}`} label={tr('admin.ms.shared.save')} disabled={src.busy || !pick} onPress={() => void save()} />
+            <Button testID={`ms-shared-save-${c.id}`} kind="secondary" label={tr('admin.ms.shared.save')} disabled={src.busy || !pick} onPress={() => void save()} />
           </View>
         </View>
       ) : null}

@@ -22,8 +22,6 @@
   "pause": "Pausieren",
   "enabledDone": "Eingeschaltet.",
   "disabledDone": "Ausgeschaltet.",
-  "when": "{day}, {time}",
-  "whenUhr": "{day}, {time} Uhr",
   "up": "{name} nach oben",
   "down": "{name} nach unten",
   "singleAdmin": "Nur eine Person verwaltet den Verein. Für Meldungen gegen sie gibt es dann niemanden, der prüft. Wir empfehlen mindestens zwei Vereins-Admins.",
@@ -72,31 +70,28 @@
     "brandTitle": "Verein und Marke",
     "structure": "Struktur",
     "structureHelp": "{^departments}, Vereinsrollen und {groups} zuordnen",
-    "waiting": "Wartet auf dich",
-    "all": "Alle Bereiche",
+    "waiting": "Zu erledigen",
     "recent": "Zuletzt geändert",
     "recentAll": "Ganzes Protokoll",
-    "sourceOpen": "Öffnen",
-    "sourceConflictsOpen": "Konflikte ansehen",
     "stat": {
       "reports": {
-        "one": "Offene Meldung",
-        "other": "Offene Meldungen"
+        "one": "Meldung prüfen",
+        "other": "Meldungen prüfen"
       },
       "deletions": {
-        "one": "Offene Löschanfrage",
-        "other": "Offene Löschanfragen"
+        "one": "Löschanfrage",
+        "other": "Löschanfragen"
       },
       "conflicts": {
-        "one": "Konflikt in der Quelle",
-        "other": "Konflikte in der Quelle"
+        "one": "Konflikt in der Mitgliederquelle",
+        "other": "Konflikte in der Mitgliederquelle"
       },
       "plugins": {
         "one": "Plugin ohne Pflichtangaben",
         "other": "Plugins ohne Pflichtangaben"
       }
     },
-    "subtitle": "Nur für Vereins-Admins. Änderungen gelten sofort auf allen Geräten.",
+    "subtitle": "Änderungen gelten sofort auf allen Geräten.",
     "brand": "Name, Farben, Logos, Schrift und Begriffe",
     "modules": "Module",
     "modulesSub": "Funktionen ein- und ausschalten, z. B. Mitfahrten oder Umfragen",
@@ -147,104 +142,101 @@
     "sourceServiceOn": "{name}, eingeschaltet",
     "sourceServiceOff": "{name}, nicht eingeschaltet",
     "setup": {
-      "title": "Noch einzurichten",
-      "open": "Einrichten",
       "second_admin": "Zweiter Vereins-Admin",
-      "second_admin_help": "Fällt die einzige Person aus, kommt sonst niemand mehr in die Verwaltung.",
+      "second_admin_help": "Fällt die einzige Person aus, kommt niemand mehr in die Verwaltung.",
       "legal": "Pflichtangaben im Datenschutz",
-      "legal_help": "Auf der öffentlichen Seite stehen noch Platzhalter.",
+      "legal_help": "Es stehen noch Platzhalter da.",
       "logo": "Logo des Vereins",
       "logo_help": "Bisher steht dort das Logo von clubforge.",
       "mail": "Mailversand",
-      "mail_help": "Ohne Mailserver gibt es keine Anmeldelinks und keine Benachrichtigungen per Mail. Das richtet ein, wer den Server betreibt."
-    }
+      "mail_help": "Ohne Mailserver keine Anmeldelinks und keine Mails. Das richtet ein, wer den Server betreibt."
+    },
+    "sourceSynced": "Abgeglichen: {when}",
+    "nothing": "Gerade ist nichts zu erledigen."
   },
   "modules": {
-    "stateOn": "An",
-    "stateOff": "Aus",
-    "stateUnavailable": "Nicht verfügbar",
     "unavailableNote": "Auf diesem Server nicht verfügbar: Es ist kein Speicher für Dateien (S3) eingerichtet. Die Technik kann ihn nachrüsten.",
-    "subtitle": "Funktionen für den ganzen Verein ein- und ausschalten",
-    "keep": "Ausschalten löscht nichts: Die App blendet die Funktion aus und der Server nimmt keine neuen Einträge mehr an. Vorhandene Daten (z. B. Fahrten, Direktnachrichten, Verzeichnisangaben) bleiben gespeichert und werden weiter auf die Geräte synchronisiert; nach dem Einschalten sind sie wieder sichtbar.",
+    "subtitle": "Funktionen für den ganzen Verein.",
+    "keep": "Ausschalten löscht nichts. Nach dem Einschalten ist alles wieder da.",
     "item": {
       "rides": {
         "label": "Mitfahrten",
-        "help": "Fahrten zu Terminen anbieten und mitfahren",
+        "help": "Fahrten zu Terminen anbieten und mitfahren.",
         "off": "Die App blendet Mitfahrten aus. Vorhandene Fahrten und Fahrt-Chats bleiben gespeichert."
       },
       "polls": {
         "label": "Umfragen",
-        "help": "Abstimmungen und Terminfindung in Unterhaltungen",
+        "help": "Abstimmungen und Terminfindung in Unterhaltungen.",
         "off": "Neue Umfragen sind nicht möglich. Bestehende bleiben als Nachricht sichtbar."
       },
       "news": {
         "label": "Neuigkeiten",
-        "help": "Ankündigungen an den Verein oder an Gruppen",
+        "help": "Ankündigungen an den Verein oder an Gruppen.",
         "off": "Der Bereich Neuigkeiten verschwindet. Vorhandene Neuigkeiten bleiben gespeichert."
       },
       "attachments": {
         "label": "Anhänge",
-        "help": "Bilder und Dateien in Nachrichten",
+        "help": "Bilder und Dateien in Nachrichten.",
         "off": "Neue Anhänge sind nicht möglich. Vorhandene Dateien bleiben."
       },
       "guests": {
         "label": "Gäste",
-        "help": "„+ Gast“ bei der Zusage",
+        "help": "„+ Gast“ bei der Zusage.",
         "off": "Zusagen ohne Gäste. Schon eingetragene Gäste bleiben stehen."
       },
       "direct_messages": {
         "label": "Direktnachrichten",
-        "help": "Neue Unterhaltungen zwischen Mitgliedern",
+        "help": "Neue Unterhaltungen zwischen Mitgliedern.",
         "off": "Niemand kann neue Direktchats starten. Bestehende bleiben lesbar."
       },
       "directory": {
         "label": "Verzeichnis",
-        "help": "Mitgliederliste mit Profilen",
+        "help": "Mitgliederliste mit Profilen.",
         "off": "Das Verzeichnis verschwindet. Profile bleiben bei Nachrichten und Teilnehmerlisten."
       },
       "ical": {
         "label": "Kalender-Abo",
-        "help": "Termine im eigenen Kalender abonnieren",
+        "help": "Termine im eigenen Kalender abonnieren.",
         "off": "Bestehende Abo-Adressen liefern keine Termine mehr."
       },
       "integrations": {
         "label": "Integrationen",
-        "help": "Externe Werkzeuge mit Dienstkonten, Webhooks und eigenen Karten (standardmäßig aus)",
+        "help": "Externe Werkzeuge mit Dienstkonten und Webhooks.",
         "off": "Tokens und Webhooks ruhen, nichts wird gelöscht."
       },
       "gcal": {
         "label": "Google-Kalender",
-        "help": "Termine in die Google-Kalender des Vereins übertragen. Ausschalten lässt Übertragenes in Google stehen, vorher „Alles aus Google entfernen“",
-        "off": "Was schon übertragen ist, bleibt in Google stehen."
+        "help": "Termine in die Google-Kalender des Vereins übertragen.",
+        "off": "Was schon übertragen ist, bleibt in Google stehen. Zum Aufräumen vor dem Ausschalten „Alles aus Google entfernen“."
       },
       "link_previews": {
         "label": "Linkvorschau",
-        "help": "Titel und Bild zu Links im Chat. Dafür ruft der Vereinsserver die verlinkte Seite ab, auch aus Direktnachrichten; die Seite erfährt so, dass jemand im Verein sie teilt, aber nicht wer",
+        "help": "Titel und Bild zu Links im Chat, auch in Direktnachrichten. Der Vereinsserver ruft die Seite ab; sie erfährt nicht, wer sie teilt.",
         "off": "Für neue Links entstehen keine Vorschauen. Vorhandene bleiben."
       },
       "attendance": {
         "label": "Anwesenheit",
-        "help": "Verantwortliche haken ab, wer beim Termin war. Sehen können das nur sie, Vereins-Admins und die Person selbst",
+        "help": "Verantwortliche haken ab, wer da war. Das sehen nur sie, Vereins-Admins und die Person selbst.",
         "off": "Eingetragene Anwesenheit bleibt bis zum Ende der Frist gespeichert."
       },
       "personal_api": {
         "label": "Zugriff für Programme",
-        "help": "Mitglieder legen Keys an, mit denen eigene Programme und Assistenten in ihrem Namen auf den Verein zugreifen. Wer das darf, legst du unter Verwaltung › Zugriff für Programme fest; am Anfang dürfen Vereins-Admins lesen, sonst niemand",
+        "help": "Eigene Programme und Assistenten greifen mit einem Key in deinem Namen zu. Wer das darf, legst du in den Einstellungen fest.",
         "off": "Alle Keys ruhen. Nach dem Einschalten gelten sie wieder, solange sie nicht abgelaufen sind."
       },
       "videos": {
         "label": "Videos",
-        "help": "Kurze Videos im Chat. Der Vereinsserver wandelt sie um, das braucht viel Rechenzeit und Speicher (standardmäßig aus). Höchstdauer unter „Standardwerte“",
+        "help": "Kurze Videos im Chat. Braucht viel Rechenzeit und Speicher.",
         "off": "Neue Videos sind nicht möglich. Vorhandene bleiben abspielbar."
       },
       "apps": {
         "label": "Apps",
-        "help": "Mitglieder melden sich bei Apps des Vereins mit ihrem Vereinskonto an. Welche es gibt und wer sie nutzen darf, legst du unter Verwaltung › Apps fest",
+        "help": "Anmeldung bei Apps des Vereins mit dem Vereinskonto.",
         "off": "Niemand kann sich mehr bei einer App anmelden. Wer dort schon angemeldet ist, bleibt es, bis die Sitzung der App endet."
       },
       "live_location": {
         "label": "Live-Standort",
-        "help": "Mitglieder teilen in Termin-, Fahrt- und Direktchats für begrenzte Zeit, wo sie sind. Gespeichert wird nur der letzte Punkt, nie der Weg. Gesendet wird nur, solange die App offen ist (standardmäßig aus)",
+        "help": "Für begrenzte Zeit zeigen, wo man ist. Gespeichert wird nur der letzte Punkt, gesendet nur bei offener App.",
         "off": "Laufende Freigaben enden, ihre Punkte werden gelöscht."
       }
     },
@@ -255,12 +247,10 @@
       "exchange": "Austausch",
       "members": "{^members}",
       "connect": "Verbindungen"
-    },
-    "settings": "Einstellungen",
-    "settingsNamed": "Einstellungen zu {name}"
+    }
   },
   "legal": {
-    "subtitle": "Angaben der öffentlichen Seiten Datenschutz und Konto löschen",
+    "subtitle": "Angaben auf euren öffentlichen Seiten.",
     "startHint": "Leere Felder: Es gilt der Startwert der Installation, sonst ein Platzhalter in eckigen Klammern. Die Seiten sind öffentlich, ohne Anmeldung.",
     "responsible": "Verantwortlich",
     "address": "Anschrift des Vereins",
@@ -288,7 +278,7 @@
     "missing": "Auf der öffentlichen Datenschutzseite fehlt noch: {list}."
   },
   "content": {
-    "subtitle": "Unter „Ich“ und in der Seitenleiste für alle {members}",
+    "subtitle": "Unter „Ich“ und in der Seitenleiste.",
     "pages": "Info-Seiten",
     "markdown": "Auch möglich: _kursiv_, Zitate mit „> “, Überschriften mit „## “.",
     "removePage": "Seite entfernen",
@@ -299,7 +289,7 @@
     "addLink": "Link hinzufügen",
     "savedLinks": "Links gespeichert.",
     "pageCount": "{count} von {max} Seiten",
-    "noPages": "Noch keine Info-Seite.",
+    "noPages": "Noch keine Info-Seite",
     "untitled": "Ohne Titel",
     "words": {
       "one": "1 Wort",
@@ -315,22 +305,18 @@
       "bold": "Fett",
       "list": "Liste",
       "link": "Link"
-    }
+    },
+    "noPagesHelp": "Zum Beispiel die Satzung, Hallenzeiten oder Ansprechpersonen."
   },
   "places": {
     "filterActive": "Angeboten",
     "filterArchived": "Archiviert",
     "filterAll": "Alle",
-    "colName": "Name und Adresse",
-    "colMap": "Karte",
     "noAddress": "Ohne Adresse",
-    "onMap": "Auf der Karte",
     "noCoords": "Ohne Koordinaten",
-    "editNamed": "{name} bearbeiten",
     "newTitle": "Neuer Ort",
-    "editTitle": "Ort bearbeiten",
     "coordsHint": "Mit Koordinaten zeigt die App den Ort auf der Karte und öffnet die Navigation.",
-    "none": "Noch keine Orte.",
+    "none": "Noch keine Orte",
     "noneArchived": "Keine archivierten Orte.",
     "saved": "Ort gespeichert.",
     "lat": "Breite (optional)",
@@ -340,13 +326,14 @@
     "deleteConfirm": "Ort endgültig löschen",
     "deleted": "Ort gelöscht.",
     "add": "Ort anlegen",
-    "hint": "Archivierte Orte stehen für neue {events} nicht mehr zur Auswahl."
+    "hint": "Archivierte Orte stehen für neue {events} nicht mehr zur Auswahl.",
+    "noneHelp": "Wer {events} anlegt, wählt den Ort dann aus der Liste."
   },
   "profile": {
     "removeNamed": "{name} entfernen",
     "preview": "So sieht ein Profil aus",
     "previewEmpty": "Kein Feld eingeschaltet: Profile zeigen nur Name und Bild.",
-    "subtitle": "Was {members} im Profil angeben können",
+    "subtitle": "Was {members} im Profil angeben können.",
     "fields": "Angebotene Felder",
     "disciplinesHint": "„Disziplinen“ erscheint nur, wenn unten Sportarten eingetragen sind.",
     "keep": "Ein abgeschaltetes Feld löscht nichts: Gespeicherte Angaben bleiben und werden weiter synchronisiert; die App blendet sie nur aus.",
@@ -387,7 +374,6 @@
   "structure": {
     "orderHint": "Die Reihenfolge gilt für die Übersicht der {groups} und das Verzeichnis.",
     "autoGroup": "Abteilungs-{group}, füllt sich aus der Quelle",
-    "edit": "Bearbeiten",
     "close": "Schließen",
     "nameOf": "Name {gen}",
     "orderSaved": "Reihenfolge gespeichert.",
@@ -417,7 +403,7 @@
     "addRole": "Rolle anlegen",
     "without": "Ohne {one}",
     "pickFirst": "{^groups} ankreuzen, dann zuordnen",
-    "tabEmpty": "Hier ist gerade nichts.",
+    "tabEmpty": "Hier ist gerade nichts",
     "assignedCount": {
       "one": "{count} zugeordnet: {name}.",
       "other": "{count} zugeordnet: {name}."
@@ -461,7 +447,7 @@
     "fileOther": "Andere Datei wählen",
     "genderTitle": "Geschlecht",
     "title": "Verein und Marke",
-    "subtitle": "Name, Farben, Schrift, Logos und Begriffe. Gilt in App und Web für alle, sobald du speicherst.",
+    "subtitle": "Gilt für alle, sobald du speicherst.",
     "colors": "Name und Farben",
     "clubName": "Vereinsname",
     "short": "Kurzname",
@@ -519,12 +505,12 @@
     "statusTitle": "Status",
     "lastLoginTitle": "Zuletzt angemeldet",
     "noRoles": "Keine",
-    "subtitle": "Suche, Rollen, Vereins-Admin, Sitzungen und Sperre",
+    "subtitle": "Rollen, Zugang und Sitzungen.",
     "search": "Suchen",
     "searchPlaceholder": "Name oder E-Mail",
     "hits": "{total} Treffer",
     "hitsMore": "{total} Treffer, die ersten {shown}",
-    "lastLogin": "zuletzt {day}, {time}",
+    "lastLogin": "Zuletzt: {when}",
     "never": "noch nie angemeldet",
     "neverFilter": "Noch nie angemeldet",
     "hidden": "unsichtbar bis zur Anmeldung",
@@ -606,7 +592,7 @@
     },
     "privateGroup": "nur privat ({one})",
     "noGroup": "{^none}",
-    "allGrouped": "Alle haben schon {a}.",
+    "allGrouped": "Alle haben schon {a}",
     "pickAll": "Alle angezeigten ankreuzen",
     "pickNone": "Auswahl aufheben",
     "pick": "{name} auswählen",
@@ -628,7 +614,7 @@
     "reindexNow": "Jetzt neu indizieren",
     "accepted": "Auftrag angenommen.",
     "running": "Läuft gerade …",
-    "last": "Zuletzt neu indiziert: {day}, {time}{actor}{ms}",
+    "last": "Zuletzt neu indiziert: {when}{actor}{ms}",
     "actor": " ({name})",
     "ms": ", {ms} ms",
     "never": "Noch nie neu indiziert.",
@@ -645,7 +631,7 @@
     }
   },
   "audit": {
-    "subtitle": "Wer hat wann was geändert",
+    "subtitle": "Wer hat wann was geändert.",
     "span": {
       "d7": "7 Tage",
       "d30": "30 Tage",
@@ -896,7 +882,7 @@
       "one": "1 Eintrag",
       "other": "{count} Einträge, neueste zuerst"
     },
-    "empty": "Keine Einträge in dieser Auswahl.",
+    "empty": "Keine Einträge in dieser Auswahl",
     "time": "{time} Uhr",
     "colField": "Feld",
     "colBefore": "Vorher",
@@ -907,7 +893,7 @@
     "bySince": "{name}, seit {time}"
   },
   "maintenance": {
-    "subtitle": "Alle Geräte bekommen Wartungsfenster und Hinweise vorher per Sync und zeigen sie auch ohne Verbindung an.",
+    "subtitle": "Erscheint auf allen Geräten, auch ohne Verbindung.",
     "announce": "Wartungsfenster ankündigen",
     "intro": "Ab 48 Stunden vorher erscheint ein Hinweis, während der Wartung „Wartungsarbeiten im Gange“. Herunterfahren erst zum Beginn: Bis dahin arbeitet der Server normal.",
     "day": "Tag",
@@ -958,7 +944,7 @@
     "version": "Version {version}",
     "savedVersion": "Gespeichert als Version {version}: alle bestätigen die neue Fassung.",
     "unchanged": "Keine Änderung, Version {version} bleibt.",
-    "subtitle": "Gemeldete Inhalte aus dem ganzen Verein. {^compound}-Admins sehen nur Meldungen der {groups}, die sie verwalten; was dort liegen bleibt, eskaliert hierher.",
+    "subtitle": "Gemeldete Inhalte aus dem ganzen Verein.",
     "by": {
       "message": "Nachricht von {name}",
       "news_post": "Neuigkeit von {name}",
@@ -987,7 +973,6 @@
     "tabQueue": "Zu prüfen",
     "tabRules": "Regeln und Filter",
     "noRules": "Noch keine Regeln",
-    "changeWords": "Wörter ändern",
     "filterBase": {
       "one": "{count} Wort aus der Grundliste",
       "other": "{count} Wörter aus der Grundliste"
@@ -996,14 +981,15 @@
       "one": "{count} eigenes",
       "other": "{count} eigene"
     },
-    "filterNoOwn": "keine eigenen"
+    "filterNoOwn": "keine eigenen",
+    "escalates": "{^compound}-Admins sehen nur Meldungen ihrer {groups}. Was dort liegen bleibt, kommt hierher."
   },
   "deletion": {
-    "intro": "{^members} bitten hier darum, Konto und Daten zu löschen. Tragt die Person in der Mitgliederverwaltung aus; der nächste Abgleich sperrt den Zugang, 30 Tage danach anonymisiert der Server. Mit „Nachrichten-Inhalte“ werden dabei auch die Texte der Person gelöscht. Danach die Anfrage als erledigt markieren.",
+    "intro": "Wer sein Konto und seine Daten löschen möchte.",
     "open": "Offen",
     "all": "Alle",
-    "emptyOpen": "Keine offenen Löschanfragen.",
-    "empty": "Keine Löschanfragen.",
+    "emptyOpen": "Keine offenen Löschanfragen",
+    "empty": "Keine Löschanfragen",
     "note": "Notiz (optional)",
     "done": "Als erledigt markieren",
     "doneAt": "Erledigt am {day}",
@@ -1026,13 +1012,13 @@
       "block": "Der Abgleich sperrt den Zugang",
       "anonymize": "Nach 30 Tagen anonymisiert"
     },
-    "footer": "Neue Anfragen kommen in die Glocke und per Mail an alle Vereins-Admins. „Erledigt“ steht im Protokoll.",
+    "footer": "„Nachrichten-Inhalte“ heißt: Auch die Texte der Person werden gelöscht. Nach dem Austragen in der Mitgliederverwaltung die Anfrage als erledigt markieren; das steht im Protokoll. Neue Anfragen kommen in die Glocke und per Mail an alle Vereins-Admins.",
     "requestedOn": "Gestellt am {day}",
     "eraseWish": "Möchte auch Nachrichten-Inhalte löschen lassen",
     "quote": "„{note}“"
   },
   "defaults": {
-    "subtitle": "Vorbelegung für neue {events} und die Standardkanäle der Benachrichtigungen. Was eine Person selbst eingestellt hat, geht vor.",
+    "subtitle": "Eigene Einstellungen einer Person gehen vor.",
     "eventsHint": "Beim Anlegen eines Termins lässt sich alles ändern.",
     "waitlistHelp": "Wer bei vollen Plätzen zusagt, rückt automatisch nach",
     "guestsHelp": "Mitglieder können bei der Zusage Gäste mitbringen",
@@ -1106,7 +1092,7 @@
     "receiptsOff": "Die Lesebestätigung ist für alle ausgeschaltet."
   },
   "gcal": {
-    "subtitle": "{^events} automatisch in die Kalender des Vereins übertragen",
+    "subtitle": "{^events} stehen automatisch im Kalender.",
     "off": "Google-Kalender ist ausgeschaltet.",
     "intro": "{^events} an den Verein gehen automatisch in den gemeinsamen Google-Kalender, {events} offener {groups} nur in einen ausdrücklich zugeordneten Kalender {groupGen} oder {deptGen}. Private {events} und private {groups} nie, Namen von Teilnehmenden auch nicht. Wie der Zugang eingerichtet wird, steht in der Betriebsanleitung unter „Google-Kalender“.",
     "access": "Zugang",
@@ -1150,7 +1136,6 @@
     "statMapped": "{^events} in Google",
     "statQueue": "Warten auf Übertragung",
     "serviceAccount": "Service Account:",
-    "today": "heute {time}",
     "meetingLinks": "Links zu Videotreffen übertragen",
     "meetingLinksHelp": "Aus: Im Kalender steht nur „Videotreffen, Link in der App“. An: Wer den Kalender lesen darf, kann auch teilnehmen.",
     "meetingLinksSaved": "Gespeichert. Der Kalender wird neu abgeglichen.",
@@ -1163,10 +1148,10 @@
     "eventsFate": "Beim Entfernen: Was passiert mit den eigenen Terminen ({count})?",
     "eventsKeep": "Bleiben stehen",
     "eventsCancel": "Künftige absagen",
-    "subtitle": "Dienstkonten, Tokens, Webhooks und Erweiterungsdaten",
+    "subtitle": "Zugänge für andere Programme.",
     "off": "Integrationen sind ausgeschaltet.",
     "intro": "Externe Werkzeuge greifen mit einem Token über die Integrations-API zu und bekommen Ereignisse per Webhook. Was ein Dienstkonto darf, legen seine Rechte fest; auf {scope} beschränkt, sieht und schreibt es nur dort. Doku: /api/v1/integration/docs",
-    "none": "Noch kein Dienstkonto.",
+    "none": "Noch kein Dienstkonto",
     "log": "Zustell-Log",
     "test": "Probe senden",
     "again": "Erneut senden",
@@ -1197,8 +1182,8 @@
     "noRights": "keine Rechte",
     "onlyGroup": " · nur {group} {name}",
     "whole": " · ganzer Verein",
-    "revoked": "widerrufen {when}",
-    "tokenMeta": "gültig bis {until} · zuletzt benutzt {used} · {count} Anfragen",
+    "revoked": "widerrufen: {when}",
+    "tokenMeta": "gültig bis: {until} · zuletzt benutzt: {used} · {count} Anfragen",
     "revoke": "Widerrufen",
     "days": "{count} Tage",
     "anotherToken": "Weiteres Token",
@@ -1227,7 +1212,6 @@
     "colAnswer": "Antwort",
     "colStatus": "Stand",
     "managedByPlugin": "Gehört zu einem Plugin und wird dort verwaltet.",
-    "toPlugins": "Zu den Plugins",
     "oneGroup": "Nur {group}",
     "newWebhook": "Webhook anlegen"
   },
@@ -1240,10 +1224,10 @@
       "conflicts": "Konflikte"
     },
     "title": "Mitglieder übernehmen",
-    "subtitle": "Name, Status, Adressen und {departments} pflegt ihr weiter in eurer Vereinsverwaltung. clubforge holt sie ab.",
+    "subtitle": "clubforge holt die Mitglieder aus eurer Vereinsverwaltung.",
     "source": "Woher kommen eure {members}?",
     "token": "API-Token",
-    "tokenKeep": "Gespeichert seit {when}; leer lassen, um es zu behalten.",
+    "tokenKeep": "Gespeichert: {when}. Leer lassen, um es zu behalten.",
     "provision": "Anmeldung vorbereiten (Zitadel)",
     "provisionHelp": "Legt für jedes {member} ein Konto mit der Adresse höchster Priorität an, sperrt es beim Austritt und entsperrt es beim Wiedereintritt.",
     "invite": "Einladung per Mail an neue Konten",
@@ -1264,8 +1248,8 @@
       "delivered": "Lieferung · {when}"
     },
     "resolved": "Zuordnung gespeichert.",
-    "preview": "Vorschau vom {when}",
-    "report": "Bericht vom {when}",
+    "preview": "Vorschau: {when}",
+    "report": "Bericht: {when}",
     "summary": "{status} · {records} Datensätze · {summary}",
     "guard": "Löschschutz: {deactivated} Deaktivierungen, erlaubt sind {limit}. Übernehmen nur mit Bestätigung.",
     "unmapped": "Ohne Zuordnung zu {dept}: {groups}",
@@ -1528,7 +1512,7 @@
   },
   "auth": {
     "title": "Anmeldung",
-    "subtitle": "Wie sich Mitglieder anmelden: Link per Mail und Konten bei Google, Microsoft oder einem eigenen Anmeldedienst.",
+    "subtitle": "Damit melden sich Mitglieder an.",
     "reason": {
       "no_smtp": "Kein Mailversand eingerichtet",
       "zitadel_missing": "Zitadel läuft nicht",
@@ -1589,9 +1573,8 @@
     "id": "Kurzname",
     "idHelp": "Kleinbuchstaben, Ziffern und Bindestrich; steht in der Rückleitungs-Adresse.",
     "create": "Anlegen",
-    "notSetUp": "noch nicht eingerichtet",
-    "setUp": "Einrichten",
-    "ready": "eingerichtet",
+    "notSetUp": "Noch nicht eingerichtet",
+    "ready": "Eingerichtet",
     "moreOptions": "Weitere Einstellungen",
     "lessOptions": "Weitere Einstellungen ausblenden",
     "step": {
@@ -1615,7 +1598,7 @@
     "sub": "Erweiterungen installieren, freigeben und aktualisieren",
     "intro": "Ein Plugin erweitert clubforge um eigene Seiten, Daten oder einen Dienst. Es läuft erst, wenn du seine Rechte freigibst. Installiere nur Plugins, deren Herausgeber du vertraust.",
     "installed": "Installiert",
-    "none": "Noch kein Plugin installiert.",
+    "none": "Noch kein Plugin installiert",
     "upload": "Plugin hochladen",
     "uploadHelp": "ZIP-Paket oder Manifest (JSON). Eine neue Fassung eines installierten Plugins lädst du genauso hoch.",
     "uploadWeb": "Hochladen geht nur im Browser.",
@@ -1846,14 +1829,14 @@
     "clubAdminsHelp": "Vereins-Admins sind nicht von selbst dabei. Einstellen können sie alles trotzdem.",
     "people": "Person suchen",
     "groupsHidden": "Weitere ausgewählte sind inzwischen privat oder archiviert: {count}. Sie zählen nicht mehr.",
-    "summary": "Nutzen dürfen es: {names}"
+    "summary": "Nutzen dürfen es: {names}",
+    "title": "Wer es nutzen darf"
   },
   "screens": {
-    "intro": "Ein Bildschirm zeigt kommende {events} auf einem Fernseher oder Tablet, zum Beispiel im Vereinsheim. Du öffnest dort nur den Link, eine Anmeldung braucht es nicht.",
+    "intro": "Zeigt kommende {events} auf einem Fernseher oder Tablet, etwa im Vereinsheim. Dort öffnest du nur den Link.",
     "who": "Jede Person mit dem Link sieht {events} des ganzen Vereins mit Titel, Zeit und Ort. Namen, Zusagen und Beschreibungen stehen nie dort.",
-    "none": "Noch kein Bildschirm.",
+    "none": "Noch kein Bildschirm",
     "new": "Neuer Bildschirm",
-    "edit": "Bildschirm bearbeiten",
     "name": "Name",
     "namePh": "z. B. Vereinsheim",
     "days": "Zeitraum",
@@ -1913,7 +1896,6 @@
     "unsaved": "Noch nicht gespeichert",
     "allSaved": "Alles gespeichert",
     "discard": "Verwerfen",
-    "change": "Ändern",
     "searchGroups": "{^groups} suchen",
     "searchPlaceholder": "Name",
     "noHits": "Nichts gefunden.",

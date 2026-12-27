@@ -2,22 +2,22 @@
  * Verwaltung (SPEC.md § 3.14, SPEC-plattform § 4.2/4.3): Übersicht für Vereins-Admins. Einstellungen des Vereins sind
  * Daten, keine Programmversion: Was hier steht, gilt sofort auf allen Geräten.
  *
- * Aufbau nach dem Entwurf „Startblock“: oben, was wartet (Meldungen, Löschanfragen, Konflikte der Quelle), darunter der
- * Stand der Mitgliederquelle, alle Bereiche als Kacheln und die letzten Einträge im Protokoll.
+ * Oben „Zu erledigen“: Meldungen, Konflikte, Löschanfragen und was noch einzurichten ist, in einer Liste. Darunter die
+ * Suche, alle Bereiche und die letzten Einträge im Protokoll.
  */
 import { dateLocale, fmtWhen, needsSettings, type PluginOverview, type SourceState, sourceStatus } from '@clubforge/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useModule } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { AdminPage, AreaSearch, BigNumber, findAreas, Hint, OpenBadge, SingleAdminWarning, useAdminAreas, useAdminCounts } from '../../src/ui/admin';
+import { type AdminArea, AdminPage, AreaSearch, findAreas, Hint, OpenBadge, useAdminAreas, useAdminCounts } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Repeat } from '../../src/ui/icons';
-import { Button, Group, Section, Text } from '../../src/ui/kit';
-import { ACTION_RADIUS, CARD_RADIUS, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { Flag, type IconType, ImageIcon, Mail, Plug, RefreshCw, Shield, Users, UserX } from '../../src/ui/icons';
+import { Button, Group, ListRow, Section, Skeleton, Text, useTextScale } from '../../src/ui/kit';
+import { useTheme } from '../../src/ui/theme';
 
 /** Antwort von `/admin/setup`: was vor dem Start noch fehlt */
 interface Setup {
@@ -26,12 +26,12 @@ interface Setup {
   mail: boolean;
   legal: boolean;
 }
-/** Reihenfolge der Liste „Noch einzurichten“ und wohin sie führt; Mail richtet ein, wer den Server betreibt */
-const SETUP: { key: keyof Setup; href?: string }[] = [
-  { key: 'second_admin', href: '/admin/mitglieder' },
-  { key: 'legal', href: '/admin/datenschutz' },
-  { key: 'logo', href: '/admin/verein' },
-  { key: 'mail' },
+/** Reihenfolge in „Zu erledigen“ und wohin es führt; Mail richtet ein, wer den Server betreibt */
+const SETUP: { key: keyof Setup; icon: IconType; href?: string }[] = [
+  { key: 'second_admin', icon: Users, href: '/admin/mitglieder' },
+  { key: 'legal', icon: Shield, href: '/admin/datenschutz' },
+  { key: 'logo', icon: ImageIcon, href: '/admin/verein' },
+  { key: 'mail', icon: Mail },
 ];
 
 interface AuditEntry {
@@ -43,32 +43,28 @@ interface AuditEntry {
 
 export default function AdminHome() {
   const t = useTheme();
-  const icon = t.text;
   const { t: tr, locale } = useI18n();
+  const dl = dateLocale(locale);
   const go = (path: string) => () => router.push(path as never);
   const { auth } = useSession();
-  // Zahl der Vereins-Admins, Stand der Mitgliederquelle und offene Aufgaben nur online; bei jedem Öffnen neu, damit
-  // Änderungen auf den Unterseiten sofort wirken. Was nicht lädt (offline, kein Recht), fehlt still.
+  // Stand der Mitgliederquelle und offene Aufgaben nur online; bei jedem Öffnen neu, damit Änderungen auf den
+  // Unterseiten sofort wirken. Was nicht lädt (offline, kein Recht), fehlt still.
   const open = useAdminCounts(true, true);
-  const [activeAdmins, setActiveAdmins] = useState<number | null>(null);
   const [source, setSource] = useState<SourceState | null>(null);
-  const { deletions: openDeletions, reports: openReports } = open;
   const [query, setQuery] = useState('');
   const integrations = useModule('integrations');
   const [incomplete, setIncomplete] = useState(0);
-  const [setup, setSetup] = useState<Setup | null>(null);
+  // `undefined`: noch unterwegs, `null`: nicht zu bekommen
+  const [setup, setSetup] = useState<Setup | null | undefined>(undefined);
   const [log, setLog] = useState<AuditEntry[] | null>(null);
   const areas = useAdminAreas(open);
+  const single = useTextScale() >= 1.5;
   useFocusEffect(
     useCallback(() => {
       void auth
-        .apiGet<{ active_admins: number }>('/api/v1/admin/members?limit=1')
-        .then((r) => setActiveAdmins(r.active_admins))
-        .catch(() => undefined);
-      void auth
         .apiGet<Setup>('/api/v1/admin/setup')
         .then(setSetup)
-        .catch(() => undefined);
+        .catch(() => setSetup((s) => s ?? null));
       void auth
         .apiGet<SourceState>('/api/v1/admin/member-source')
         .then(setSource)
@@ -85,124 +81,78 @@ export default function AdminHome() {
     }, [auth, integrations]),
   );
 
-  const stats = [
-    openReports === undefined ? null : { key: 'reports', n: openReports, label: tr('admin.home.stat.reports', { count: openReports }), href: '/admin/meldungen', signal: true },
-    openDeletions === undefined ? null : { key: 'deletions', n: openDeletions, label: tr('admin.home.stat.deletions', { count: openDeletions }), href: '/admin/loeschanfragen', signal: true },
-    source && source.kind !== 'none'
-      ? { key: 'conflicts', n: source.open_conflicts, label: tr('admin.home.stat.conflicts', { count: source.open_conflicts }), href: '/admin/mitgliederquelle', signal: false }
-      : null,
-    // Nur, wenn etwas fehlt: Die meisten Vereine haben keine Plugins
-    integrations && incomplete ? { key: 'plugins', n: incomplete, label: tr('admin.home.stat.plugins', { count: incomplete }), href: '/admin/plugins', signal: true } : null,
-  ].filter((s) => s !== null);
-  const todo = setup ? SETUP.filter((x) => !setup[x.key]) : [];
+  const waiting = [
+    { key: 'reports', icon: Flag, n: open.reports, href: '/admin/meldungen' },
+    { key: 'conflicts', icon: RefreshCw, n: open.conflicts, href: '/admin/mitgliederquelle' },
+    { key: 'deletions', icon: UserX, n: open.deletions, href: '/admin/loeschanfragen' },
+    { key: 'plugins', icon: Plug, n: integrations ? incomplete : 0, href: '/admin/plugins' },
+  ].flatMap((s) => (s.n ? [{ ...s, n: s.n }] : []));
+  const missing = setup ? SETUP.filter((x) => !setup[x.key]) : [];
+  const loading = !('reports' in open) || setup === undefined;
+  // „Nichts zu tun“ nur, wenn wirklich alles geantwortet hat
+  const known = !!setup && [open.reports, open.conflicts, open.deletions].every((n) => n !== undefined);
   const found = findAreas(areas, query);
-  const dl = dateLocale(locale);
+
+  /** Steht der letzte Abgleich, sagt die Zeile nur, wann; sonst, was mit der Quelle ist. */
+  const sourceLine = (s: SourceState) => {
+    const last = s.runs.find((r) => !r.dry_run && r.status !== 'queued' && r.status !== 'running');
+    return last?.status === 'ok' && s.kind !== 'none' ? tr('admin.home.sourceSynced', { when: fmtWhen(last.finished_at ?? last.created_at, dl) }) : sourceStatus({ ...s, open_conflicts: 0 }, locale);
+  };
+  const area = (i: AdminArea) => (
+    <ListRow
+      key={i.testID}
+      testID={i.testID}
+      icon={i.icon}
+      title={i.label}
+      subtitle={i.testID === 'admin-quelle' && source ? sourceLine(source) : i.help}
+      trailing={i.open ? <OpenBadge count={i.open} /> : undefined}
+      onPress={go(i.href)}
+    />
+  );
 
   return (
     <AdminPage testID="admin-home" title={tr('nav.admin')} subtitle={tr('admin.home.subtitle')}>
-      <SingleAdminWarning activeAdmins={activeAdmins} />
-
-      {stats.length ? (
+      {loading ? (
+        <Skeleton rows={2} />
+      ) : waiting.length || missing.length ? (
         <Section title={tr('admin.home.waiting')} testID="admin-waiting">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            {stats.map((s) => (
-              <Pressable
+          <Group>
+            {waiting.map((s) => (
+              <ListRow
                 key={s.key}
                 testID={`admin-stat-${s.key}`}
+                icon={s.icon}
+                title={tr(`admin.home.stat.${s.key}`, { count: s.n })}
+                accessibilityLabel={`${s.n} ${tr(`admin.home.stat.${s.key}`, { count: s.n })}`}
+                trailing={<OpenBadge count={s.n} />}
                 onPress={go(s.href)}
-                accessibilityRole="button"
-                accessibilityLabel={`${s.n} ${s.label}`}
-                style={(st) => [
-                  { flexGrow: 1, flexBasis: 180, gap: 4, padding: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: 1, borderColor: t.divider },
-                  { opacity: st.pressed ? 0.8 : 1 },
-                  (st as { focused?: boolean }).focused ? focusRing(t) : null,
-                ]}
-              >
-                <BigNumber value={s.n} color={s.n === 0 ? t.muted : s.signal ? t.signal : t.text} />
-                <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{s.label}</Text>
-              </Pressable>
+              />
             ))}
-          </View>
-        </Section>
-      ) : null}
-
-      {todo.length ? (
-        <Section title={tr('admin.home.setup.title')} testID="admin-setup">
-          <Group>
-            {todo.map((x) => (
-              <View key={x.key} testID={`admin-setup-${x.key}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 }}>
-                <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: 2 }}>
-                  <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr(`admin.home.setup.${x.key}`)}</Text>
-                  <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{tr(`admin.home.setup.${x.key}_help`)}</Text>
-                </View>
-                {x.href ? <Button kind="secondary" label={tr('admin.home.setup.open')} a11yLabel={`${tr('admin.home.setup.open')}: ${tr(`admin.home.setup.${x.key}`)}`} onPress={go(x.href)} /> : null}
-              </View>
+            {missing.map((x) => (
+              <ListRow key={x.key} testID={`admin-setup-${x.key}`} icon={x.icon} title={tr(`admin.home.setup.${x.key}`)} subtitle={tr(`admin.home.setup.${x.key}_help`)} onPress={x.href ? go(x.href) : undefined} />
             ))}
           </Group>
         </Section>
+      ) : known ? (
+        <Text testID="admin-nothing" style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.home.nothing')}</Text>
       ) : null}
 
-      <Pressable
-        testID="admin-source"
-        onPress={go('/admin/mitgliederquelle')}
-        accessibilityRole="button"
-        style={(st) => [
-          { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16, paddingVertical: 16, paddingHorizontal: 18, borderRadius: CARD_RADIUS, backgroundColor: t.surface, opacity: st.pressed ? 0.8 : 1 },
-          (st as { focused?: boolean }).focused ? focusRing(t) : null,
-        ]}
-      >
-        <View style={{ width: 44, height: 44, borderRadius: RADIUS, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
-          <Repeat size={22} color={icon} strokeWidth={2} />
-        </View>
-        {/* minWidth: Hat eine Zeile nur ein Kind mit grow und shrink, rechnet Yoga mit flexBasis 0 und bricht nie um */}
-        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: '60%', gap: 2 }}>
-          <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{tr('admin.home.source')}</Text>
-          <Text style={{ fontSize: FS.md, color: t.muted }}>{source ? sourceStatus(source, locale) : tr('admin.home.sourceSub')}</Text>
-        </View>
-        <View style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: ACTION_RADIUS, justifyContent: 'center', backgroundColor: source?.open_conflicts ? t.primary : 'transparent', borderWidth: 1, borderColor: source?.open_conflicts ? t.primary : t.border }}>
-          <Text style={{ fontSize: FS.md, fontWeight: '700', color: source?.open_conflicts ? t.onPrimary : t.text }}>
-            {source?.open_conflicts ? tr('admin.home.sourceConflictsOpen') : tr('admin.home.sourceOpen')}
-          </Text>
-        </View>
-      </Pressable>
-
-      <Section title={tr('admin.home.all')} testID="admin-areas">
-        <View style={{ gap: 18 }}>
-          <AreaSearch testID="admin-search" value={query} onChange={setQuery} onSubmit={() => found[0] && go(found[0].href)()} />
-          {query.trim() && !found.length ? <Hint>{tr('admin.nav.none')}</Hint> : null}
-          {(query.trim() ? [{ key: 'found', title: '', items: found }] : areas).map((g) => (
-            <View key={g.key} style={{ gap: 10 }}>
-              {g.title ? (
-                <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted }}>
-                  {g.title}
-                </Text>
-              ) : null}
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                {g.items.map((i) => (
-                  <Pressable
-                    key={i.testID}
-                    testID={i.testID}
-                    onPress={go(i.href)}
-                    accessibilityRole="button"
-                    style={(st) => [
-                      { flexGrow: 1, flexBasis: 260, minHeight: 72, flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider },
-                      { opacity: st.pressed ? 0.8 : 1 },
-                      (st as { focused?: boolean }).focused ? focusRing(t) : null,
-                    ]}
-                  >
-                    <i.icon size={20} color={icon} strokeWidth={2} />
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{i.label}</Text>
-                      <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{i.help}</Text>
-                    </View>
-                    {i.open ? <OpenBadge count={i.open} /> : null}
-                  </Pressable>
-                ))}
+      <View testID="admin-areas" style={{ gap: 18 }}>
+        <AreaSearch testID="admin-search" value={query} onChange={setQuery} onSubmit={() => found[0] && go(found[0].href)()} />
+        {query.trim() ? (
+          found.length ? <Group>{found.map(area)}</Group> : <Hint>{tr('admin.nav.none')}</Hint>
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 22 }}>
+            {areas.map((g) => (
+              <View key={g.key} style={{ flexGrow: 1, flexShrink: 1, flexBasis: single ? '100%' : 310, minWidth: 0 }}>
+                <Section title={g.title}>
+                  <Group>{g.items.map(area)}</Group>
+                </Section>
               </View>
-            </View>
-          ))}
-        </View>
-      </Section>
+            ))}
+          </View>
+        )}
+      </View>
 
       {log?.length ? (
         <Section
@@ -210,22 +160,18 @@ export default function AdminHome() {
           testID="admin-recent"
           action={<Button kind="ghost" label={tr('admin.home.recentAll')} onPress={go('/admin/protokoll')} />}
         >
-          <View style={{ borderTopWidth: 1, borderTopColor: t.divider }}>
+          <Group>
             {log.map((e) => (
-              <View key={e.id} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.divider }}>
-                <Text style={{ width: 130, fontSize: FS.md, color: t.muted, fontVariant: ['tabular-nums'] }}>
-                  {fmtWhen(e.at, dl)}
-                </Text>
-                <Text style={{ width: 130, fontSize: FS.md, fontWeight: '700', color: t.text }} numberOfLines={1}>
-                  {e.actor_name ?? tr('admin.system')}
-                </Text>
-                <Text style={{ flexGrow: 1, flexBasis: 220, fontSize: FS.md, color: t.text }}>{tr(`admin.audit.action.${e.action.replaceAll('.', '_')}`, undefined, e.action)}</Text>
-              </View>
+              <ListRow
+                key={e.id}
+                title={tr(`admin.audit.action.${e.action.replaceAll('.', '_')}`, undefined, e.action)}
+                titleStyle={{ fontSize: FS.md, fontWeight: '400' }}
+                subtitle={`${e.actor_name ?? tr('admin.system')} · ${fmtWhen(e.at, dl)}`}
+              />
             ))}
-          </View>
+          </Group>
         </Section>
       ) : null}
     </AdminPage>
   );
 }
-

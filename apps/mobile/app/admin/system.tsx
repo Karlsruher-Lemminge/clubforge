@@ -11,8 +11,8 @@ import { useSession } from '../../src/session';
 import { AdminPage, BigNumber, Hint, TableHead } from '../../src/ui/admin';
 import { Topic } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
-import { Group, Loading, Tag, Text } from '../../src/ui/kit';
-import { MenuRow, MenuSection } from '../../src/ui/profile-kit';
+import { Group, Section, Skeleton, Tag, Text } from '../../src/ui/kit';
+import { MenuRow, Panel } from '../../src/ui/profile-kit';
 import { useTheme } from '../../src/ui/theme';
 
 interface SystemInfo {
@@ -63,14 +63,16 @@ export default function AdminSystem() {
   return (
     <AdminPage testID="admin-system-page" title={tr('diag.system.title')} action={{ error, done: null }}>
       {!info ? (
-        error ? null : <Loading label={tr('common.loading')} />
+        error ? null : <Skeleton />
       ) : (
         <>
-          <View>
+          <Panel style={{ paddingVertical: 0, paddingHorizontal: 14, gap: 0, overflow: 'hidden' }}>
+            <View style={{ marginBottom: -1 }}>
             <MenuRow title={tr('diag.system.server')} trailing={<Text selectable style={cell}>{info.server_build ? `${info.server_version} (${info.server_build})` : info.server_version}</Text>} />
             <MenuRow title={tr('diag.system.minimum')} trailing={<Text selectable style={cell}>{info.min_app_version}</Text>} />
-          </View>
-          <MenuSection title={tr('diag.system.versions')} testID="system-versions">
+            </View>
+          </Panel>
+          <Section title={tr('diag.system.versions')} testID="system-versions">
             {info.versions.length ? <TableHead cols={[{ label: tr('diag.system.version'), flex: 2 }, { label: tr('diag.system.platform'), flex: 2 }, { label: tr('diag.system.count'), flex: 2 }]} /> : <Hint>{tr('diag.system.none')}</Hint>}
             {info.versions.map((v) => (
               <View key={`${v.version}-${v.platform}`} style={row}>
@@ -82,7 +84,7 @@ export default function AdminSystem() {
                 <Text style={{ ...cell, flex: 2 }}>{count(v.count)}</Text>
               </View>
             ))}
-          </MenuSection>
+          </Section>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 28 }}>
             <View>
               <BigNumber testID="system-active" value={total(info.active)} />
@@ -94,7 +96,7 @@ export default function AdminSystem() {
             </View>
           </View>
           <Group>
-            <Topic testID="system-help" title={tr('diag.system.how')} sub={tr('diag.system.subtitle', { days: info.days })} action={tr('diag.system.more')} open={help} onToggle={() => setHelp(!help)}>
+            <Topic testID="system-help" title={tr('diag.system.how')} sub={tr('diag.system.subtitle', { days: info.days })} open={help} onToggle={() => setHelp(!help)}>
               <View style={{ gap: 8 }}>
                 <Hint testID="system-supported">{tr('diag.system.supported_hint')}</Hint>
                 <Hint testID="system-rounded">{tr('diag.system.rounded', { step: info.step })}</Hint>
@@ -105,7 +107,7 @@ export default function AdminSystem() {
             </Topic>
           </Group>
           {info.systems.length ? (
-            <MenuSection title={tr('diag.system.systems')} testID="system-os">
+            <Section title={tr('diag.system.systems')} testID="system-os">
               <TableHead cols={[{ label: tr('diag.system.platform'), flex: 2 }, { label: tr('diag.system.os'), flex: 2 }, { label: tr('diag.system.count'), flex: 2 }]} />
               {info.systems.map((s) => (
                 <View key={`${s.platform}-${s.os_major}`} style={row}>
@@ -114,7 +116,7 @@ export default function AdminSystem() {
                   <Text style={{ ...cell, flex: 2 }}>{count(s.count)}</Text>
                 </View>
               ))}
-            </MenuSection>
+            </Section>
           ) : null}
         </>
       )}

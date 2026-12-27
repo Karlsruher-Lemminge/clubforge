@@ -11,7 +11,8 @@ import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Button, Card, EmptyState, Loading, Segmented, Tag, Text } from '../../src/ui/kit';
+import { Button, Card, EmptyState, Segmented, Skeleton, Tag, Text } from '../../src/ui/kit';
+import { Check } from '../../src/ui/icons';
 import { copyText, ReportRows } from '../../src/ui/problem-report';
 import { useTheme } from '../../src/ui/theme';
 
@@ -47,8 +48,7 @@ export default function ProblemReports() {
     if (ok) await load();
   };
   return (
-    <AdminPage testID="problem-reports-admin" title={tr('diag.admin.title')} action={action}>
-      <Hint>{tr('diag.admin.subtitle')}</Hint>
+    <AdminPage testID="problem-reports-admin" title={tr('diag.admin.title')} subtitle={tr('diag.admin.subtitle')} action={action}>
       <Segmented
         value={filter}
         onChange={setFilter}
@@ -58,9 +58,9 @@ export default function ProblemReports() {
         ]}
       />
       {rows === null ? (
-        <Loading label={tr('common.loading')} />
+        <Skeleton />
       ) : !rows.length ? (
-        <EmptyState>{tr(filter === 'open' ? 'diag.admin.empty_open' : 'diag.admin.empty_all')}</EmptyState>
+        action.error ? null : <EmptyState icon={Check} title={tr(filter === 'open' ? 'diag.admin.empty_open' : 'diag.admin.empty_all')} />
       ) : (
         <View style={{ gap: 12 }}>
           {rows.map((r) => (
@@ -95,11 +95,11 @@ function ReportCard({ r, busy, onStatus }: { r: AdminReport; busy: boolean; onSt
       </Text>
       {open ? <View>{<ReportRows rows={reportRows(r.data as ProblemReport)} />}</View> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button testID={`problem-report-status-${r.ref}`} disabled={busy} kind={r.status === 'open' ? 'primary' : 'secondary'} label={tr(r.status === 'open' ? 'diag.admin.done' : 'diag.admin.reopen')} onPress={onStatus} />
-        <Button testID={`problem-report-details-${r.ref}`} kind="secondary" label={tr(open ? 'diag.admin.hide' : 'diag.admin.details')} onPress={() => setOpen(!open)} />
+        <Button testID={`problem-report-status-${r.ref}`} disabled={busy} kind="secondary" label={tr(r.status === 'open' ? 'diag.admin.done' : 'diag.admin.reopen')} onPress={onStatus} />
+        <Button testID={`problem-report-details-${r.ref}`} kind="ghost" label={tr(open ? 'diag.admin.hide' : 'diag.admin.details')} onPress={() => setOpen(!open)} />
         <Button
           testID={`problem-report-github-${r.ref}`}
-          kind="secondary"
+          kind="ghost"
           label={copied === 'ok' ? tr('diag.admin.copied') : tr('diag.admin.github')}
           onPress={() => void copyText(githubText(r.id, r.data)).then(() => setCopied('ok'), () => setCopied('failed'))}
         />

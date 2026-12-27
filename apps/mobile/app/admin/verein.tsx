@@ -42,11 +42,12 @@ import { useBranding } from '../../src/clubs/branding';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction, useAdminWide, useUpload } from '../../src/ui/admin';
-import { UnsavedBar, useDraft } from '../../src/ui/admin-forms';
+import { Topic, UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS, useFaces } from '../../src/ui/fonts';
 import { Check } from '../../src/ui/icons';
-import { Button, Group, Section, Segmented, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
-import { accentText, ACTION_RADIUS, CARD_RADIUS, focusRing, FONT, RADIUS, useTheme } from '../../src/ui/theme';
+import { Button, Group, Section, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
+import { ChoiceGrid } from '../../src/ui/profile-kit';
+import { accentText, ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, RADIUS, useTheme } from '../../src/ui/theme';
 
 const COLOR_KEYS = ['primary', 'dark', 'accent', 'signal'] as const;
 const LOGO_KEYS = ['logo', 'logo_light', 'favicon'] as const;
@@ -148,16 +149,9 @@ export default function AdminClub() {
                 const g = groupTerms(draft[k].one || TERM_LABEL[k], draft[k].other || TERM_LABEL[k], draft[k].gender);
                 const isOpen = editing === k;
                 return (
-                  <View key={k} testID={`term-${k}`} style={{ paddingVertical: 10, paddingHorizontal: 14, gap: 12 }}>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-                      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: 2 }}>
-                        <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr(`admin.term.${k}`)}</Text>
-                        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{`${draft[k].one}, ${draft[k].other}`}</Text>
-                        <Text style={{ fontSize: FS.sm, color: t.muted }}>{`${g.the.nom}, ${g.this.gen}, ${g.in}, ${g.none.nom}`}</Text>
-                      </View>
-                      <Button testID={`term-${k}-edit`} kind="secondary" label={tr(isOpen ? 'admin.structure.close' : 'admin.form.change')} a11yLabel={`${tr(isOpen ? 'admin.structure.close' : 'admin.form.change')}: ${tr(`admin.term.${k}`)}`} onPress={() => setEditing(isOpen ? null : k)} />
-                    </View>
-                    {isOpen ? (
+                  <View key={k} testID={`term-${k}`}>
+                    <Topic toggleID={`term-${k}-edit`} title={tr(`admin.term.${k}`)} sub={`${draft[k].one}, ${draft[k].other}`} open={isOpen} onToggle={() => setEditing(isOpen ? null : k)}>
+                      <Hint>{`${g.the.nom}, ${g.this.gen}, ${g.in}, ${g.none.nom}`}</Hint>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }}>
                         <View style={{ flexGrow: 1, flexBasis: 140, minWidth: 0 }}>
                           <TextField testID={`term-${k}-one`} label={tr('admin.club.one')} value={draft[k].one} onChangeText={(v) => setTerm(k, { one: v })} maxLength={40} />
@@ -165,9 +159,8 @@ export default function AdminClub() {
                         <View style={{ flexGrow: 1, flexBasis: 140, minWidth: 0 }}>
                           <TextField testID={`term-${k}-other`} label={tr('admin.club.other')} value={draft[k].other} onChangeText={(v) => setTerm(k, { other: v })} maxLength={40} />
                         </View>
-                        <View style={{ width: 200, maxWidth: '100%', paddingBottom: 4 }}>
-                          <Segmented
-                            radio
+                        <View style={{ maxWidth: '100%', paddingBottom: 4 }}>
+                          <ChoiceGrid
                             label={tr('admin.club.genderTitle')}
                             value={draft[k].gender}
                             onChange={(v: Gender) => setTerm(k, { gender: v })}
@@ -175,7 +168,7 @@ export default function AdminClub() {
                           />
                         </View>
                       </View>
-                    ) : null}
+                    </Topic>
                   </View>
                 );
               })}
@@ -256,7 +249,7 @@ export default function AdminClub() {
 
                 <Section title={tr('admin.club.scheme')} testID="brand-scheme">
                   <View style={{ gap: 10 }}>
-                    <Segmented
+                    <ChoiceGrid
                       value={scheme}
                       onChange={setScheme}
                       options={COLOR_SCHEMES.map((s) => ({
@@ -269,7 +262,7 @@ export default function AdminClub() {
                     {scheme === 'choice' ? (
                       <View style={{ gap: 8 }} testID="brand-scheme-default">
                         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.club.schemeStart')}</Text>
-                        <Segmented
+                        <ChoiceGrid
                           value={schemeDefault}
                           onChange={setSchemeDefault}
                           options={SCHEME_DEFAULTS.map((s) => ({ key: s, testID: `brand-scheme-default-${s}`, label: tr(`admin.club.schemeStartOption.${s}`) }))}
@@ -335,7 +328,7 @@ function FontOption({ id, custom, selected, onPress }: { id: BrandFont; custom: 
   const t = useTheme();
   const { t: tr } = useI18n();
   const faces = useFaces(id, custom);
-  const ring = t.text;
+  const look = choiceLook(t, selected);
   const names = fontNames(id, custom);
   const name = id === CUSTOM_FONT ? tr('admin.club.fontCustom', { name: names.heading }) : tr('admin.club.fontPair', names);
   return (
@@ -346,20 +339,20 @@ function FontOption({ id, custom, selected, onPress }: { id: BrandFont; custom: 
       accessibilityState={{ checked: selected }}
       accessibilityLabel={id === DEFAULT_FONT_SET ? tr('admin.club.fontDefault', { name }) : name}
       style={(s) => [
-        { flexGrow: 1, flexBasis: 280, minWidth: 0, gap: 6, padding: 16, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: selected ? ring : t.divider, backgroundColor: selected ? t.surface2 : t.surface, opacity: s.pressed ? 0.8 : 1 },
+        { flexGrow: 1, flexBasis: 280, minWidth: 0, gap: 6, padding: 16, borderRadius: CARD_RADIUS, ...look.box, opacity: s.pressed ? 0.8 : 1 },
         (s as { focused?: boolean }).focused ? focusRing(t) : null,
       ]}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text style={{ flex: 1, fontSize: FS.sm, fontWeight: '700', color: selected ? ring : t.muted }}>
+        <Text style={{ flex: 1, fontSize: FS.sm, fontWeight: '700', color: selected ? look.ink : t.muted }}>
           {id === DEFAULT_FONT_SET ? tr('admin.club.fontDefault', { name }) : name}
         </Text>
-        {selected ? <Check size={16} color={ring} strokeWidth={2.6} /> : null}
+        {selected ? <Check size={16} color={look.ink} strokeWidth={2.6} /> : null}
       </View>
-      <Text style={{ fontFamily: faces.display, fontSize: Math.round(36 * faces.displayScale), lineHeight: Math.round(40 * faces.displayScale), color: t.text }}>
+      <Text style={{ fontFamily: faces.display, fontSize: Math.round(36 * faces.displayScale), lineHeight: Math.round(40 * faces.displayScale), color: look.ink }}>
         {tr('admin.club.fontSampleTitle')}
       </Text>
-      <Text style={{ fontFamily: faces.w400, fontSize: Math.round(16 * faces.bodyScale * 10) / 10, color: t.text }}>{tr('admin.club.fontSampleText')}</Text>
+      <Text style={{ fontFamily: faces.w400, fontSize: Math.round(16 * faces.bodyScale * 10) / 10, color: look.ink }}>{tr('admin.club.fontSampleText')}</Text>
     </Pressable>
   );
 }
@@ -427,7 +420,7 @@ function LogoCard({ k, sha, url, ground, onFile }: { k: (typeof LOGO_KEYS)[numbe
               e.target.value = '';
             },
           })}
-          <Button testID={`brand-file-pick-${k}`} kind={sha ? 'secondary' : 'primary'} label={sha ? tr('admin.club.fileOther') : tr('admin.club.fileChoose')} onPress={() => input.current?.click()} />
+          <Button testID={`brand-file-pick-${k}`} kind="secondary" label={sha ? tr('admin.club.fileOther') : tr('admin.club.fileChoose')} onPress={() => input.current?.click()} />
         </>
       ) : (
         <Hint>{tr('admin.uploadWeb')}</Hint>

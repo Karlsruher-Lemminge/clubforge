@@ -11,7 +11,7 @@ import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Button, Card, ConfirmButton, Loading, Section, Tag, Text, TextField } from '../../src/ui/kit';
+import { Button, Card, ConfirmButton, Section, Skeleton, Tag, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 interface MeetStatus {
@@ -68,7 +68,7 @@ export default function MeetAdmin() {
           <Text testID="meet-done" accessibilityLiveRegion="polite" style={[text, { color: t.goingInk }]}>{tr('admin.meet.done')}</Text>
         ) : null}
         {!s ? (
-          a.error ? <Button kind="secondary" label={tr('plugins.page.reload')} onPress={() => void load()} /> : <Loading />
+          a.error ? <Button kind="secondary" label={tr('plugins.page.reload')} onPress={() => void load()} /> : <Skeleton />
         ) : (
           <Section title={tr('admin.meet.state')} testID="meet-state" action={<Tag label={tr(s.connected ? 'admin.meet.connected' : 'admin.meet.notConnected')} tone={s.connected ? 'chip' : 'outline'} />}>
             <Card>

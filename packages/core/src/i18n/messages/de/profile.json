@@ -3,24 +3,22 @@
   "remove": "Entfernen",
   "clubSection": "Verein",
   "editOpen": "Profil bearbeiten",
-  "editOpenHint": "Anzeigename und Angaben wie Telefon oder Strava. Du entscheidest pro Feld, wer es sieht.",
   "notifications": "Benachrichtigungen einstellen",
-  "notificationsHint": "Push, Mail und Glocke pro Ereignis sowie deine Ruhezeit.",
   "devicesOpen": "Geräte und Push",
-  "devicesOpenHint": "Push in diesem Browser einschalten und deine Geräte verwalten.",
+  "devicesOpenHint": "Push in diesem Browser und deine Geräte",
   "help": "Hilfe & Regeln",
-  "helpHint": "Verhaltensregeln des Vereins und Kontakt für Meldungen.",
+  "helpHint": "Verhaltensregeln und Kontakt",
   "reportsOpen": "Meine Meldungen",
-  "reportsOpenHint": "Was du gemeldet hast und was daraus geworden ist.",
+  "reportsOpenHint": "Was daraus geworden ist",
   "exportOpen": "Meine Daten herunterladen",
-  "exportOpenHint": "Alles, was die App über dich gespeichert hat, als ZIP-Datei.",
-  "privacyHint": "Welche Daten der Verein in der App verarbeitet und welche Rechte du hast.",
+  "exportOpenHint": "Alles, was die App über dich weiß, als ZIP",
+  "privacyHint": "Welche Daten der Verein verarbeitet",
   "deleteOpen": "Konto und Daten löschen",
-  "deleteOpenHint": "Selbst löschen, oder die Löschung über den Verein anfragen.",
+  "deleteOpenHint": "Selbst löschen oder beim Verein anfragen",
   "intro": "Einführung erneut ansehen",
-  "introHint": "Anzeigename, Beitreten, Benachrichtigungen, Mail-Zusammenfassung und Kalender in wenigen Schritten.",
+  "introHint": "Die ersten Schritte noch einmal",
   "aboutOpen": "Über die App",
-  "aboutOpenHint": "Version, Server, Lizenz und Quelltext.",
+  "aboutOpenHint": "Version, Lizenz und Quelltext",
   "adminHint": "Nur für Vereins-Admins: Verein einstellen, Module, {member.other}, Rollen und Orte.",
   "maintenance": "Wartung und Hinweise",
   "maintenanceHint": "Nur für Vereins-Admins: Wartungsfenster ankündigen und Hinweise für alle setzen.",
@@ -85,9 +83,8 @@
     "choose": "Bitte eine der Möglichkeiten wählen."
   },
   "edit": {
-    "add": "Ergänzen",
     "title": "Mein Profil",
-    "subtitle": "Andere sehen Anzeigenamen, Namen, {department.other} und Rollen. Alles Weitere teilst du nur, wenn du es freigibst. Standard ist „Niemand“.",
+    "subtitle": "Deinen Namen, {department.other} und Rollen sehen alle Mitglieder. Bei allem anderen entscheidest du je Feld.",
     "fromSource": "Aus der Mitgliederverwaltung",
     "departments": "{^department.other}: {list}",
     "memberSince": "{^member.one} seit {year}",
@@ -104,11 +101,11 @@
     "consent": "Nachweis deiner Freigaben",
     "consentHint": "Jede Änderung einer Freigabe wird mit Zeitpunkt festgehalten.",
     "consentEmpty": "Noch keine Änderungen.",
-    "stamp": "{day}, {time} Uhr",
     "nameHelp": "2 bis 40 Zeichen, so erscheinst du in Chats und Listen.",
-    "share": "Was teilst du?",
+    "share": "Das sehen andere",
     "removedField": "Entferntes Feld",
-    "noChoice": "Noch nichts ausgewählt"
+    "noChoice": "Noch nichts ausgewählt",
+    "moreTitle": "Noch etwas angeben?"
   },
   "photo": {
     "title": "Profilbild",
@@ -117,11 +114,12 @@
     "change": "Bild ändern",
     "upload": "Bild hochladen",
     "confirm": "Wirklich entfernen?",
-    "onlyImage": "Als Profilbild geht nur ein Bild (JPEG, PNG, WebP oder GIF)."
+    "onlyImage": "Als Profilbild geht nur ein Bild (JPEG, PNG, WebP oder GIF).",
+    "remove": "Entfernen"
   },
   "rules": {
     "heading": "Verhaltensregeln",
-    "empty": "Der Verein hat noch keine Verhaltensregeln hinterlegt.",
+    "empty": "Noch keine Verhaltensregeln",
     "version": "Fassung {version} vom {day}",
     "contact": "Kontakt für Meldungen",
     "accept": "Gelesen und einverstanden",
@@ -133,7 +131,7 @@
     "howBody": "Lange auf eine Nachricht drücken oder das Menü einer Neuigkeit, eines Profils oder Anhangs öffnen, dann „Melden“. Den Stand siehst du unter „Meine Meldungen“."
   },
   "reports": {
-    "empty": "Du hast noch nichts gemeldet.",
+    "empty": "Du hast noch nichts gemeldet",
     "profileOf": "Profil von {name}",
     "unknown": "unbekannt",
     "news": "Neuigkeit",
@@ -162,7 +160,7 @@
   },
   "devices": {
     "title": "Geräte",
-    "subtitle": "Push-Benachrichtigungen kommen auf die Geräte, die du hier einschaltest. Mail und Glocke stellst du unter Benachrichtigungen ein.",
+    "subtitle": "Push kommt auf die Geräte, die du hier einschaltest.",
     "thisBrowser": "Dieser Browser",
     "needsInstall": "Auf dem iPhone und iPad gibt es Push nur für Apps auf dem Home-Bildschirm. Tippe in Safari auf „Teilen“ und „Zum Home-Bildschirm“, öffne die App von dort und schalte Push dann hier ein.",
     "unsupported": "Dieser Browser kann keine Push-Benachrichtigungen empfangen.",
@@ -172,7 +170,6 @@
     "disable": "Push in diesem Browser ausschalten",
     "enable": "Push in diesem Browser aktivieren",
     "list": "Geräte mit Push",
-    "loading": "Lade …",
     "empty": "Noch kein Gerät.",
     "browser": "Browser",
     "setup": "Eingerichtet {when}{delivered}",
@@ -195,7 +192,7 @@
       "failed": "Push ließ sich nicht einschalten. Prüfe deine Verbindung und versuche es noch einmal.",
       "enable": "Push auf diesem Gerät einschalten",
       "disable": "Push auf diesem Gerät ausschalten",
-      "openHint": "Push auf diesem Gerät einschalten und deine Geräte verwalten.",
+      "openHint": "Push auf diesem Gerät und deine Geräte",
       "listHint": "Sehen, welche Geräte Push-Benachrichtigungen bekommen.",
       "listSubtitle": "Diese Geräte bekommen Push-Benachrichtigungen. Mail und Glocke stellst du unter Benachrichtigungen ein."
     }
@@ -207,7 +204,6 @@
     "start": "Export anfordern",
     "yours": "Deine Exporte",
     "empty": "Noch kein Export.",
-    "when": "{day}, {time} Uhr",
     "row": "Export vom {when}",
     "readyMeta": "{size} · bis {until}",
     "download": "Herunterladen",
@@ -278,8 +274,7 @@
     "menu": "Integration „{source}“, öffnet {host}"
   },
   "info": {
-    "fallback": "Info",
-    "missing": "Diese Seite gibt es nicht (mehr)."
+    "missing": "Diese Seite gibt es nicht mehr"
   },
   "participants": {
     "busy": "Exportiere …",
@@ -333,17 +328,17 @@
     "choiceLater": "Ändern kannst du das jederzeit unter Ich › Darstellung."
   },
   "visibilityShort": {
-    "nobody": "Nur du",
-    "my_rudel": "Deine {other} sehen es",
-    "members": "Alle Mitglieder sehen es"
+    "nobody": "nur für dich",
+    "my_rudel": "für deine {other}",
+    "members": "für alle Mitglieder"
   },
   "identities": {
     "title": "Anmeldewege",
-    "hint": "Konten, mit denen du dich anmeldest",
-    "subtitle": "Mit diesen Wegen kommst du in die App. Verknüpfe weitere Konten, falls du dich auch anders anmelden möchtest.",
+    "hint": "Womit du dich anmeldest",
+    "subtitle": "Damit kommst du in die App.",
     "emailTo": "Link und Code gehen an: {addresses}",
     "emailNone": "Beim Verein ist keine Adresse für dich hinterlegt.",
-    "lastUsed": "Zuletzt benutzt am {day}",
+    "lastUsed": "Zuletzt benutzt: {day}",
     "neverUsed": "Noch nicht benutzt",
     "fromSource": "Vom Verein zugeordnet; ändern kann das nur die Mitgliederverwaltung.",
     "unlink": "Verknüpfung lösen",
@@ -356,5 +351,6 @@
     "title": "Meine Lesebestätigungen",
     "help": "Andere sehen, ob du ihre Nachricht gelesen hast. Wer sie ausschaltet, sieht auch die der anderen nicht.",
     "offline": "Gerade nicht erreichbar. Ändern geht nur mit Verbindung."
-  }
+  },
+  "notificationsQuiet": "{level}, Ruhezeit ab {from}"
 }

@@ -1,6 +1,6 @@
 {
   "title": "Zugriff für Programme",
-  "hint": "Keys für eigene Programme und Assistenten",
+  "hint": "Keys und verbundene Assistenten",
   "subtitle": "Programme und Assistenten greifen in deinem Namen auf den Verein zu, mit einem Key oder als verbundener Assistent. Sie sehen und tun nie mehr, als du selbst darfst, und nie etwas aus privaten Bereichen.",
   "off": "Der Verein hat den Zugriff für Programme ausgeschaltet. Deine Keys und Verbindungen ruhen; beenden kannst du sie trotzdem.",
   "notAllowed": "Der Verein gibt dir den Zugriff für Programme nicht frei. Wende dich an die Vereins-Admins, wenn du ihn brauchst.",
@@ -40,10 +40,9 @@
   "revokeConfirm": "Wirklich widerrufen?",
   "admin": {
     "sub": "Wer Keys für eigene Programme und Assistenten anlegen darf",
-    "subtitle": "Mitglieder verbinden eigene Programme und Assistenten mit einem Key. Je Recht legst du fest, wer das darf.",
+    "subtitle": "Je Recht legst du fest, wer Keys anlegen darf.",
     "off": "Das Modul ist aus, alle Keys ruhen. Die Freigaben kannst du schon vorher einstellen.",
     "provider": "Was ein Assistent liest, verarbeitet sein Anbieter. Private Bereiche bleiben immer draußen. Wer ein Recht verliert, kann es ab der nächsten Anfrage nicht mehr nutzen.",
-    "edit": "Ändern",
     "save": "Speichern",
     "saved": "Freigabe gespeichert",
     "keys": "Keys der Mitglieder",

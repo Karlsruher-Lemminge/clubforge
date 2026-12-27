@@ -5,7 +5,7 @@
  * `GcalPanel`, damit ihn der Admin-Bereich (Module/Einstellungen) einhängen kann; `app/admin/google-kalender.tsx` ist
  * die eigenständige Seite.
  */
-import { cap, dateLocale, fmtTime, fmtWhen, type Locale } from '@clubforge/core';
+import { cap, dateLocale, fmtStamp, fmtWhen, type Locale } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -16,7 +16,7 @@ import { useSession } from '../session';
 import { AddPanel, GroupPicker, UnsavedBar, useDraft } from './admin-forms';
 import { FAMILY, FS, MONO } from './fonts';
 import { TriangleAlert } from './icons';
-import { Button, ConfirmButton, Group, Section, SwitchRow, Tag, Text, TextField } from './kit';
+import { Button, ConfirmButton, Group, Section, Skeleton, SwitchRow, Tag, Text, TextField } from './kit';
 import { CARD_RADIUS, useTheme } from './theme';
 
 interface Status {
@@ -99,7 +99,7 @@ export function GcalPanel() {
     }
   };
 
-  if (!s) return error ? <Text testID="admin-error" style={{ color: t.danger }}>{error}</Text> : null;
+  if (!s) return error ? <Text testID="admin-error" style={{ color: t.danger }}>{error}</Text> : <Skeleton />;
   const showKey = !s.configured || keyOpen;
 
   return (
@@ -111,7 +111,7 @@ export function GcalPanel() {
       {done ? <Text testID="admin-done" accessibilityLiveRegion="polite" style={{ fontSize: FS.sm, color: t.goingInk }}>{done}</Text> : null}
 
       <View testID="gcal-state" accessibilityLabel={tr('admin.gcal.state', { when: whenText(s.last_sync_at, tr, locale), events: n(s.mapped), count: s.queue })} style={styles.stats}>
-        <Stat label={tr('admin.gcal.statLast')} value={s.last_sync_at ? lastSync(s.last_sync_at, tr, locale) : '–'} color={t.text} />
+        <Stat label={tr('admin.gcal.statLast')} value={s.last_sync_at ? fmtStamp(s.last_sync_at, dateLocale(locale)) : '–'} color={t.text} />
         <Stat label={tr('admin.gcal.statMapped', { events: E.other })} value={String(s.mapped)} color={t.text} />
         <Stat label={tr('admin.gcal.statQueue')} value={String(s.queue)} color={t.text} />
       </View>
@@ -280,6 +280,7 @@ export function GcalPanel() {
               </View>
               <Button
                 testID="gcal-target-add"
+                kind="secondary"
                 label={tr('admin.gcal.assign')}
                 disabled={busy || !pick || cal.trim().length < 3}
                 onPress={() =>
@@ -314,13 +315,6 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
       <Text style={{ fontFamily: FAMILY.display, fontSize: 34, lineHeight: 38, color, fontVariant: ['tabular-nums'] }}>{value}</Text>
     </View>
   );
-}
-
-/** „heute 10:14“ bzw. Tag und Uhrzeit, kurz genug für die Kennzahl. */
-function lastSync(iso: string, tr: Tr, locale: Locale): string {
-  const dl = dateLocale(locale);
-  const same = new Date(iso).toDateString() === new Date().toDateString();
-  return same ? tr('admin.gcal.today', { time: fmtTime(iso, dl) }) : fmtWhen(iso, dl);
 }
 
 const styles = StyleSheet.create({

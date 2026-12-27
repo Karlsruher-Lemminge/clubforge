@@ -13,9 +13,8 @@ import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
 import { useClubs } from '../../src/clubs/context';
 import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
-import { FS } from '../../src/ui/fonts';
-import { Button, Section, Switch, Text } from '../../src/ui/kit';
-import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
+import { Topic } from '../../src/ui/admin-forms';
+import { Group, Section, Switch } from '../../src/ui/kit';
 
 /** Wo die Einstellungen zu einem Modul stehen; ohne Eintrag gibt es keine */
 const SETTINGS: Partial<Record<ModuleKey, string>> = {
@@ -30,7 +29,6 @@ const SETTINGS: Partial<Record<ModuleKey, string>> = {
 };
 
 export default function AdminModules() {
-  const t = useTheme();
   const { t: tr } = useI18n();
   const cfg = useClubConfig();
   const on = useModules();
@@ -48,41 +46,28 @@ export default function AdminModules() {
       <Hint testID="modules-keep-data">{tr('admin.modules.keep')}</Hint>
       {MODULE_TOPICS.map((topic) => (
         <Section key={topic.key} title={tr(`admin.modules.topic.${topic.key}`, { events: terms.event.other, members: terms.member.other })} testID={`modules-${topic.key}`}>
-          <View style={{ gap: 10 }}>
+          <Group>
             {topic.modules.map((key) => {
               const label = tr(`admin.modules.item.${key}.label`);
-              const help = tr(`admin.modules.item.${key}.help`);
               const off = unavailable(key);
               const value = !off && on[key];
               const waits = !off && key === 'videos' && !on.attachments; // ohne Anhänge wirkt der Schalter nicht
+              const settings = value ? SETTINGS[key] : undefined;
               return (
-                <View key={key} testID={`module-row-${key}`} style={[{ paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, gap: 10, opacity: off ? 0.85 : 1 }]}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{label}</Text>
-                      <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text>
-                    </View>
-                    <Text style={{ fontSize: FS.sm, fontWeight: '700', color: value ? t.text : t.muted }}>
-                      {off ? tr('admin.modules.stateUnavailable') : value ? tr('admin.modules.stateOn') : tr('admin.modules.stateOff')}
-                    </Text>
-                    <Switch testID={`module-${key}`} label={label} value={value} disabled={off || waits} onChange={(v) => (off || waits || a.busy ? undefined : toggle(key, v))} />
-                  </View>
-                  {off ? (
-                    <Text style={{ fontSize: FS.sm, color: t.signal, lineHeight: 20 }}>{note(key)}</Text>
-                  ) : waits ? (
-                    <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{tr('admin.modules.needsAttachments')}</Text>
-                  ) : !value ? (
-                    <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{tr(`admin.modules.item.${key}.off`)}</Text>
-                  ) : null}
-                  {SETTINGS[key] && value ? (
-                    <View style={{ alignSelf: 'flex-start' }}>
-                      <Button testID={`module-settings-${key}`} kind="secondary" label={tr('admin.modules.settings')} a11yLabel={tr('admin.modules.settingsNamed', { name: label })} onPress={() => router.push(`/admin/${SETTINGS[key]}` as never)} />
-                    </View>
-                  ) : null}
+                <View key={key} testID={`module-row-${key}`}>
+                  <Topic
+                    title={label}
+                    sub={off ? note(key) : waits ? tr('admin.modules.needsAttachments') : [tr(`admin.modules.item.${key}.help`), value ? null : tr(`admin.modules.item.${key}.off`)].filter(Boolean).join(' ')}
+                    leads={!!settings}
+                    toggleID={`module-settings-${key}`}
+                    open={false}
+                    onToggle={() => router.push(`/admin/${settings}` as never)}
+                    trailing={<Switch testID={`module-${key}`} label={label} value={value} disabled={off || waits} onChange={(v) => (off || waits || a.busy ? undefined : toggle(key, v))} />}
+                  />
                 </View>
               );
             })}
-          </View>
+          </Group>
         </Section>
       ))}
     </AdminPage>

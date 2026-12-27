@@ -11,10 +11,12 @@ import { useAllTerms } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
-import { AddPanel, GroupPicker, UnsavedBar } from '../../src/ui/admin-forms';
+import { AddPanel, GroupPicker, Topic, UnsavedBar } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
+import { Monitor } from '../../src/ui/icons';
 import { SecretBox, whenText } from '../../src/ui/integrations-admin';
-import { Button, Card, ConfirmButton, Group, Loading, Segmented, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { Button, ConfirmButton, EmptyState, Group, Skeleton, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { ChoiceGrid } from '../../src/ui/profile-kit';
 import { ScreenPreview } from '../../src/ui/screen-preview';
 import { useTheme } from '../../src/ui/theme';
 
@@ -86,65 +88,74 @@ export default function ScreensAdmin() {
 
   const shown = (at: string) => (link?.at === at ? <SecretBox s={{ kind: 'token', value: link.url }} body={tr('admin.screens.linkBody')} onDone={() => setLink(null)} /> : null);
 
+  const fields = (
+    <View style={{ gap: 14 }}>
+      <TextField testID="screen-name" label={tr('admin.screens.name')} value={form.name} onChangeText={(name) => set({ name })} maxLength={80} placeholder={tr('admin.screens.namePh')} />
+      <View style={{ gap: 6 }}>
+        <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.screens.days')}</Text>
+        <ChoiceGrid label={tr('admin.screens.days')} value={String(form.days)} onChange={(d) => set({ days: Number(d) })} options={days.map((d) => ({ key: String(d), label: tr('admin.screens.daysN', { count: d }), testID: `screen-days-${d}` }))} />
+      </View>
+      {groups.length ? (
+        <View style={{ gap: 8 }}>
+          <GroupPicker testID="screen-groups" itemTestID="screen-group" label={tr('admin.screens.groups', words)} groups={groups} value={form.rudel_ids} onChange={(rudel_ids) => set({ rudel_ids })} />
+          <Hint>{tr('admin.screens.groupsHelp', words)}</Hint>
+        </View>
+      ) : null}
+      <Group>
+        <SwitchRow testID="screen-location" label={tr('admin.screens.location')} value={form.show_location} onChange={(show_location) => set({ show_location })} />
+        <SwitchRow testID="screen-news" label={tr('admin.screens.news')} value={form.show_news} onChange={(show_news) => set({ show_news })} />
+      </Group>
+      <ScreenPreview form={form} />
+      {editing ? (
+        <UnsavedBar testID="screen-save" dirty={!sameValue(form, saved)} busy={a.busy} invalid={!body.name} onDiscard={() => setForm(saved)} onSave={() => void submit()} />
+      ) : (
+        <Button testID="screen-save" label={tr('admin.screens.create')} disabled={a.busy || !body.name} onPress={() => void submit()} />
+      )}
+    </View>
+  );
+
   return (
     <AdminPage testID="admin-screens" title={tr('admin.home.screens')} subtitle={tr('admin.home.screensSub', words)} action={a}>
-      <View style={{ gap: 24, maxWidth: 760 }}>
-        <View style={{ gap: 8 }}>
-          <Hint>{tr('admin.screens.intro', words)}</Hint>
-          <Hint>{tr('admin.screens.who', words)}</Hint>
-        </View>
-
+      <View style={{ gap: 20, maxWidth: 760 }}>
+        <Hint>{tr('admin.screens.who', words)}</Hint>
         {!list ? (
-          a.error ? <Button kind="secondary" label={tr('plugins.page.reload')} onPress={() => void load()} /> : <Loading />
+          a.error ? <Button kind="secondary" label={tr('plugins.page.reload')} onPress={() => void load()} /> : <Skeleton />
         ) : !list.length ? (
-          <Text testID="screens-empty" style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.screens.none')}</Text>
+          open ? null : (
+            <EmptyState testID="screens-empty" icon={Monitor} title={tr('admin.screens.none')}>
+              {tr('admin.screens.intro', words)}
+            </EmptyState>
+          )
         ) : (
-          <View style={{ gap: 12 }}>
+          <Group>
             {list.map((s) => (
-              <Card key={s.id} testID={`screen-${s.id}`}>
-                <View style={{ gap: 10 }}>
-                  <View style={{ gap: 2 }}>
-                    <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{s.name}</Text>
-                    <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{s.last_seen_at ? tr('admin.screens.seen', { when: whenText(s.last_seen_at, tr, locale) }) : tr('admin.screens.never')}</Text>
-                  </View>
+              <View key={s.id} testID={`screen-${s.id}`}>
+                <Topic
+                  toggleID={`screen-edit-${s.id}`}
+                  title={s.name}
+                  sub={s.last_seen_at ? tr('admin.screens.seen', { when: whenText(s.last_seen_at, tr, locale) }) : tr('admin.screens.never')}
+                  open={editing === s.id}
+                  onToggle={() => (editing === s.id ? show(false) : edit(s))}
+                >
+                  {fields}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    <Button testID={`screen-edit-${s.id}`} kind="secondary" label={tr('admin.structure.edit')} disabled={a.busy} onPress={() => edit(s)} />
                     <ConfirmButton testID={`screen-link-${s.id}`} label={tr('admin.screens.newLink')} confirm={tr('admin.screens.newLinkConfirm')} disabled={a.busy} onPress={() => void act(s.id, () => auth.apiSend<{ url: string }>('POST', `${BASE}/${s.id}/link`, {}), tr('admin.saved'))} />
                     <ConfirmButton testID={`screen-remove-${s.id}`} label={tr('admin.remove')} confirm={tr('admin.screens.removeConfirm')} disabled={a.busy} onPress={() => void act(s.id, async () => (await auth.apiSend('DELETE', `${BASE}/${s.id}`), null), tr('admin.screens.removed'))} />
                   </View>
-                  {shown(s.id)}
-                </View>
-              </Card>
+                </Topic>
+                {link?.at === s.id ? <View style={{ padding: 14, paddingTop: 0 }}>{shown(s.id)}</View> : null}
+              </View>
             ))}
-          </View>
+          </Group>
         )}
 
-        <View testID="screen-form">
-          <AddPanel testID="screen-add" label={tr('admin.screens.new')} title={editing ? tr('admin.screens.edit') : undefined} open={open} onOpen={show}>
-            <View style={{ gap: 14 }}>
-              <TextField testID="screen-name" label={tr('admin.screens.name')} value={form.name} onChangeText={(name) => set({ name })} maxLength={80} placeholder={tr('admin.screens.namePh')} />
-              <Segmented radio label={tr('admin.screens.days')} value={String(form.days)} onChange={(d) => set({ days: Number(d) })} options={days.map((d) => ({ key: String(d), label: tr('admin.screens.daysN', { count: d }), testID: `screen-days-${d}` }))} />
-              {groups.length ? (
-                <View style={{ gap: 8 }}>
-                  <GroupPicker testID="screen-groups" itemTestID="screen-group" label={tr('admin.screens.groups', words)} groups={groups} value={form.rudel_ids} onChange={(rudel_ids) => set({ rudel_ids })} />
-                  <Hint>{tr('admin.screens.groupsHelp', words)}</Hint>
-                </View>
-              ) : null}
-              <Group>
-                <SwitchRow testID="screen-location" label={tr('admin.screens.location')} value={form.show_location} onChange={(show_location) => set({ show_location })} />
-                <SwitchRow testID="screen-news" label={tr('admin.screens.news')} value={form.show_news} onChange={(show_news) => set({ show_news })} />
-              </Group>
-              <ScreenPreview form={form} />
-              {editing ? (
-                <UnsavedBar testID="screen-save" dirty={!sameValue(form, saved)} busy={a.busy} invalid={!body.name} onDiscard={() => setForm(saved)} onSave={() => void submit()} />
-              ) : (
-                <View style={{ alignSelf: 'flex-start' }}>
-                  <Button testID="screen-save" label={tr('admin.screens.create')} disabled={a.busy || !body.name} onPress={() => void submit()} />
-                </View>
-              )}
-            </View>
-          </AddPanel>
-        </View>
+        {list ? (
+          <View testID="screen-form">
+            <AddPanel testID="screen-add" label={tr('admin.screens.new')} open={open && !editing} onOpen={show}>
+              {fields}
+            </AddPanel>
+          </View>
+        ) : null}
         {shown('form')}
       </View>
     </AdminPage>

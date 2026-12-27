@@ -3,7 +3,7 @@
  * Anmeldung, mehrere Personen in einem Schritt in eine Gruppe holen (`rudel.add_members`), Vereins-Admin, Sitzungen beenden und App sperren/entsperren (Sperre der Moderation, `cf_set_app_access`). Die Liste kommt nur online vom Server (E-Mail und Anmeldungen gehen
  * nicht in den Sync).
  */
-import { cap, dateLocale, fmtDay, fmtTime } from '@clubforge/core';
+import { cap, dateLocale, fmtDay, fmtNear } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
@@ -15,7 +15,8 @@ import { useMe, useSession } from '../../src/session';
 import { AdminPage, Hint, SingleAdminWarning, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
 import { CheckFace, GroupPicker, type PickItem, SelectionBar } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
-import { Avatar, Button, Chip, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
+import { Check, Search } from '../../src/ui/icons';
+import { Avatar, Button, Chip, EmptyState, Skeleton, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
 import { Sheet } from '../../src/ui/sheet';
 import { CARD_RADIUS, focusRing, useTheme } from '../../src/ui/theme';
 
@@ -195,7 +196,8 @@ export default function AdminMembers() {
           </View>
         ) : null}
       </View>
-      {list && !list.members.length ? <Hint testID="members-empty">{query ? tr('admin.form.noHits') : tab === 'ungrouped' ? tr('admin.members.allGrouped', { a: terms.group.a.acc }) : tr('admin.structure.tabEmpty')}</Hint> : null}
+      {!list && !loading.error ? <Skeleton /> : null}
+      {list && !list.members.length ? <EmptyState testID="members-empty" icon={query ? Search : Check} title={query ? tr('admin.form.noHits') : tab === 'ungrouped' ? tr('admin.members.allGrouped', { a: terms.group.a.acc }) : tr('admin.structure.tabEmpty')} /> : null}
       {list?.members.length ? (
         <View style={{ borderRadius: CARD_RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>
           {wide ? (
@@ -213,7 +215,7 @@ export default function AdminMembers() {
           {list?.members.map((m, i) => {
             // Sitzungen verfallen; „noch nie“ entscheidet die erste Anmeldung
             const seen = m.last_login_at ?? m.first_login_at;
-            const login = seen ? tr('admin.members.lastLogin', { day: fmtDay(seen, dl), time: fmtTime(seen, dl) }) : tr('admin.members.never');
+            const login = seen ? tr('admin.members.lastLogin', { when: fmtNear(seen, dl) }) : tr('admin.members.never');
             const status = memberStatus(m.status, tr);
             return (
               <View key={m.id} testID={`member-${m.id}`} style={[{ borderTopWidth: wide || i > 0 ? 1 : 0, borderTopColor: t.divider }, open === m.id && { backgroundColor: t.surface2 }]}>
@@ -362,6 +364,7 @@ export default function AdminMembers() {
                             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                               <Button
                                 testID="member-unblock-yes"
+                                kind="secondary"
                                 label={tr('admin.members.unblock')}
                                 disabled={a.busy}
                                 onPress={() =>

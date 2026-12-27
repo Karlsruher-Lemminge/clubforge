@@ -103,8 +103,7 @@
     "too_old": "zu alt",
     "none": "Noch keine Angaben.",
     "help": "Versionen von App und Server im Einsatz",
-    "how": "So wird gezählt",
-    "more": "Erklärung"
+    "how": "So wird gezählt"
   },
   "platform": {
     "ios": "iPhone und iPad",
@@ -117,11 +116,11 @@
   },
   "admin": {
     "title": "Fehlerberichte",
-    "subtitle": "Was Mitglieder über „Fehler melden“ geschickt haben. Berichte werden nach 90 Tagen gelöscht.",
+    "subtitle": "Gesendet über „Fehler melden“, nach 90 Tagen gelöscht.",
     "open": "Offen",
     "all": "Alle",
-    "empty_open": "Keine offenen Berichte.",
-    "empty_all": "Noch keine Berichte.",
+    "empty_open": "Keine offenen Berichte",
+    "empty_all": "Noch keine Berichte",
     "status_open": "offen",
     "status_done": "erledigt",
     "done": "Erledigt",

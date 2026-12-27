@@ -5,7 +5,7 @@
  * Neu indiziert der Worker (Auftrag und Erledigung stehen im Audit-Log, daraus die Statusanzeige).
  * `search` wird als Ganzes gespeichert: Synonyme und Schalter gehen immer zusammen.
  */
-import { dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
+import { dateLocale, fmtNear, type Locale } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -63,12 +63,11 @@ function issueText(issue: SearchIssue | null, tr: Tr): string | null {
 function reindexStatus(job: { running: boolean; done: Job | undefined } | null, tr: Tr, locale: Locale): string {
   if (job?.running) return tr('admin.search.running');
   if (job?.done) {
-    const dl = dateLocale(locale);
     const actor = job.done.actor_name ? tr('admin.search.actor', { name: job.done.actor_name }) : '';
     const ms = job.done.after?.ms !== undefined ? tr('admin.search.ms', { ms: job.done.after.ms }) : '';
-    return tr('admin.search.last', { day: fmtDay(job.done.at, dl), time: fmtTime(job.done.at, dl), actor, ms });
+    return tr('admin.search.last', { when: fmtNear(job.done.at, dateLocale(locale)), actor, ms });
   }
-  return tr('admin.search.never');
+  return job ? tr('admin.search.never') : '';
 }
 
 export default function AdminSearch() {

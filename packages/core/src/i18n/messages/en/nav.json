@@ -48,8 +48,8 @@
     "calendar": "Choose {acc} on the left."
   },
   "notFound": {
-    "title": "Page not found",
-    "body": "This page does not exist. The link may be old or incomplete.",
-    "home": "Go to “Today”"
+    "title": "This link no longer exists",
+    "body": "Maybe the content was deleted.",
+    "home": "Go to the home page"
   }
 }

@@ -6,20 +6,20 @@ import { type InfoPage, isHttpsUrl, type MenuLink, slugify } from '@clubforge/co
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { useAllTerms, useClubConfig } from '../../src/club-config';
+import { useClubConfig } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
-import { Button, Section, Text, TextField } from '../../src/ui/kit';
+import { FileText, Plus, X } from '../../src/ui/icons';
+import { Button, EmptyState, IconButton, Section, Text, TextField } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
 import { MarkdownField } from '../../src/ui/markdown-field';
-import { CARD_RADIUS, FONT, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, choiceLook, focusRing, FONT, useTheme } from '../../src/ui/theme';
 
 export default function AdminContent() {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const M = useAllTerms().member;
   const cfg = useClubConfig();
   const a = useAdminAction();
   const pageDraft = useDraft<InfoPage[]>(cfg.info_pages?.pages ?? []);
@@ -71,23 +71,22 @@ export default function AdminContent() {
   const words = (b: string) => b.split(/\s+/).filter(Boolean).length;
 
   return (
-    <AdminPage testID="admin-content" title={tr('admin.home.content')} subtitle={tr('admin.content.subtitle', { members: M.other })} action={a}>
+    <AdminPage testID="admin-content" title={tr('admin.home.content')} subtitle={tr('admin.content.subtitle')} action={a}>
       <Section
         title={tr('admin.content.pages')}
         testID="info-pages"
-        action={<Button testID="info-add" kind="secondary" label={tr('admin.content.addPage')} disabled={pages.length >= 20} onPress={addPage} />}
+        action={<Button testID="info-add" kind="secondary" icon={Plus} label={tr('admin.content.addPage')} disabled={pages.length >= 20} onPress={addPage} />}
       >
         <View style={{ gap: 12 }}>
-          <Hint>{tr('admin.content.pageCount', { count: pages.length, max: 20 })}</Hint>
+          {pages.length >= 20 ? <Hint>{tr('admin.content.pageCount', { count: pages.length, max: 20 })}</Hint> : null}
           {pages.length === 0 ? (
-            <View style={[styles.empty, { borderColor: t.border }]}>
-              <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.content.noPages')}</Text>
-            </View>
+            <EmptyState icon={FileText} title={tr('admin.content.noPages')}>{tr('admin.content.noPagesHelp')}</EmptyState>
           ) : (
             <View style={styles.split}>
               <View accessibilityRole="tablist" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0, gap: 4 }}>
                 {pages.map((p, i) => {
                   const on = i === cur;
+                  const look = choiceLook(t, on);
                   return (
                     <Pressable
                       key={`${p.id}-${i}`}
@@ -95,12 +94,12 @@ export default function AdminContent() {
                       onPress={() => setSel(i)}
                       accessibilityRole="tab"
                       accessibilityState={{ selected: on }}
-                      style={[styles.pick, { backgroundColor: on ? t.surface2 : t.surface, borderColor: on ? t.text : t.dark ? 'transparent' : t.divider }]}
+                      style={(s) => [styles.pick, look.box, (s as { focused?: boolean }).focused ? focusRing(t) : null, { opacity: s.pressed ? 0.8 : 1 }]}
                     >
-                      <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+                      <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: look.ink }}>
                         {p.title.trim() || tr('admin.content.untitled')}
                       </Text>
-                      <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('admin.content.words', { count: words(p.body) })}</Text>
+                      <Text style={{ fontSize: FS.sm - 1, color: on ? look.ink : t.muted }}>{tr('admin.content.words', { count: words(p.body) })}</Text>
                     </Pressable>
                   );
                 })}
@@ -126,7 +125,7 @@ export default function AdminContent() {
                       style={{ minHeight: 240, lineHeight: 22 }}
                     />
                     <View style={{ alignSelf: 'flex-start' }}>
-                      <Button testID={`info-remove-${cur}`} kind="secondary" color={t.danger} label={tr('admin.content.removePage')} onPress={() => removePage(cur)} />
+                      <Button testID={`info-remove-${cur}`} kind="ghost" color={t.danger} label={tr('admin.content.removePage')} onPress={() => removePage(cur)} />
                     </View>
                   </View>
                   <View testID="info-preview" accessibilityLabel={tr('admin.content.preview')} style={[styles.preview, { borderColor: t.divider }]}>
@@ -145,7 +144,7 @@ export default function AdminContent() {
         <Section
           title={tr('admin.content.links')}
           testID="menu-links"
-          action={<Button testID="link-add" kind="secondary" label={tr('admin.content.addLink')} disabled={links.length >= 20} onPress={() => setLinks([...links, { title: '', url: '' }])} />}
+          action={<Button testID="link-add" kind="secondary" icon={Plus} label={tr('admin.content.addLink')} disabled={links.length >= 20} onPress={() => setLinks([...links, { title: '', url: '' }])} />}
         >
           <View style={{ gap: 10 }}>
             <Hint>{tr('admin.content.linksHint')}</Hint>
@@ -170,11 +169,10 @@ export default function AdminContent() {
                   />
                 </View>
                 <View style={{ paddingTop: 26 }}>
-                  <Button
+                  <IconButton
                     testID={`link-remove-${i}`}
-                    kind="secondary"
-                    label={tr('admin.remove')}
-                    a11yLabel={tr('admin.content.removeLinkNamed', { name: l.title.trim() || tr('admin.content.untitled') })}
+                    icon={X}
+                    label={tr('admin.content.removeLinkNamed', { name: l.title.trim() || tr('admin.content.untitled') })}
                     onPress={() => setLinks(links.filter((_, j) => j !== i))}
                   />
                 </View>
@@ -194,5 +192,4 @@ const styles = StyleSheet.create({
   editor: { flexGrow: 1, flexShrink: 1, flexBasis: 300, minWidth: 0, padding: 16, borderRadius: CARD_RADIUS, gap: 10 },
   preview: { flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, padding: 16, borderRadius: CARD_RADIUS, borderWidth: 1, gap: 8 },
   link: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: CARD_RADIUS },
-  empty: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS },
 });

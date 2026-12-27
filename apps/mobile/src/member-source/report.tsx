@@ -1,5 +1,5 @@
 /** Mitgliederquelle: Bericht eines Laufs und Dateien (Verwaltung › Mitgliederquelle). */
-import { dateLocale, fmtDay, fmtReportValue, fmtTime, type Locale, runSummary, type SyncRun } from '@clubforge/core';
+import { dateLocale, fmtReportValue, fmtWhen, type Locale, runSummary, type SyncRun } from '@clubforge/core';
 import { View } from 'react-native';
 
 import { useAllTerms } from '../club-config';
@@ -13,10 +13,9 @@ export const BASE = '/api/v1/admin/member-source';
 
 export type Tr = ReturnType<typeof useI18n>['t'];
 
-export function whenUhr(iso: string | null, tr: Tr, locale: Locale): string {
+export function whenUhr(iso: string | null, locale: Locale): string {
   if (!iso) return '–';
-  const dl = dateLocale(locale);
-  return tr('admin.whenUhr', { day: fmtDay(iso, dl), time: fmtTime(iso, dl) });
+  return fmtWhen(iso, dateLocale(locale));
 }
 
 export function runStatusLabel(status: SyncRun['status'], tr: Tr): string {
@@ -48,7 +47,7 @@ export function download(name: string, content: string) {
 }
 
 export function runTitle(r: SyncRun, tr: Tr, locale: Locale): string {
-  const when = whenUhr(r.created_at, tr, locale);
+  const when = whenUhr(r.created_at, locale);
   if (r.dry_run) return tr('admin.ms.runTitle.dry', { when });
   if (r.trigger === 'service') return tr('admin.ms.runTitle.delivered', { when });
   if (r.trigger === 'schedule') return tr('admin.ms.runTitle.scheduled', { when });
@@ -65,7 +64,7 @@ export function RunReport({ run }: { run: SyncRun }) {
   const summary = s.records === undefined ? status : tr('admin.ms.summary', { status, records: s.records, summary: runSummary(s, locale) });
   const provisioning = rep.provisioning;
   return (
-    <Section title={tr(run.dry_run ? 'admin.ms.preview' : 'admin.ms.report', { when: whenUhr(run.created_at, tr, locale) })} testID="ms-report">
+    <Section title={tr(run.dry_run ? 'admin.ms.preview' : 'admin.ms.report', { when: whenUhr(run.created_at, locale) })} testID="ms-report">
       <Text testID="ms-report-summary" style={{ fontSize: FS.md, color: t.text }}>{summary}</Text>
       {s.records !== undefined ? (
         <View testID="ms-report-stats" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>

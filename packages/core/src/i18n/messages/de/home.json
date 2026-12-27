@@ -60,9 +60,9 @@
       "other": "{count} Personen"
     },
     "unread": "{count} ungelesen",
-    "lastNews": "zuletzt {day}",
+    "lastNews": "zuletzt: {day}",
     "noNews": "noch keine",
-    "next": "Als Nächstes {when}"
+    "next": "Nächster Termin: {when}"
   },
   "hello": "Hallo {name}",
   "live": {

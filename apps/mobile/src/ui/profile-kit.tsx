@@ -1,6 +1,6 @@
 /**
  * Bausteine der Profilseiten im Entwurf „Startblock“: Menüzeile mit Symbol-Kachel, Abschnittsüberschrift in gedämpfter
- * Schrift und Auswahl als gleich breite Knöpfe (Radio). Gehören eigentlich ins kit; bis dahin hier, damit Profil und
+ * Schrift und die Wahl in einem Formular (Radio). Gehören eigentlich ins kit; bis dahin hier, damit Profil und
  * Unterseiten gleich aussehen.
  */
 import type { ReactNode } from 'react';
@@ -8,8 +8,8 @@ import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { FS } from './fonts';
 import { ChevronRight, type IconType } from './icons';
-import { Segmented, Text } from './kit';
-import { CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, useSectionSurface, useTheme } from './theme';
+import { CONTROL_TEXT_MAX, Text } from './kit';
+import { CARD_RADIUS, choiceLook, focusRing, RADIUS, useSectionSurface, useTheme } from './theme';
 
 type PressState = { pressed: boolean; focused?: boolean };
 
@@ -25,16 +25,19 @@ export function IconTile({ icon: Icon, size = 36, filled }: { icon: IconType; si
   );
 }
 
-/** Überschrift einer Liste im Profil (Entwurf: „Einstellungen“, 15 px halbfett, gedämpft), optional mit Hinweis. */
+/** Liste im Profil: Überschrift und eine Fläche mit den Zeilen, optional mit Hinweis. */
 export function MenuSection({ title, note, testID, children }: { title: string; note?: string; testID?: string; children: ReactNode }) {
   const t = useTheme();
   return (
-    <View testID={testID}>
-      <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted, marginBottom: note ? 2 : 4 }}>
+    <View testID={testID} style={{ gap: 8 }}>
+      <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
         {title}
       </Text>
-      {note ? <Text style={{ fontSize: FS.sm, color: t.muted, marginBottom: 6 }}>{note}</Text> : null}
-      {children}
+      {note ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{note}</Text> : null}
+      <Panel style={styles.menu}>
+        {/* Der Trenner der letzten Zeile verschwindet unter dem Rand der Fläche */}
+        <View style={{ marginBottom: -1 }}>{children}</View>
+      </Panel>
     </View>
   );
 }
@@ -106,42 +109,40 @@ export interface Choice<K extends string> {
 }
 
 /**
- * Auswahl aus wenigen Werten als gleich breite Knöpfe (Entwurf: „Wer darf das sehen?“, Mail-Zusammenfassung):
- * gewählt gefüllt in der Primärfarbe mit Haken, sonst mit Rahmen. Für Screenreader eine Radiogruppe.
+ * Eine Wahl in einem Formular (Freigabe, Zeitraum, Häufigkeit): Marken nebeneinander, die gewählte dunkel gefüllt. Filter
+ * über Listen sind `Segmented`, Bereiche einer Seite `Tabs`. Für Screenreader eine Radiogruppe.
  */
-export function ChoiceGrid<K extends string>({
-  options,
-  value,
-  onChange,
-  label,
-  compact,
-}: {
-  options: Choice<K>[];
-  value: K | null;
-  onChange: (k: K) => void;
-  label?: string;
-  /** Niedriger und kleinere Schrift (z. B. drei Freigaben nebeneinander). */
-  compact?: boolean;
-}) {
-  return <Segmented radio stretch compact={compact} label={label} options={options} value={value ?? ('' as K)} onChange={onChange} />;
+export function ChoiceGrid<K extends string>({ options, value, onChange, label }: { options: Choice<K>[]; value: K | null; onChange: (k: K) => void; label?: string }) {
+  const t = useTheme();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.choices}>
+      {options.map((o) => {
+        const on = o.key === value;
+        const look = choiceLook(t, on);
+        return (
+          <Pressable
+            key={o.key}
+            testID={o.testID}
+            onPress={() => onChange(o.key)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            // react-native-web gibt accessibilityState nicht als aria-* aus
+            aria-checked={on}
+            style={(s) => [styles.choice, look.box, (s as PressState).focused ? focusRing(t) : null, { opacity: s.pressed ? 0.8 : 1 }]}
+          >
+            <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, fontWeight: on ? look.weight : '400', color: look.ink, textAlign: 'center', flexShrink: 1 }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   tile: { borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, borderBottomWidth: 1 },
   panel: { borderRadius: CARD_RADIUS, padding: 16, gap: 12 },
-  choice: {
-    flexGrow: 1,
-    flexBasis: 0,
-    minWidth: 88,
-    minHeight: 44,
-    flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: INPUT_RADIUS,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  menu: { paddingVertical: 0, paddingHorizontal: 14, gap: 0, overflow: 'hidden' },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choice: { minHeight: 44, maxWidth: '100%', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

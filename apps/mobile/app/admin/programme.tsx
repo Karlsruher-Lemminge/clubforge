@@ -10,12 +10,12 @@ import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useIsClubAdmin } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { AccessPicker } from '../../src/ui/access-picker';
+import { AccessTopic } from '../../src/ui/access-picker';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { ModuleOff } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { whenText } from '../../src/ui/integrations-admin';
-import { Button, ConfirmButton, EmptyState, Loading, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { Button, ConfirmButton, Group, Loading, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { Panel } from '../../src/ui/profile-kit';
 import { useTheme } from '../../src/ui/theme';
 
@@ -36,6 +36,7 @@ export default function ProgramsAdmin() {
   const admin = useIsClubAdmin();
   const a = useAdminAction();
   const cfg = useClubConfig();
+  const terms = useAllTerms();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [localOff, setLocalOff] = useState(false);
@@ -119,11 +120,17 @@ export default function ProgramsAdmin() {
               </>
             ) : null}
           </Section>
-          {PERSONAL_RIGHTS.map((r) => (
-            <Grant key={r} right={r} stored={data.grants[r]} busy={a.busy} onSave={(v) => save(r, v)} />
-          ))}
+          <Section title={tr('admin.access.title')} testID="programs-grants">
+            <Group>
+              {PERSONAL_RIGHTS.map((r) => (
+                <View key={r} testID={`grant-${r}`}>
+                  <AccessTopic testID={`grant-${r}`} title={tr(`personal.right.${r}`)} help={tr(`personal.rightHelp.${r}`, { events: terms.event.other, groups: terms.group.other })} stored={data.grants[r]} busy={a.busy} onSave={(v) => save(r, v)} />
+                </View>
+              ))}
+            </Group>
+          </Section>
           <Section title={tr('personal.admin.keys')} testID="programs-admin-keys">
-            {data.keys.length ? null : <EmptyState>{tr('personal.admin.none')}</EmptyState>}
+            {data.keys.length ? null : <Hint>{tr('personal.admin.none')}</Hint>}
             {data.keys.map((k) => (
               <View key={k.id} testID={`admin-key-${k.id}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.divider }}>
                 <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, gap: 2 }}>
@@ -139,7 +146,7 @@ export default function ProgramsAdmin() {
             ))}
           </Section>
           <Section title={tr('personal.admin.connections')} testID="programs-admin-connections">
-            {data.connections.length ? null : <EmptyState>{tr('personal.admin.connectionsNone')}</EmptyState>}
+            {data.connections.length ? null : <Hint>{tr('personal.admin.connectionsNone')}</Hint>}
             {data.connections.map((c) => (
               <View key={c.id} testID={`admin-connection-${c.id}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.divider }}>
                 <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, gap: 2 }}>
@@ -187,31 +194,5 @@ function Hosts({ hosts, ends, busy, onSave }: { hosts: string[]; ends: (list: st
         <Button testID="host-add" kind="secondary" label={tr('personal.admin.hostAdd')} disabled={busy || !host || hosts.includes(host)} onPress={() => host && void onSave([...hosts, host]).then((ok) => ok && setDraft(''))} />
       </View>
     </View>
-  );
-}
-
-/** Ein Recht: zugeklappt nur, wer es nutzen darf. Vier offene Auswahlen wären in einem Verein mit vielen Gruppen unlesbar. */
-function Grant({ right, stored, busy, onSave }: { right: PersonalRight; stored: Access; busy: boolean; onSave: (a: Access) => Promise<boolean> }) {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  const terms = useAllTerms();
-  const [draft, setDraft] = useState(stored);
-  const [open, setOpen] = useState(false);
-  useEffect(() => setDraft(stored), [stored]);
-  return (
-    <Section title={tr(`personal.right.${right}`)} testID={`grant-${right}`}>
-      <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr(`personal.rightHelp.${right}`, { events: terms.event.other, groups: terms.group.other })}</Text>
-      <AccessPicker testID={`grant-${right}-picker`} value={draft} onChange={setDraft} closed={!open} />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {open ? (
-          <>
-            <Button testID={`grant-${right}-save`} label={tr('personal.admin.save')} disabled={busy || draft === stored} onPress={() => void onSave(draft).then((ok) => ok && setOpen(false))} />
-            <Button kind="ghost" label={tr('common.cancel')} disabled={busy} onPress={() => (setDraft(stored), setOpen(false))} />
-          </>
-        ) : (
-          <Button testID={`grant-${right}-edit`} kind="secondary" label={tr('personal.admin.edit')} a11yLabel={`${tr('personal.admin.edit')}: ${tr(`personal.right.${right}`)}`} onPress={() => setOpen(true)} />
-        )}
-      </View>
-    </Section>
   );
 }

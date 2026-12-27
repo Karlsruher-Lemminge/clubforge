@@ -20,6 +20,7 @@ import {
   type SourceState,
   type SyncRun,
 } from '@clubforge/core';
+import { Topic } from '../ui/admin-forms';
 import { Check, ChevronDown, ChevronUp } from '../ui/icons';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
@@ -29,8 +30,9 @@ import { useI18n } from '../i18n';
 import { useSession } from '../session';
 import { BigNumber, Hint, Warning } from '../ui/admin';
 import { FS } from '../ui/fonts';
-import { Button, Chip, Group, ListRow, Loading, Section, Segmented, SwitchRow, Text, TextField } from '../ui/kit';
-import { accentText, CARD_RADIUS, useTheme } from '../ui/theme';
+import { Button, Chip, Group, ListRow, Loading, Section, SwitchRow, Text, TextField } from '../ui/kit';
+import { ChoiceGrid } from '../ui/profile-kit';
+import { accentText, CARD_RADIUS, choiceLook, useTheme } from '../ui/theme';
 import type { SourceActions } from './actions';
 import { BASE, download, pickFile, RunReport, whenUhr } from './report';
 
@@ -175,7 +177,7 @@ export function SourceSetup({ src, state, onDone, onCancel, start }: { src: Sour
               <TextField
                 testID="ms-token"
                 label={tr('admin.ms.token')}
-                help={state.has_token ? tr('admin.ms.tokenKeep', { when: whenUhr(state.token_set_at, tr, locale) }) : tr('admin.ms.tokenHelp')}
+                help={state.has_token ? tr('admin.ms.tokenKeep', { when: whenUhr(state.token_set_at, locale) }) : tr('admin.ms.tokenHelp')}
                 value={token}
                 onChangeText={setToken}
                 secureTextEntry
@@ -193,7 +195,7 @@ export function SourceSetup({ src, state, onDone, onCancel, start }: { src: Sour
           {kind === 'service' ? (
             <>
               <Hint>{tr('admin.ms.serviceHelp', { name: service?.name ?? tr('admin.ms.service') })}</Hint>
-              <Hint testID="ms-delivered">{same && state.delivered_at ? tr('admin.ms.serviceDelivered', { when: whenUhr(state.delivered_at, tr, locale) }) : tr('admin.ms.serviceWaiting')}</Hint>
+              <Hint testID="ms-delivered">{same && state.delivered_at ? tr('admin.ms.serviceDelivered', { when: whenUhr(state.delivered_at, locale) }) : tr('admin.ms.serviceWaiting')}</Hint>
               {!same ? <View style={{ alignItems: 'flex-start' }}><Button testID="ms-service-choose" kind="secondary" label={tr('common.save')} disabled={busy} onPress={() => void act(() => src.save('service', config()))} /></View> : null}
             </>
           ) : null}
@@ -332,8 +334,7 @@ export function SourceSetup({ src, state, onDone, onCancel, start }: { src: Sour
             {kind === 'easyverein' ? (
               <View style={{ gap: 8 }}>
                 <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.ms.often')}</Text>
-                <Segmented
-                  radio
+                <ChoiceGrid
                   label={tr('admin.ms.often')}
                   value={String(state.config.interval_hours ?? 24) as '1' | '6' | '24'}
                   onChange={(v) => void act(() => src.save(state.kind, { ...state.config, interval_hours: Number(v) as 1 | 6 | 24 }))}
@@ -431,18 +432,16 @@ export function Expand({ title, subtitle, lines, testID }: { title: string; subt
   const { t: tr } = useI18n();
   const t = useTheme();
   const [open, setOpen] = useState(false);
+  if (!lines.length) return <ListRow testID={testID} title={title} subtitle={subtitle} />;
   return (
-    <View>
-      <ListRow testID={testID} chevron={false} title={title} subtitle={subtitle} trailing={lines.length ? <Button testID={`${testID}-toggle`} kind="secondary" label={tr(open ? 'admin.ms.hide' : 'admin.ms.show')} onPress={() => setOpen(!open)} /> : undefined} />
-      {open ? (
-        <View testID={`${testID}-list`} style={{ gap: 4, paddingHorizontal: 14, paddingBottom: 14 }}>
-          {lines.slice(0, 100).map((l, i) => (
-            <Text key={i} style={{ fontSize: FS.sm, color: t.text }}>{l}</Text>
-          ))}
-          {lines.length > 100 ? <Hint>{tr('admin.ms.more', { count: lines.length - 100 })}</Hint> : null}
-        </View>
-      ) : null}
-    </View>
+    <Topic testID={testID} title={title} sub={subtitle} open={open} onToggle={() => setOpen(!open)}>
+      <View testID={`${testID}-list`} style={{ gap: 4 }}>
+        {lines.slice(0, 100).map((l, i) => (
+          <Text key={i} style={{ fontSize: FS.sm, color: t.text }}>{l}</Text>
+        ))}
+        {lines.length > 100 ? <Hint>{tr('admin.ms.more', { count: lines.length - 100 })}</Hint> : null}
+      </View>
+    </Topic>
   );
 }
 
@@ -500,6 +499,7 @@ function PickRow({ title, subtitle, value, empty, warn, options, onChange, testI
 
 function SourceCard({ title, text, on, onPress, testID }: { title: string; text: string; on: boolean; onPress: () => void; testID: string }) {
   const t = useTheme();
+  const look = choiceLook(t, on);
   return (
     <Pressable
       testID={testID}
@@ -507,13 +507,13 @@ function SourceCard({ title, text, on, onPress, testID }: { title: string; text:
       accessibilityState={{ checked: on }}
       aria-checked={on}
       onPress={onPress}
-      style={{ flexGrow: 1, flexBasis: 200, padding: 14, gap: 4, borderRadius: CARD_RADIUS, borderWidth: 2, borderColor: on ? accentText(t) : t.border, backgroundColor: on ? t.surface2 : t.surface }}
+      style={{ flexGrow: 1, flexBasis: 200, padding: 14, gap: 4, borderRadius: CARD_RADIUS, ...look.box }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text style={{ flexShrink: 1, fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{title}</Text>
-        {on ? <Check size={18} color={accentText(t)} strokeWidth={2.6} /> : null}
+        <Text style={{ flexShrink: 1, fontSize: FS.lg - 1, fontWeight: '700', color: look.ink }}>{title}</Text>
+        {on ? <Check size={18} color={look.ink} strokeWidth={2.6} /> : null}
       </View>
-      <Text style={{ fontSize: FS.sm, color: t.muted }}>{text}</Text>
+      <Text style={{ fontSize: FS.sm, color: on ? look.ink : t.muted }}>{text}</Text>
     </Pressable>
   );
 }

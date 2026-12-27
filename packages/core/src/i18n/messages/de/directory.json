@@ -6,8 +6,8 @@
   "searchName": "Name suchen",
   "searchPlaceholder": "Vor- oder Nachname",
   "resetFilters": "Filter zurücksetzen",
-  "none": "Niemand gefunden.",
-  "notFound": "Dieses Profil gibt es nicht (mehr).",
+  "none": "Niemand gefunden",
+  "notFound": "Dieses Profil gibt es nicht mehr",
   "sendMessage": "Nachricht senden",
   "chatWith": "Zum Chat mit {name}",
   "memberSince": "{^member} seit {year}",
@@ -26,5 +26,7 @@
     "instagram": "Instagram",
     "about": "Über mich",
     "disciplines": "Disziplinen"
-  }
+  },
+  "noneHelp": "Prüfe die Schreibweise oder nimm einen Filter weg.",
+  "notFoundHelp": "Vielleicht ist die Person ausgetreten."
 }

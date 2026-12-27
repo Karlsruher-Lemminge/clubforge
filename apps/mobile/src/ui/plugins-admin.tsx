@@ -47,11 +47,12 @@ import { type AdminAction, Hint } from './admin';
 import { GroupPicker } from './admin-forms';
 import { MemberPicker } from './event-form';
 import { FS } from './fonts';
-import { ChevronDown, Plus, TriangleAlert } from './icons';
+import { Blocks, ChevronDown, Plus, TriangleAlert } from './icons';
 import { EventsBlocked, EventsFate } from './integrations-admin';
 import { SecretBox, whenText } from './integrations-admin';
 import { PluginData } from './plugin-data';
-import { Button, Chip, ConfirmButton, EmptyState, Section, Segmented, SwitchRow, Tag, Text, TextField } from './kit';
+import { Button, Chip, ConfirmButton, EmptyState, Section, Skeleton, SwitchRow, Tag, Text, TextField } from './kit';
+import { ChoiceGrid } from './profile-kit';
 import { CARD_RADIUS, useTheme } from './theme';
 
 const BASE = '/api/v1/admin/plugins';
@@ -142,7 +143,7 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
       <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23, maxWidth: 820 }}>{tr('admin.plugins.intro')}</Text>
       <View style={{ gap: 8, alignItems: 'flex-start', maxWidth: 820 }}>
         {Platform.OS === 'web' ? (
-          <Button testID="plugin-upload" icon={Plus} label={a.busy ? tr('admin.plugins.uploading') : tr('admin.plugins.upload')} disabled={a.busy} onPress={() => void upload()} />
+          <Button testID="plugin-upload" kind={data?.plugins.some((p) => p.pending) ? 'secondary' : 'primary'} icon={Plus} label={a.busy ? tr('admin.plugins.uploading') : tr('admin.plugins.upload')} disabled={a.busy} onPress={() => void upload()} />
         ) : null}
         <Hint>{tr(Platform.OS === 'web' ? 'admin.plugins.uploadHelp' : 'admin.plugins.uploadWeb')}</Hint>
         {issues.length ? (
@@ -158,14 +159,14 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
       {data ? (
         <Section title={tr('admin.plugins.installed')} testID="plugin-list">
           <View style={{ gap: 10 }}>
-            {data.plugins.length === 0 ? <EmptyState testID="plugins-none">{tr('admin.plugins.none')}</EmptyState> : null}
+            {data.plugins.length === 0 ? <EmptyState testID="plugins-none" icon={Blocks} title={tr('admin.plugins.none')} /> : null}
             {data.plugins.map((p) => (
               <PluginCard key={p.id} p={p} a={a} data={data} busy={a.busy} send={send} secrets={secrets?.slug === p.slug ? secrets : null} onSecrets={setSecrets}
                 onRelease={(account) => void a.wrap(() => auth.apiSend('POST', `/api/v1/admin/integrations/accounts/${account}/release-events`).then(load), tr('admin.plugins.saved'))} />
             ))}
           </View>
         </Section>
-      ) : null}
+      ) : a.error ? null : <Skeleton />}
 
       {data?.removing.length ? (
         <Section title={tr('admin.plugins.removing')} testID="plugin-removing">
@@ -313,7 +314,7 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
               <View testID={`plugin-disable-hint-${p.slug}`} style={{ gap: 8 }}>
                 <Hint>{tr('admin.plugins.disableLate')}</Hint>
                 <View style={styles.row}>
-                  <Button testID={`plugin-disable-confirm-${p.slug}`} label={tr('admin.plugins.disableConfirm')} disabled={busy} onPress={() => (setDisabling(false), void patch({ status: 'disabled' }))} />
+                  <Button testID={`plugin-disable-confirm-${p.slug}`} kind="secondary" label={tr('admin.plugins.disableConfirm')} disabled={busy} onPress={() => (setDisabling(false), void patch({ status: 'disabled' }))} />
                   <Button kind="ghost" label={tr('common.cancel')} onPress={() => setDisabling(false)} />
                 </View>
               </View>
@@ -424,7 +425,7 @@ function Configure({ p, m, data, busy, onSave }: { p: AdminPlugin; m: PluginMani
           {/* neben einer wartenden Fassung stehen dieselben Felder zweimal da */}
           <ChoiceForm p={p} m={m} data={data} choice={choice} onChange={setChoice} slug={p.pending ? `active-${p.slug}` : p.slug} />
           <View style={{ alignSelf: 'flex-start' }}>
-            <Button testID={`plugin-save-${p.slug}`} label={tr('admin.plugins.saveRights')} disabled={busy} onPress={() => onSave(choice)} />
+            <Button testID={`plugin-save-${p.slug}`} kind="secondary" label={tr('admin.plugins.saveRights')} disabled={busy} onPress={() => onSave(choice)} />
           </View>
         </>
       ) : null}
@@ -527,8 +528,7 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
         <View style={{ gap: 8 }}>
           <SubHead>{cap(g.other)}</SubHead>
           {fixed ? null : (
-            <Segmented
-              radio
+            <ChoiceGrid
               label={cap(g.other)}
               value={String(bound)}
               onChange={(k) => onChange(k === 'true' ? { ...choice, groups_bound: true } : { ...choice, groups_bound: false, group_ids: [] })}
@@ -714,6 +714,7 @@ function Updates({ p, busy, send, onCheck }: { p: AdminPlugin; busy: boolean; se
           {found.usable ? (
             <Button
               testID={`plugin-update-install-${p.slug}`}
+              kind="secondary"
               label={tr('admin.plugins.updateInstall', { version: found.version })}
               disabled={busy}
               onPress={() => void send<Uploaded>('POST', `/${p.slug}/update`, { version: found.version }, (r) => tr(r.state === 'review' ? 'admin.plugins.updateReview' : 'admin.plugins.updateActive', { version: r.version }))}
@@ -797,7 +798,7 @@ function PublicSwitch({ p, busy, onChange }: { p: AdminPlugin; busy: boolean; on
         <View accessibilityRole="alert" style={{ gap: 8 }}>
           <Text style={{ fontSize: FS.sm + 1, color: t.signal }}>{tr('admin.plugins.publicConfirm')}</Text>
           <View style={styles.row}>
-            <Button testID={`plugin-public-confirm-${p.slug}`} label={tr('admin.plugins.publicOpen')} disabled={busy} onPress={() => (setAsking(false), onChange(true))} />
+            <Button testID={`plugin-public-confirm-${p.slug}`} kind="secondary" label={tr('admin.plugins.publicOpen')} disabled={busy} onPress={() => (setAsking(false), onChange(true))} />
             <Button kind="ghost" label={tr('common.cancel')} onPress={() => setAsking(false)} />
           </View>
         </View>
@@ -846,7 +847,7 @@ function PublicForms({ p, busy, onChange }: { p: AdminPlugin; busy: boolean; onC
               <View accessibilityRole="alert" style={{ gap: 8 }}>
                 <Text style={small}>{tr('admin.plugins.formConfirm')}</Text>
                 <View style={styles.row}>
-                  <Button testID={`plugin-form-confirm-${p.slug}-${f.id}`} label={tr('admin.plugins.formConfirmYes')} disabled={busy} onPress={() => (setAsking(null), onChange([...open, f.id]))} />
+                  <Button testID={`plugin-form-confirm-${p.slug}-${f.id}`} kind="secondary" label={tr('admin.plugins.formConfirmYes')} disabled={busy} onPress={() => (setAsking(null), onChange([...open, f.id]))} />
                   <Button kind="ghost" label={tr('common.cancel')} onPress={() => setAsking(null)} />
                 </View>
               </View>
