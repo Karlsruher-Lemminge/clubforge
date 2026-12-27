@@ -6,8 +6,9 @@
     "rides": "Fahrten"
   },
   "empty": {
-    "all": "Noch keine Unterhaltungen. Schreib jemandem eine Nachricht.",
-    "filtered": "Keine Unterhaltungen in dieser Auswahl."
+    "all": "Schreib jemandem eine Nachricht oder starte eine Runde mit mehreren.",
+    "filtered": "Keine Unterhaltungen in dieser Auswahl",
+    "allTitle": "Noch keine Unterhaltungen"
   },
   "sections": {
     "unread": "Ungelesen",
@@ -121,7 +122,8 @@
   "archive": {
     "title": "Archiviert",
     "row": "Archiviert ({count})",
-    "empty": "Nichts archiviert."
+    "empty": "Nichts archiviert",
+    "emptyHelp": "„Archivieren“ steht in den Details jeder Unterhaltung."
   },
   "swipe": {
     "mute": "Stumm",

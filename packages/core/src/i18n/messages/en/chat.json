@@ -6,8 +6,9 @@
     "rides": "Rides"
   },
   "empty": {
-    "all": "No conversations yet. Send someone a message.",
-    "filtered": "No conversations in this view."
+    "all": "Send someone a message or start a conversation with several people.",
+    "filtered": "No conversations in this view",
+    "allTitle": "No conversations yet"
   },
   "sections": {
     "unread": "Unread",
@@ -121,7 +122,8 @@
   "archive": {
     "title": "Archived",
     "row": "Archived ({count})",
-    "empty": "Nothing archived."
+    "empty": "Nothing archived",
+    "emptyHelp": "“Archive” is in the details of every conversation."
   },
   "swipe": {
     "mute": "Mute",

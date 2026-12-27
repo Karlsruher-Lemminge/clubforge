@@ -13,9 +13,8 @@
   "create": "Create {one}",
   "createOnlyAdmins": "Only club admins can create {other}.",
   "createHint": "The app also creates the channel and default permissions. You become a {compound} admin and can adjust permissions later under “Info”.",
-  "emptyMine": "You are not in {a.dat} yet. Open {other} to join are under “Discover”.",
-  "emptyDiscover": "No other {other} to join.",
-  "lastAt": ", last {day} {time}",
+  "emptyMine": "Open {other} to join are under “Discover”.",
+  "emptyDiscover": "You have already joined everything that is open. Private {other} are not listed here.",
   "notFound": "{^this.nom} does not exist (for you).",
   "infos": "Info",
   "name": "Name",
@@ -627,5 +626,8 @@
     "name": "Name",
     "members": "Number of members",
     "department": "{^department}"
-  }
+  },
+  "emptyMineTitle": "Not in {a.dat} yet",
+  "toDiscover": "Discover",
+  "emptyDiscoverTitle": "Nothing to discover"
 }

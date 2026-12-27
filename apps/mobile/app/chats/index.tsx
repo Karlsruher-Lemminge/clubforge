@@ -3,13 +3,14 @@
  * (Gruppe in ihrer Farbe, Personen rund, Termin und Fahrt als Symbol), Titel, letzte Nachricht, Zeit und Zähler; die
  * Vereinsfarbe steht nur dort, wo jemand die Person erwähnt. Gesucht wird über die Lupe im Kopf, sie findet auch Nachrichten.
  */
-import { attachmentPreview, cap, type ChatPlaces, CHATS_ARCHIVE, CHATS_POLLS, dateLocale, fmtDay, fmtStamp, fmtTerms, lastReadChat, markdownToPlain, muteToggle, placeChats, setNotifyLevel, showsArchive, systemMessageText } from '@clubforge/core';
+import { cap, type ChatPlaces, CHATS_ARCHIVE, CHATS_POLLS, dateLocale, fmtDay, fmtStamp, fmtTerms, lastReadChat, markdownToPlain, muteToggle, placeChats, setNotifyLevel, showsArchive } from '@clubforge/core';
 import { usePowerSync, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useArchiveChat } from '../../src/archive-chat';
+import { lastMessageLine } from '../../src/chat-preview';
 import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type ChatRow, useArchivedChatCount, useChats, usePolls } from '../../src/data';
@@ -20,7 +21,7 @@ import { leave } from '../../src/ui/back';
 import { conversationTitle } from '../../src/ui/chat';
 import { rowA11yActions, type RowSwipe, type SwipeAction, SwipeList, SwipeRow, useRowSwipe } from '../../src/ui/chat-row-swipe';
 import { FS } from '../../src/ui/fonts';
-import { Archive, CalendarDays, Car, ChevronLeft, ChevronRight, Hash, type IconType, ListChecks, Newspaper, Plus, Users } from '../../src/ui/icons';
+import { Archive, CalendarDays, Car, ChevronLeft, ChevronRight, Hash, type IconType, ListChecks, MessageCircle, Newspaper, Plus, Users } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
 import { Avatar, Badge, CONTROL_TEXT_MAX, EmptyState, HeaderBrand, IconButton, NavyHeader, Screen, ScreenHeader, Segmented, Text, useTextScale } from '../../src/ui/kit';
 import { ListPlaceholders, useFirstSync } from '../../src/ui/list-placeholders';
@@ -226,8 +227,12 @@ function ChatList({ archived }: { archived: boolean }) {
       )}
       {waiting ? <ListPlaceholders testID="chats-loading" /> : null}
       {!waiting && !sections.unread.length && !sections.read.length ? (
-        <EmptyState action={!archived && dm && (filter === 'all' || filter === 'dm') ? { label: tr('chat.newChat'), onPress: create } : undefined}>
-          {archived ? tr('chat.archive.empty') : filter === 'all' ? tr('chat.empty.all') : tr('chat.empty.filtered')}
+        <EmptyState
+          icon={archived ? Archive : MessageCircle}
+          title={archived ? tr('chat.archive.empty') : filter === 'all' ? tr('chat.empty.allTitle') : tr('chat.empty.filtered')}
+          action={!archived && dm && (filter === 'all' || filter === 'dm') ? { label: tr('chat.newChat'), onPress: create } : undefined}
+        >
+          {archived ? tr('chat.archive.emptyHelp') : filter === 'all' ? tr('chat.empty.all') : undefined}
         </EmptyState>
       ) : null}
       {/* Kein testID mit „chat-“ an Rahmen und Abschnitten: die Zeilen werden über `chat-<id>` gefunden */}
@@ -301,16 +306,8 @@ function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture 
               ? c.subject && c.dm_names ? tr('chat.meta.groupWith', { names: c.dm_names }) : tr('chat.meta.people', { count: people })
               : tr('chat.filters.dm');
   const plain = (body: string) => markdownToPlain(body, { chat: true });
-  const lastText = c.last_deleted_at ? tr('chat.preview.deleted') : c.last_body?.trim() ? (c.last_system_type ? c.last_body : plain(c.last_body)) : (attachmentPreview(c.last_attachment_kinds, locale) ?? c.last_body ?? '');
   // Zu zweit steht der Name schon im Titel
-  const author = c.last_author_id === me ? tr('chat.preview.you') : c.kind === 'dm' && !group ? null : (c.last_author ?? '');
-  const preview = !c.last_at
-    ? tr('chat.preview.none')
-    : c.last_system_type
-      ? systemMessageText(c.last_system_type, lastText, c.last_author_id === me ? 'Du' : c.last_author, locale)
-      : c.last_blocked && !c.last_deleted_at
-        ? tr('content.blockedMessage')
-        : author === null ? lastText : `${author}: ${lastText}`;
+  const preview = lastMessageLine(c, me, tr, locale, c.kind !== 'dm' || group);
   const mention = c.mentioned > 0 && !c.mention_blocked;
   const size = 44;
   const leading =

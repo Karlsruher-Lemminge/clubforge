@@ -13,9 +13,8 @@
   "create": "{^one} anlegen",
   "createOnlyAdmins": "{^other} legen nur Vereins-Admins an.",
   "createHint": "Kanal und Standardrechte legt die App mit an. Du wirst {compound}-Admin und kannst die Rechte danach unter „Infos“ anpassen.",
-  "emptyMine": "Du bist noch in {none.dat}. Unter „Entdecken“ findest du offene {other} zum Beitreten.",
-  "emptyDiscover": "Keine weiteren {other} zum Beitreten.",
-  "lastAt": ", zuletzt {day} {time}",
+  "emptyMine": "Unter „Entdecken“ findest du offene {other} zum Beitreten.",
+  "emptyDiscover": "Du bist schon überall dabei, wo du selbst beitreten kannst. Private {other} stehen hier nicht.",
   "notFound": "{^this.nom} gibt es (für dich) nicht.",
   "infos": "Infos",
   "name": "Name",
@@ -627,5 +626,8 @@
     "name": "Name",
     "members": "Mitgliederzahl",
     "department": "{^department}"
-  }
+  },
+  "emptyMineTitle": "Noch in {none.dat}",
+  "toDiscover": "Entdecken",
+  "emptyDiscoverTitle": "Nichts zu entdecken"
 }

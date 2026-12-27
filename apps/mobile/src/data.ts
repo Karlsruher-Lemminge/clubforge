@@ -27,6 +27,7 @@ import {
   Q_DEPARTMENTS,
   Q_CLUB_COUNTS,
   Q_DIRECTORY,
+  Q_RUDEL_LAST,
   Q_RUDEL_NEXT,
   Q_DIRECTORY_RUDEL,
   Q_DISCOVER_RUDEL,
@@ -95,6 +96,7 @@ import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { AttachmentRow } from './attachments';
+import type { LastMessage } from './chat-preview';
 import { useModules } from './club-config';
 import { useMe } from './session';
 
@@ -503,6 +505,12 @@ export const usePlaces = () => useQuery<{ id: string; name: string; address: str
 export function useMyRudel() {
   const me = useMe();
   return useQuery<RudelRow>(Q_MY_RUDEL, [me]);
+}
+
+/** Letzte Nachricht im Kanal je eigener Gruppe (ID → Nachricht) */
+export function useRudelLast(): ReadonlyMap<string, LastMessage> {
+  const { data } = useQuery<LastMessage & { rudel_id: string }>(Q_RUDEL_LAST, [useMe(), useNowIso(60_000)]);
+  return useMemo(() => new Map(data.map((r) => [r.rudel_id, r])), [data]);
 }
 
 /** Nächster Termin je Gruppe (ID → Beginn), minutengenau genug für „Verein“ */

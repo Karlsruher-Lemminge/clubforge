@@ -2,25 +2,26 @@
  * Gruppen-Übersicht (F-RUD-01): eigene Gruppen in gewählter Reihenfolge, ausgeblendete, „Entdecken“ mit Beitreten/Anfragen und
  * archivierte. „Meine“ und „Entdecken“ sind zwei Reiter mit Anzahl; wer noch in keiner Gruppe ist, beginnt bei „Entdecken“.
  */
-import { cap, dateLocale, fmtDay, fmtTerms, fmtTime, forAll, type GroupSort, groupSortFor, groupSorts, joinRudel, sortGroups } from '@clubforge/core';
+import { cap, dateLocale, fmtStamp, fmtTerms, forAll, type GroupSort, groupSortFor, groupSorts, joinRudel, sortGroups } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { RudelView } from './[id]';
+import { lastMessageLine } from '../../src/chat-preview';
 import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms } from '../../src/club-config';
 import { useGroupImage } from '../../src/attachment-context';
 import { useTerms } from '../../src/clubs/branding';
-import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel } from '../../src/data';
+import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel, useRudelLast } from '../../src/data';
 import { useDisplay } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import { ArrowUpDown, Check, Lock } from '../../src/ui/icons';
+import { ArrowUpDown, Check, Lock, Users } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
-import { Button, CONTROL_TEXT_MAX, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Segmented, Tag, Text } from '../../src/ui/kit';
+import { Button, CONTROL_TEXT_MAX, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Segmented, Tag, Text, useTextScale } from '../../src/ui/kit';
 import { useRemembered } from '../../src/ui/remember';
 import { VISIBILITY } from '../../src/ui/rudel-meta';
 import { Sheet } from '../../src/ui/sheet';
@@ -72,18 +73,33 @@ function GhostAvatar({ id, name, dashed }: { id: string; name: string; dashed?: 
   );
 }
 
-/** Unter dem Namen: Beschreibung in höchstens zwei Zeilen, dann Mitglieder und Weiteres. */
-function GroupLines({ r, meta }: { r: RudelRow; meta: string }) {
+/** Zweite Zeile, immer nur eine: letzte Nachricht, Beschreibung oder Mitgliederzahl. */
+function SubLine({ children, testID }: { children: string; testID?: string }) {
   const t = useTheme();
   return (
-    <>
-      {r.description ? (
-        <Text testID={`rudel-about-${r.id}`} numberOfLines={2} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, lineHeight: 19, color: t.text }}>
-          {r.description.replace(/\s+/g, ' ')}
+    <Text testID={testID} numberOfLines={1} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, color: t.muted }}>
+      {children}
+    </Text>
+  );
+}
+
+/** Name, daneben das Schloss privater Gruppen, rechts die Zeit der letzten Nachricht; große Schrift stellt sie darunter. */
+function NameLine({ r, at }: { r: RudelRow; at?: string | null }) {
+  const t = useTheme();
+  const { locale } = useI18n();
+  const stack = useTextScale() >= 1.5;
+  return (
+    <View style={stack ? { gap: 2 } : { flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+      <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={stack ? 2 : 1} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text, flexShrink: 1 }}>
+          {r.name}
         </Text>
+        {r.visibility === 'private' ? <PrivateMark /> : null}
+      </View>
+      {at ? (
+        <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: t.muted, fontSize: FS.xs + 1, fontVariant: ['tabular-nums'] }}>{fmtStamp(at, dateLocale(locale))}</Text>
       ) : null}
-      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, color: t.muted }}>{meta}</Text>
-    </>
+    </View>
   );
 }
 
@@ -92,7 +108,7 @@ function PrivateMark() {
   const t = useTheme();
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={VISIBILITY.private.label}>
-      <Lock size={18} color={t.muted} strokeWidth={2} />
+      <Lock size={15} color={t.muted} strokeWidth={2} />
     </View>
   );
 }
@@ -175,8 +191,8 @@ function DiscoverRow({ r, action, selected }: { r: RudelRow; action: ReactNode; 
       >
         <GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={44} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={{ fontSize: 17, fontWeight: '700', color: t.text }}>{r.name}</Text>
-          <GroupLines r={r} meta={`${r.member_count} ${r.member_count === 1 ? M.one : M.other}, ${VISIBILITY[r.visibility].label}`} />
+          <NameLine r={r} />
+          <SubLine testID={`rudel-about-${r.id}`}>{r.description?.trim().replace(/\s+/g, ' ') || `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}</SubLine>
         </View>
       </Pressable>
       {action}
@@ -212,14 +228,14 @@ export function RudelList() {
   const visible = mine.data.filter((r) => !r.hidden && !r.archived_at);
   const hidden = mine.data.filter((r) => r.hidden && !r.archived_at);
   const archived = mine.data.filter((r) => r.archived_at);
-  const loc = dateLocale(locale);
+  const last = useRudelLast();
   const [picked, setTab] = useRemembered<'mine' | 'discover' | null>(`rudel.tab.${me}`, null);
   const loading = mine.isLoading || discover.isLoading;
   const tab = picked ?? (!loading && !mine.data.length && discover.data.length ? 'discover' : 'mine');
 
   const members = (r: RudelRow) => `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`;
   const mineRow = (r: RudelRow) => {
-    const last = r.last_message_at ? tr('rudel.lastAt', { day: fmtDay(r.last_message_at, loc), time: fmtTime(r.last_message_at, loc) }) : '';
+    const m = last.get(r.id);
     return (
       <ListRow
         key={r.id}
@@ -228,9 +244,8 @@ export function RudelList() {
         selected={selected === r.id}
         chevron={false}
         leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={44} />}
-        title={r.name}
-        subtitle={<GroupLines r={r} meta={`${members(r)}${r.my_role === 'admin' ? `, ${tr('rudel.adminOf')}` : ''}${last}`} />}
-        trailing={r.visibility === 'private' ? <PrivateMark /> : undefined}
+        title={<NameLine r={r} at={m?.last_at} />}
+        subtitle={<SubLine testID={`rudel-last-${r.id}`}>{m ? lastMessageLine(m, me, tr, locale) : tr('chat.preview.none')}</SubLine>}
       />
     );
   };
@@ -268,7 +283,11 @@ export function RudelList() {
       </View>
 
       {tab === 'mine' ? <View style={{ gap: 12 }}>
-        {!mine.isLoading && visible.length === 0 ? <EmptyState>{fmtTerms(tr('rudel.emptyMine'), g)}</EmptyState> : null}
+        {!mine.isLoading && visible.length === 0 ? (
+          <EmptyState icon={Users} title={fmtTerms(tr('rudel.emptyMineTitle'), g)} action={discover.data.length ? { label: tr('rudel.toDiscover'), onPress: () => setTab('discover') } : undefined}>
+            {fmtTerms(tr('rudel.emptyMine'), g)}
+          </EmptyState>
+        ) : null}
         <SortButton rows={visible} mine />
         <Groups rows={visible} mine render={mineRow} />
         {hidden.length ? (
@@ -287,7 +306,7 @@ export function RudelList() {
 
       {tab === 'discover' ? <View testID="discover-list" style={{ gap: 12 }}>
         <DiscoverHint />
-        {!discover.isLoading && discover.data.length === 0 ? <EmptyState>{tr('rudel.emptyDiscover', { other: g.other })}</EmptyState> : null}
+        {!discover.isLoading && discover.data.length === 0 ? <EmptyState icon={Users} title={tr('rudel.emptyDiscoverTitle')}>{fmtTerms(tr('rudel.emptyDiscover'), g)}</EmptyState> : null}
         <SortButton rows={discover.data} mine={false} />
         <Groups
           rows={discover.data}

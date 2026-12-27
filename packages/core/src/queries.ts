@@ -396,6 +396,18 @@ export const Q_CHATS_ARCHIVED_COUNT = `
   WHERE p.member_id = ?1 AND p.archived = 1 AND c.kind <> 'news'
     AND NOT (c.kind IN ('event', 'ride') AND coalesce(o.end_at, '9') < ?2 AND coalesce(c.last_message_at, '') < ?2)`;
 
+/** Letzte Nachricht im Kanal je eigener Gruppe, Spalten wie in `Q_CHATS`. ?1 = ich, ?2 = jetzt (ISO) für abgelaufene. */
+export const Q_RUDEL_LAST = `
+  SELECT c.rudel_id, lm.body AS last_body, lm.system_type AS last_system_type, lm.created_at AS last_at, lm.deleted_at AS last_deleted_at,
+         lm.author_id AS last_author_id, coalesce(lmm.display_name, lm.source_name) AS last_author,
+         (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = lm.author_id) AS last_blocked,
+         (SELECT group_concat(la.kind) FROM attachment la WHERE la.owner_type = 'message' AND la.owner_id = lm.id) AS last_attachment_kinds
+  FROM conversation c
+  JOIN rudel_membership rm ON rm.rudel_id = c.rudel_id AND rm.member_id = ?1
+  JOIN message lm ON lm.id = (SELECT id FROM message WHERE conversation_id = c.id AND ${LIVE('message', '?2')} ORDER BY created_at DESC LIMIT 1)
+  LEFT JOIN member lmm ON lmm.id = lm.author_id
+  WHERE c.kind = 'channel'`;
+
 /**
  * Zahl ungelesener Nachrichten (ohne stumme und archivierte Unterhaltungen) für das Zeichen am Chats-Tab. Läuft über die
  * Unterhaltungen und den Index (Unterhaltung, Zeit) statt über alle Nachrichten: Das Zeichen wird bei jeder Änderung
