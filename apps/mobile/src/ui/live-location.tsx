@@ -1,7 +1,7 @@
 /** Live-Standort im Chat: Streifen mit „Beenden“, Karte (ohne Kacheln eine Liste) und das Blatt „Wie lange teilen?“. */
 import { avatarColor, contrast, dateLocale, fmtDistance, fmtDuration, fmtTime, haversine, type Locale, type LivePerson, liveBounds, livePoint, minutesLeft, pointAge } from '@clubforge/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { useErrorText, useI18n } from '../i18n';
 import type { Live } from '../live-location';
@@ -52,7 +52,14 @@ export function LiveArea({ live, onShare }: { live: Live; onShare: () => void })
   const scale = useTextScale();
   // Auf kleinen Geräten und bei großer Schrift bliebe neben der offenen Karte kaum Verlauf übrig
   const roomy = height / scale >= 700;
-  const [open, setOpen] = useState(roomy);
+  const [wanted, setWanted] = useState(roomy);
+  // Über der offenen Tastatur verdeckte die Karte den Verlauf: beim Schreiben nur der Titel
+  const [typing, setTyping] = useState(() => Keyboard.isVisible());
+  useEffect(() => {
+    const subs = [Keyboard.addListener('keyboardDidShow', () => setTyping(true)), Keyboard.addListener('keyboardDidHide', () => setTyping(false))];
+    return () => subs.forEach((s) => s.remove());
+  }, []);
+  const open = wanted && !typing;
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -133,7 +140,10 @@ export function LiveArea({ live, onShare }: { live: Live; onShare: () => void })
             aria-expanded={open}
             accessibilityState={{ expanded: open }}
             disabled={!any}
-            onPress={() => setOpen(!open)}
+            onPress={() => {
+              if (typing) Keyboard.dismiss();
+              setWanted(!open);
+            }}
             style={({ pressed, ...st }) => [{ flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.8 }]}
           >
             <View style={{ flex: 1, minWidth: 0 }}>
