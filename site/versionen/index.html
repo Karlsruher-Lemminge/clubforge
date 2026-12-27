@@ -47,11 +47,31 @@
   <div class="wrap">
     <h1>Versionen</h1>
     <p class="lead">Was sich mit jeder Version geändert hat, aus Sicht der Mitglieder und Admins. Hinweise für die Server-Betreuung stehen bei jedem Update in der Betriebsanleitung; welche App zu welchem Server passt, steht unter <a href="../betrieb/#versionen">Betrieb</a>.</p>
-    <p class="meta-row"><a href="#v0.8.16">0.8.16</a> · <a href="#v0.8.15">0.8.15</a> · <a href="#v0.8.14">0.8.14</a> · <a href="#v0.8.13">0.8.13</a> · <a href="#v0.8.12">0.8.12</a> · <a href="#v0.8.11">0.8.11</a> · <a href="#v0.8.10">0.8.10</a> · <a href="#v0.8.9">0.8.9</a> · <a href="#v0.8.8">0.8.8</a> · <a href="#v0.8.7">0.8.7</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
+    <p class="meta-row"><a href="#v0.8.17">0.8.17</a> · <a href="#v0.8.16">0.8.16</a> · <a href="#v0.8.15">0.8.15</a> · <a href="#v0.8.14">0.8.14</a> · <a href="#v0.8.13">0.8.13</a> · <a href="#v0.8.12">0.8.12</a> · <a href="#v0.8.11">0.8.11</a> · <a href="#v0.8.10">0.8.10</a> · <a href="#v0.8.9">0.8.9</a> · <a href="#v0.8.8">0.8.8</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
   </div>
 </section>
 <section class="prose-sec">
   <div class="wrap prose">
+<article class="release" id="v0.8.17">
+<h2>Version 0.8.17 <small>27.12.2026</small></h2>
+<h3>Neu</h3>
+<ul>
+<li><strong>Aus anderen Apps teilen:</strong> In Fotos, Browser oder Dateien auf „Teilen“ tippen, clubforge wählen und einen Chat aussuchen. Text, Link, Bild oder Datei liegen dort bereit, gesendet wird erst, wenn du auf Senden tippst. Das geht mit den Apps für iPhone und Android und mit der unter Android installierten Web-App (Chrome, Edge). Auf dem iPhone kann Safari Web-Apps nicht zum Teilen anbieten.</li>
+<li><strong>Eine Seite je Gruppe:</strong> Aus den Chats und aus „Verein“ öffnet sich dieselbe Gruppenseite. Über den Nachrichten steht der nächste Termin.</li>
+<li><strong>Gruppenliste:</strong> Unter „Verein“ zeigt sie Beschreibung, Mitglieder und nächsten Termin statt der letzten Nachricht. Sortieren geht wie bisher.</li>
+<li><strong>Gruppen aus den Chats finden:</strong> Das „+“ bietet Direktnachricht, Thema starten und Gruppe beitreten. Am Ende des Filters „Gruppen“ steht der Weg zu weiteren Gruppen.</li>
+<li><strong>Ruhige Gruppen:</strong> Gruppen ohne neue Nachricht seit über drei Monaten stehen zugeklappt am Ende der Chats.</li>
+<li><strong>Kalender für die Website:</strong> Kommende Termine lassen sich unter Verwaltung › Kalender für die Website auf der eigenen Vereinsseite einbetten oder abonnieren, auf Wunsch nur die gewählter Gruppen. Gezeigt werden Titel, Zeit und Ort, nie Namen oder Zusagen.</li>
+<li><strong>Ansprechpersonen:</strong> Unter „Verein“ steht, wer wofür da ist, etwa Vorstand und Trainer:innen, und wer bei der App hilft. Ein Tipp führt zum Profil.</li>
+<li><strong>Vereins-Admins erkennen:</strong> Im Verzeichnis und im Profil tragen sie ein eigenes Zeichen, im Rollenfilter gibt es sie als Eintrag. Ein Tipp auf eine Rolle im Profil erklärt sie und zeigt, wer sie noch hat.</li>
+<li><strong>Rollen und Admins (Verwaltung):</strong> Rollen haben eine eigene Seite mit Reihenfolge und Personen. „Was darf diese Rolle?“ sammelt ihre Rechte aus Gruppen, Apps und Plugins und führt dorthin, wo man sie ändert. Vereins-Admins stehen gesammelt da, und je Person lässt sich wählen, ob sie unter „Hilfe zur App“ erscheint. Bisher standen die Rollen unter „Struktur“.</li>
+<li><strong>Adresse im Profil:</strong> Neben dem Wohnort gibt es auf Wunsch des Vereins ein Feld für die ganze Adresse. Eingeschaltet wird es unter Verwaltung › Profil und Sportarten, Standard ist aus. Adressen lassen sich aus easyVerein oder einer CSV übernehmen. Sehen kann sie zuerst nur die Person selbst, und nur sie kann sie freigeben.</li>
+</ul>
+<h3>Geändert</h3>
+<ul>
+<li><strong>Adressen auf Englisch:</strong> Alle Seiten der App haben jetzt einheitliche englische Adressen, zum Beispiel <code>/calendar</code>, <code>/events/…</code> und <code>/groups/…</code>. Weiterleitungen von den alten gibt es nicht: Lesezeichen und Links in älteren Mails und Nachrichten führen auf „nicht gefunden“. Mitteilungen in der Glocke werden umgestellt, <code>/datenschutz</code> und <code>/konto-loeschen</code> gehen weiter. Native Apps brauchen dieselbe Fassung wie der Server.</li>
+</ul>
+</article>
 <article class="release" id="v0.8.16">
 <h2>Version 0.8.16 <small>27.12.2026</small></h2>
 <h3>Neu</h3>
@@ -305,20 +325,6 @@
 <li><strong>Protokoll und Meldungen</strong> in der Verwaltung stehen nach Tagen und als Zeilen, die Erinnerung am Termin ist eine Zeile.</li>
 <li><strong>Im Dunkeln</strong> sind sehr dunkle Gruppenfarben aufgehellt, damit man sie erkennt.</li>
 <li><strong>Am Rechner</strong> steht neben der Liste der Gruppen und Mitglieder wieder, was zuletzt offen war. Der Kalender zeigt beim Laden Platzhalter.</li>
-</ul>
-</article>
-<article class="release" id="v0.8.7">
-<h2>Version 0.8.7 <small>26.12.2026</small></h2>
-<p>Nicht einzeln veröffentlicht, enthalten in 0.8.8.</p>
-<h3>Neu</h3>
-<ul>
-<li><strong>Plugins ohne Programmieren:</strong> Formulare und Tabellen aus dem Manifest eines Plugins erscheinen jetzt in der App, am Termin, in der Gruppe, im eigenen Profil, unter „Verein“ und auf eigenen Seiten, auf allen Geräten und auf Wunsch auch ohne Netz (Rezept).</li>
-<li><strong>Geheime Wahl:</strong> Eine Umfrage kann geheim sein. Dann steht auch auf dem Server nicht, wer was gewählt hat; jede Person hat eine endgültige Stimme, und das Ergebnis erscheint am Ende, ab drei Stimmen (Grenzen).</li>
-<li><strong>Videotreffen am Termin:</strong> Link oder ganze Einladung von Google Meet, Teams, Zoom, Jitsi, Webex oder einem eigenen Server einfügen, die App liest Link, Telefonnummer und PIN heraus. Am Termin steht „Teilnehmen“, kurz vor Beginn auch auf „Heute“. Links, die bisher im Feld „Ort“ stehen, erkennt die App von selbst (wer den Link sieht).</li>
-<li><strong>Google Meet erstellen:</strong> Verbindet der Verein ein Konto seines Google Workspace, legt ein Knopf im Formular das Treffen an (Verwaltung › Videotreffen, docs/betrieb).</li>
-<li><strong>Statistik in Plugins:</strong> Ein Plugin wertet mit Recht des Admins Zu- und Absagen je Terminserie, Monat, Quartal oder Jahr aus, nur für ausgewählte Rollen. Werte aus weniger als fünf Personen fehlen (docs/plugins).</li>
-<li><strong>Plugins im Gruppenkanal:</strong> Gibt der Admin eine Gruppe frei, schreibt ein Plugin dort unter seinem Namen und antwortet, wenn jemand es mit <code>@Name</code> anspricht. Den übrigen Verlauf liest es nicht (docs/plugins).</li>
-<li><strong>Dienste neben clubforge:</strong> Der Dienst eines Plugins kann als Container auf dem Server von clubforge laufen, ohne eigene Adresse und Zertifikat. Er erreicht nur die Schnittstelle für Dienste und Ziele, die der Betrieb freigibt (<code>deploy/plugin.sh</code>, braucht Docker ab 28, docs/plugins).</li>
 </ul>
 </article>
   </div>
