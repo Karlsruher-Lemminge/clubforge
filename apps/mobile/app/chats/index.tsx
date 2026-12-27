@@ -266,7 +266,7 @@ function ChatList({ archived }: { archived: boolean }) {
   };
   // Fahrten nur, wenn es sie gibt: Modul an oder noch Fahrt-Chats auf dem Gerät
   const filters = FILTERS.filter((f) => f !== 'ride' || rides || data.some((c) => c.kind === 'ride'));
-  const { joinable } = useGroupCounts();
+  const { joinable, loading: counting } = useGroupCounts();
   const [, setGroupsTab] = useStored<GroupsTab>(groupsTab(me));
   const [starting, setStarting] = useState(false);
   const direct = () => router.push('/chats/neu');
@@ -275,14 +275,16 @@ function ChatList({ archived }: { archived: boolean }) {
     router.push('/rudel');
   };
   const create = () => leave(direct);
-  const mayTopic = useTopicGroups().size > 0;
+  const topics = useTopicGroups();
+  const mayTopic = topics.ids.size > 0;
   const options: NewOption[] = [
     ...(dm ? [{ testID: 'chat-new-direct', icon: MessageCircle, title: tr('chat.kind.dm'), help: tr('chat.start.direct'), go: direct }] : []),
     ...(mayTopic ? [{ testID: 'chat-new-topic', icon: Hash, title: fmtTerms(tr('chat.new.startTopic'), g, terms), help: fmtTerms(tr('chat.start.topic'), g), go: () => router.push('/chats/neu?thema=1') }] : []),
     ...(joinable ? [{ testID: 'chat-new-join', icon: Users, title: fmtTerms(tr('chat.start.join'), g), help: fmtTerms(tr('chat.start.more', { count: joinable }), g), go: discover }] : []),
   ];
-  // Nur eine Möglichkeit: gleich dorthin, ohne Blatt
-  const only = options.length === 1 ? options[0] : null;
+  // Nur eine Möglichkeit: gleich dorthin, ohne Blatt. Erst wenn alles geladen ist, sonst führte ein schneller Tipp woanders
+  // hin als ein später; das Blatt füllt sich, während es aufgeht
+  const only = options.length === 1 && !counting && !topics.loading ? options[0] : null;
   const plus = only ? () => leave(only.go) : () => setStarting(true);
   const some = sections.unread.length + sections.read.length + sections.quiet.length > 0;
   const swipe = useRowSwipe();

@@ -859,9 +859,9 @@ export function useCanCreatePoll(rudelId: string | null | undefined): boolean {
 }
 
 /** Eigene Gruppen, in denen ich Themen anlegen darf */
-export function useTopicGroups(): ReadonlySet<string> {
-  const { data } = useQuery<{ rudel_id: string }>(Q_TOPIC_GROUPS, [useMe()]);
-  return useMemo(() => new Set(data.map((r) => r.rudel_id)), [data]);
+export function useTopicGroups(): { ids: ReadonlySet<string>; loading: boolean } {
+  const { data, isLoading } = useQuery<{ rudel_id: string }>(Q_TOPIC_GROUPS, [useMe()]);
+  return useMemo(() => ({ ids: new Set(data.map((r) => r.rudel_id)), loading: isLoading }), [data, isLoading]);
 }
 
 // ---- Moderation (F-CHAT-08)

@@ -67,7 +67,7 @@ export default function NewChat() {
   const people = searching
     ? found.data.map((m) => ({ id: m.id, display_name: m.display_name, avatar_color: m.avatar_color, blocked: m.blocked > 0 }))
     : frequent.data.filter((c) => matches(c.display_name)).slice(0, FREQUENT_SHOWN);
-  const mayTopic = useTopicGroups();
+  const mayTopic = useTopicGroups().ids;
   const groups = myRudel.data.filter((r) => mayTopic.has(r.id) && matches(r.name));
   const full = chosen.length >= MAX_OTHERS;
 
