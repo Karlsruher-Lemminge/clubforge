@@ -6,5 +6,6 @@
   "plan": "Route planen",
   "distance": "Strecke",
   "ascent": "bergauf",
-  "profileHint": "Tippe ins Profil, um die Stelle auf der Karte zu sehen."
+  "profileHint": "Tippe ins Profil, um die Stelle auf der Karte zu sehen.",
+  "show": "Auf der Karte ansehen"
 }

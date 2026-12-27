@@ -32,7 +32,6 @@
   "removeNamed": "Remove {name}",
   "loop": "loop",
   "section": "Routes and attachments",
-  "empty": "No routes or attachments yet.",
   "attach": "Attach",
   "discard": "Discard",
   "tooManyRoutes": "More than 5 routes on {where} are not possible.",
@@ -110,5 +109,6 @@
     "zoomOut": "Zoom out",
     "use": "Use this",
     "unreadable": "This image can't be opened. Please pick another one (JPEG, PNG, WebP, or GIF)."
-  }
+  },
+  "attachOrRoute": "Attach a file or route"
 }

@@ -1,4 +1,4 @@
-/** „Wer kommt“: Belegung und die ersten Namen als Zeile, aufgeklappt die Liste mit Status, Gästen und Export. */
+/** „Wer kommt“: Belegung und die ersten Gesichter als Zeile, aufgeklappt die Liste mit Status, Gästen und Export. */
 import { seats, statusLabel } from '@clubforge/core';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -8,7 +8,7 @@ import { useI18n } from '../../i18n';
 import { useMe } from '../../session';
 import { ExportParticipants } from '../export';
 import { SeatsBar } from '../seats';
-import { FAMILY, FS } from '../fonts';
+import { FS } from '../fonts';
 import { GuestList, PersonRow } from '../guests';
 import { Users } from '../icons';
 import { Avatar, Button, Tag, Text } from '../kit';
@@ -17,8 +17,9 @@ import { FoldRow } from './rows';
 
 /** So viele Teilnehmende stehen ohne „Alle anzeigen“ in der Liste. */
 const PEOPLE_SHOWN = 8;
-/** So viele Namen stehen in der zugeklappten Zeile. */
+/** So viele Namen stehen in der zugeklappten Zeile, so viele Gesichter davor. */
 const NAMES_SHOWN = 3;
+const FACES_SHOWN = 4;
 
 /** Ton der Status-Marke: Dabei auf Chip-Fläche, Vielleicht ruhig, Warteliste gestrichelt. */
 const statusTone = (s: string) => (s === 'going' ? 'chip' : s === 'maybe' ? 'muted' : s === 'waitlist' ? 'dashed' : 'outline');
@@ -47,7 +48,9 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
   const names = sure.slice(0, NAMES_SHOWN).map((p) => (p.member_id === me ? tr('rides.you') : label(p)));
   const rest = sure.length - names.length;
   const joined = rest ? tr('calendar.detail.namesMore', { names: names.join(', '), count: rest }) : names.join(', ');
-  const subtitle = hidden ? tr('calendar.listHidden') : people.length === 0 && !taken ? tr('calendar.noRsvps') : joined;
+  const guests = o.guests ? tr('calendar.detail.withGuests', { count: o.guests }) : null;
+  const empty = !hidden && people.length === 0 && !taken;
+  const subtitle = hidden ? tr('calendar.listHidden') : empty ? tr('calendar.noRsvps') : (guests ?? joined);
   const shown = all ? people : people.slice(0, PEOPLE_SHOWN);
   // Verantwortliche exportieren auch eine leere Liste
   const foldable = !hidden && (people.length > 0 || !!o.i_am_responsible || !!o.may_edit);
@@ -59,10 +62,10 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
       icon={Users}
       startOpen={open}
       title={
-        <Text testID="capacity" style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>
+        <Text testID="capacity" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>
           {taken ? (
             <>
-              <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, fontWeight: '400' }}>{taken}</Text>
+              {taken}
               {o.capacity ? tr('calendar.ofCapacity', { capacity: o.capacity }) : ''}
               {tr('calendar.goingWord')}
             </>
@@ -71,7 +74,6 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
           ) : (
             tr('calendar.seats.none')
           )}
-          {o.guests ? tr('calendar.guestsOf', { count: o.guests }) : ''}
           {o.maybe ? tr('calendar.maybeCount', { count: o.maybe }) : ''}
           {o.waitlist ? tr('calendar.waitlistCount', { count: o.waitlist }) : ''}
         </Text>
@@ -83,7 +85,11 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
               <SeatsBar a={going} wide />
             </View>
           ) : null}
-          {subtitle ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{subtitle}</Text> : null}
+          {hidden && guests ? <Text testID="capacity-guests" style={{ fontSize: FS.sm, color: t.muted }}>{guests}</Text> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4 }}>
+            {!hidden && sure.length ? <Faces people={sure.slice(0, FACES_SHOWN)} label={joined} /> : null}
+            {subtitle ? <Text testID={!hidden && guests ? 'capacity-guests' : undefined} style={{ flexShrink: 1, fontSize: FS.sm, color: t.muted }}>{subtitle}</Text> : null}
+          </View>
           {missing > 0 ? (
             <Text testID="min-participants" style={{ fontSize: FS.sm, fontWeight: '700', color: t.maybeInk }}>
               {tr('calendar.minLeft', { left: missing, min: o.min_participants ?? 0 })}
@@ -116,5 +122,19 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
         </>
       )}
     </FoldRow>
+  );
+}
+
+/** Die ersten Gesichter, halb übereinander; Screenreader hören die Namen. */
+function Faces({ people, label }: { people: { id: string; member_id: string; display_name: string | null; avatar_color: string | null }[]; label: string }) {
+  const t = useTheme();
+  return (
+    <View testID="occ-faces" accessible accessibilityRole="image" accessibilityLabel={label} style={{ flexDirection: 'row', paddingVertical: 2 }}>
+      {people.map((p, i) => (
+        <View key={p.id} style={{ marginLeft: i ? -7 : -2, borderRadius: 16, borderWidth: 2, borderColor: t.surface }}>
+          <Avatar id={p.member_id} name={p.display_name} color={p.avatar_color} size={26} />
+        </View>
+      ))}
+    </View>
   );
 }

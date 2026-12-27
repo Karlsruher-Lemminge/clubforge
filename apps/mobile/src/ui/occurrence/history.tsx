@@ -2,7 +2,7 @@
  * Änderungsverlauf (F-EVT-02 AK6) für alle, die den Termin bearbeiten dürfen: wer wann Zeit, Ort, Titel, Limit oder
  * Absage geändert hat. Online vom Server gelesen, erst beim Aufklappen; auf den Geräten liegt er nicht.
  */
-import { dateLocale, fmtDay, fmtTime, fmtWhen, localDate } from '@clubforge/core';
+import { dateLocale, fmtNear, fmtTime, fmtWhen, localDate } from '@clubforge/core';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -76,9 +76,9 @@ function Entries({ occurrenceId, allDay }: { occurrenceId: string; allDay: boole
   if (!entries.length) return <Text testID="occ-history-empty" style={muted}>{tr('calendar.history.empty')}</Text>;
 
   const span = ([start, end]: Span) => {
-    if (allDay) return fmtDay(start, dl);
+    if (allDay) return fmtNear(start, dl);
     const until = localDate(start) === localDate(end) ? fmtTime(end, dl) : fmtWhen(end, dl);
-    return `${fmtDay(start, dl)}, ${fmtTime(start, dl)}–${until}`;
+    return `${fmtWhen(start, dl)}–${until}`;
   };
   const value = (f: (typeof FIELDS)[number], v: Span | string | number | null): string =>
     v === null || v === '' ? tr(`calendar.history.none.${f}`) : f === 'time' ? span(v as Span) : String(v);
@@ -89,7 +89,7 @@ function Entries({ occurrenceId, allDay }: { occurrenceId: string; allDay: boole
       {entries.map((e, i) => (
         <View key={`${e.at}/${i}`} testID="occ-history-entry" style={{ gap: 2 }}>
           <Text style={muted}>
-            {`${fmtDay(e.at, dl)}, ${fmtTime(e.at, dl)} · ${who(e)}${e.series ? ` · ${tr('calendar.history.series')}` : ''}`}
+            {`${fmtWhen(e.at, dl)} · ${who(e)}${e.series ? ` · ${tr('calendar.history.series')}` : ''}`}
           </Text>
           {e.cancelled === null ? null : (
             <Text style={{ fontSize: FS.md, color: t.text }}>

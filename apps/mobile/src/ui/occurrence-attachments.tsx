@@ -32,11 +32,12 @@ import { saveFile } from '../files';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useMe, useSession } from '../session';
-import { AttachButton, ImageGallery, ImageRemoveRow, RouteProfile, StagedList } from './attachments';
+import { ImageGallery, ImageRemoveRow, RouteProfile, StagedList } from './attachments';
 import { FAMILY, FS } from './fonts';
-import { FileText, RouteIcon } from './icons';
+import { FileText, Paperclip, RouteIcon } from './icons';
 import { Photo } from './image-viewer';
 import { Button, Card, Tag, Text, TextField } from './kit';
+import { CardRow } from './occurrence/rows';
 import { PlaceMap, RouteMap } from './route-map';
 import { focusRing, RADIUS, useTheme } from './theme';
 
@@ -244,10 +245,8 @@ function FileTile({ att, canEdit, testID = 'att-file' }: { att: AttachmentRow; c
   );
 }
 
-/** Bilder und Dateien des Termins (ohne Strecken, die stehen in `OccurrenceMaps`) mit „Datei anhängen“. */
-export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occurrenceId: string; eventId: string; canEdit: boolean }) {
-  const t = useTheme();
-  const { t: tr } = useI18n();
+/** Bilder und Dateien des Termins (ohne Strecken, die stehen in `OccurrenceMaps`) und das Anhängen; die Zeile dafür (`AttachRow`) steht in einer Karte weiter unten. */
+export function useOccurrenceFiles({ occurrenceId, eventId, canEdit }: { occurrenceId: string; eventId: string; canEdit: boolean }) {
   const db = usePowerSync();
   const me = useMe();
   const enabled = useAttachmentsEnabled();
@@ -284,16 +283,35 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
     if (later.length) setConfirm((c) => [...c, ...later]);
   };
 
-  const editing = canEdit && enabled;
-  if (images.length === 0 && files.length === 0 && !editing) return null;
+  return {
+    occurrenceId, canEdit, images, files, waiting, uploads, confirm, setConfirm, attachWaiting,
+    canAttach: canEdit && enabled && uploads.canPick,
+    blocked: free <= 0 || uploads.busy,
+    attach: () => void attach(),
+  };
+}
+
+type OccurrenceFiles = ReturnType<typeof useOccurrenceFiles>;
+
+/** Zeile „Datei oder Strecke anhängen“. */
+export function AttachRow({ f }: { f: OccurrenceFiles }) {
+  const { t: tr } = useI18n();
+  return <CardRow testID="occurrence-attach" icon={Paperclip} title={tr('attachments.attachOrRoute')} disabled={f.blocked} onPress={f.attach} />;
+}
+
+/** Bilder und Dateien, laufende Uploads und was noch zu bestätigen ist; ohne all das nichts. */
+export function OccurrenceAttachments({ f }: { f: OccurrenceFiles }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const db = usePowerSync();
+  const me = useMe();
+  const { occurrenceId, canEdit, images, files, waiting, uploads, confirm, setConfirm, attachWaiting } = f;
+  if (!images.length && !files.length && !uploads.items.length && !uploads.notice && !confirm.length) return null;
   return (
     <View testID="occurrence-attachments" style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
-        <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.md - 1, fontWeight: '500', color: t.muted }}>
-          {tr('calendar.detail.attachments')}
-        </Text>
-        {canEdit ? <AttachButton testID="occurrence-attach" kind="ghost" disabled={free <= 0 || uploads.busy} onPress={() => void attach()} /> : null}
-      </View>
+      <Text accessibilityRole="header" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>
+        {tr('calendar.detail.attachments')}
+      </Text>
       {images.length ? <ImageGallery images={images} testID="att-image" size={104} /> : null}
       {files.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -303,7 +321,6 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
         </View>
       ) : null}
       {canEdit ? images.map((i) => <ImageRemoveRow key={i.id} att={i} />) : null}
-      {data.length === 0 ? <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('attachments.empty')}</Text> : null}
       <StagedList uploads={uploads} original />
       {canEdit && waiting.some((i) => i.original !== undefined) ? (
         <View testID="attach-waiting" style={{ gap: 8 }}>

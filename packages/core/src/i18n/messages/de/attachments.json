@@ -32,7 +32,6 @@
   "removeNamed": "{name} entfernen",
   "loop": "Rundkurs",
   "section": "Strecken und Anhänge",
-  "empty": "Noch keine Strecken oder Anhänge.",
   "attach": "Anhängen",
   "discard": "Verwerfen",
   "tooManyRoutes": "Mehr als 5 Strecken sind an {where} nicht möglich.",
@@ -110,5 +109,6 @@
     "zoomOut": "Verkleinern",
     "use": "Übernehmen",
     "unreadable": "Dieses Bild lässt sich nicht öffnen. Bitte nimm ein anderes (JPEG, PNG, WebP oder GIF)."
-  }
+  },
+  "attachOrRoute": "Datei oder Strecke anhängen"
 }

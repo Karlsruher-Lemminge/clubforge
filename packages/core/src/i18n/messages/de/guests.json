@@ -4,7 +4,7 @@
   "note": "Notiz (optional)",
   "notePlaceholder": "z. B. Probetraining",
   "add": "Gast hinzufügen",
-  "addShort": "Gast mitbringen",
+  "addShort": "Gast",
   "limit": {
     "one": "Höchstens ein Gast pro Zusage.",
     "other": "Höchstens {count} Gäste pro Zusage."
@@ -19,5 +19,7 @@
     "one": ", davon 1 Gast",
     "other": ", davon {count} Gäste"
   },
-  "tag": "Gast"
+  "tag": "Gast",
+  "sheet": "Gast mitbringen",
+  "yours": "Dein Gast: {name}"
 }

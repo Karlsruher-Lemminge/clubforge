@@ -12,6 +12,7 @@ import { type OccurrenceRow, useNotYetOpen, useNowIso } from '../../data';
 import { useI18n } from '../../i18n';
 import { useMe } from '../../session';
 import { FS } from '../fonts';
+import { AddGuest } from '../guests';
 import { AnswerBar, Tag, Text, useTextScale } from '../kit';
 import { useHeldAnswer } from '../row-answers';
 import { useDetailWidth } from '../split';
@@ -64,6 +65,7 @@ export function OccurrenceAnswer({ o: row, sticky }: { o: OccurrenceRow; sticky:
   const strong = { fontSize: FS.md, fontWeight: '700', color: t.text } as const;
   const head = (
     <View style={[styles.head, wide && sticky && { flex: 1 }]}>
+      <View style={{ flexGrow: 1, flexShrink: 1, gap: 2 }}>
       <View style={styles.title}>
         <Text accessibilityRole="header" style={strong}>
           {o.my_status && !o.pending ? tr('calendar.detail.answerIs') : tr('calendar.yourAnswer')}
@@ -76,9 +78,11 @@ export function OccurrenceAnswer({ o: row, sticky }: { o: OccurrenceRow; sticky:
           </Text>
         ) : null}
       </View>
-      <Text testID="answer-note" style={{ fontSize: FS.sm, color: t.muted, flexShrink: 1 }}>
+      <Text testID="answer-note" style={{ fontSize: FS.sm, color: t.muted }}>
         {note}
       </Text>
+      </View>
+      <AddGuest o={o} />
     </View>
   );
   const bar = (
@@ -109,7 +113,7 @@ export function OccurrenceAnswer({ o: row, sticky }: { o: OccurrenceRow; sticky:
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 2 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 5 },
   sticky: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, gap: 8 },
 });

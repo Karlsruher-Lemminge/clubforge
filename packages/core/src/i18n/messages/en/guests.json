@@ -4,7 +4,7 @@
   "note": "Note (optional)",
   "notePlaceholder": "e.g. trial session",
   "add": "Add guest",
-  "addShort": "Bring a guest",
+  "addShort": "Guest",
   "limit": {
     "one": "At most one guest per RSVP.",
     "other": "At most {count} guests per RSVP."
@@ -19,5 +19,7 @@
     "one": ", including 1 guest",
     "other": ", including {count} guests"
   },
-  "tag": "Guest"
+  "tag": "Guest",
+  "sheet": "Bring a guest",
+  "yours": "Your guest: {name}"
 }

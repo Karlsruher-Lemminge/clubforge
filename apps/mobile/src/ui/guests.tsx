@@ -7,16 +7,18 @@ import { usePowerSync } from '@powersync/react';
 import { type ReactNode, useState } from 'react';
 import { View } from 'react-native';
 
+import { useModule } from '../club-config';
 import { type OccurrenceRow, useGuests } from '../data';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
 import { Plus, X } from './icons';
 import { Avatar, Button, IconButton, Tag, Text, TextField } from './kit';
+import { Sheet } from './sheet';
 import { useTheme } from './theme';
 
 /**
- * Zeile der Teilnehmerliste (Entwurf „Startblock“): quadratischer Avatar, Name, Zusatz, Marke rechts; Trenner unten.
+ * Zeile der Teilnehmerliste (Entwurf „Startblock“): Avatar, Name, Zusatz, Marke rechts; Trenner unten.
  * Auch für die Teilnehmenden im Termin-Detail.
  */
 export function PersonRow({ avatar, name, note, trailing, testID }: { avatar: ReactNode; name: string; note?: string | null; trailing?: ReactNode; testID?: string }) {
@@ -39,56 +41,72 @@ export function PersonRow({ avatar, name, note, trailing, testID }: { avatar: Re
   );
 }
 
-/** Eigene Gäste: nur mit „Dabei“ bzw. Warteliste, wenn der Termin Gäste erlaubt. */
-export function MyGuests({ o }: { o: OccurrenceRow }) {
-  const t = useTheme();
-  const { t: tr } = useI18n();
+/** Eigene Gäste (F-RSVP-04): nur mit „Dabei“ bzw. Warteliste, wenn der Termin Gäste erlaubt. */
+export function useMyGuests(o: OccurrenceRow) {
   const db = usePowerSync();
   const me = useMe();
   const { data } = useGuests(o.id);
-  const mine = data.filter((g) => g.host_member_id === me);
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [note, setNote] = useState('');
-  const max = o.max_guests ?? 1;
-  if (!o.allow_guests || o.cancelled_at || (o.my_status !== 'going' && o.my_status !== 'waitlist')) return null;
+  const allowed = useModule('guests') && !!o.allow_guests && !o.cancelled_at && (o.my_status === 'going' || o.my_status === 'waitlist');
+  const mine = allowed ? data.filter((g) => g.host_member_id === me) : [];
   const list = mine.map((g) => ({ name: g.name, note: g.note }));
-  const add = () => {
-    if (!name.trim()) return;
-    void setGuests(db, me, o.id, [...list, { name: name.trim(), note: note.trim() || null }]);
-    setName('');
-    setNote('');
-    setOpen(false);
+  const max = o.max_guests ?? 1;
+  return {
+    mine,
+    max,
+    /** Darf noch jemand mit? */
+    more: allowed && mine.length < max,
+    add: (name: string, note: string) => void setGuests(db, me, o.id, [...list, { name: name.trim(), note: note.trim() || null }]),
+    remove: (index: number) => void setGuests(db, me, o.id, list.filter((_, j) => j !== index)),
   };
+}
+
+/** Eigene Gäste unter „Wer kommt“, je mit X zum Entfernen. */
+export function MyGuests({ guests }: { guests: ReturnType<typeof useMyGuests> }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
   return (
-    <View testID="my-guests" style={{ gap: 8, marginVertical: 8 }}>
-      {mine.map((g, i) => (
+    <View testID="my-guests" style={{ paddingLeft: 14, paddingRight: 6, paddingVertical: 4 }}>
+      {guests.mine.map((g, i) => (
         <View key={g.id} testID={`my-guest-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={{ flex: 1, fontSize: FS.md, color: t.text }}>
-            {`+ ${g.name}`}
-            {g.note ? <Text style={{ color: t.muted }}>{` · ${g.note}`}</Text> : null}
+            {tr('guests.yours', { name: g.name })}
+            {g.note ? <Text style={{ color: t.muted }}>{`, ${g.note}`}</Text> : null}
           </Text>
-          <IconButton testID={`my-guest-remove-${i}`} icon={X} size={16} label={tr('guests.remove', { name: g.name })} onPress={() => void setGuests(db, me, o.id, list.filter((_, j) => j !== i))} />
+          <IconButton testID={`my-guest-remove-${i}`} icon={X} size={16} label={tr('guests.remove', { name: g.name })} onPress={() => guests.remove(i)} />
         </View>
       ))}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-        {open ? null : mine.length < max ? (
-          <Button testID="guest-open" kind="secondary" icon={Plus} label={tr('guests.addShort')} onPress={() => setOpen(true)} />
-        ) : (
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('guests.limit', { count: max })}</Text>
-        )}
-      </View>
-      {open ? (
-        <View style={{ gap: 8 }}>
-          <TextField testID="guest-name" label={tr('guests.name')} value={name} onChangeText={setName} maxLength={80} autoFocus returnKeyType="done" onSubmitEditing={add} />
-          <TextField testID="guest-note" label={tr('guests.note')} value={note} onChangeText={setNote} maxLength={140} placeholder={tr('guests.notePlaceholder')} />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button testID="guest-add" label={tr('guests.add')} disabled={!name.trim()} onPress={add} />
-            <Button kind="ghost" label={tr('common.cancel')} onPress={() => setOpen(false)} />
-          </View>
-        </View>
-      ) : null}
     </View>
+  );
+}
+
+/** „+ Gast“ neben „Deine Antwort“; fehlt, wenn niemand (mehr) mitkommen darf. */
+export function AddGuest({ o }: { o: OccurrenceRow }) {
+  const { t: tr } = useI18n();
+  const guests = useMyGuests(o);
+  const [open, setOpen] = useState(false);
+  if (!guests.more && !open) return null;
+  return (
+    <>
+      <Button testID="guest-open" kind="secondary" icon={Plus} label={tr('guests.addShort')} a11yLabel={tr('guests.add')} onPress={() => setOpen(true)} style={{ paddingHorizontal: 12 }} />
+      {open ? <GuestSheet max={guests.max} onAdd={guests.add} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function GuestSheet({ max, onAdd, onClose }: { max: number; onAdd: (name: string, note: string) => void; onClose: () => void }) {
+  const { t: tr } = useI18n();
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  const add = () => {
+    if (!name.trim()) return;
+    onAdd(name, note);
+    onClose();
+  };
+  return (
+    <Sheet testID="guest-sheet" title={tr('guests.sheet')} onClose={onClose} footer={<Button testID="guest-add" label={tr('guests.add')} disabled={!name.trim()} onPress={add} style={{ alignSelf: 'stretch', minHeight: 52 }} />}>
+      <TextField testID="guest-name" label={tr('guests.name')} help={tr('guests.limit', { count: max })} value={name} onChangeText={setName} maxLength={80} autoFocus returnKeyType="done" onSubmitEditing={add} />
+      <TextField testID="guest-note" label={tr('guests.note')} value={note} onChangeText={setNote} maxLength={140} placeholder={tr('guests.notePlaceholder')} />
+    </Sheet>
   );
 }
 

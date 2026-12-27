@@ -171,7 +171,7 @@
   "yourAnswer": "Deine Antwort",
   "detail": {
     "untilWhen": "{until}, {when}",
-    "reminder": "Erinnerung vorher, wenn du dabei bist",
+    "reminder": "Erinnerung",
     "attachments": "Anhänge",
     "share": "Teilen oder in den Kalender",
     "shareLink": "Link teilen",
@@ -212,16 +212,17 @@
     "namesMore": {
       "one": "{names} und {count} weitere Person",
       "other": "{names} und {count} weitere"
+    },
+    "reminderHelp": "Nur, wenn du dabei bist.",
+    "withGuests": {
+      "one": "davon {count} Gast",
+      "other": "davon {count} Gäste"
     }
   },
   "ofCapacity": " von {capacity}",
   "goingWord": " dabei",
   "maybeCount": ", {count} vielleicht",
   "waitlistCount": ", {count} auf der Warteliste",
-  "guestsOf": {
-    "one": ", davon {count} Gast",
-    "other": ", davon {count} Gäste"
-  },
   "minLeft": "Noch {left} bis zur Mindestzahl ({min})",
   "viaSource": "über {name}",
   "sourceNote": "{name} pflegt diesen Eintrag. Was du hier änderst, bleibt so.",
@@ -260,12 +261,12 @@
   "notifyNew": "Über neue {other} dieser Serie benachrichtigen",
   "reminderHint": "Erinnerung vorher, wenn du dabei bist:",
   "reminder": {
-    "0": "Aus",
-    "30": "30 Min.",
-    "60": "1 Std.",
-    "120": "2 Std.",
-    "240": "4 Std.",
-    "1440": "1 Tag"
+    "0": "Keine",
+    "30": "30 Minuten vorher",
+    "60": "1 Stunde vorher",
+    "120": "2 Stunden vorher",
+    "240": "4 Stunden vorher",
+    "1440": "1 Tag vorher"
   },
   "reminderDefault": "{label} (Standard)",
   "participants": "Teilnehmende",

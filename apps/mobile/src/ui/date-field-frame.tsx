@@ -21,6 +21,8 @@ interface Common {
   clearLabel?: string;
   /** Text ohne Wert (Standard „Kein Datum“ bzw. „Keine Uhrzeit“) */
   emptyText?: string;
+  /** Nur Beschriftung und Feld: Der Wert wird auch im Web nicht darunter wiederholt. */
+  bare?: boolean;
 }
 export interface DateFieldProps extends Common {
   /** frühester bzw. spätester Tag, `YYYY-MM-DD` */
@@ -54,7 +56,7 @@ export function FieldFrame({
       {children(id)}
       <View nativeID={id}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-          {echo || !p.value ? (
+          {(echo || !p.value) && !p.bare ? (
             <Text testID={`${p.testID}-label`} style={{ fontSize: FS.sm, color: p.value ? t.text : t.muted }}>
               {shown || p.emptyText || empty}
             </Text>

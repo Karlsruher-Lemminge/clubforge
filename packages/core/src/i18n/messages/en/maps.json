@@ -6,5 +6,6 @@
   "plan": "Plan route",
   "distance": "Distance",
   "ascent": "climb",
-  "profileHint": "Tap the profile to see the spot on the map."
+  "profileHint": "Tap the profile to see the spot on the map.",
+  "show": "View on the map"
 }

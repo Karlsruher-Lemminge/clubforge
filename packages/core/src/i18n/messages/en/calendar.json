@@ -171,7 +171,7 @@
   "yourAnswer": "Your answer",
   "detail": {
     "untilWhen": "{until}, {when}",
-    "reminder": "Reminder beforehand, if you are going",
+    "reminder": "Reminder",
     "attachments": "Attachments",
     "share": "Share or add to calendar",
     "shareLink": "Share link",
@@ -212,16 +212,17 @@
     "namesMore": {
       "one": "{names} and {count} other",
       "other": "{names} and {count} others"
+    },
+    "reminderHelp": "Only if you are going.",
+    "withGuests": {
+      "one": "including {count} guest",
+      "other": "including {count} guests"
     }
   },
   "ofCapacity": " of {capacity}",
   "goingWord": " going",
   "maybeCount": ", {count} maybe",
   "waitlistCount": ", {count} on the waitlist",
-  "guestsOf": {
-    "one": ", including {count} guest",
-    "other": ", including {count} guests"
-  },
   "minLeft": "{left} more to reach the minimum ({min})",
   "viaSource": "via {name}",
   "sourceNote": "{name} maintains this entry. What you change here stays that way.",
@@ -260,12 +261,12 @@
   "notifyNew": "Notify about new {other} in this series",
   "reminderHint": "Reminder beforehand, if you are going:",
   "reminder": {
-    "0": "Off",
-    "30": "30 min",
-    "60": "1 hr",
-    "120": "2 hrs",
-    "240": "4 hrs",
-    "1440": "1 day"
+    "0": "None",
+    "30": "30 minutes before",
+    "60": "1 hour before",
+    "120": "2 hours before",
+    "240": "4 hours before",
+    "1440": "1 day before"
   },
   "reminderDefault": "{label} (default)",
   "participants": "Participants",

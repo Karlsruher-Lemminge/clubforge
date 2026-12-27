@@ -1,7 +1,7 @@
 /**
  * Termin-Detail mit Zusage und Teilnehmerliste (F-RSVP-01…03): Titel und Zeit im Kopf, die Antwort fest am unteren Rand,
- * dazwischen Treffpunkt, „Wer kommt“ und „Mitfahren“ als Zeilen, eine Karte für Treffpunkt und Strecke, dann alles
- * Weitere. Am Desktop stehen Personen, Anhänge und Erinnerung in einer zweiten Spalte.
+ * dazwischen eine Karte mit Treffpunkt, „Wer kommt“ und Mitfahrten, Beschreibung und Strecke, dann eine Karte mit Chat,
+ * Erinnerung und Anhängen. Am Desktop stehen Personen, Anhänge und Erinnerung in einer zweiten Spalte.
  */
 import {
   eventChatId,
@@ -14,7 +14,7 @@ import {
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
@@ -30,24 +30,23 @@ import {
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
-import { MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
-import { Badge, GroupChips, IconButton, Loading, NavyHeader, Screen, StatusPill, SwitchRow, Text } from '../../src/ui/kit';
+import { Bell, Check, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
+import { Badge, Group, GroupChips, IconButton, Loading, NavyHeader, Screen, StatusPill, SwitchRow, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
-import { SelectLine } from '../../src/ui/select-line';
 import { AttendanceSection, MyAttendance } from '../../src/ui/attendance';
-import { OccurrenceAttachments, OccurrenceMaps } from '../../src/ui/occurrence-attachments';
+import { AttachRow, OccurrenceAttachments, OccurrenceMaps, useOccurrenceFiles } from '../../src/ui/occurrence-attachments';
 import { RidesSection } from '../../src/ui/rides';
 import { ArchivedOccurrenceView } from '../../src/ui/archived-occurrence';
 import { ShareOccurrence } from '../../src/ui/export';
 import { ExtSections } from '../../src/ui/extensions';
-import { MyGuests } from '../../src/ui/guests';
+import { MyGuests, useMyGuests } from '../../src/ui/guests';
 import { OccurrenceAnswer, useStickyAnswer } from '../../src/ui/occurrence/answer';
 import { OccurrenceWhen } from '../../src/ui/occurrence/hero';
 import { HistoryRow } from '../../src/ui/occurrence/history';
 import { PeopleSection, responsibleIds } from '../../src/ui/occurrence/people';
-import { MeetingRow, PlaceRow } from '../../src/ui/occurrence/rows';
+import { CardRow, hasMeeting, hasPlace, MeetingRow, PlaceRow } from '../../src/ui/occurrence/rows';
 import { useDetailWidth } from '../../src/ui/split';
-import { focusRing, useSectionSurface, useTheme } from '../../src/ui/theme';
+import { focusRing, useTheme } from '../../src/ui/theme';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/kalender'));
 
@@ -104,27 +103,38 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
       {modules.attendance ? <MyAttendance occurrenceId={o.id} /> : null}
     </>
   );
+  const files = useOccurrenceFiles({ occurrenceId: o.id, eventId: o.event_id, canEdit });
+  const guests = useMyGuests(o);
+  const where = (
+    <>
+      {hasMeeting(o) ? <MeetingRow o={o} /> : null}
+      {hasPlace(o) ? <PlaceRow o={o} /> : null}
+    </>
+  );
   const people = (
-    <View>
+    <>
       <PeopleSection key={`people-${wide}`} o={o} open={wide} />
-      {modules.guests ? <MyGuests o={o} /> : null}
+      {guests.mine.length ? <MyGuests guests={guests} /> : null}
       {modules.rides ? <RidesSection key={`rides-${wide}`} o={o} open={wide} /> : null}
-    </View>
+    </>
   );
   const content = (
     <>
+      <About o={o} />
       {modules.attendance ? <AttendanceSection o={o} /> : null}
       <OccurrenceMaps occurrenceId={o.id} eventId={o.event_id} canEdit={canEdit} place={place} />
-      <About o={o} />
-      <EventChat o={o} />
       {modules.integrations ? <ExtSections occurrenceId={o.id} eventId={o.event_id} /> : null}
     </>
   );
   const extras = (
     <>
-      <OccurrenceAttachments occurrenceId={o.id} eventId={o.event_id} canEdit={canEdit} />
-      <Reminders o={o} />
-      {canEdit ? <HistoryRow occurrenceId={o.id} allDay={!!o.all_day} /> : null}
+      <OccurrenceAttachments f={files} />
+      <Group>
+        <EventChat o={o} />
+        <Reminders o={o} />
+        {files.canAttach ? <AttachRow f={files} /> : null}
+        {canEdit ? <HistoryRow occurrenceId={o.id} allDay={!!o.all_day} /> : null}
+      </Group>
     </>
   );
   return (
@@ -134,23 +144,21 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 28 }}>
             <View style={{ flex: 3, minWidth: 0, gap: 16 }}>
               {facts}
-              <MeetingRow o={o} />
-              <PlaceRow o={o} />
+              {hasMeeting(o) || hasPlace(o) ? <Group>{where}</Group> : null}
               {content}
             </View>
             <View style={{ flex: 2, minWidth: 0, gap: 16 }}>
-              {people}
+              <Group>{people}</Group>
               {extras}
             </View>
           </View>
         ) : (
           <>
             {facts}
-            <View>
-              <MeetingRow o={o} />
-              <PlaceRow o={o} />
+            <Group>
+              {where}
               {people}
-            </View>
+            </Group>
             {content}
             {extras}
           </>
@@ -215,7 +223,7 @@ function About({ o }: { o: OccurrenceRow }) {
   );
 }
 
-/** Chat zum Termin als Fläche: Symbol, Titel, letzte Nachrichten, Zahl der ungelesenen. */
+/** Chat zum Termin: letzte Nachrichten, Zahl der ungelesenen. */
 function EventChat({ o }: { o: OccurrenceRow }) {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -223,70 +231,82 @@ function EventChat({ o }: { o: OccurrenceRow }) {
   const chatId = eventChatId(o.id);
   const preview = useEventChatPreview(chatId);
   const unread = useChats().data.find((c) => c.id === chatId)?.unread ?? 0;
-  const surface = useSectionSurface();
   const lines = [...preview.data].reverse();
   return (
-    <Pressable
+    <CardRow
       testID="event-chat"
-      accessibilityRole="button"
+      icon={MessageCircle}
+      title={fmtTerms(tr('calendar.eventChat'), E)}
+      subtitle={
+        lines.length
+          ? lines.map((m) => (
+              <Text key={m.id} numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
+                {m.blocked ? tr('content.blockedMessage') : `${m.display_name}: ${m.deleted_at ? tr('calendar.messageDeleted') : markdownToPlain(m.body, { chat: true })}`}
+              </Text>
+            ))
+          : tr('calendar.writeFirst')
+      }
+      trailing={
+        unread > 0 ? (
+          <View accessible accessibilityLabel={tr('calendar.detail.unread', { count: unread })}>
+            <Badge testID="event-chat-unread" count={unread} />
+          </View>
+        ) : null
+      }
       onPress={() => router.push(`/chats/${chatId}?occ=${o.id}`)}
-      style={({ pressed, ...st }) => [
-        surface,
-        { flexDirection: 'row', alignItems: 'center', gap: 12 },
-        (st as { focused?: boolean }).focused && focusRing(t),
-        pressed && { opacity: 0.85 },
-      ]}
-    >
-      <MessageCircle size={22} color={t.text} strokeWidth={2} />
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{fmtTerms(tr('calendar.eventChat'), E)}</Text>
-        {lines.length ? (
-          lines.map((m) => (
-            <Text key={m.id} numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
-              {m.blocked ? tr('content.blockedMessage') : `${m.display_name}: ${m.deleted_at ? tr('calendar.messageDeleted') : markdownToPlain(m.body, { chat: true })}`}
-            </Text>
-          ))
-        ) : (
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.writeFirst')}</Text>
-        )}
-      </View>
-      {unread > 0 ? (
-        <View accessible accessibilityLabel={tr('calendar.detail.unread', { count: unread })}>
-          <Badge testID="event-chat-unread" count={unread} />
-        </View>
-      ) : null}
-    </Pressable>
+    />
   );
 }
 
 /** Erinnerung (F-NOT-04) und, bei Serien, neue Termine verfolgen. */
 function Reminders({ o }: { o: OccurrenceRow }) {
+  const t = useTheme();
   const { t: tr } = useI18n();
   const db = usePowerSync();
   const me = useMe();
   const E = useAllTerms().event;
+  const [open, setOpen] = useState(false);
   const reminderDefault = eventDefaultsOf(useClubConfig()).reminder_min;
   const pref = useEventNotificationPref(o.event_id);
-  const label = tr('calendar.detail.reminder');
-  const value = String(pref.reminderMin ?? reminderDefault);
-  const options = REMINDER_OPTIONS.map((r) => {
-    const text = tr(`calendar.reminder.${r.min}`);
-    return { key: String(r.min), label: r.min === reminderDefault ? tr('calendar.reminderDefault', { label: text }) : text, testID: `event-reminder-${r.min}` };
-  });
-  const change = (k: string) => {
-    const min = Number(k);
-    void setEventNotificationPref(db, me, o.event_id, { reminderMin: min === reminderDefault ? null : min });
-  };
+  const value = pref.reminderMin ?? reminderDefault;
+  const divider = { borderTopWidth: 1, borderTopColor: t.divider };
   return (
-    <View testID="event-notify" style={{ gap: 8 }}>
-      <SelectLine testID="event-reminder" label={label} value={value} onChange={change} options={options} />
+    <View testID="event-notify">
+      <CardRow testID="event-reminder" icon={Bell} title={tr('calendar.detail.reminder')} subtitle={tr(`calendar.reminder.${value}`)} expanded={open} onPress={() => setOpen(!open)} />
+      {open ? (
+        <View accessibilityRole="radiogroup" accessibilityLabel={tr('calendar.detail.reminder')} style={{ paddingLeft: 50, paddingRight: 14, paddingBottom: 8 }}>
+          <Text style={{ fontSize: FS.sm, color: t.muted, paddingBottom: 6 }}>{tr('calendar.detail.reminderHelp')}</Text>
+          {REMINDER_OPTIONS.map((r) => {
+            const on = r.min === value;
+            const text = tr(`calendar.reminder.${r.min}`);
+            return (
+              <Pressable
+                key={r.min}
+                testID={`event-reminder-${r.min}`}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on, selected: on }}
+                onPress={() => {
+                  void setEventNotificationPref(db, me, o.event_id, { reminderMin: r.min === reminderDefault ? null : r.min });
+                  setOpen(false);
+                }}
+                style={(s) => [{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }, divider, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
+              >
+                <Text style={{ flex: 1, fontSize: FS.md, fontWeight: on ? '700' : '400', color: t.text }}>{r.min === reminderDefault ? tr('calendar.reminderDefault', { label: text }) : text}</Text>
+                {on ? <Check size={16} color={t.text} strokeWidth={3} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
       {o.rrule ? (
-        <SwitchRow
-          testID="event-notify-new"
-          label={tr('calendar.notifyNew', { other: E.other })}
-          value={pref.notifyNew}
-          onChange={(on) => void setEventNotificationPref(db, me, o.event_id, { notifyNewOccurrences: on })}
-        />
+        <View style={divider}>
+          <SwitchRow
+            testID="event-notify-new"
+            label={tr('calendar.notifyNew', { other: E.other })}
+            value={pref.notifyNew}
+            onChange={(on) => void setEventNotificationPref(db, me, o.event_id, { notifyNewOccurrences: on })}
+          />
+        </View>
       ) : null}
     </View>
   );

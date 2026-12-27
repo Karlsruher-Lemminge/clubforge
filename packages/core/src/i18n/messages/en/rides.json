@@ -18,7 +18,6 @@
     "free": "{free} of {seats} free"
   },
   "title": "Rides",
-  "titleCount": "Rides ({count})",
   "offer": "Offer a ride",
   "empty": "No rides yet. If you are coming by car, offer seats.",
   "cancelled": "Cancelled",
@@ -50,15 +49,15 @@
   "already": "{count} people are already riding along.",
   "note": "Note (optional)",
   "notePlaceholder": "e.g. room for 2 pairs of skis",
-  "return": "Return trip",
-  "returnHelp": "Just for information",
+  "return": "Also back",
+  "returnHelp": "You take everyone home again",
   "returnAround": "Return around",
   "returnEarly": "The return must be after the departure.",
   "commit": "I'm going",
   "commitHelp": "Also signs you up for the event",
   "offerSeats": {
-    "one": "Offer 1 seat",
-    "other": "Offer {count} seats"
+    "one": "Offer a ride with {count} seat",
+    "other": "Offer a ride with {count} seats"
   },
   "seeAll": "See all",
   "seeLess": "Show less",
@@ -69,13 +68,17 @@
   },
   "nobody": "Nobody is riding along yet",
   "chat": "Ride chat",
-  "offerHeading": "When and where do you leave?",
-  "offerHint": "If you come by car, offer your free seats. Passengers see your meeting point and write in the ride chat.",
   "seatLess": "One seat less",
   "seatMore": "One seat more",
   "none": "No rides yet",
   "freeSeats": {
     "one": "{count} seat free",
     "other": "{count} seats free"
-  }
+  },
+  "rideCount": {
+    "one": "{count} ride",
+    "other": "{count} rides"
+  },
+  "allFull": "all full",
+  "addNote": "Add a note"
 }
