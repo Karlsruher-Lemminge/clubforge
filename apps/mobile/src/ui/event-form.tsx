@@ -24,7 +24,7 @@ import { leave, useDraftGuard } from './back';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { ChevronDown, ChevronUp } from './icons';
-import { Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, Chip, Group, HScroll, ScreenFooter, SwitchRow, Text, TextField, TextInput, useTextScale } from './kit';
+import { Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, Chip, Group, HScroll, ScreenFooter, ScreenReveal, SwitchRow, Text, TextField, TextInput, useTextScale } from './kit';
 import { useFormColumns } from './layout';
 import { Field, NUMERIC } from './rudel-form';
 import { CARD_RADIUS, choiceLook, focusRing, RADIUS, type Theme, useChoiceLook, useTheme } from './theme';
@@ -1153,17 +1153,33 @@ export function EventForm({
 function FormRow({ id, label, value, quiet, open, onToggle, last, children }: { id: string; label: string; value: string; quiet?: boolean; open: boolean; onToggle: () => void; last?: boolean; children: ReactNode }) {
   const t = useTheme();
   const Chevron = open ? ChevronUp : ChevronDown;
+  const reveal = useContext(ScreenReveal);
+  const row = useRef<View>(null);
+  const opening = useRef(false);
   // Bei großer Schrift Wert unter Bezeichnung: nebeneinander bliebe „So. 27…“
   const stack = useTextScale() >= 1.5;
   return (
-    <View testID={`ev-row-${id}`} style={[{ borderTopWidth: 1, borderTopColor: t.divider }, last && { borderBottomWidth: 1, borderBottomColor: t.divider }]}>
+    <View
+      ref={row}
+      testID={`ev-row-${id}`}
+      collapsable={false}
+      onLayout={() => {
+        // Erst mit dem Inhalt steht die Höhe fest
+        if (opening.current) reveal(row.current);
+        opening.current = false;
+      }}
+      style={[{ borderTopWidth: 1, borderTopColor: t.divider }, last && { borderBottomWidth: 1, borderBottomColor: t.divider }]}
+    >
       <Pressable
         testID={`ev-row-${id}-toggle`}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value}`}
         accessibilityState={{ expanded: open }}
         aria-expanded={open}
-        onPress={onToggle}
+        onPress={() => {
+          opening.current = !open;
+          onToggle();
+        }}
         style={(s) => [{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }, (s as { focused?: boolean }).focused ? focusRing(t) : null, (s as { pressed?: boolean }).pressed && { opacity: 0.8 }]}
       >
         <View style={stack ? { flex: 1, minWidth: 0 } : { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
