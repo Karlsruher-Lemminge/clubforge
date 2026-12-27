@@ -259,7 +259,10 @@ function PollOwner({ poll, phase, voted }: { poll: PollRow; phase: PollPhase; vo
     }
   };
   const path = `/api/v1/polls/${encodeURIComponent(poll.id)}`;
-  const names = missing?.names?.map((n) => (n.id === me ? tr('polls.owner.you', { name: n.name }) : n.name));
+  // Man selbst zuerst: sonst stünde der eigene Name bei vielen erst hinter „Alle anzeigen“
+  const names = missing?.names
+    ? [...missing.names.filter((n) => n.id === me).map((n) => tr('polls.owner.you', { name: n.name })), ...missing.names.filter((n) => n.id !== me).map((n) => n.name)]
+    : undefined;
   return (
     <View testID="poll-owner" style={{ gap: 4 }}>
       <Row style={{ flexWrap: 'wrap', columnGap: 16 }}>

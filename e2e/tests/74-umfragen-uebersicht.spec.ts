@@ -52,6 +52,12 @@ test('Übersicht, „Wer fehlt noch?“ und CSV', async ({ browser }) => {
   await expect(poll.getByTestId('poll-voters')).toHaveText('1 Stimme', { timeout: 60_000 });
   await poll.getByTestId('poll-missing').click();
   await expect(poll.getByTestId('poll-missing-list')).toContainText('(du)');
+  // Erst zehn Namen, dann alle
+  const names = async () => (await poll.getByTestId('poll-missing-list').innerText()).split('\n')[0]!.split(', ').length;
+  expect(await names()).toBe(10);
+  await poll.getByTestId('poll-missing-all').click();
+  await expect(poll.getByTestId('poll-missing-all')).toHaveCount(0);
+  expect(await names()).toBeGreaterThan(10);
   await expect(poll.getByTestId('poll-missing-list')).not.toContainText('Mia');
   const file = tom.page.waitForEvent('download');
   await poll.getByTestId('poll-export').click();
