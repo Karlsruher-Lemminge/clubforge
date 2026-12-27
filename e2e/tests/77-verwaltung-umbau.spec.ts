@@ -114,10 +114,13 @@ test('Info-Seiten: Knopf „Fett“ zeichnet die Auswahl aus, Verlassen fragt na
   await page.getByTestId('info-body-0-bold').click();
   await expect(body).toHaveValue('**Halle** offen');
   await expect(page.getByTestId('info-save-state')).toHaveText('Noch nicht gespeichert');
-  // Das Menü der Verwaltung fragt nach, statt die Eingabe zu verlieren
-  await page.getByTestId('admin-nav-home').click();
-  await page.getByTestId('leave-stay').click();
-  await expect(body).toHaveValue('**Halle** offen');
+  // Zurück-Pfeil und Menü der Verwaltung (nur breit) fragen nach, statt die Eingabe zu verlieren
+  for (const [width, away] of [[390, page.getByRole('button', { name: 'Zurück', exact: true })], [1280, page.getByTestId('admin-nav-home')]] as const) {
+    await page.setViewportSize({ width, height: 850 });
+    await away.click();
+    await page.getByTestId('leave-stay').click();
+    await expect(body).toHaveValue('**Halle** offen');
+  }
   await page.getByTestId('info-save-discard').click();
   await expect(body).toHaveValue(before);
   await ctx.close();
