@@ -87,6 +87,8 @@ export interface CommandPayloads {
   'rudel.leave': { rudel_id: string };
   'rudel.hide': { rudel_id: string; hidden: boolean };
   'rudel.decide_join_request': { request_id: string; approve: boolean };
+  /** Verwaltung, nur online; höchstens 200 Personen je Aufruf */
+  'rudel.add_members': { rudel_id: string; member_ids: string[] };
   'rudel.add_member': { rudel_id: string; member_id: string; role?: RudelRole };
   'rudel.remove_member': { rudel_id: string; member_id: string };
   'rudel.set_role': { rudel_id: string; member_id: string; role: RudelRole };

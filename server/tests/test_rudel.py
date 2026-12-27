@@ -355,3 +355,34 @@ def test_set_capabilities(client, owner):
     ok(cmd(client, ADA, "rudel.remove_member", {"rudel_id": str(rid), "member_id": str(MIA)}))
     with owner.connect() as c:
         assert not db_has_capability(c, MIA, rid, "EVENT_CREATE")
+
+
+def test_add_members_in_one_step(client, owner):
+    """Verwaltung › Mitglieder: mehrere auf einmal, mit denselben Folgen je Person wie `rudel.add_member`."""
+    rid = new_rudel(client, "request")
+    req = ok(cmd(client, EVA, "rudel.join", {"rudel_id": str(rid)}))["request_id"]
+    body = {"rudel_id": str(rid), "member_ids": [str(PIA), str(EVA), str(PIA), str(ADA), str(uuid7())]}
+    assert cmd(client, MIA, "rudel.add_members", body).status_code == 403
+    key = uuid7()
+    assert ok(cmd(client, ADA, "rudel.add_members", body, key)) == {"added": 2, "already": 1, "skipped": 1}
+    assert ok(cmd(client, ADA, "rudel.add_members", body, key))["added"] == 2  # gleicher Schlüssel, gleiche Antwort
+    assert ok(cmd(client, ADA, "rudel.add_members", body)) == {"added": 0, "already": 3, "skipped": 1}
+    assert events(owner, rid).count("RudelMemberAdded") == events(owner, rid).count("RudelMemberJoined") == 2
+    assert one(owner, "SELECT status FROM rudel_join_request WHERE id = :i", i=req).status == "approved"
+    m = one(owner, "SELECT id, role FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=rid, m=PIA)
+    assert (m.id, m.role) == (stable("rudel_membership", rid, PIA), "member")
+    assert one(owner, "SELECT role FROM rudel_membership WHERE rudel_id = :r AND member_id = :m", r=rid, m=ADA).role \
+        == "admin"  # wer schon drin ist, behält die Rolle
+    log = one(owner, "SELECT after FROM audit_log WHERE action = 'rudel.add_members' AND target_id = :r", r=rid)
+    assert sorted(log.after["member_ids"]) == sorted([str(PIA), str(EVA)])
+
+
+def test_add_members_limits_and_group_admins(client, owner):
+    rid = new_rudel(client, "open")
+    many = {"rudel_id": str(rid), "member_ids": [str(uuid7()) for _ in range(201)]}
+    assert cmd(client, ADA, "rudel.add_members", many).status_code == 422
+    assert cmd(client, ADA, "rudel.add_members", {"rudel_id": str(rid), "member_ids": []}).status_code == 422
+    ok(cmd(client, ADA, "rudel.add_member", {"rudel_id": str(rid), "member_id": str(TOM), "role": "admin"}))
+    assert ok(cmd(client, TOM, "rudel.add_members", {"rudel_id": str(rid), "member_ids": [str(OLE)]}))["added"] == 1
+    ok(cmd(client, ADA, "rudel.archive", {"rudel_id": str(rid)}))
+    assert cmd(client, ADA, "rudel.add_members", {"rudel_id": str(rid), "member_ids": [str(MIA)]}).status_code == 409

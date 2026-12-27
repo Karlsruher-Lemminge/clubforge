@@ -374,3 +374,30 @@ def test_unblock_lifts_open_block_without_app_blocked_at(client, owner, sample_m
 def test_slow_consumers_run_apart():
     """Die Anmeldeseite (Zitadel) läuft im eigenen Faden, nicht zwischen Benachrichtigungen und Fahrten."""
     assert "login_branding" not in worker.CONSUMERS and "login_branding" in worker.SLOW_CONSUMERS
+
+
+def test_audit_lists_acting_people(client):
+    ok(cmd(client, ADA, "department.create", {"id": new("department"), "name": "Pytest-Handelnde"}))
+    actors = client.get("/api/v1/admin/audit", params={"limit": 1}, headers=auth(ADA)).json()["actors"]
+    assert str(ADA) in {a["id"] for a in actors} and all(a["name"] for a in actors)
+
+
+def test_setup_status(client, owner):
+    assert client.get("/api/v1/admin/setup", headers=auth(MIA)).status_code == 403
+    before = one(owner, "SELECT (SELECT value FROM club_setting WHERE key = 'legal') AS v").v
+    try:
+        value = {"address": "Musterweg 1", "contact": "x@example.org", "hosting": "Beispiel-Hoster, Karlsruhe"}
+        ok(cmd(client, ADA, "config.set", {"key": "legal", "value": value}))
+        s = client.get("/api/v1/admin/setup", headers=auth(ADA)).json()
+        assert s["legal"] is True and s["legal_missing"] == []
+        del value["hosting"]
+        ok(cmd(client, ADA, "config.set", {"key": "legal", "value": value}))
+        s = client.get("/api/v1/admin/setup", headers=auth(ADA)).json()
+        assert s["legal"] is False and s["legal_missing"] == ["hosting"]
+        # eine eigene Seite ersetzt den Standardtext samt Platzhaltern
+        ok(cmd(client, ADA, "config.set", {"key": "legal", "value": {"privacy_url": "https://example.org/datenschutz"}}))
+        assert client.get("/api/v1/admin/setup", headers=auth(ADA)).json()["legal"] is True
+        assert {"second_admin", "logo", "mail"} <= set(s)
+    finally:
+        ok(cmd(client, ADA, "config.set", {"key": "legal", "value": before}) if before
+           else cmd(client, ADA, "config.unset", {"key": "legal"}))

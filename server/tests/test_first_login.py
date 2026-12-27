@@ -151,6 +151,37 @@ def test_hidden_member_cannot_be_chosen(owner, client):
     assert r.status_code == 202, r.text
 
 
+def test_club_admin_adds_hidden_member_and_list_knows_it(owner, client):
+    """Vereins-Admins ordnen auch Personen zu, die sich noch nie angemeldet haben; „Ohne Gruppe“ stimmt danach, obwohl
+    die API die Mitgliedschaft unter RLS nicht sieht. Gruppen-Admins können es nicht."""
+    mid = newcomer(owner, "sammel")
+    set_members(owner, hidden_until_login=True)
+    kasse = stable("rudel", "kasse")
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM rudel_membership WHERE member_id = :m"), {"m": mid})
+        name = c.execute(text("SELECT display_name FROM member WHERE id = :m"), {"m": mid}).scalar_one()
+        admin = c.execute(text("""SELECT x.rudel_id, x.member_id FROM rudel_membership x
+                                    JOIN member m ON m.id = x.member_id JOIN rudel r ON r.id = x.rudel_id
+                                  WHERE x.role = 'admin' AND NOT m.is_club_admin AND m.listed AND r.archived_at IS NULL
+                                    AND r.kind = 'normal' ORDER BY 1, 2 LIMIT 1""")).one()
+
+    def listed(**params):
+        r = client.get("/api/v1/admin/members", params={"q": name, **params},
+                       headers={"Authorization": f"Bearer {token_for(ADA)}"}).json()
+        return [m for m in r["members"] if m["id"] == str(mid)], r["counts"]
+
+    rows, before = listed(ungrouped=True)
+    assert len(rows) == 1 and not rows[0]["grouped"] and before["all"] >= before["ungrouped"] >= 1
+    r = _cmd(client, admin.member_id, "rudel.add_members", {"rudel_id": str(admin.rudel_id), "member_ids": [str(mid)]})
+    assert r.status_code == 202 and r.json()["result"] == {"added": 0, "already": 0, "skipped": 1}, r.text
+    r = _cmd(client, ADA, "rudel.add_members", {"rudel_id": str(kasse), "member_ids": [str(mid)]})
+    assert r.status_code == 202 and r.json()["result"]["added"] == 1, r.text
+    rows, after = listed(ungrouped=True)
+    assert rows == [] and after["ungrouped"] == before["ungrouped"] - 1
+    rows, _ = listed(never=True)
+    assert rows[0]["grouped"]
+
+
 def test_rls_and_sync_match_authz_with_hidden_member(owner, api_engine):
     """Contract-Test mit eingeschalteter Einstellung: die verborgene Person fehlt bei anderen in Verzeichnis,
     Projektionen und Mitgliedschaften, sieht aber ihre eigene Mitgliedschaft."""

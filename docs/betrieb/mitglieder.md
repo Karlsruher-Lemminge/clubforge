@@ -10,6 +10,9 @@
 - **Ohne Quelle** legt `deploy/admin.sh` eine Person pro Aufruf an und gibt für die erste Admin-Person einen Anmelde-Link aus (siehe [Erster Login](erster-login.md)).
 - **Gruppe „Alle Mitglieder“**: Die Datenbank-Migration 0013 legt es bei jeder Instanz an (offen, mit Kanal); jede neu angelegte Person
   wird automatisch aufgenommen. Vereinsweite Termine hängen daran.
+- **Einsortieren**: Verwaltung › Mitglieder zeigt unter „Ohne Gruppe“, wer außer „Alle Mitglieder“ in keiner Gruppe ist. Ein
+  Vereins-Admin kreuzt Personen an und fügt sie zusammen einer Gruppe hinzu, auch solche, die sich noch nie angemeldet haben.
+  Es geht um höchstens 200 Personen je Aufruf (`rudel.add_members`); die App teilt größere Auswahlen auf.
 - **Austritt**: Mit Quelle deaktiviert der nächste Abgleich die Person; ihre Sitzungen enden sofort, ein Zitadel-Konto wird
   gesperrt. 30 Tage danach anonymisiert der Server die Person ([Datenschutz](datenschutz.md)). Ohne Quelle geht das über den Status des Mitglieds (`inactive`, `blocked`; ein inaktives Mitglied verliert beim
   nächsten Token-Abruf seine Sitzung) und, falls vorhanden, das Sperren des Zitadel-Kontos.

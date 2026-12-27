@@ -12,7 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import Connection, text
 
-from . import authz
+from . import audit, authz
 from .authz import CAPABILITIES
 from .errors import Problem, say, say_group
 from .ids import stable
@@ -83,6 +83,11 @@ class MemberAdd(BaseModel):
     rudel_id: UUID
     member_id: UUID
     role: Literal["member", "admin"] = "member"
+
+
+class MembersAdd(BaseModel):
+    rudel_id: UUID
+    member_ids: list[UUID] = Field(min_length=1, max_length=200)
 
 
 class MemberRef(BaseModel):
@@ -261,6 +266,30 @@ def rudel_add_member(conn: Connection, actor: UUID, cmd: MemberAdd) -> dict:
     emit(conn, "RudelMemberAdded", "rudel", r.id, actor, {"member_id": cmd.member_id, "added_by": actor})
     emit(conn, "RudelMemberJoined", "rudel", r.id, actor, {"member_id": cmd.member_id})
     return {"status": "added"}
+
+
+def rudel_add_members(conn: Connection, actor: UUID, cmd: MembersAdd) -> dict:
+    """Mehrere Personen auf einmal (Verwaltung › Mitglieder): je Person dieselben Folgen wie `rudel_add_member`. Wer
+    schon drin ist, zählt als `already`; wer nicht (mehr) hinzugefügt werden kann, als `skipped`, statt alles scheitern
+    zu lassen."""
+    r = _rudel(conn, cmd.rudel_id)
+    _require_admin(conn, actor, r.id)
+    _require_open(r)
+    ids = sorted(set(cmd.member_ids))
+    addable = set(conn.execute(
+        text("SELECT id FROM member WHERE id = ANY(:m) AND status = 'active' AND (listed OR :a)"),
+        {"m": ids, "a": authz.db_is_club_admin(conn, actor)}).scalars())
+    # über die Funktion: Zeilen von Personen, die sich noch nie angemeldet haben, sieht die API unter RLS nicht
+    added = sorted(conn.execute(text("SELECT cf_add_rudel_members(:r, CAST(:m AS uuid[]), CAST(:i AS uuid[]))"),
+                                {"r": r.id, "m": ids,
+                                 "i": [stable("rudel_membership", r.id, m) for m in ids]}).scalars())
+    for m in added:
+        emit(conn, "RudelMemberAdded", "rudel", r.id, actor, {"member_id": m, "added_by": actor})
+        emit(conn, "RudelMemberJoined", "rudel", r.id, actor, {"member_id": m})
+    if added:
+        audit.write(conn, actor, "rudel.add_members", "rudel", r.id, rudel_id=r.id,
+                    after={"name": r.name, "member_ids": [str(m) for m in added]})
+    return {"added": len(added), "already": len(addable) - len(added), "skipped": len(ids) - len(addable)}
 
 
 def rudel_remove_member(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:

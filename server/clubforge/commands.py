@@ -316,6 +316,7 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     "rudel.hide": (rudel_cmds.RudelHide, rudel_cmds.rudel_hide),  # type: ignore[dict-item]
     "rudel.decide_join_request": (rudel_cmds.DecideJoinRequest, rudel_cmds.rudel_decide_join_request),  # type: ignore[dict-item]
     "rudel.add_member": (rudel_cmds.MemberAdd, rudel_cmds.rudel_add_member),  # type: ignore[dict-item]
+    "rudel.add_members": (rudel_cmds.MembersAdd, rudel_cmds.rudel_add_members),  # type: ignore[dict-item]
     "rudel.remove_member": (rudel_cmds.MemberRef, rudel_cmds.rudel_remove_member),  # type: ignore[dict-item]
     "rudel.set_role": (rudel_cmds.SetRole, rudel_cmds.rudel_set_role),  # type: ignore[dict-item]
     "rudel.set_capabilities": (rudel_cmds.SetCapabilities, rudel_cmds.rudel_set_capabilities),  # type: ignore[dict-item]

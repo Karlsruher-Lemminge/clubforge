@@ -323,6 +323,7 @@ Er ersetzt die schreibenden Endpunkte aus SPEC.md § 7.2. Die Rechte prüft `aut
 | `rudel.join`, `rudel.leave`, `rudel.hide` | F-RUD-01/03 | ✓ | bei „auf Anfrage“ entsteht eine Anfrage; abgelehnt bei privaten bzw. automatischen Rudeln |
 | `rudel.decide_join_request` | F-RUD-03 AK1 | – | |
 | `rudel.add_member`, `rudel.remove_member`, `rudel.set_role` | F-RUD-03 AK2 | – | letzter Admin bleibt |
+| `rudel.add_members` | F-ADM-05 | – | höchstens 200 Personen; wer schon drin ist, wird übersprungen; Vereins-Admins auch nie Angemeldete |
 | `rudel.update`, `rudel.set_capabilities` | F-RUD-05/06 | – | |
 | `rudel.create`, `rudel.archive` (Vereins-Admins) | F-ADM-01 | – | |
 
@@ -395,7 +396,7 @@ Jeder Command schreibt seine Ereignisse in `domain_event` (§ 4.2). Die Nutzdate
 |---|---|---|---|
 | `MemberProvisioned`, `MemberUpdated`, `MemberDeactivated`, `MemberReactivated`, `MemberAccessLocked` | Abgleich, `admin.*` | zitadel, history, search | Abgleich-Konflikt bzw. -Fehler (Admins) |
 | `RudelCreated`, `RudelUpdated`, `RudelVisibilityChanged`, `RudelArchived` | `rudel.*` | history, search | – |
-| `RudelJoinRequested` / `RudelJoinDecided` / `RudelMemberAdded` | `rudel.join`, `rudel.decide_join_request`, `rudel.add_member` | notifications | Beitrittsanfrage; Beitritt bestätigt / abgelehnt, ins Rudel geholt |
+| `RudelJoinRequested` / `RudelJoinDecided` / `RudelMemberAdded` | `rudel.join`, `rudel.decide_join_request`, `rudel.add_member`, `rudel.add_members` | notifications | Beitrittsanfrage; Beitritt bestätigt / abgelehnt, ins Rudel geholt |
 | `RudelMemberJoined`, `RudelMemberLeft` | `rudel.join`, `rudel.leave`, Abgleich | history | – |
 | `EventCreated` | `event.create` | notifications, gcal, history, search, timeline | Neuer Termin im Rudel |
 | `EventUpdated` (mit `scope`), `OccurrencesRegenerated` | `event.update`, Materialisierung | gcal, history, search | über die Folge-Ereignisse je Termin |

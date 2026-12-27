@@ -21,10 +21,11 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
-from . import access, authz, files, svg
+from . import access, authz, club_config, files, svg
 from .auth import CurrentPrincipal, end_login_tickets
 from .auth_providers import keeps_login, login_ways, unlink_own
 from .club_config import audit
+from .config import settings
 from .db import engine, tx
 from .errors import Problem, phrase, say
 from .ids import stable, uuid7
@@ -465,6 +466,7 @@ class AdminMember(BaseModel):
     is_club_admin: bool
     role_ids: list[str]
     rudel: list[str]
+    grouped: bool  # auch bei privaten Gruppen, die `rudel` nicht nennt
     last_login_at: datetime | None
     # erste Anmeldung und Sichtbarkeit für andere (Migration 0047, `members.hidden_until_login`)
     first_login_at: datetime | None
@@ -483,22 +485,35 @@ class AdminMember(BaseModel):
 
 
 @router.get("/admin/members")
-def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int = 0, never: bool = False) -> dict:
-    """Mitgliederliste für Admins (F-ADM-05): Suche über Name und E-Mail, Status (nur lesbar), Rollen, Rudel (soweit
-    für die Admin-Person sichtbar), letzte Anmeldung und offene Sitzungen. `active_admins` zählt die aktiven, nicht
-    gesperrten Vereins-Admins (wie der Schutz in `member_set_club_admin`); ist es nur eine, warnt der Admin-Bereich,
-    weil Meldungen gegen sie sonst niemand prüft. `never`: nur aktive Mitglieder, die sich noch nie angemeldet haben."""
+def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int = 0, never: bool = False,
+                  ungrouped: bool = False) -> dict:
+    """Mitgliederliste für Admins (F-ADM-05): Suche über Name und E-Mail, Status (nur lesbar), Rollen, Gruppen
+    (private nur als `grouped`, wenn die Admin-Person nicht darin ist), letzte Anmeldung und offene Sitzungen.
+    `active_admins` zählt die aktiven, nicht gesperrten Vereins-Admins (wie der Schutz in `member_set_club_admin`);
+    ist es nur eine, warnt der Admin-Bereich, weil Meldungen gegen sie sonst niemand prüft.
+    `never`: nur aktive Mitglieder, die sich noch nie angemeldet haben; `ungrouped`: nur aktive ohne Gruppe
+    („Alle Mitglieder“ und archivierte zählen nicht). `counts` gilt ohne Suche."""
     limit = max(1, min(limit, 200))
     with tx(p.member_id) as conn:
         _admin(conn, p.member_id)
         pattern = f"%{q.strip().lower()}%"
         # E-Mail und Sperrgrund nur über cf_member_private (Spaltenrechte auf member, Migration 0043)
-        total = conn.execute(text("""SELECT count(*) FROM member m LEFT JOIN cf_member_private() pv ON pv.id = m.id
-                                     WHERE (lower(m.display_name) LIKE :q OR lower(coalesce(pv.email, '')) LIKE :q)
-                                       AND (NOT :never OR (m.status = 'active' AND m.first_login_at IS NULL))"""),
-                             {"q": pattern, "never": never}).scalar()
+        flt = """(lower(m.display_name) LIKE :q OR lower(coalesce(pv.email, '')) LIKE :q)
+                 AND (NOT :never OR (m.status = 'active' AND m.first_login_at IS NULL))
+                 AND (NOT :ungrouped OR (m.status = 'active'
+                      AND NOT EXISTS (SELECT 1 FROM grp WHERE grp.member_id = m.id)))"""
+        cte = "WITH grp AS MATERIALIZED (SELECT member_id, name FROM cf_admin_memberships())"
+        params = {"q": pattern, "never": never, "ungrouped": ungrouped}
+        total = conn.execute(text(f"""{cte} SELECT count(*) FROM member m
+                                      LEFT JOIN cf_member_private() pv ON pv.id = m.id WHERE {flt}"""), params).scalar()
+        counts = conn.execute(text(f"""{cte}
+            SELECT count(*) AS "all",
+                   count(*) FILTER (WHERE m.status = 'active' AND m.first_login_at IS NULL) AS never,
+                   count(*) FILTER (WHERE m.status = 'active' AND m.id NOT IN (SELECT member_id FROM grp)) AS ungrouped
+            FROM member m""")).mappings().one()
         rows = conn.execute(
-            text(f"""SELECT m.id, m.display_name, pv.email, m.status, m.is_club_admin, m.app_blocked_at,
+            text(f"""{cte}
+                    SELECT m.id, m.display_name, pv.email, m.status, m.is_club_admin, m.app_blocked_at,
                            m.app_deletion_at,
                            m.first_login_at, m.listed,
                            pv.app_blocked_reason,
@@ -522,20 +537,39 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                            {keeps_login("m.id", "i.origin = 'login'")} AS own_identities_removable,
                            ARRAY(SELECT r.club_role_id::text FROM cf_admin_member_roles() r
                                  WHERE r.member_id = m.id ORDER BY 1) AS role_ids,
-                           ARRAY(SELECT g.name FROM rudel_membership x JOIN rudel g ON g.id = x.rudel_id
-                                 WHERE x.member_id = m.id AND g.kind <> 'all_members' AND g.archived_at IS NULL
-                                 ORDER BY g.name) AS rudel
+                           ARRAY(SELECT g.name FROM grp g WHERE g.member_id = m.id AND g.name IS NOT NULL
+                                 ORDER BY g.name) AS rudel,
+                           EXISTS (SELECT 1 FROM grp g WHERE g.member_id = m.id) AS grouped
                     FROM member m LEFT JOIN cf_member_private() pv ON pv.id = m.id
-                    WHERE (lower(m.display_name) LIKE :q OR lower(coalesce(pv.email, '')) LIKE :q)
-                      AND (NOT :never OR (m.status = 'active' AND m.first_login_at IS NULL))
+                    WHERE {flt}
                     ORDER BY m.status <> 'active', lower(m.display_name), m.id
                     LIMIT :n OFFSET :o"""),
-            {"q": pattern, "n": limit, "o": max(0, offset), "never": never, **login_ways()}).mappings().all()
+            {**params, "n": limit, "o": max(0, offset), **login_ways()}).mappings().all()
         active_admins = conn.execute(text("""SELECT count(*) FROM member WHERE is_club_admin AND status = 'active'
                                              AND app_blocked_at IS NULL AND app_deletion_at IS NULL""")).scalar()
-    return {"total": total, "active_admins": active_admins,
+    return {"total": total, "active_admins": active_admins, "counts": dict(counts),
             "members": [AdminMember(**{**r, "id": str(r["id"]), "role_ids": list(r["role_ids"]),
                                        "rudel": list(r["rudel"])}) for r in rows]}
+
+
+# ---------------------------------------------------------------- REST: Noch einzurichten
+
+@router.get("/admin/setup")
+def admin_setup(p: CurrentPrincipal) -> dict:
+    """Was vor dem Start noch fehlt (Übersicht) und welche Pflichtangaben die öffentliche Datenschutzseite noch als
+    Platzhalter zeigt. Hier und nicht in der App, weil Startwerte (`CF_*`, `CLUB_*`) nur der Server kennt."""
+    with tx(p.member_id) as conn:
+        _admin(conn, p.member_id)
+        cfg = club_config.load(conn)
+        admins = conn.execute(text("""SELECT count(*) FROM member WHERE is_club_admin AND status = 'active'
+                                      AND app_blocked_at IS NULL AND app_deletion_at IS NULL""")).scalar()
+    legal = club_config.legal(cfg)
+    # eine eigene Datenschutzseite ersetzt den Standardtext samt Platzhaltern
+    missing = [] if legal["privacy_url"] else [k for k in ("address", "contact", "hosting") if not legal[k].strip()]
+    brand, start = cfg.get("brand") or {}, settings.club.logo
+    logo = bool(brand.get("logo") or brand.get("logo_light") or (start and not start.endswith("/clubforge-logo.svg")))
+    return {"second_admin": admins > 1, "logo": logo,
+            "mail": bool(settings.smtp_host), "legal": not missing, "legal_missing": missing}
 
 
 # ---------------------------------------------------------------- REST: Audit-Log (F-ADM-09)
@@ -578,8 +612,11 @@ def admin_audit(p: CurrentPrincipal, action: str = "", actor_id: UUID | None = N
                      WHERE {cond} ORDER BY a.at DESC, a.id DESC LIMIT :n OFFSET :o"""),
             {**params, "n": limit, "o": max(0, offset)}).mappings().all()
         actions = conn.execute(text("SELECT DISTINCT action FROM audit_log ORDER BY 1")).scalars().all()
+        actors = conn.execute(text("""SELECT m.id, m.display_name AS name FROM member m
+                                      WHERE m.id IN (SELECT actor_id FROM audit_log)
+                                      ORDER BY lower(m.display_name), m.id""")).mappings().all()
     ids = ("id", "actor_id", "target_id", "rudel_id")
-    return {"total": total, "actions": actions,
+    return {"total": total, "actions": actions, "actors": [{"id": str(a["id"]), "name": a["name"]} for a in actors],
             "entries": [AuditEntry(**{**r, **{k: None if r[k] is None else str(r[k]) for k in ids}}) for r in rows]}
 
 
