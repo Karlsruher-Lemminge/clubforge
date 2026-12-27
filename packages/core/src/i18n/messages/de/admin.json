@@ -244,7 +244,7 @@
       },
       "live_location": {
         "label": "Live-Standort",
-        "help": "Mitglieder teilen in Termin-, Fahrt- und Direktchats für begrenzte Zeit, wo sie sind. Gespeichert wird nur der letzte Punkt, nie der Weg (standardmäßig aus)",
+        "help": "Mitglieder teilen in Termin-, Fahrt- und Direktchats für begrenzte Zeit, wo sie sind. Gespeichert wird nur der letzte Punkt, nie der Weg. Gesendet wird nur, solange die App offen ist (standardmäßig aus)",
         "off": "Laufende Freigaben enden, ihre Punkte werden gelöscht."
       }
     },
