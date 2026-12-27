@@ -224,7 +224,7 @@ function RequestCard({ r, onDone }: { r: AdminDeletionRequest; onDone: () => voi
 
 const styles = StyleSheet.create({
   steps: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  step: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 130, padding: 12, borderRadius: CARD_RADIUS, gap: 4 },
+  step: { flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 130, paddingVertical: 12, paddingHorizontal: 9, borderRadius: CARD_RADIUS, gap: 4 },
   card: { padding: 16, borderRadius: CARD_RADIUS, gap: 10 },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10, borderTopWidth: 1, paddingTop: 12 },
