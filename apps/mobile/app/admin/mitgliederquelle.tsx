@@ -3,7 +3,7 @@
  * Schritten, danach der Alltag. Nur Vereins-Admins, nur online über REST (der Server prüft das Recht; die Daten gehen
  * nie an Geräte).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
@@ -25,7 +25,14 @@ export default function MemberSourceAdmin() {
   const [edit, setEdit] = useState(false);
   // Eingerichtet heißt: schon einmal übernommen und nicht mitten in einer Änderung, die noch eine Vorschau braucht
   const ready = !!state && state.kind !== 'none' && !!state.applied_at && (state.kind === 'csv' || state.enabled || state.can_enable);
-  const setup = !!state && (edit || !ready);
+  // Eine begonnene Einrichtung bleibt offen, bis sie fertig ist: Mit einem früheren Abgleich gilt eine neue Quelle sonst
+  // schon nach dem ersten Schritt als eingerichtet
+  const [begun, setBegun] = useState(false);
+  const loaded = !!state;
+  useEffect(() => {
+    if (loaded && !ready) setBegun(true);
+  }, [loaded, ready]);
+  const setup = !!state && (edit || begun || !ready);
 
   return (
     <AdminPage testID="member-source-admin" title={tr('admin.ms.title')} subtitle={tr('admin.ms.subtitle', { departments: D.other })}>
@@ -41,7 +48,10 @@ export default function MemberSourceAdmin() {
         <SourceSetup
           src={src}
           state={state}
-          onDone={() => setEdit(false)}
+          onDone={() => {
+            setEdit(false);
+            setBegun(false);
+          }}
           onCancel={edit && ready ? () => setEdit(false) : undefined}
         />
       ) : (

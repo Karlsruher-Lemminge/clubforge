@@ -33,6 +33,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **„Das braucht dich“ in der Mitgliederquelle:** Je Problem steht da, was los ist und was hilft. Bei gemeinsamen Adressen siehst du für jede Person,
   ob und womit sie hineinkommt.
 
+### Behoben
+
+- **Mitgliederquelle wechseln:** Wer nach einem früheren Abgleich neu auf eine CSV-Datei umstellte, landete nach dem ersten Schritt nicht bei den
+  Spalten, sondern in der fertigen Ansicht.
+
 ## [0.8.13] - 2026-12-27
 
 ### Neu
