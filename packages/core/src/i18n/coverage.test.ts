@@ -99,6 +99,7 @@ describe('Katalog deckt den Code ab', () => {
       ...HOLIDAY_REGIONS.map((k) => `admin.holidays.region.${k}`),
       ...Object.values(LOCAL_HOLIDAYS).flat().map((k) => `admin.holidays.localHelp.${k}`),
       ...REPORT_REASONS.map((r) => `moderation.reason.${r}`),
+      ...['message', 'member_profile', 'news_post', 'attachment'].map((k) => `moderation.reportTitle.${k}`),
       ...PROFILE_FIELDS.flatMap((f) => [`profile.field.${f}`, `admin.profileField.${f}`, `directory.field.${f}`]),
       ...PROFILE_VISIBILITIES.map((v) => `profile.visibility.${v}`),
       ...MODULE_TOPICS.map((x) => `admin.modules.topic.${x.key}`),

@@ -81,9 +81,9 @@
     "frequent": "Häufig",
     "frequentEmpty": "Noch keine Direktnachrichten. Such oben nach einem Namen.",
     "people": "Personen",
-    "direct": "Direkt, zuletzt {when}",
-    "inNamed": "In {name}, zuletzt {when}",
-    "inUntitled": "In einer Unterhaltung mit mehreren, zuletzt {when}",
+    "direct": "Direkt",
+    "inNamed": "In {name}",
+    "inUntitled": "Mit mehreren",
     "topicsHead": "{^topic.new} starten",
     "memberCount": {
       "one": "{count} {member.one}",
@@ -110,14 +110,13 @@
     "ttl": "Selbstlöschende Nachrichten",
     "off": "Aus",
     "unblock": "Blockade aufheben",
-    "block": "Person blockieren",
-    "unlockTopic": "{^topic} entsperren",
     "lockTopic": "{^topic} sperren",
-    "everyoneWrites": "Alle dürfen schreiben",
     "adminsWrite": "Nur Admins schreiben lassen",
-    "archiveHelp": "Liegt danach unter „Archiviert“ am Ende der Chats. Die anderen merken nichts.",
+    "archiveHelp": "Danach unter „Archiviert“. Die anderen merken nichts.",
     "unarchive": "Zurückholen",
-    "unarchiveHelp": "Steht danach wieder in deinen Chats."
+    "unarchiveHelp": "Steht danach wieder in deinen Chats.",
+    "lockHelp": "Alle können lesen, niemand schreibt etwas Neues.",
+    "blockName": "{name} blockieren"
   },
   "archive": {
     "title": "Archiviert",
@@ -179,7 +178,7 @@
     "offline": "Ältere Nachrichten brauchen eine Verbindung.",
     "load": "Ältere Nachrichten laden"
   },
-  "emptyThread": "Noch keine Nachrichten. Schreib die erste.",
+  "emptyThread": "Schreib die erste.",
   "rulesOpen": "Verhaltensregeln lesen",
   "composer": {
     "editing": "Nachricht bearbeiten",
@@ -231,12 +230,16 @@
     "removePreview": "Vorschau entfernen",
     "openPreview": "Link öffnen: {title}, {domain}",
     "report": "Melden",
-    "actions": "Zeigt Antworten und Reaktionen",
+    "actions": "Öffnet Reaktionen und Aktionen",
     "pollActions": "Aktionen zur Umfrage",
     "reportOf": "Nachricht von {name}",
     "unknown": "unbekannt",
     "mentionsYou": "{name}, erwähnt dich",
-    "plugin": "Plugin"
+    "plugin": "Plugin",
+    "menuMine": "Deine Nachricht",
+    "menuPollMine": "Deine Umfrage",
+    "menuPoll": "Umfrage von {name}",
+    "block": "Person blockieren"
   },
   "system": {
     "someone": "Jemand",
@@ -246,10 +249,6 @@
     "ttlOffYou": "Du hast selbstlöschende Nachrichten ausgeschaltet."
   },
   "newChat": "Neuer Chat",
-  "day": {
-    "today": "Heute",
-    "yesterday": "Gestern"
-  },
   "notifyHelp": {
     "default": "Wie in deinen Einstellungen",
     "all": "Bei jeder Nachricht",
@@ -257,11 +256,15 @@
     "muted": "Keine Hinweise, nur der Zähler"
   },
   "details": {
-    "title": "Details",
     "open": "Details zur Unterhaltung",
-    "close": "Details schließen",
     "name": "Name der Unterhaltung",
-    "moderation": "Moderation"
+    "profile": "Profil ansehen",
+    "group": "{^one} ansehen",
+    "nameField": "Name",
+    "noName": "Noch ohne Namen",
+    "saveName": "Namen speichern",
+    "people": "Personen",
+    "peopleCount": "{count} von höchstens {max}"
   },
   "jump": {
     "loading": "Die Nachricht wird geladen …",
@@ -315,5 +318,6 @@
     "hour1": "1 Stunde",
     "hours8": "8 Stunden",
     "day1": "1 Tag"
-  }
+  },
+  "emptyThreadTitle": "Noch keine Nachrichten"
 }

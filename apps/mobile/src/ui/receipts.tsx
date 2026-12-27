@@ -1,11 +1,11 @@
 /** Lesebestätigung: Zeile unter der letzten eigenen Nachricht, Blatt mit den Namen, eigener Schalter im Profil. */
-import { Pressable, View } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { useI18n } from '../i18n';
 import { useMyReceipts, useReaders, useReceiptsAvailable } from '../receipts';
 import { FS } from './fonts';
 import { MessageCircle } from './icons';
-import { Avatar, Button, Switch, Text } from './kit';
+import { Avatar, Group, ListRow, Switch, Text } from './kit';
 import { MenuRow } from './profile-kit';
 import { Sheet } from './sheet';
 import { focusRing, useTheme } from './theme';
@@ -49,14 +49,14 @@ export function ReadersSheet({ messageId, onClose }: { messageId: string; onClos
             : null;
   return (
     <Sheet testID="readers-sheet" onClose={onClose} title={names?.length ? tr('chat.receipts.readBy', { count: names.length }) : tr('chat.receipts.title')} background={t.bg}>
-      {names?.map((p) => (
-        <View key={p.id} testID="reader" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
-          <Avatar id={p.id} name={p.name} size={36} />
-          <Text style={{ flex: 1, minWidth: 0, fontSize: FS.lg - 1, color: t.text }}>{p.name}</Text>
-        </View>
-      ))}
+      {names?.length ? (
+        <Group>
+          {names.map((p) => (
+            <ListRow key={p.id} testID="reader" leading={<Avatar id={p.id} name={p.name} size={36} />} title={p.name} titleStyle={{ fontWeight: '400' }} />
+          ))}
+        </Group>
+      ) : null}
       {note ? <Text testID="readers-note" style={{ fontSize: FS.md - 1, lineHeight: 21, color: t.muted }}>{note}</Text> : null}
-      <Button testID="readers-close" kind="secondary" label={tr('common.close')} onPress={onClose} />
     </Sheet>
   );
 }

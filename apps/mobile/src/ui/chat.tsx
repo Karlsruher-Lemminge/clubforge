@@ -14,6 +14,7 @@ import {
   editMessage,
   fmtDay,
   fmtDayLong,
+  fmtNear,
   fmtTerms,
   fmtTime,
   foldedAs,
@@ -39,7 +40,7 @@ import {
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, FlatList, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, FlatList, Keyboard, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
@@ -54,7 +55,7 @@ import { useI18n } from '../i18n';
 import { useReceiptsAvailable } from '../receipts';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
-import { LettersIcon, ListChecks, Paperclip, Plug, SendHorizontal, X } from './icons';
+import { LettersIcon, ListChecks, MessageCircle, Paperclip, Plug, SendHorizontal, X } from './icons';
 import { CHAT_FORMATS, type Format, FormatBar, KEEP_FOCUS, typeText } from './format';
 import { ImageList, ImageListContext } from './image-viewer';
 import { Avatar, Button, CONTROL_TEXT_MAX, EmptyState, KeyboardSafe, Loading, Muted, readableOn, Row, Text, TextInput, useTextScale } from './kit';
@@ -63,6 +64,7 @@ import { ChatImages } from './chat-images';
 import { useFileDrop } from './file-drop';
 import { LinkCard } from './link-card';
 import { MessageText } from './markdown';
+import { MessageMenu, type MessageMenuProps } from './message-menu';
 import { PollCard } from './poll';
 import { BlockDialog, type BlockRequest } from './block';
 import { ReadersSheet, ReceiptLine } from './receipts';
@@ -70,7 +72,6 @@ import { ReplyDragArea, ReplyDragRow } from './reply-drag';
 import { ReportDialog, type ReportTarget } from './report';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, type Theme, useTheme } from './theme';
 
-const QUICK = ['👍', '❤️', '😂', '🎉'];
 const READ_DELAY_MS = 1500;
 // Auch direkt nach einem Formatzeichen: `*@Mia`
 const MENTION_AT_END = /(?:^|[\s*_~])@([^\s@]*)$/;
@@ -122,12 +123,9 @@ const parseIds = (raw: string | null): string[] => {
 type Tr = ReturnType<typeof useI18n>['t'];
 
 /** Tagesgrenze im Verlauf: „Heute“, „Gestern“, sonst der Tag ausgeschrieben (Vereinszeit). */
-function dayLabel(iso: string, tr: Tr, dl: string): string {
+function dayLabel(iso: string, dl: string): string {
   const day = localDate(iso);
-  const now = Date.now();
-  if (day === localDate(new Date(now).toISOString())) return tr('chat.day.today');
-  if (day === localDate(new Date(now - 86_400_000).toISOString())) return tr('chat.day.yesterday');
-  return fmtDayLong(iso, dl, 'other');
+  return day === localDate(new Date().toISOString()) || day === localDate(new Date(Date.now() - 86_400_000).toISOString()) ? fmtNear(iso, dl) : fmtDayLong(iso, dl, 'other');
 }
 
 /** Titel nach F-CHAT-02 AK2, in der aktuellen Sprache. Datumsformat folgt der Oberfläche. */
@@ -222,7 +220,6 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   const [refused, setRefused] = useState(0);
   const [loadedDraft, setLoadedDraft] = useState(false);
   const [picker, setPicker] = useState<string | null>(null);
-  const [armed, setArmed] = useState<string | null>(null);
   const [reply, setReply] = useState<Msg | null>(null);
   const [formatting, setFormatting] = useState(false);
   const [wide, setWide] = useState(false); // Eingabezeile breit genug für alle Knöpfe
@@ -680,71 +677,47 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   }, [focusId, goal, inData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Aktionen stabil halten, damit memoisierte Zeilen nicht bei jedem Tippen neu gezeichnet werden
-  const armedRef = useRef<string | null>(null);
   const actions = useMemo<ItemActions>(() => {
-    const arm = (key: string, run: () => void) => {
-      if (armedRef.current === key) {
-        armedRef.current = null;
-        setArmed(null);
-        run();
-      } else {
-        armedRef.current = key;
-        setArmed(key);
-      }
-    };
     return {
-      toggle: (id) => {
-        armedRef.current = null;
-        setArmed(null);
-        setPicker((cur) => (cur === id ? null : id));
+      open: (id) => {
+        if (Platform.OS !== 'web') Keyboard.dismiss();
+        setPicker(id);
       },
       reveal: (id) => setShown((cur) => ({ ...cur, [id]: true })),
       react: (id, emoji, on) => {
-        setPicker(null);
         void setReaction(db, me, id, emoji, on);
       },
       reply: (m) => {
         setReply(m);
         setEditing(null);
-        setPicker(null);
         composer.current?.focus();
       },
       edit: (m) => {
         setEditing(m);
         setReply(null);
         setDraft(m.body);
-        setPicker(null);
         composer.current?.focus();
       },
       copy: (m) => {
-        setPicker(null);
         const done = (failed: boolean) => {
           setCopied({ failed });
           if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(tr(failed ? 'chat.message.copyFailed' : 'chat.message.copied'));
         };
         copyToClipboard(m.body).then(() => done(false), () => done(true));
       },
-      remove: (m) =>
-        arm(`${m.id}:delete`, () => {
-          setPicker(null);
-          void deleteMessage(db, me, m.id);
-        }),
+      remove: (m) => void deleteMessage(db, me, m.id),
       removePreview: (m, url) => {
-        setPicker(null);
         setOlder((cur) => cur.map((x) => (x.id === m.id ? { ...x, link_preview: null } : x))); // nachgeladene liegen nicht in der Datenbank
         void removeLinkPreview(db, m.id, url);
       },
       readers: (m) => {
-        setPicker(null);
         setReadersOf(m.id);
       },
       report: (m) => {
-        setPicker(null);
         setReporting({ type: 'message', id: m.id, authorId: m.author_id, authorName: m.display_name, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) });
       },
       block: (m, blocked) => {
         if (!m.author_id) return; // ein Plugin lässt sich nur melden
-        setPicker(null);
         if (blocked) void unblockMember(db, me, m.author_id);
         else
           setBlocking({
@@ -779,8 +752,6 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
           grouped={grouped}
           dayBreak={!sameDay}
           firstUnread={firstUnread}
-          open={picker === m.id}
-          armed={armed?.startsWith(m.id) ? armed : null}
           revealed={!!shown[m.id]}
           atts={attachmentsOf(m.id)}
           focused={focused === m.id}
@@ -789,12 +760,39 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
         />
       );
     },
-    [visible, me, picker, armed, shown, ctx, attachmentsOf, focused, lastMine],
+    [visible, me, shown, ctx, attachmentsOf, focused, lastMine],
   );
+
+  // Verschwindet die Nachricht oder wird sie gelöscht, geht ihr Menü mit
+  const chosen = picker ? visible.find((m) => m.id === picker && !m.deleted_at) : undefined;
+  const menuFor = (m: Msg): MessageMenuProps => {
+    const mine = m.author_id === me;
+    const sent = m.pending === 0;
+    const shownText = m.moderation_state !== 'removed' && m.moderation_state !== 'hidden';
+    const poll = !!m.poll_kind && shownText;
+    const preview = shownText ? parseLinkPreview(m.link_preview, m.body) : null;
+    const isBlocked = !!m.author_id && blockedIds.has(m.author_id);
+    return {
+      title: mine ? tr(poll ? 'chat.message.menuPollMine' : 'chat.message.menuMine') : tr(poll ? 'chat.message.menuPoll' : 'chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }),
+      excerpt: shownText ? plainText(m.body) : undefined,
+      mine: new Set((JSON.parse(m.reactions || '[]') as { emoji: string; member_id: string }[]).filter((r) => r.member_id === me).map((r) => r.emoji)),
+      onClose: () => setPicker(null),
+      onReact: (emoji, on) => actions.react(m.id, emoji, on),
+      onReply: ctx.canReply ? () => actions.reply(m) : undefined,
+      onCopy: m.body.trim() && shownText ? () => actions.copy(m) : undefined,
+      onReaders: mine && sent && ctx.receipts ? () => actions.readers(m) : undefined,
+      onEdit: mine && sent && !poll ? () => actions.edit(m) : undefined,
+      onRemovePreview: mine && sent && preview && !poll ? () => actions.removePreview(m, preview.url) : undefined,
+      onDelete: (mine || ctx.canModerate) && sent ? () => actions.remove(m) : undefined,
+      onReport: !mine && sent && !reported.has(m.id) ? () => actions.report(m) : undefined,
+      onBlock: !mine && m.author_id && !isBlocked ? () => actions.block(m, false) : undefined,
+      onUnblock: !mine && isBlocked ? () => actions.block(m, true) : undefined,
+    };
+  };
 
   return (
     <KeyboardSafe testID="channel" style={{ backgroundColor: t.bg }}>
-      {!messagesLoading && data.length === 0 ? <EmptyState>{tr('chat.emptyThread')}</EmptyState> : null}
+      {!messagesLoading && data.length === 0 ? <EmptyState icon={MessageCircle} title={tr('chat.emptyThreadTitle')}>{blockedReason ? undefined : tr('chat.emptyThread')}</EmptyState> : null}
       {jump !== 'idle' ? (
         <Muted testID={`jump-${jump}`} style={{ textAlign: 'center', padding: 8 }}>
           {tr(`chat.jump.${jump}`)}
@@ -862,6 +860,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
           </View>
         </View>
       ) : null}
+      {chosen ? <MessageMenu {...menuFor(chosen)} /> : null}
       {blocking ? <BlockDialog request={blocking} onClose={() => setBlocking(null)} /> : null}
       {readersOf ? <ReadersSheet messageId={readersOf} onClose={() => setReadersOf(null)} /> : null}
       {reporting ? <ReportDialog target={reporting} onClose={() => setReporting(null)} /> : null}
@@ -1053,7 +1052,7 @@ function fitHeight(input: RNTextInput | null) {
 }
 
 interface ItemActions {
-  toggle: (id: string) => void;
+  open: (id: string) => void;
   reveal: (id: string) => void;
   react: (id: string, emoji: string, on: boolean) => void;
   reply: (m: Msg) => void;
@@ -1088,8 +1087,6 @@ interface ItemProps {
   grouped: boolean;
   dayBreak: boolean;
   firstUnread: boolean;
-  open: boolean;
-  armed: string | null;
   revealed: boolean;
   /** Anhänge der Nachricht (stabile Liste, solange sich der Inhalt nicht ändert) */
   atts?: AttachmentRow[];
@@ -1111,7 +1108,7 @@ const WATCHED: (keyof Msg)[] = [
  * nur, was sich im Inhalt geändert hat (gemessen: das Neuzeichnen aller Zeilen war der größte Teil der Latenz im Chat).
  */
 const MessageItem = memo(
-  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, focused, receipt, ctx }: ItemProps) {
+  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, revealed, atts, focused, receipt, ctx }: ItemProps) {
     const { t, me, actions: a } = ctx;
     const { t: tr, locale } = useI18n();
     const onMine = mine;
@@ -1190,7 +1187,6 @@ const MessageItem = memo(
       };
       body = <MessageText body={m.body} color={color} accent={accent} codeBg={onMine ? 'rgba(255,255,255,0.18)' : t.surface2} renderText={renderText} />;
     }
-    const alreadyBlocked = !!m.author_id && ctx.blockedIds.has(m.author_id);
     const poll = !!m.poll_kind && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden';
     const draggable = canDragReply(m, ctx.canReply);
     // Ziehen zum Antworten gibt es nur in der App; VoiceOver und TalkBack bieten es als Aktion an
@@ -1214,7 +1210,7 @@ const MessageItem = memo(
       <View testID={focused ? 'msg-focused' : undefined} style={[{ paddingTop: grouped ? 4 : 12 }, focused && { backgroundColor: t.chip, borderRadius: RADIUS }]}>
         {dayBreak ? (
           <View style={styles.dayBreak}>
-            <Text style={{ color: t.muted, fontSize: FS.xs + 1 }}>{dayLabel(m.created_at, tr, dl)}</Text>
+            <Text style={{ color: t.muted, fontSize: FS.xs + 1 }}>{dayLabel(m.created_at, dl)}</Text>
           </View>
         ) : null}
         {firstUnread ? (
@@ -1240,7 +1236,7 @@ const MessageItem = memo(
                 <PollCard pollId={m.id} readOnly={!ctx.canVote} />
                 <Pressable
                   testID="message"
-                  onPress={() => a.toggle(m.id)}
+                  onPress={() => a.open(m.id)}
                   accessibilityRole="button"
                   accessibilityLabel={tr('chat.message.pollActions')}
                   {...replyAction}
@@ -1253,8 +1249,8 @@ const MessageItem = memo(
               // Zeit und „bearbeitet“ unter der Blase, aber im selben Element: Tests und Screenreader lesen sie mit
               <Pressable
                 testID="message"
-                onLongPress={() => a.toggle(m.id)}
-                onPress={() => a.toggle(m.id)}
+                onLongPress={() => a.open(m.id)}
+                onPress={() => a.open(m.id)}
                 accessibilityRole="button"
                 accessibilityHint={tr('chat.message.actions')}
                 {...replyAction}
@@ -1290,12 +1286,9 @@ const MessageItem = memo(
               </Pressable>
             )}
             {receipt ? <ReceiptLine messageId={m.id} dm={ctx.dm} onOpen={() => a.readers(m)} /> : null}
-            {counts.size > 0 || open ? (
+            {counts.size > 0 ? (
               <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-                {[
-                  ...counts.entries(),
-                  ...(open ? QUICK.filter((e) => !counts.has(e)).map((e): [string, { n: number; mine: boolean }] => [e, { n: 0, mine: false }]) : []),
-                ].map(([emoji, c]) => (
+                {[...counts.entries()].map(([emoji, c]) => (
                   <Pressable
                     key={emoji}
                     testID={`reaction-${emoji}`}
@@ -1307,36 +1300,11 @@ const MessageItem = memo(
                   >
                     <View style={[styles.reaction, { borderColor: c.mine ? accentText(t) : t.border, backgroundColor: c.mine ? t.chip : 'transparent' }]}>
                       <Text style={{ color: c.mine ? t.onChip : t.text, fontSize: FS.sm, fontWeight: '700' }}>
-                        {emoji}
-                        {c.n ? ` ${c.n}` : ''}
+                        {emoji} {c.n}
                       </Text>
                     </View>
                   </Pressable>
                 ))}
-              </Row>
-            ) : null}
-            {open && !m.deleted_at ? (
-              <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-                {ctx.canReply ? <Button testID="msg-reply" kind="secondary" label={tr('chat.message.reply')} onPress={() => a.reply(m)} /> : null}
-                {m.body.trim() && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden' ? (
-                  <Button testID="msg-copy" kind="secondary" label={tr('chat.message.copy')} onPress={() => a.copy(m)} />
-                ) : null}
-                {mine && m.pending === 0 && ctx.receipts ? <Button testID="msg-readers" kind="secondary" label={tr('chat.receipts.menu')} onPress={() => a.readers(m)} /> : null}
-                {mine && m.pending === 0 && !poll ? <Button testID="msg-edit" kind="secondary" label={tr('common.edit')} onPress={() => a.edit(m)} /> : null}
-                {mine && m.pending === 0 && card && !poll ? <Button testID="msg-remove-preview" kind="secondary" label={tr('chat.message.removePreview')} onPress={() => a.removePreview(m, card.url)} /> : null}
-                {(mine || ctx.canModerate) && m.pending === 0 ? (
-                  <Button testID="msg-delete" kind="danger" label={armed === `${m.id}:delete` ? tr('chat.message.confirmDelete') : tr('common.delete')} onPress={() => a.remove(m)} />
-                ) : null}
-                {!mine && m.pending === 0 && !reportedByMe ? <Button testID="msg-report" kind="secondary" label={tr('chat.message.report')} onPress={() => a.report(m)} /> : null}
-                {!mine && m.author_id ? (
-                  <Button
-                    testID="msg-block"
-                    kind="ghost"
-                    color={alreadyBlocked ? undefined : t.danger}
-                    label={alreadyBlocked ? tr('chat.menu.unblock') : tr('chat.menu.block')}
-                    onPress={() => a.block(m, alreadyBlocked)}
-                  />
-                ) : null}
               </Row>
             ) : null}
           </View>
@@ -1346,7 +1314,7 @@ const MessageItem = memo(
     );
   },
   (p, n) =>
-    p.ctx === n.ctx && p.mine === n.mine && p.grouped === n.grouped && p.dayBreak === n.dayBreak && p.firstUnread === n.firstUnread && p.open === n.open && p.armed === n.armed &&
+    p.ctx === n.ctx && p.mine === n.mine && p.grouped === n.grouped && p.dayBreak === n.dayBreak && p.firstUnread === n.firstUnread &&
     p.revealed === n.revealed && p.atts === n.atts && p.focused === n.focused && p.receipt === n.receipt && WATCHED.every((k) => p.m[k] === n.m[k]),
 );
 

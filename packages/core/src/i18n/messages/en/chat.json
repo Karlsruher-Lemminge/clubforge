@@ -81,9 +81,9 @@
     "frequent": "Frequent",
     "frequentEmpty": "No direct messages yet. Search for a name above.",
     "people": "People",
-    "direct": "Direct, last {when}",
-    "inNamed": "In {name}, last {when}",
-    "inUntitled": "In a conversation with several people, last {when}",
+    "direct": "Direct",
+    "inNamed": "In {name}",
+    "inUntitled": "With several people",
     "topicsHead": "Start a new {topic.one}",
     "memberCount": {
       "one": "{count} {member.one}",
@@ -110,14 +110,13 @@
     "ttl": "Disappearing messages",
     "off": "Off",
     "unblock": "Unblock",
-    "block": "Block person",
-    "unlockTopic": "Unlock {topic}",
     "lockTopic": "Lock {topic}",
-    "everyoneWrites": "Everyone can write",
     "adminsWrite": "Only admins can write",
-    "archiveHelp": "Moves to “Archived” at the end of your chats. The others won’t notice.",
+    "archiveHelp": "Then under “Archived”. The others will not notice.",
     "unarchive": "Move back",
-    "unarchiveHelp": "Appears in your chats again."
+    "unarchiveHelp": "Appears in your chats again.",
+    "lockHelp": "Everyone can read, nobody can post anything new.",
+    "blockName": "Block {name}"
   },
   "archive": {
     "title": "Archived",
@@ -179,7 +178,7 @@
     "offline": "Older messages need a connection.",
     "load": "Load older messages"
   },
-  "emptyThread": "No messages yet. Write the first one.",
+  "emptyThread": "Write the first one.",
   "rulesOpen": "Read the code of conduct",
   "composer": {
     "editing": "Edit message",
@@ -231,12 +230,16 @@
     "removePreview": "Remove preview",
     "openPreview": "Open link: {title}, {domain}",
     "report": "Report",
-    "actions": "Shows replies and reactions",
+    "actions": "Opens reactions and actions",
     "pollActions": "Poll actions",
     "reportOf": "Message from {name}",
     "unknown": "unknown",
     "mentionsYou": "{name}, mentions you",
-    "plugin": "Plugin"
+    "plugin": "Plugin",
+    "menuMine": "Your message",
+    "menuPollMine": "Your poll",
+    "menuPoll": "Poll by {name}",
+    "block": "Block person"
   },
   "system": {
     "someone": "Someone",
@@ -246,10 +249,6 @@
     "ttlOffYou": "You have turned off disappearing messages."
   },
   "newChat": "New chat",
-  "day": {
-    "today": "Today",
-    "yesterday": "Yesterday"
-  },
   "notifyHelp": {
     "default": "As in your settings",
     "all": "For every message",
@@ -257,11 +256,15 @@
     "muted": "No alerts, only the counter"
   },
   "details": {
-    "title": "Details",
     "open": "Conversation details",
-    "close": "Close details",
     "name": "Conversation name",
-    "moderation": "Moderation"
+    "profile": "View profile",
+    "group": "View {one}",
+    "nameField": "Name",
+    "noName": "No name yet",
+    "saveName": "Save name",
+    "people": "People",
+    "peopleCount": "{count} of up to {max}"
   },
   "jump": {
     "loading": "Loading the message …",
@@ -315,5 +318,6 @@
     "hour1": "1 hour",
     "hours8": "8 hours",
     "day1": "1 day"
-  }
+  },
+  "emptyThreadTitle": "No messages yet"
 }

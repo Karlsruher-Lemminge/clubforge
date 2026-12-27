@@ -157,5 +157,13 @@
   "internalNote": "Note (internal only)",
   "dismissReport": "Dismiss report",
   "decide": "Decide",
-  "viewOnly": "You can view this report, but you cannot decide it."
+  "viewOnly": "You can view this report, but you cannot decide it.",
+  "reportTitle": {
+    "message": "Report message",
+    "member_profile": "Report profile",
+    "news_post": "Report news post",
+    "attachment": "Report attachment"
+  },
+  "send": "Send report",
+  "pickReason": "Choose a reason first"
 }

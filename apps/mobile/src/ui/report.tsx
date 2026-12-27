@@ -21,17 +21,18 @@ import {
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useClubConfig } from '../club-config';
 import { useRules } from '../data';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
-import { Check, Flag, Shield } from './icons';
-import { Button, SwitchRow, Text, TextField } from './kit';
+import { Check, Shield } from './icons';
+import { Button, Group, SwitchRow, Text, TextField } from './kit';
+import { RadioRow } from './radio-row';
 import { Sheet } from './sheet';
-import { CARD_RADIUS, focusRing, RADIUS, statusFill, type Theme, useTheme } from './theme';
+import { CARD_RADIUS, RADIUS, statusFill, type Theme, useTheme } from './theme';
 
 export interface ReportTarget {
   type: ReportTargetType;
@@ -137,14 +138,11 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
     <Sheet
       testID="report-sheet"
       onClose={onClose}
-      title={tr('moderation.report')}
+      title={already || phase !== 'form' ? tr('moderation.report') : tr(`moderation.reportTitle.${target.type}`)}
       background={t.bg}
       footer={
         footer ? (
-          <>
-            <Button testID="report-submit" label={block && blockable ? tr('moderation.reportAndBlock') : tr('moderation.report')} disabled={!reason} onPress={submit} style={{ minHeight: 52 }} />
-            <Button kind="ghost" label={tr('common.cancel')} onPress={onClose} />
-          </>
+          <Button testID="report-submit" label={!reason ? tr('moderation.pickReason') : block && blockable ? tr('moderation.reportAndBlock') : tr('moderation.send')} disabled={!reason} onPress={submit} />
         ) : null
       }
     >
@@ -159,9 +157,6 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
           <View testID="report-sending" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
             <ActivityIndicator color={t.text} />
             <Text style={{ fontSize: FS.md, color: t.text }}>{tr('moderation.sending')}</Text>
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-            <Button kind="ghost" label={tr('common.close')} onPress={onClose} />
           </View>
         </>
       ) : phase === 'queued' ? (
@@ -210,33 +205,18 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
         )
       ) : (
         <>
-          <View style={[styles.target, { backgroundColor: t.surface }]}>
-            <Flag size={18} color={t.text} strokeWidth={2} />
-            <Text style={{ flex: 1, fontSize: FS.md, color: t.text }}>{target.label}</Text>
+          <Text style={styles.lead(t)}>{target.label}</Text>
+          <Text style={[styles.lead(t), { color: t.muted }]}>{tr('moderation.why')}</Text>
+          <View accessibilityRole="radiogroup" accessibilityLabel={tr('moderation.why')}>
+            <Group>
+              {REPORT_REASONS.map((r) => (
+                <RadioRow key={r} testID={`report-reason-${r}`} label={tr(`moderation.reason.${r}`)} on={reason === r} onPress={() => setReason(r)} />
+              ))}
+            </Group>
           </View>
-          <Text style={styles.lead(t)}>{tr('moderation.why')}</Text>
-          <View accessibilityRole="radiogroup" style={{ gap: 4 }}>
-            {REPORT_REASONS.map((r) => {
-              const on = reason === r;
-              return (
-                <Pressable
-                  key={r}
-                  testID={`report-reason-${r}`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on }}
-                  onPress={() => setReason(r)}
-                  style={(st) => [
-                    styles.reason,
-                    on ? { backgroundColor: t.surface2, borderColor: t.text } : { borderColor: 'transparent' },
-                    (st as { focused?: boolean }).focused && focusRing(t),
-                  ]}
-                >
-                  <View style={[styles.radio, on ? { borderWidth: 6, borderColor: t.text } : { borderWidth: 2, borderColor: t.faint }]} />
-                  <Text style={{ flex: 1, fontSize: FS.lg - 1, color: t.text }}>{tr(`moderation.reason.${r}`)}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {/* Erst nach der Wahl: Vorher fragt das Blatt nur eines */}
+          {reason ? (
+            <>
           <TextField
             testID="report-comment"
             label={tr('moderation.comment')}
@@ -248,7 +228,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
             multiline
           />
           {blockable ? (
-            <View style={[styles.blockCard, { backgroundColor: t.surface }]}>
+            <Group>
               <SwitchRow
                 testID="report-block"
                 label={tr('moderation.blockAlso', { name: target.authorName ?? tr('moderation.person') })}
@@ -256,7 +236,9 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
                 value={block}
                 onChange={setBlock}
               />
-            </View>
+            </Group>
+          ) : null}
+            </>
           ) : null}
         </>
       )}
@@ -332,10 +314,6 @@ export function RulesPrompt() {
 
 const styles = {
   ...StyleSheet.create({
-    target: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS },
-    reason: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, borderRadius: CARD_RADIUS, borderWidth: 1 },
-    radio: { width: 20, height: 20, borderRadius: 10 },
-    blockCard: { borderRadius: CARD_RADIUS, overflow: 'hidden' },
     okBox: { width: 64, height: 64, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
     prompt: { gap: 12, maxWidth: 720, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1 },
   }),

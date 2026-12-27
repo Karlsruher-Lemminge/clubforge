@@ -1,7 +1,7 @@
 {
   "report": "Melden",
   "why": "Warum meldest du das? Die Person erfährt nicht, wer gemeldet hat.",
-  "comment": "Was ist passiert? (optional)",
+  "comment": "Was ist passiert? (freiwillig)",
   "blockAlso": "{name} außerdem blockieren",
   "person": "Person",
   "thePerson": "Die Person",
@@ -157,5 +157,13 @@
   "internalNote": "Notiz (nur intern)",
   "dismissReport": "Meldung verwerfen",
   "decide": "Entscheiden",
-  "viewOnly": "Du kannst diese Meldung ansehen, aber nicht entscheiden."
+  "viewOnly": "Du kannst diese Meldung ansehen, aber nicht entscheiden.",
+  "reportTitle": {
+    "message": "Nachricht melden",
+    "member_profile": "Profil melden",
+    "news_post": "Neuigkeit melden",
+    "attachment": "Anhang melden"
+  },
+  "send": "Meldung senden",
+  "pickReason": "Erst einen Grund wählen"
 }

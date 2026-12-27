@@ -6,15 +6,14 @@
 import { blockMember } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useState } from 'react';
-import { View } from 'react-native';
 
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
-import { Button, SwitchRow, Text } from './kit';
+import { Button, Group, SwitchRow, Text } from './kit';
 import { ReportDialog, type ReportTarget } from './report';
 import { Sheet } from './sheet';
-import { CARD_RADIUS, useTheme } from './theme';
+import { useTheme } from './theme';
 
 export interface BlockRequest {
   memberId: string;
@@ -41,13 +40,11 @@ export function BlockDialog({ request, onClose }: { request: BlockRequest; onClo
     else onClose();
   };
   return (
-    <Sheet testID="block-sheet" onClose={onClose} title={tr('content.block.title', { name })} background={t.bg}>
+    <Sheet testID="block-sheet" onClose={onClose} title={tr('content.block.title', { name })} background={t.bg} footer={<Button testID="block-submit" kind="danger" label={report ? tr('content.block.submitReport') : tr('content.block.submit')} onPress={submit} />}>
       <Text style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>{tr('content.block.help')}</Text>
-      <View style={{ borderRadius: CARD_RADIUS, overflow: 'hidden', backgroundColor: t.surface }}>
+      <Group>
         <SwitchRow testID="block-report" label={tr('content.block.report')} help={tr('content.block.reportHelp')} value={report} onChange={setReport} />
-      </View>
-      <Button testID="block-submit" kind="danger" label={report ? tr('content.block.submitReport') : tr('content.block.submit')} onPress={submit} style={{ minHeight: 52 }} />
-      <Button kind="ghost" label={tr('common.cancel')} onPress={onClose} />
+      </Group>
     </Sheet>
   );
 }

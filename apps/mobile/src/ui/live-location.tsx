@@ -9,7 +9,7 @@ import { useMaps } from '../maps';
 import { requestPosition, willAsk } from '../position';
 import { FS } from './fonts';
 import { ChevronDown, ChevronRight, X } from './icons';
-import { Button, IconButton, Text, useTextScale } from './kit';
+import { Button, Group, IconButton, ListRow, Text, useTextScale } from './kit';
 import { MapCanvas } from './map-canvas';
 import { Attribution, planRoute } from './route-map';
 import { Sheet } from './sheet';
@@ -195,6 +195,13 @@ export function LiveArea({ live, onShare }: { live: Live; onShare: () => void })
 }
 
 /** „Wie lange teilen?“ Erst die Erlaubnis des Geräts, dann der Server: Ohne Ort steht niemand als „teilt“ da. */
+const LIVE_CHOICES = [
+  { minutes: 15, label: 'chat.live.min15' },
+  { minutes: 60, label: 'chat.live.hour1' },
+  { minutes: 480, label: 'chat.live.hours8' },
+  { minutes: 1440, label: 'chat.live.day1' },
+] as const;
+
 export function ShareLocationSheet({ live, onClose }: { live: Live; onClose: () => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -210,6 +217,7 @@ export function ShareLocationSheet({ live, onClose }: { live: Live; onClose: () 
     };
   }, []);
   const begin = async (choice: Parameters<Live['start']>[0]) => {
+    if (busy) return;
     setBusy(true);
     setProblem(null);
     try {
@@ -228,14 +236,13 @@ export function ShareLocationSheet({ live, onClose }: { live: Live; onClose: () 
       <Text style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>{tr('chat.live.who')}</Text>
       <Text style={{ fontSize: FS.md - 1, lineHeight: 21, color: t.muted }}>{tr(asks ? 'chat.live.asks' : 'chat.live.kept')}</Text>
       {problem ? <Text testID="live-problem" accessibilityLiveRegion="polite" style={{ fontSize: FS.md, lineHeight: 22, color: t.danger }}>{problem}</Text> : null}
-      <Button testID="live-15" kind="secondary" label={tr('chat.live.min15')} disabled={busy} onPress={() => void begin({ minutes: 15 })} />
-      <Button testID="live-60" kind="secondary" label={tr('chat.live.hour1')} disabled={busy} onPress={() => void begin({ minutes: 60 })} />
-      <Button testID="live-480" kind="secondary" label={tr('chat.live.hours8')} disabled={busy} onPress={() => void begin({ minutes: 480 })} />
-      <Button testID="live-1440" kind="secondary" label={tr('chat.live.day1')} disabled={busy} onPress={() => void begin({ minutes: 1440 })} />
-      {live.eventEnd ? (
-        <Button testID="live-end" kind="secondary" label={tr('chat.live.untilEnd', { time: fmtTime(live.eventEnd, dateLocale(locale)) })} disabled={busy} onPress={() => void begin({ until_end: true })} />
-      ) : null}
-      <Button testID="live-cancel" kind="ghost" label={busy ? tr('chat.live.waiting') : tr('common.cancel')} onPress={onClose} />
+      <Group>
+        {LIVE_CHOICES.map(({ minutes, label }) => (
+          <ListRow key={minutes} testID={`live-${minutes}`} title={tr(label)} onPress={() => void begin({ minutes })} />
+        ))}
+        {live.eventEnd ? <ListRow testID="live-end" title={tr('chat.live.untilEnd', { time: fmtTime(live.eventEnd, dateLocale(locale)) })} onPress={() => void begin({ until_end: true })} /> : null}
+      </Group>
+      {busy ? <Text accessibilityLiveRegion="polite" style={{ fontSize: FS.md, color: t.muted }}>{tr('chat.live.waiting')}</Text> : null}
     </Sheet>
   );
 }

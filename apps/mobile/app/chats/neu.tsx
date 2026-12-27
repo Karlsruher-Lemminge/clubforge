@@ -28,20 +28,14 @@ const FREQUENT_SHOWN = 7;
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
-/** Wann zuletzt: heute die Uhrzeit, sonst der Tag. */
-function when(iso: string, dl: string) {
-  return fmtStamp(iso, dl);
-}
-
-function contextLine(c: FrequentContact | undefined, tr: Tr, dl: string): string | undefined {
+/** Woher ich die Person kenne; wann zuletzt, steht rechts daneben. */
+function contextLine(c: FrequentContact | undefined, tr: Tr): string | undefined {
   if (!c?.lastAt) return undefined;
-  const at = when(c.lastAt, dl);
-  if (c.direct) return tr('chat.new.direct', { when: at });
-  return c.via?.subject ? tr('chat.new.inNamed', { name: c.via.subject, when: at }) : tr('chat.new.inUntitled', { when: at });
+  if (c.direct) return tr('chat.new.direct');
+  return c.via?.subject ? tr('chat.new.inNamed', { name: c.via.subject }) : tr('chat.new.inUntitled');
 }
 
 const firstName = (name: string) => name.split(/\s+/)[0] || name;
-
 
 export default function NewChat() {
   const t = useTheme();
@@ -174,7 +168,7 @@ export default function NewChat() {
           ) : null}
           {people.map((m) => {
             const on = chosen.some((c) => c.id === m.id);
-            const ctx = contextLine(byId.get(m.id), tr, dl);
+            const known = byId.get(m.id);
             return (
               <PickRow
                 key={m.id}
@@ -188,7 +182,8 @@ export default function NewChat() {
                 onPress={() => toggle(m.id, m.display_name)}
                 leading={<Avatar id={m.id} name={m.display_name} color={m.avatar_color} size={40} />}
                 title={m.display_name}
-                subtitle={ctx}
+                subtitle={contextLine(known, tr)}
+                stamp={known?.lastAt ? fmtStamp(known.lastAt, dl) : undefined}
                 trailing={m.blocked ? <Tag label={tr('chat.new.blocked')} tone="outline" /> : <CheckBox t={t} on={on} />}
               />
             );
@@ -279,6 +274,7 @@ function PickRow({
   leading,
   title,
   subtitle,
+  stamp,
   trailing,
 }: {
   t: Theme;
@@ -291,6 +287,8 @@ function PickRow({
   leading: ReactNode;
   title: string;
   subtitle?: string;
+  /** Letzte Nachricht: heute die Uhrzeit, sonst der Tag */
+  stamp?: string;
   trailing: ReactNode;
 }) {
   return (
@@ -317,6 +315,7 @@ function PickRow({
           </Text>
         ) : null}
       </View>
+      {stamp ? <Text style={{ fontSize: FS.xs + 1, color: t.muted, fontVariant: ['tabular-nums'] }}>{stamp}</Text> : null}
       {trailing}
     </Pressable>
   );
