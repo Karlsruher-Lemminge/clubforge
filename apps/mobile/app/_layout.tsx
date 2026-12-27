@@ -62,7 +62,7 @@ function ShareListener() {
   return null;
 }
 
-/** Geöffnete Ansicht für das ausführliche Protokoll, nur als Vorlage (`/termin/[id]`). */
+/** Geöffnete Ansicht für das ausführliche Protokoll, nur als Vorlage (`/events/[id]`). */
 function LogRoute() {
   const route = routeTemplate(useSegments());
   useEffect(() => diag.log('nav.open', { route }), [route]);

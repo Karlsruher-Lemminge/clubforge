@@ -124,7 +124,7 @@ function Share({ content }: { content: SharedContent }) {
   } else if (muted) target = <EmptyState testID="share-muted" icon={MessageCircle} title={muted} action={{ label: tr('common.close'), onPress: cancel }} />;
   else if (needsAcceptance) {
     target = (
-      <EmptyState testID="share-rules" icon={MessageCircle} title={tr('chat.blocked.rules')} action={{ label: tr('chat.rulesOpen'), onPress: () => router.push('/profil/regeln' as never) }} />
+      <EmptyState testID="share-rules" icon={MessageCircle} title={tr('chat.blocked.rules')} action={{ label: tr('chat.rulesOpen'), onPress: () => router.push('/profile/rules' as never) }} />
     );
   } else target = <Targets disabled={waits} onPick={pick} />;
 

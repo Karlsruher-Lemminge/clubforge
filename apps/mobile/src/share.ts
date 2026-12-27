@@ -50,7 +50,7 @@ export function dropHandover(chat: string): void {
 export const isShareInUse = (id: string): boolean => id === shown || id === handover?.id;
 
 /** Regeln bestätigen und zurück: Der Inhalt wartet so lange. */
-const STAYS = [SHARE_PATH, '/profil/regeln'];
+const STAYS = [SHARE_PATH, '/profile/rules'];
 
 /** Wer die Seite verlässt, ohne einen Chat zu wählen, verwirft den Inhalt. */
 export function leftSharePage(path: string): void {
