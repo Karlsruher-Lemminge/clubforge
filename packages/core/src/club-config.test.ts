@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_GROUP, forAll } from './terms';
 import {
+  type ClubConfig,
   keepUnchanged,
   assistants,
   allTermsOf,
