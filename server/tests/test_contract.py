@@ -254,6 +254,19 @@ def test_profile_fields_as_seen_by_device(vis, sample_members):
     assert not problems, "\n".join(problems[:20])
 
 
+def test_contacts_as_seen_by_device(owner, sample_members):
+    """Ansprechpersonen (F-MEM-06): „Hilfe zur App“ kommt mit, wer eine verborgene Rolle hat, erfährt nur die Person."""
+    with owner.connect() as c:
+        helps = dict(c.execute(text("SELECT id::text, app_help FROM member")).all())
+        shown = {str(i) for i in c.execute(text("SELECT id FROM club_role WHERE show_in_profile")).scalars()}
+    for m in sample_members[:4]:
+        data: dict = {}
+        initial_sync(POWERSYNC, token_for(m), data=data)
+        assert all(bool(r["app_help"]) == helps[i] for i, r in data["member"].items())
+        assert {i for r in data["sync_member_public"].values() for i in json.loads(r["role_ids"] or "[]")} <= shown
+        assert {r["member_id"] for r in data.get("member_role", {}).values()} <= {str(m)}
+
+
 def test_personas_sanity(vis):
     """Die Fixtures decken die interessanten Fälle ab (sonst wäre der Vergleich wenig wert)."""
     mia, eva = PERSONAS["mia"], PERSONAS["eva"]

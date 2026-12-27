@@ -12,6 +12,7 @@ from clubforge.ids import uuid7
 from .conftest import PERSONAS, POWERSYNC, token_for
 from .syncclient import initial_sync
 from .test_chats import cmd, code, ok, one
+from .test_plugins_registry import example, insert, remove_all
 
 ADA, TOM, MIA, OLE = (PERSONAS[k] for k in ("ada", "tom", "mia", "ole"))
 MADE: list[UUID] = []
@@ -138,23 +139,46 @@ def test_rights_name_groups_but_not_foreign_private_ones(client, owner):
         run(owner, "DELETE FROM rudel WHERE id IN (:a, :b)", a=private, b=gone)
 
 
-def test_rights_from_apps_need_the_module(client, owner):
+def test_rights_from_apps_and_plugins_need_the_module(client, owner):
     rid = new_role(client, "Programme")
-    run(owner, """INSERT INTO access_grant (id, target, subject_type, club_role)
-                  VALUES (:i, 'personal:read', 'club_role', :r)""", i=uuid7(), r=rid)
-    before = one(owner, "SELECT value FROM club_setting WHERE key = 'modules'") \
-        if one(owner, "SELECT count(*) AS n FROM club_setting WHERE key = 'modules'").n else None
+    app, app_role, slug = uuid7(), uuid7(), f"pytest-rollen-{str(rid)[-6:]}"
+    doc = example("auslagen", slug)
+    role = doc["roles"][0]
+    pid, _ = insert(owner, doc, [], roles=((role["id"], rid, None),))
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO oidc_app (id, client_id, name, start_url, redirect_uris, secret_hash)
+                          VALUES (:i, :c, 'Pytest-App', 'https://app.example.org',
+                                  '{https://app.example.org/cb}', 'x')"""),
+                  {"i": app, "c": str(app)})
+        c.execute(text("INSERT INTO oidc_app_role VALUES (:i, :a, 'kasse', 'Kasse')"), {"i": app_role, "a": app})
+        for target, col, x in (("personal:read", None, None), ("app", "app_id", app),
+                               ("app_role", "app_role_id", app_role), ("plugin", "plugin_id", pid)):
+            extra = (f", {col}", ", :x") if col else ("", "")
+            c.execute(text(f"""INSERT INTO access_grant (id, target, subject_type, club_role{extra[0]})
+                               VALUES (:i, :t, 'club_role', :r{extra[1]})"""),
+                      {"i": uuid7(), "t": target, "r": rid} | ({"x": x} if col else {}))
+    with owner.connect() as c:
+        before = c.execute(text("SELECT value FROM club_setting WHERE key = 'modules'")).scalar()
     try:
         for on in (True, False):
-            ok(cmd(client, ADA, "config.set", {"key": "modules", "value": {**(before.value if before else {}),
-                                                                         "personal_api": on}}))
-            assert [x["key"] for x in info(client, rid)["rights"]] == (["personal:read"] if on else [])
+            ok(cmd(client, ADA, "config.set", {"key": "modules", "value": {
+                **(before or {}), "personal_api": on, "apps": on, "integrations": on}}))
+            rights = info(client, rid)["rights"]
+            assert [(x["kind"], x["key"]) for x in rights] == (
+                [("app", str(app)), ("plugin", slug), ("personal", "personal:read")] if on else [])
+            if on:
+                a, p = rights[:2]
+                assert (a["name"], a["use"], a["roles"]) == ("Pytest-App", True, ["Kasse"])
+                assert (p["name"]["de"], p["use"]) == (doc["name"]["de"], True)
+                assert [x["de"] for x in p["roles"]] == [role["label"]["de"]]
     finally:
-        if before:
-            ok(cmd(client, ADA, "config.set", {"key": "modules", "value": before.value}))
-        else:
+        if before is None:
             ok(cmd(client, ADA, "config.unset", {"key": "modules"}))
+        else:
+            ok(cmd(client, ADA, "config.set", {"key": "modules", "value": before}))
+        run(owner, "DELETE FROM oidc_app WHERE id = :a", a=app)
         run(owner, "DELETE FROM access_grant WHERE club_role = :r", r=rid)
+        remove_all(owner, [slug])
 
 
 def test_app_help_keeps_one_person(client, owner):
