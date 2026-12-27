@@ -2,12 +2,13 @@
 SVG-Positivliste, Logos, Webhook-Ziele, easyVerein."""
 
 # ruff: noqa: F811  (importierte Fixtures werden als Parameter genutzt)
+import asyncio
 import dataclasses
 import io
 import os
 import threading
 import time
-from collections import Counter
+from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 
 import anyio
@@ -136,16 +137,38 @@ def test_uploads_are_bounded_before_the_body_is_read(monkeypatch):
     """Der Puffer eines Uploads zählt, bevor ein Kontingent greift: je Person und für alle"""
     monkeypatch.setattr(files, "_receiving", Counter())
     a = uuid7()
-    with files._receive_slot(a), files._receive_slot(a), files._receive_slot(a):
-        with pytest.raises(Problem) as e, files._receive_slot(a):
+    with files.receiving(a), files.receiving(a), files.receiving(a):
+        with pytest.raises(Problem) as e, files.receiving(a):
             pass
         assert (e.value.status, e.value.code) == (503, "upload_busy")
-        with files._receive_slot(uuid7()):  # andere dürfen weiter
+        with files.receiving(uuid7()):  # andere dürfen weiter
             pass
     assert not files._receiving
     files._receiving.update({uuid7(): 1 for _ in range(files.RECEIVE_ALL)})
-    with pytest.raises(Problem), files._receive_slot(a):
+    with pytest.raises(Problem), files.receiving(a):
         pass
+
+
+def test_stalled_and_repeated_uploads_end(monkeypatch):
+    """Ein angehaltener Upload gibt seinen Platz frei, und Verwerfen setzt die Zählung der Versuche nicht zurück"""
+    monkeypatch.setattr(files, "READ_S", 0.05)
+
+    class Stalled:
+        headers: dict = {}
+
+        async def stream(self):
+            yield b"x"
+            await asyncio.sleep(3600)
+
+    with pytest.raises(Problem) as e:
+        asyncio.run(files._read_body(Stalled()))
+    assert e.value.code == "upload_busy"
+    a = uuid7()
+    monkeypatch.setattr(files, "_need_s3", lambda: None)
+    monkeypatch.setattr(files, "_received", {a: deque([time.monotonic()] * files.RECEIVED_MAX)})
+    with pytest.raises(Problem) as e:
+        asyncio.run(files.receive(Stalled(), a, "a.pdf", "attachment"))
+    assert (e.value.status, e.value.code) == (429, "rate_limited")
 
 
 def test_busy_slots_answer_503_instead_of_blocking(monkeypatch):

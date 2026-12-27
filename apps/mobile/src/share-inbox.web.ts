@@ -40,6 +40,28 @@ export const discardShare = (id: string): void => void remove((p) => p.startsWit
 /** Im Web fragt nur die Adresse nach dem Inhalt, ein Neustart also nie. */
 export const settleShare = (_id: string): void => undefined;
 
+const OWNER = 'cf-share-owner';
+/** Endet die Sitzung von allein, bleibt Geteiltes für diese Person liegen. `localStorage`, weil die Anmeldung die Seite verlässt. */
+export const keepSharesFor = (member: string): void => {
+  try {
+    localStorage.setItem(OWNER, member);
+  } catch {
+    void clearShares(); // Speicher gesperrt: lieber weg als bei jemand anderem
+  }
+};
+
+/** Nach der Anmeldung: Gehört das Geteilte jemand anderem, ist es weg, bevor die Seite es lesen kann. */
+export async function claimShares(member: string, before: string | null): Promise<void> {
+  let owner = before;
+  try {
+    owner = localStorage.getItem(OWNER) ?? before;
+    localStorage.removeItem(OWNER);
+  } catch {
+    // Speicher gesperrt
+  }
+  if (owner && owner !== member) await clearShares();
+}
+
 /** Beim Abmelden: Die nächste Person soll nichts davon sehen. */
 export const clearShares = async (): Promise<void> => {
   if (typeof caches !== 'undefined') await caches.delete(CACHE).catch(() => undefined);

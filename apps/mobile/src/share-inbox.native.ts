@@ -19,6 +19,8 @@ interface Entry {
   delete(): void;
   list(): Entry[];
   textSync(): string;
+  create(): void;
+  write(text: string): void;
 }
 
 const folder = (...parts: unknown[]) => new Directory(...(parts as [string])) as unknown as Entry;
@@ -94,6 +96,29 @@ export const discardShare = (id: string): void => safely(() => inboxes().forEach
 
 /** Im Chat angekommen: Ohne `meta.json` bietet ein Neustart es nicht noch einmal an, die Dateien bleiben bis zum Senden. */
 export const settleShare = (id: string): void => safely(() => inboxes().forEach((box) => drop(inside(folder(box.uri, id), 'meta.json'))), undefined);
+
+const ownerFile = () => inside(folder(Paths.cache), 'share-owner');
+/** Wie im Web: Endet die Sitzung von allein, bleibt Geteiltes nur für diese Person liegen, auch über einen Neustart. */
+export const keepSharesFor = (member: string): void => {
+  try {
+    const f = ownerFile();
+    if (!f.exists) f.create();
+    f.write(member);
+  } catch {
+    void clearShares();
+  }
+};
+
+export async function claimShares(member: string, before: string | null): Promise<void> {
+  const owner = safely(() => {
+    const f = ownerFile();
+    if (!f.exists) return null;
+    const who = f.textSync();
+    f.delete();
+    return who;
+  }, null) || before;
+  if (owner && owner !== member) await clearShares();
+}
 
 export const clearShares = async (): Promise<void> => safely(() => inboxes().forEach(drop), undefined);
 

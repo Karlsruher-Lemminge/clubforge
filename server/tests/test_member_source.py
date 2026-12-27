@@ -404,13 +404,30 @@ def test_plan_never_hands_over_an_admin_or_a_person_claimed_twice():
     assert [(c["kind"], c["key"], c["member_ids"]) for c in p.conflicts] == [
         ("ambiguous_match", "ext:x9", [str(admin.id)])
     ]
+    p = plan({admin.id: admin}, [rec("x9", emails=("vorstand@example.org",))], {}, distinct={"x9": {admin.id}})
+    assert [(c.kind, c.record.external_id) for c in p.changes] == [("new", "x9")]  # laut Admin jemand anderes
     solo = cur(2, None, emails=("familie@example.org",))
+    p = plan({solo.id: solo}, [rec("a", emails=("familie@example.org",), first="Kind", last="Nach2")], {})
+    assert p.changes == [] and [c["key"] for c in p.conflicts] == ["ext:a"]  # anderer Name
+    # ein ausgetretener Datensatz mit derselben Adresse deaktiviert niemanden
+    p = plan({solo.id: solo}, [rec("alt", emails=("familie@example.org",), active=False, last="Nach2"),
+                               rec("neu", emails=("familie@example.org",), last="Nach2")], {})
+    assert p.changes == [] and [c["key"] for c in p.conflicts] == ["ext:neu"]
     p = plan(
         {solo.id: solo},
         [rec("a", emails=("familie@example.org",)), rec("b", emails=("b@example.org", "familie@example.org"))],
         {},
     )
     assert p.changes == [] and [c["key"] for c in p.conflicts] == ["ext:a", "ext:b"]
+
+
+@pytest.mark.parametrize(("a", "b", "same"), [
+    (("Max", "Müller"), ("Maximilian", "MULLER"), True), (("Eva Maria", "Groß"), ("Eva", "Gross"), True),
+    (("Max", "Müller"), ("Moritz", "Müller"), False), (("Max", "Müller"), ("Max", "Maier"), False),
+    (("", "Müller"), ("Max", "Müller"), False), (("Max", ""), ("Max", ""), False)])
+def test_same_name(a, b, same):
+    assert member_sync.same_name(rec("x", first=a[0], last=a[1] or " "),
+                                 cur(1, None, first=b[0], last=b[1] or " ")) is same
 
 
 def test_plan_address_conflicts_and_deletion_guard():

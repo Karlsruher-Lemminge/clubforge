@@ -194,7 +194,8 @@ def test_second_report_of_hidden_image_is_kept(client, owner, api_engine, rudel,
     ok(r)
     private = image(client, owner, OLE, "message", message(client, OLE, dm, "privat"))
     ok(report(client, EVA, private))
-    assert state(owner, private) == "reported" and code(report(client, crowd[0], private)) == "not_found"
+    # Zu zweit verriete der Zustand, wer gemeldet hat (Migration 0106)
+    assert state(owner, private) == "ok" and code(report(client, crowd[0], private)) == "not_found"
 
 
 # ---------------------------------------------------------------- Meldungen, die niemand prüfen kann (V1)

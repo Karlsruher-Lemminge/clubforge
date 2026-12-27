@@ -14,7 +14,8 @@ from .limits import RateLimit
 # Was Mitteilungen auslöst oder viel Arbeit macht: Serien legen Hunderte Termine an, Kürzen rechnet die GPX-Datei neu
 COMMANDS = {"message.send": "message", "poll.create": "message", "conversation.set_message_ttl": "message",
             "event.create": "heavy", "event.update": "heavy",
-            "occurrence.cancel": "heavy", "occurrence.uncancel": "heavy",
+            "occurrence.cancel": "heavy", "occurrence.uncancel": "heavy", "occurrence.update": "heavy",
+            "occurrence.set_responsibles": "heavy",
             "poll.create_event": "heavy", "route.update": "heavy"}
 _route = threading.Lock()
 

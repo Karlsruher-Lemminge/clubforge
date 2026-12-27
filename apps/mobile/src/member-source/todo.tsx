@@ -171,19 +171,21 @@ function Rejected({ c, src }: { c: SyncConflict; src: SourceActions }) {
   );
 }
 
+const OTHER = 'other';
+
 /** Ein Datensatz der Quelle passt auf vorhandene Personen: Ein Admin bestätigt, wer gemeint ist. */
 function Ambiguous({ c, src }: { c: SyncConflict; src: SourceActions }) {
   const { t: tr } = useI18n();
   const { auth } = useSession();
   const [open, setOpen] = useState(false);
-  const [pick, setPick] = useState<string | null>(c.members.length === 1 ? c.members[0].id : null);
+  const [pick, setPick] = useState<string | null>(c.members.length === 1 ? c.members[0].id : null); // OTHER: keine der Personen
   const [reason, setReason] = useState('');
   const name = c.members.find((m) => m.id === pick)?.name ?? '';
   const save = () =>
     src.act(async () => {
-      await auth.apiSend('POST', `${BASE}/conflicts/${c.id}/resolve`, { member_id: pick, reason: reason.trim() });
+      await auth.apiSend('POST', `${BASE}/conflicts/${c.id}/resolve`, { member_id: pick === OTHER ? null : pick, reason: reason.trim() });
       await src.load();
-    }, tr('admin.ms.link.saved'));
+    }, tr(pick === OTHER ? 'admin.ms.link.savedOther' : 'admin.ms.link.saved'));
   return (
     <Item
       testID={`ms-conflict-${c.id}`}
@@ -194,18 +196,16 @@ function Ambiguous({ c, src }: { c: SyncConflict; src: SourceActions }) {
       {open ? (
         <View style={{ gap: 10 }}>
           <Hint>{tr('admin.ms.link.warning', { email: c.email ?? tr('admin.ms.noEmail') })}</Hint>
-          {c.members.length > 1 ? (
-            <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {c.members.map((m) => (
-                <Chip key={m.id} testID={`ms-link-pick-${m.id}`} label={m.name} selected={pick === m.id} onPress={() => setPick(m.id)} />
-              ))}
-            </View>
-          ) : null}
+          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {[...c.members, { id: OTHER, name: tr('admin.ms.link.other') }].map((m) => (
+              <Chip key={m.id} testID={`ms-link-pick-${m.id}`} label={m.name} selected={pick === m.id} onPress={() => setPick(m.id)} />
+            ))}
+          </View>
           <TextField testID={`ms-link-reason-${c.id}`} label={tr('admin.ms.reason')} help={tr('admin.ms.reasonHelp')} value={reason} onChangeText={setReason} maxLength={300} />
           <View style={{ alignItems: 'flex-start' }}>
             <Button
               testID={`ms-link-save-${c.id}`}
-              label={pick ? tr('admin.ms.link.save', { name }) : tr('admin.ms.link.choose')}
+              label={pick === OTHER ? tr('admin.ms.link.saveOther') : pick ? tr('admin.ms.link.save', { name }) : tr('admin.ms.link.choose')}
               disabled={src.busy || !pick || reason.trim().length < 3}
               onPress={() => void save()}
             />

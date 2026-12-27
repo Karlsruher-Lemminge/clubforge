@@ -737,6 +737,7 @@
       "gcal_resync": "Google-Kalender neu abgeglichen",
       "gcal_target_set": "Kalender zugeordnet",
       "gcal_target_delete": "Kalender-Zuordnung entfernt",
+      "member_source_distinct": "Datensatz der Quelle als andere Person bestätigt",
       "member_source_link": "Mitglied mit der Quelle verknüpft",
       "identity_override_set": "Anmeldung zugeordnet",
       "integration_account_create": "Dienstkonto angelegt",
@@ -1459,6 +1460,9 @@
     "link": {
       "check": "Prüfen",
       "warning": "In der Quelle steht als erste Adresse {email}. Nach dem Verknüpfen meldet sich diese Person damit an und bekommt das Konto mit allen Rechten. Bestätige nur, wenn du sicher bist, dass es dieselbe Person ist.",
+      "other": "Jemand anderes",
+      "saveOther": "Als eigene Person anlegen",
+      "savedOther": "Der nächste Abgleich legt diese Person neu an.",
       "choose": "Person wählen",
       "save": "Mit {name} verknüpfen",
       "saved": "Verknüpft. Der nächste Abgleich übernimmt die Daten."

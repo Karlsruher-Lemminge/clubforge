@@ -16,6 +16,8 @@ import hashlib
 import json
 import logging
 import math
+import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, field
@@ -50,6 +52,7 @@ MAX_DEACTIVATE = 0.05
 BLOCK_EXPIRES_AFTER_DAYS = 30  # so lange muss eine Person in der Quelle fehlen, bis ihr Sperreintrag verfällt
 REPORT_LIMIT = 1000
 # Konfliktarten, die ein Lauf selbst feststellt und auch wieder als behoben markiert
+DISTINCT = "andere Person"  # sync_conflict.resolution: Datensatz und genannte Personen sind verschieden
 RUN_CONFLICTS = ("duplicate_email", "no_email", "ambiguous_match", "admin_missing", "apply_error", "account_block")
 
 
@@ -142,6 +145,18 @@ def _name(first: str, last: str, fallback: str = "") -> str:
     return f"{first} {last}".strip() or fallback
 
 
+def _word(s: str) -> str:
+    plain = unicodedata.normalize("NFKD", s.casefold()).encode("ascii", "ignore").decode()  # casefold: ß → ss
+    return re.sub(r"[^a-z]+", " ", plain).strip()
+
+
+def same_name(rec: SourceRecord, cur: Current) -> bool:
+    """Gleicher Nachname und Vorname, auch gekürzt („Max“ und „Maximilian“, erster von mehreren)"""
+    a, b = _word(rec.first_name).split(), _word(cur.first_name).split()
+    return (_word(rec.last_name) == _word(cur.last_name) != "" and bool(a and b)
+            and (a[0].startswith(b[0]) or b[0].startswith(a[0])))
+
+
 def match_blocks(records: list[SourceRecord], blocks: Sequence[Block]) -> tuple[dict[str, list[Block]], set[UUID]]:
     """Welche Sperreinträge auf welche Datensätze passen (externe ID → Einträge) und welche Adress-Einträge auf mehrere
     Datensätze passen, also niemanden eindeutig meinen."""
@@ -163,11 +178,13 @@ def match_blocks(records: list[SourceRecord], blocks: Sequence[Block]) -> tuple[
 
 
 def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dict[str, UUID],
-         blocks: Sequence[Block] = (), owners: Mapping[str, UUID] | None = None) -> Plan:
+         blocks: Sequence[Block] = (), owners: Mapping[str, UUID] | None = None,
+         distinct: Mapping[str, set[UUID]] | None = None) -> Plan:
     """Reine Funktion: Bestand + Quelle → Änderungen und Konflikte (SPEC.md § 8.2 Schritte 2–7). `blocks`: gelöschte
     App-Konten; wer dazu passt, wird nicht angelegt, und im Zweifel niemand (Konflikt `account_block`).
-    `owners`: festgelegt, wer eine geteilte Adresse benutzt (`email_owner`); dann ist sie kein Konflikt."""
-    owners = owners or {}
+    `owners`: festgelegt, wer eine geteilte Adresse benutzt (`email_owner`); dann ist sie kein Konflikt.
+    `distinct`: externe ID → Personen, die laut Vereins-Admin jemand anderes sind."""
+    owners, distinct = owners or {}, distinct or {}
     lower_map = {k.strip().lower(): v for k, v in mapping.items()}
     by_ext = {c.external_id: c for c in current.values() if c.external_id}
     unlinked: dict[str, set[UUID]] = {}
@@ -183,12 +200,15 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
     skipped_inactive = unchanged = suppressed = held_back = 0
     learned: dict[UUID, str] = {}
     returning: dict[UUID, UUID] = {}
-    # Mehrere neue Datensätze nennen dieselbe Person: Der erste bekäme sonst ihr Konto
+
+    def candidates(r: SourceRecord) -> set[UUID]:
+        return {m for _, a in r.emails for m in unlinked.get(a, ())} - distinct.get(r.external_id, set())
+
+    # Mehrere Datensätze (auch ausgetretene) nennen dieselbe Person: Der erste bekäme sonst ihr Konto
     claims: dict[UUID, int] = {}
     for r in records:
-        if r.active and r.external_id not in by_ext:
-            for m in {m for _, a in r.emails for m in unlinked.get(a, ())}:
-                claims[m] = claims.get(m, 0) + 1
+        for m in candidates(r) if r.external_id not in by_ext else ():
+            claims[m] = claims.get(m, 0) + 1
     hits, shared = match_blocks([r for r in records if r.active and r.external_id not in by_ext], blocks)
     # Ein alter Schlüssel (CF_SECRET_KEY gewechselt): Jede neue Person könnte ein gelöschtes Konto sein
     unreadable = sum(not b.readable for b in blocks)
@@ -209,7 +229,7 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
         cur = by_ext.get(rec.external_id)
         linked = False
         if cur is None:
-            cands = sorted({m for _, a in rec.emails for m in unlinked.get(a, ())} - seen)
+            cands = sorted(candidates(rec) - seen)
             hit = hits.get(rec.external_id, [])
             if hit and (len(hit) > 1 or hit[0].id in shared or (cands and not hit[0].released)):
                 conflicts.append({"kind": "account_block", "key": f"ext:{rec.external_id}",
@@ -232,19 +252,17 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
                 seen.update(cands)  # bleiben unverändert, auch nicht deaktiviert
                 continue
             # Eine Adresse aus der Quelle belegt nicht, dass sie der Person gehört: Dort trägt sie sie oft selbst ein.
-            # Ein Admin-Konto geht deshalb nie von selbst über, ein Vereins-Admin bestätigt es (`resolve`)
-            if cands and (current[cands[0]].is_club_admin or claims.get(cands[0], 0) > 1):
-                target = current[cands[0]]
-                conflicts.append(
-                    {
-                        "kind": "ambiguous_match",
-                        "key": f"ext:{rec.external_id}",
-                        "member_ids": [str(target.id)],
-                        "email": rec.emails[0][1],
-                        "detail": f"{_name(rec.first_name, rec.last_name)} (externe ID {rec.external_id}) "
-                        f"nennt eine Adresse von {_name(target.first_name, target.last_name)}",
-                    }
-                )
+            # Von selbst geht ein Konto nur bei gleichem Namen über, das eines Admins nie; sonst bestätigt es ein
+            # Vereins-Admin
+            target = current[cands[0]] if cands else None
+            if target and (target.is_club_admin or claims[target.id] > 1 or not same_name(rec, target)):
+                if not rec.active:
+                    skipped_inactive += 1
+                    continue
+                conflicts.append({"kind": "ambiguous_match", "key": f"ext:{rec.external_id}",
+                                  "member_ids": [str(target.id)], "email": rec.emails[0][1],
+                                  "detail": f"{_name(rec.first_name, rec.last_name)} (externe ID {rec.external_id}) "
+                                            f"nennt eine Adresse von {_name(target.first_name, target.last_name)}"})
                 claimed.add(target.id)
                 continue
             if cands:
@@ -557,6 +575,13 @@ def record_conflicts(conn: Connection, conflicts: list[dict]) -> int:
     return new
 
 
+def load_distinct(conn: Connection) -> dict[str, set[UUID]]:
+    """„Jemand anderes“ aus den Konflikten: gilt, bis der nächste Abgleich die Person mit eigener externer ID anlegt"""
+    return {r.key.removeprefix("ext:"): set(r.member_ids) for r in conn.execute(text(
+        "SELECT key, member_ids FROM sync_conflict WHERE kind = 'ambiguous_match' AND resolution = :r"),
+        {"r": DISTINCT})}
+
+
 def report(p: Plan, names: dict[UUID, str]) -> dict:
     """Bericht für die Admin-Seite (F-ADM-03): Änderungen mit Vorher/Nachher, Konflikte, unbekannte Gruppen."""
 
@@ -661,7 +686,8 @@ def execute(run_id: UUID, transport=None) -> str:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync'))"))
         names = dict(conn.execute(text("SELECT id, name FROM department")).tuples().all())
         p = plan(load_current(conn), records, cfg.departments, account_block.load(conn),
-                 dict(conn.execute(text("SELECT email_normalized, member_id FROM email_owner")).tuples().all()))
+                 dict(conn.execute(text("SELECT email_normalized, member_id FROM email_owner")).tuples().all()),
+                 load_distinct(conn))
         rep = report(p, names) | {"errors": errors, "warnings": warnings[:REPORT_LIMIT]}
         stats = p.stats() | {"records": len(records)}
         if errors:

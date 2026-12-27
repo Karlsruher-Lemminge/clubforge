@@ -13,7 +13,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
-from . import audit, authz
+from . import audit, authz, member_sync
 from .auth import CurrentPrincipal
 from .chats import _iso
 from .crypto import encrypt
@@ -322,26 +322,18 @@ def _linkable(c) -> bool:
 
 def _link(conn: Connection, p, c, body: "ResolveIn") -> None:
     """Datensatz und Person sind dieselbe: externe ID eintragen, den Rest übernimmt der nächste Abgleich"""
-    if body.member_id not in c.member_ids:
+    if body.member_id is not None and body.member_id not in c.member_ids:
         raise Problem(422, "not_a_candidate", "Diese Person passt nicht zu dem Datensatz")
     ext = c.key.removeprefix("ext:")
-    if not conn.execute(text("SELECT cf_link_external(:m, :x)"), {"m": body.member_id, "x": ext}).scalar():
+    if body.member_id and not conn.execute(text("SELECT cf_link_external(:m, :x)"),
+                                           {"m": body.member_id, "x": ext}).scalar():
         raise Problem(409, "external_id_taken", "Die Person oder der Datensatz ist schon verknüpft")
-    conn.execute(
-        text("""UPDATE sync_conflict SET resolved_at = now(), resolved_by = :a, resolution = 'verknüpft'
+    conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolved_by = :a, resolution = :r
                          WHERE id = :id"""),
-        {"a": p.member_id, "id": c.id},
-    )
-    audit.write(
-        conn,
-        p.member_id,
-        "member_source.link",
-        "member",
-        body.member_id,
-        before={"external_id": None},
-        after={"external_id": ext},
-        note=body.reason,
-    )
+                 {"a": p.member_id, "id": c.id, "r": "verknüpft" if body.member_id else member_sync.DISTINCT})
+    for m in [body.member_id] if body.member_id else c.member_ids:
+        audit.write(conn, p.member_id, "member_source.link" if body.member_id else "member_source.distinct", "member",
+                    m, before={"external_id": None}, after={"external_id": ext}, note=body.reason)
 
 
 def split_login_key(key: str) -> tuple[str, str]:
@@ -353,7 +345,8 @@ def split_login_key(key: str) -> tuple[str, str]:
 
 
 class ResolveIn(BaseModel):
-    member_id: UUID
+    # null: keine der genannten Personen (nur bei Datensätzen der Quelle)
+    member_id: UUID | None
     reason: str = Field(min_length=3, max_length=300)
 
 

@@ -9,7 +9,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Sicherheit
 
 - **Mitgliederverwaltung anbinden:** Nennt ein Eintrag der Mitgliederverwaltung die Adresse eines Vereins-Admins, der dort noch nicht verknüpft ist, ging
-  dessen Konto bisher von selbst auf diesen Eintrag über. Jetzt fragt die Verwaltung nach, und ein Admin bestätigt, dass es dieselbe Person ist.
+  dessen Konto bisher von selbst auf diesen Eintrag über. Jetzt fragt die Verwaltung nach, und ein Admin bestätigt, dass es dieselbe Person ist
+  oder jemand anderes. Dasselbe gilt, wenn der Name nicht passt oder mehrere Einträge dieselbe Adresse nennen.
   Vereine, deren Admins schon verknüpft sind, waren nicht betroffen.
 - Viele gleichzeitige Uploads oder Videos einer Person halten andere nicht mehr auf.
 - Termine lassen sich nicht mehr im schnellen Wechsel absagen und zurücknehmen; überholte Mitteilungen dazu gehen nicht mehr hinaus.

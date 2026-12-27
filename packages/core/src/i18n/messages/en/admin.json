@@ -737,6 +737,7 @@
       "gcal_resync": "Google Calendar synced again",
       "gcal_target_set": "Calendar assigned",
       "gcal_target_delete": "Calendar assignment removed",
+      "member_source_distinct": "Source record confirmed as a different person",
       "member_source_link": "Member linked to the source",
       "identity_override_set": "Sign-in mapped",
       "integration_account_create": "Service account created",
@@ -1459,6 +1460,9 @@
     "link": {
       "check": "Check",
       "warning": "The source lists {email} as the first address. Once linked, this person signs in with it and gets the account with all its rights. Confirm only if you are sure it is the same person.",
+      "other": "Someone else",
+      "saveOther": "Create as a separate person",
+      "savedOther": "The next sync creates this person as a new member.",
       "choose": "Choose a person",
       "save": "Link with {name}",
       "saved": "Linked. The next sync brings in the data."

@@ -90,9 +90,10 @@ async def upload(request: Request, collection: CollectionId, u: CurrentPluginUse
     """Datei hochladen (rohe Bytes im Body). Die `id` gehört danach in ein Feld mit `format: file`; bis zum Speichern
     des Datensatzes hält der Server sie 24 Stunden."""
     c = await run_in_threadpool(_may_upload, u, collection)
-    info = await files.receive(request, u.member_id, name, "plugin", accept=lambda i: _accept(c.files, i))
     out: dict = {}
-    await files.store(info, lambda i: out.update(_insert(u, collection, i, info)))
+    with files.receiving(u.member_id):
+        info = await files.receive(request, u.member_id, name, "plugin", accept=lambda i: _accept(c.files, i))
+        await files.store(info, lambda i: out.update(_insert(u, collection, i, info)))
     return out
 
 

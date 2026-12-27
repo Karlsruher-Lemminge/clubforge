@@ -941,6 +941,13 @@
       },
       {
         "status": 429,
+        "code": "rate_limited",
+        "texts": [
+          "Zu viele Versuche. Bitte warte ein paar Minuten."
+        ]
+      },
+      {
+        "status": 429,
         "code": "upload_quota",
         "texts": [
           "Zu viele abgelehnte Uploads, bitte später noch einmal versuchen"

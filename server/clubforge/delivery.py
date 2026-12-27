@@ -48,6 +48,7 @@ LEASE = timedelta(minutes=5)
 BACKOFF = (timedelta(seconds=30), timedelta(minutes=2), timedelta(minutes=10), timedelta(hours=1))
 MAX_ATTEMPTS = 5
 CANCEL_RULES = ("occurrence_cancelled", "occurrence_uncancelled")
+CANCEL_MAX = 4  # je Person, Termin und Kanal in einer Stunde; die Glocke zeigt alle
 NEWS_RULES = ("news_new", "news_important")
 BUNDLE_WINDOW = timedelta(minutes=2)
 STALE = {"push": timedelta(hours=6), "mail": timedelta(days=3)}  # danach ist ein Hinweis nur noch Lärm
@@ -159,13 +160,25 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
                         WHERE n.id::text = :n AND b.member_id = :m"""), {"n": nid, "m": d.member_id}).first():
             return "blocked"
     if d.rule_key in CANCEL_RULES and d.target_url and d.target_url.startswith("/events/"):
-        # Inzwischen zurückgenommen oder wieder abgesagt: Diese Mitteilung stimmt nicht mehr
-        off = conn.execute(
-            text("SELECT cancelled_at IS NOT NULL FROM occurrence WHERE id::text = :o"),
-            {"o": d.target_url.removeprefix("/events/")},
-        ).scalar()
+        # Inzwischen zurückgenommen oder wieder abgesagt: Diese Mitteilung stimmt nicht mehr. Von mehreren wartenden
+        # geht nur die letzte hinaus, und wer im Wechsel absagt und zurücknimmt, löst nicht beliebig viele aus
+        off = conn.execute(text("SELECT cancelled_at IS NOT NULL FROM occurrence WHERE id = CAST(:o AS uuid)"),
+                           {"o": d.target_url.removeprefix("/events/")}).scalar()
         if off is None or off != (d.rule_key == "occurrence_cancelled"):
             return "outdated"
+        same = conn.execute(text("""
+            SELECT count(*) FILTER (WHERE (created_at, id) > (:at, :id)) AS newer,
+                   count(*) FILTER (WHERE status = 'sent' AND sent_at > CAST(:now AS timestamptz) - interval '1 hour'
+                                      AND id <> :id) AS sent
+            FROM notification_delivery
+            WHERE member_id = :m AND channel = :c AND target_url = :u AND rule_key = ANY(:r)
+              AND created_at > CAST(:at AS timestamptz) - interval '3 days'"""),
+            {"at": d.created_at, "id": d.id, "now": now, "m": d.member_id, "c": d.channel, "u": d.target_url,
+             "r": list(CANCEL_RULES)}).one()
+        if same.newer:
+            return "outdated"
+        if same.sent >= CANCEL_MAX:
+            return "repeated"
     # Push fragt sonst nicht nach dem Lesestand; hat ein Gerät sie schon, kann sie dort gelesen sein
     check_read = d.only_if_unread or d.sent_at is not None
     if d.message_id is not None:

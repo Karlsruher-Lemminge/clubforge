@@ -493,10 +493,16 @@ def test_report_between_two_people_does_not_name_the_reporter(client, owner, sit
     conv, _ = new_dm(client, MIA, [PIA])
     site.routes["/a"] = (200, {}, page("<title>A</title>"))
     mid = posted(client, owner, MIA, conv, f"{site.url}/a")
+    with owner.begin() as c:  # später kam jemand dazu, der diese Nachricht nicht sieht
+        c.execute(text("UPDATE conversation SET participant_ids = participant_ids || to_jsonb(CAST(:o AS text)) "
+                       "WHERE id = :c"), {"o": str(OLE), "c": conv})
+    was = one(owner, "SELECT updated_at, participant_ids FROM message WHERE id = :m", m=mid)
+    assert len(was.participant_ids) == 2
     rid = ok(cmd(client, PIA, "report.create", {"target_type": "message", "target_id": str(mid),
                                                 "reason": "spam"}))["id"]
     try:
         assert "held" not in preview_of(owner, mid)
+        assert one(owner, "SELECT updated_at FROM message WHERE id = :m", m=mid).updated_at == was.updated_at
         assert one(owner, "SELECT cf_image_reported(:m, 'message', :m, now()) AS r", m=mid).r is False
     finally:
         with owner.begin() as c:

@@ -27,6 +27,7 @@ hochladende Person). `attachment.add` hängt sie danach an einen Besitzer, auch 
 - Ohne S3 gibt es keine Anhänge (Manifest `attachments: false`); Upload und Download antworten mit 503.
 """
 
+import asyncio
 import hashlib
 import hmac
 import io
@@ -96,7 +97,7 @@ _failed: dict[UUID, deque[float]] = {}
 FACE_MAX = 60
 _face_checks: dict[UUID, deque[float]] = {}
 # Gleichzeitige Uploads: Jeder hält bis zu 20 MB im Speicher, schon bevor ein Kontingent zählt (je API-Prozess)
-RECEIVE_PER_PERSON, RECEIVE_ALL = 3, 16
+RECEIVE_PER_PERSON, RECEIVE_ALL, READ_S = 3, 16, 300
 _receiving: Counter[UUID] = Counter()
 # Alle Uploads je Person im selben Zeitraum: Verwerfen gibt das Kontingent frei, die Arbeit war trotzdem da
 RECEIVED_MAX = 150
@@ -373,8 +374,8 @@ def _process_gpx(data: bytes, name: str) -> dict:
 
 
 @contextmanager
-def _receive_slot(member: UUID) -> Iterator[None]:
-    """Vor dem Lesen des Bodys belegen und erst nach dem Verarbeiten freigeben, so lange liegt der Puffer im Speicher"""
+def receiving(member: UUID) -> Iterator[None]:
+    """Um `receive` und `store`: vom Lesen des Bodys bis S3 fertig ist, so lange liegt die Datei im Speicher"""
     if _receiving[member] >= RECEIVE_PER_PERSON or _receiving.total() >= RECEIVE_ALL:
         raise Problem(
             503, "upload_busy", "Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen"
@@ -397,11 +398,15 @@ async def _read_body(request: Request) -> bytes:
     if declared > MAX_FILE:
         raise Problem(413, "too_large", "Dateien dürfen höchstens 20 MB groß sein")
     buf, size = bytearray(), 0
-    async for chunk in request.stream():
-        size += len(chunk)
-        if size > MAX_FILE:
-            raise Problem(413, "too_large", "Dateien dürfen höchstens 20 MB groß sein")
-        buf += chunk
+    try:
+        async with asyncio.timeout(READ_S):
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_FILE:
+                    raise Problem(413, "too_large", "Dateien dürfen höchstens 20 MB groß sein")
+                buf += chunk
+    except TimeoutError:  # angehaltene Uploads belegten sonst alle Plätze
+        raise Problem(503, "upload_busy", "Das Hochladen hat zu lange gedauert, bitte noch einmal versuchen") from None
     return bytes(buf)
 
 
@@ -511,23 +516,22 @@ def _discard(file_id: UUID, variants) -> None:
 async def receive(request: Request, member: UUID, name: str, purpose: str, original: bool = False,
                   accept: Callable[[dict], None] = lambda _: None) -> dict:
     """Hochgeladenes lesen, prüfen und bereinigen (`process`), mit den Bremsen je Person. `accept` lehnt mit einem
-    `Problem` ab, was hier nicht passt; auch das zählt als abgelehnter Upload."""
+    `Problem` ab, was hier nicht passt; auch das zählt als abgelehnter Upload. Nur in `receiving`."""
     _need_s3()
     if _failed_recent(member) >= FAILED_MAX:
         raise Problem(429, "upload_quota", "Zu viele abgelehnte Uploads, bitte später noch einmal versuchen")
     if _recent(_received, member) >= RECEIVED_MAX:
         raise Problem(429, "rate_limited", "Zu viele Versuche. Bitte warte ein paar Minuten.")
-    with _receive_slot(member):
-        _received.setdefault(member, deque()).append(time.monotonic())
-        data = await _read_body(request)
-        await run_in_threadpool(_check_quota, member, len(data))
-        try:
-            info = await _process_limited(data, name, purpose, original)
-            accept(info)
-        except Problem as e:
-            if e.status in (413, 415, 422):
-                _note_failed(member)
-            raise
+    _received.setdefault(member, deque()).append(time.monotonic())
+    data = await _read_body(request)
+    await run_in_threadpool(_check_quota, member, len(data))
+    try:
+        info = await _process_limited(data, name, purpose, original)
+        accept(info)
+    except Problem as e:
+        if e.status in (413, 415, 422):
+            _note_failed(member)
+        raise
     return info
 
 
@@ -552,10 +556,11 @@ async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
                  purpose: Literal["attachment", "avatar"] = "attachment", original: bool = False) -> dict:
     """Datei hochladen (nur online). Antwort: Metadaten für `attachment.add` und den Hinweis auf Zeitstempel. Mit
     `original` bleibt bei Bildern die volle Auflösung zum Herunterladen; `original_size` sagt, ob es geklappt hat."""
-    info = await receive(request, p.member_id, name, purpose, original)
-    size = len(info["variants"]["512" if purpose == "avatar" else "full"][0])
+    with receiving(p.member_id):
+        info = await receive(request, p.member_id, name, purpose, original)
+        size = len(info["variants"]["512" if purpose == "avatar" else "full"][0])
+        file_id = await store(info, lambda i: _insert_file(p.member_id, i, purpose, size, info))
     route = info["route"]
-    file_id = await store(info, lambda i: _insert_file(p.member_id, i, purpose, size, info))
     summary = None
     if route:
         summary = {k: route.get(k) for k in ("status", "name", "distance_m", "ascent_m", "descent_m", "is_loop",
@@ -591,7 +596,7 @@ async def face_check(request: Request, p: CurrentPrincipal) -> dict:
     if not faces.available():
         return {"available": False, "face": None}
     try:
-        with _receive_slot(p.member_id):
+        with receiving(p.member_id):
             return {"available": True, "face": await _in_slot(_face, await _read_body(request))}
     except faces.Unavailable:
         return {"available": False, "face": None}

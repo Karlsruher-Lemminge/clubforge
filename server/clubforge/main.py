@@ -54,6 +54,7 @@ from . import (
     wordfilter,
 )
 from .auth import CurrentPrincipal
+from .body_budget import BodyBudget
 from .config import SERVER_VERSION, settings
 from .db import tx
 from .errors import INVALID, Problem, RateLimited, problem_handler, push_locale, readable, reset_locale
@@ -145,6 +146,7 @@ app.add_middleware(
     max_age=3600,
 )
 
+app.add_middleware(BodyBudget)
 app.add_exception_handler(Problem, problem_handler)
 app.add_exception_handler(RateLimited, personal_api.rate_limited)
 app.add_exception_handler(NotifyLimited, integrations.notify_limited)

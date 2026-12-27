@@ -63,12 +63,42 @@ $$
   dismissed AS (SELECT reporter_id, decided_at FROM hit WHERE status = 'dismissed' AND decided_at >= since),
   pending AS (SELECT reporter_id, created_at FROM hit h WHERE status IN ('open', 'escalated') AND decidable
                 AND NOT EXISTS (SELECT 1 FROM dismissed d WHERE d.reporter_id = h.reporter_id))
-  SELECT {pair}(EXISTS (SELECT 1 FROM pending p
+  SELECT {pair}EXISTS (SELECT 1 FROM pending p
                  WHERE NOT EXISTS (SELECT 1 FROM dismissed d WHERE d.decided_at <= p.created_at))
-      OR (SELECT count(DISTINCT reporter_id) >= 3 FROM pending))
+      OR (SELECT count(DISTINCT reporter_id) >= 3 FROM pending){end}
 $$;"""
 PAIR = """NOT (t = 'message' AND EXISTS (SELECT 1 FROM message m JOIN conversation c ON c.id = m.conversation_id
-                 WHERE m.id = o AND c.kind IN ('dm', 'ride') AND jsonb_array_length(c.participant_ids) <= 2)) AND """
+                 WHERE m.id = o AND c.kind IN ('dm', 'ride') AND jsonb_array_length(m.participant_ids) <= 2)) AND ("""
+# Stand 0063; {changed}: `updated_at` geht an alle Beteiligten und verriete die Meldung auch ohne `held`
+REPORT_IMAGES = """
+CREATE OR REPLACE FUNCTION cf_trg_report_images() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE r report;
+BEGIN
+  r := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  UPDATE attachment a SET review_state = x.state, updated_at = now()
+  FROM (SELECT i.id, CASE WHEN cf_image_reported(i.id, i.owner_type, i.owner_id, i.created_at)
+                           THEN 'reported' ELSE 'ok' END AS state
+        FROM attachment i
+        WHERE i.kind IN ('image', 'video') AND i.review_state <> 'pending'
+          AND CASE r.target_type
+                WHEN 'attachment' THEN i.id = r.target_id
+                WHEN 'member_profile' THEN i.owner_type = 'member' AND i.owner_id = r.target_id
+                ELSE i.owner_type = r.target_type AND i.owner_id = r.target_id END) x
+  WHERE a.id = x.id AND a.review_state <> x.state;
+  IF r.target_type = 'message' THEN  -- `held` rechnet message_link_preview_held aus
+    -- Sperre: Trägt der Worker gerade die Karte ein, sieht sonst keine der beiden Transaktionen die andere
+    PERFORM 1 FROM message WHERE id = r.target_id FOR UPDATE;
+    UPDATE message SET link_preview = link_preview, updated_at = now()
+    WHERE id = r.target_id AND link_preview->>'title' IS NOT NULL{changed};
+  END IF;
+  RETURN NULL;
+END
+$$;"""
+CHANGED = """
+      AND (link_preview->>'held' IS NOT NULL)
+          <> cf_image_reported(id, 'message', id, coalesce(edited_at, created_at))"""
 RECOUNT = """
 UPDATE attachment SET review_state = 'ok', updated_at = now()
 WHERE owner_type = 'message' AND review_state = 'reported'
@@ -80,7 +110,8 @@ WHERE link_preview->>'held' IS NOT NULL AND link_preview->>'title' IS NOT NULL;"
 def upgrade() -> None:
     op.execute(READER % "AND m.app_deletion_at IS NULL")
     op.execute(OCCURRENCES.replace("{live}", "AND r.archived_at IS NULL"))
-    op.execute(REPORTED.replace("{pair}", PAIR))
+    op.execute(REPORTED.replace("{pair}", PAIR).replace("{end}", ")"))
+    op.execute(REPORT_IMAGES.replace("{changed}", CHANGED))
     op.execute(RECOUNT)
     op.execute("""
 CREATE FUNCTION cf_link_external(p_member uuid, p_external text) RETURNS boolean
@@ -96,13 +127,16 @@ END
 $$;
 REVOKE ALL ON FUNCTION cf_link_external(uuid, text) FROM PUBLIC, cf_api, cf_worker;
 GRANT EXECUTE ON FUNCTION cf_link_external(uuid, text) TO cf_api;
-REVOKE SELECT ON live_location, read_receipt, read_receipt_start FROM cf_powersync;
+REVOKE SELECT ON live_location, read_receipt, read_receipt_start, service_account, service_token, webhook_subscription
+  FROM cf_powersync;
 """)
 
 
 def downgrade() -> None:
-    op.execute("GRANT SELECT ON live_location, read_receipt, read_receipt_start TO cf_powersync")
+    op.execute("GRANT SELECT ON live_location, read_receipt, read_receipt_start, service_account, service_token, "
+               "webhook_subscription TO cf_powersync")
     op.execute("DROP FUNCTION cf_link_external(uuid, text)")
     op.execute(OCCURRENCES.replace("{live}", ""))
     op.execute(READER % "")
-    op.execute(REPORTED.replace("{pair}", ""))
+    op.execute(REPORTED.replace("{pair}", "").replace("{end}", ""))
+    op.execute(REPORT_IMAGES.replace("{changed}", ""))

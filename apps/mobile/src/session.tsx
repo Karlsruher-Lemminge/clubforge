@@ -19,7 +19,7 @@ import { wipes } from './db/wipes';
 import { watchSync } from './diagnostics';
 import { forgetLost, noteLost, noteReportDropped, wasLost } from './lost';
 import { leavePush } from './push';
-import { clearShares } from './share-inbox';
+import { claimShares, clearShares, keepSharesFor } from './share-inbox';
 
 type State =
   | { status: 'loading' }
@@ -156,6 +156,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       } // sonst ist schon ein anderer Verein offen, dem das Protokoll jetzt gehört
       if (how === 'clear') void clearShares(); // selbst abgemeldet; endet die Sitzung von allein, geht es nach der Anmeldung weiter
       const who = meRef.current;
+      if (how !== 'clear' && who) keepSharesFor(who);
       await release(how);
       setUnsent(false); // sonst bekäme die nächste Person die Rückfrage und löschte mit ihr das eigene Ungesendete
       clubsRef.current.rememberMember(clubRef.current.host, null);
@@ -173,6 +174,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       setConfirmed(false);
       setUnsent(false);
       // Offen sind vielleicht die Daten einer anderen Person (im selben Browser angemeldet): deren Ungesendetes bleibt
+      if (meRef.current) keepSharesFor(meRef.current);
       await release(token.member_id === meRef.current ? 'drop' : 'keep');
       clubsRef.current.rememberMember(clubRef.current.host, null);
       if (alive.current) {
@@ -257,6 +259,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     async (me: string) => {
       // Vor dem ersten Eintrag dieser Sitzung: Protokoll einer anderen Person oder eines anderen Vereins löschen
       diag.setOwner(logOwner(clubRef.current.host, me));
+      await claimShares(me, meRef.current);
       // Eine Datei pro Verein und Mitglied: Wer sich auf einem geteilten Gerät anmeldet, sieht nie fremde Daten
       const file = clubDbFilename(clubRef.current, me);
       // Eine eben geschlossene Sitzung derselben Datei zuerst fertig schließen, dann löschen, was vom Abmelden übrig ist
@@ -303,8 +306,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       const run = (async () => {
         const open = !!dbRef.current;
         if (open) noteReportDropped(me);
-        // Endete die Sitzung von allein, liegt Geteiltes noch da: für dieselbe Person, nicht für die nächste
-        if (meRef.current && meRef.current !== me) await clearShares();
+        await claimShares(me, meRef.current);
         setConfirmed(false);
         setUnsent(false);
         await release(how);

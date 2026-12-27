@@ -863,6 +863,33 @@ def test_claims_respect_the_parallel_limit_and_stale_ones_return(client, owner, 
             t.rollback()
 
 
+def test_a_finished_video_lets_others_go_first(client, owner, rudel, s3, monkeypatch):
+    """Wer viele Videos schickt, hält die anderen nicht auf: Auch fertige der letzten Stunde zählen."""
+    fids = [fake_file(owner, m) for m in (MIA, MIA, OLE)]
+    mid = message(client, MIA, channel_of(owner, rudel))
+    with owner.connect() as c:
+        t = c.begin()
+        try:
+            c.execute(text("SELECT pg_advisory_xact_lock(hashtext('video_claim'))"))
+            for i, f in enumerate(fids):
+                c.execute(text("""UPDATE file SET kind = 'video', video_status = 'pending',
+                                    created_at = now() + :i * interval '1 second' WHERE id = :f"""), {"f": f, "i": i})
+                c.execute(text("""INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name,
+                                                          sort, created_by, video_status)
+                                  VALUES (:a, :f, 'message', :m, 'video', 'video/mp4', 1, 'v.mp4', :s, :by,
+                                          'pending')"""),
+                          {"a": uuid7(), "f": f, "m": mid, "s": i, "by": MIA})
+            monkeypatch.setattr(videos, "engine", SimpleNamespace(begin=lambda: nullcontext(c)))
+            monkeypatch.setattr(club_config, "load", lambda _: {"videos": {"parallel": 1}})
+            order = []
+            for _ in fids:
+                order.append(videos._claim()[0].id)
+                assert videos._settle(c, order[-1], "ok", size=5, width=1, height=1, duration_ms=9)
+            assert order == [fids[0], fids[2], fids[1]]
+        finally:
+            t.rollback()
+
+
 def test_storage_ranges_and_streams(s3):
     c, key = Client(), f"check/{uuid7()}"
     try:

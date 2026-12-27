@@ -165,7 +165,9 @@ def _settle(conn: Connection, file_id: UUID, status: str, **res) -> bool:
          "d": res.get("duration_ms"), "ok": status == "ok"}
     done = conn.execute(text("""
         UPDATE file SET video_status = :s, size = coalesce(:size, size), width = :w,
-          height = :h, duration_ms = :d, video_started_at = CASE WHEN :s = 'pending' THEN now() END,
+          height = :h, duration_ms = :d,
+          -- bleibt danach stehen: `_claim` zählt daran, wessen Videos zuletzt dran waren
+          video_started_at = CASE WHEN :s = 'pending' THEN now() ELSE video_started_at END,
           variants = CASE WHEN :ok THEN CAST('["full", "preview", "source"]' AS jsonb) ELSE variants END
         WHERE id = :f AND video_status = 'converting'"""), p).rowcount
     if done and status not in ("pending", "converting"):
