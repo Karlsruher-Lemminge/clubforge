@@ -3,9 +3,8 @@
  * öffnet das System die Adresse in seinem Player, das spart ein weiteres natives Modul.
  */
 import { createElement, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 
-import { openUrl } from '../files';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { CirclePlay } from './icons';
@@ -17,7 +16,7 @@ export function VideoPlayer({ url, name, poster, autoPlay, onDark, testID = 'vid
   if (Platform.OS !== 'web')
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Button testID={testID} label={tr('attachments.video.open')} onPress={() => void openUrl(url).catch(() => setFailed(true))} />
+        <Button testID={testID} label={tr('attachments.video.open')} onPress={() => void Linking.openURL(url).catch(() => setFailed(true))} />
       </View>
     );
   return (

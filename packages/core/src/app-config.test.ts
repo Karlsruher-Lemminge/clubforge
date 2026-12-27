@@ -49,7 +49,7 @@ describe('app.config', () => {
     const c = await build({});
     expect(Object.keys(c.locales).sort()).toEqual(['de', 'en']);
     for (const l of ['de', 'en']) {
-      expect(Object.keys(c.locales[l].ios).sort()).toEqual(['NSCameraUsageDescription', 'NSFaceIDUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSPhotoLibraryUsageDescription']);
+      expect(Object.keys(c.locales[l].ios).sort()).toEqual(['NSCameraUsageDescription', 'NSFaceIDUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSPhotoLibraryAddUsageDescription', 'NSPhotoLibraryUsageDescription']);
       for (const v of Object.values(c.locales[l].ios)) expect(v).toMatch(/^clubforge /);
     }
     expect(c.ios.infoPlist).toEqual(c.locales.de.ios);

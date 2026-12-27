@@ -120,7 +120,7 @@ export interface Staged {
   status: 'uploading' | 'done' | 'error';
   result?: UploadResult;
   error?: Msg;
-  /** Web: Adresse des (verkleinerten) Bildes im Speicher */
+  /** Adresse des Bildes auf dem Gerät: im Web des (verkleinerten) Bildes im Speicher, nativ der gewählten Datei */
   preview?: string;
   /** Schalter „Originalgröße“ (F-CHAT-03 AK7); fehlt, wenn es für die Datei keine gibt */
   original?: boolean;
@@ -183,7 +183,7 @@ export function useUploads({ videoSeconds = null }: { videoSeconds?: number | nu
   const release = useCallback((key: string, abort = true) => {
     const l = live.current.get(key);
     if (!l) return;
-    if (l.preview) URL.revokeObjectURL(l.preview);
+    if (l.preview && l.picked.file) URL.revokeObjectURL(l.preview);
     if (abort) l.abort.abort();
     live.current.delete(key);
     const unused = l.original ? l.small : l.full; // die andere Fassung nach dem Umschalten
@@ -265,7 +265,7 @@ export function useUploads({ videoSeconds = null }: { videoSeconds?: number | nu
       } catch (e) {
         return fail(e instanceof MsgError ? e.msg : msg('attachments.err.heic'));
       }
-      if (!entry.preview && live.current.has(key) && f.file && looksLikeImage(f.name, f.type)) entry.preview = URL.createObjectURL(f.file);
+      if (!entry.preview && live.current.has(key) && looksLikeImage(f.name, f.type)) entry.preview = f.file ? URL.createObjectURL(f.file) : f.uri;
       show({ name: f.name, size: f.size, preview: entry.preview });
       const stillTooBig = checkUploadSize(f.name, f.size, f.type);
       if (stillTooBig) return fail(stillTooBig);

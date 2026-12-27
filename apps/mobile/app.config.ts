@@ -40,12 +40,14 @@ function permissionTexts(app: string): Record<'de' | 'en', Record<string, string
     de: {
       NSCameraUsageDescription: `${app} nutzt die Kamera, wenn du ein Foto aufnimmst, um es zu teilen oder als Profilbild zu verwenden.`,
       NSPhotoLibraryUsageDescription: `${app} greift auf deine Fotos zu, wenn du ein Bild in einer Nachricht, an einem Termin oder als Profilbild teilen möchtest.`,
+      NSPhotoLibraryAddUsageDescription: `${app} legt ein Bild oder Video in deinen Fotos ab, wenn du es dort sichern möchtest.`,
       NSLocationWhenInUseUsageDescription: `${app} fragt deinen Standort nicht ab. Die Kartenbibliothek enthält diese Funktion, die App nutzt sie nicht.`,
       NSFaceIDUsageDescription: `${app} fragt Face ID nicht ab. Der sichere Speicher für deine Anmeldung enthält diese Funktion, die App nutzt sie nicht.`,
     },
     en: {
       NSCameraUsageDescription: `${app} uses the camera when you take a photo to share it or to use it as your profile picture.`,
       NSPhotoLibraryUsageDescription: `${app} accesses your photos when you want to share a picture in a message, with an event or as your profile picture.`,
+      NSPhotoLibraryAddUsageDescription: `${app} adds a picture or video to your photos when you choose to save it there.`,
       NSLocationWhenInUseUsageDescription: `${app} does not ask for your location. The map library contains this feature, but the app does not use it.`,
       NSFaceIDUsageDescription: `${app} does not ask for Face ID. The secure storage for your sign-in contains this feature, but the app does not use it.`,
     },

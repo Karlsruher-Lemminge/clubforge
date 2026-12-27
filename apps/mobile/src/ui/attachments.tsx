@@ -9,6 +9,7 @@ import {
   fmtBytes,
   fmtDistance,
   fmtClock,
+  imageGrid,
   isHeldFor,
   isWaiting,
   type Locale,
@@ -18,14 +19,14 @@ import {
   routeSummary,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { useAttachmentsEnabled, useGetFileUrl } from '../attachment-context';
 import type { AttachmentRow, Staged, Uploads } from '../attachments';
 import { useReportedTargets } from '../data';
-import { canPickFiles, openUrl } from '../files';
+import { CAMERA_DENIED, canPickFiles, saveFile } from '../files';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useMe, useSession } from '../session';
@@ -52,6 +53,9 @@ function shownProblem(problem: unknown, errorText: (e: unknown) => string): stri
 
 const GALLERY_GAP = 8;
 
+/** Breite, die eine Nachrichtenblase ihren Bildern bietet: Dann füllen sie sie als Raster (`imageGrid`). */
+export const BubbleRoom = createContext<number | null>(null);
+
 // ------------------------------------------------------------------------------------------------- Bilder
 
 /**
@@ -65,18 +69,21 @@ export function ImageGallery({ images: all, testID, size = 120 }: { images: Atta
   const open = useOpenViewer();
   const shared = useContext(ImageListContext);
   const [own] = useState(() => new ImageList());
+  const room = useContext(BubbleRoom);
   const reported = useReportedTargets('attachment');
   const images = useMemo(() => all.filter((a) => !reported.has(a.id)), [all, reported]);
   // Für andere Ausgeblendetes fehlt beim Blättern wie hier; das eigene bleibt, sonst verriete die Lücke die Meldung
   useEffect(() => own.set({ images: images.filter((a) => !isHeldFor(a, me)).map((att) => ({ att })), older: 'none' }), [own, images, me]);
   useEffect(() => () => own.set(null), [own]);
   if (images.length === 0) return null;
+  const grid = room ? imageGrid(images, room, GALLERY_GAP) : null;
+  const tile = (i: number) => grid?.tiles[i] ?? { width: size, height: size };
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GALLERY_GAP }}>
-      {images.map((a) =>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GALLERY_GAP, width: grid?.width }}>
+      {images.map((a, i) =>
         isHeldFor(a, me) ? (
           // Ausgeblendet: Der Server gibt die Datei nicht heraus, deshalb gar nicht erst anfragen
-          <View key={a.id} testID="att-image-held" style={{ width: size, height: size, borderRadius: 10, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 8 }}>
+          <View key={a.id} testID="att-image-held" style={{ ...tile(i), borderRadius: 10, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 8 }}>
             <ImageIcon size={24} color={t.muted} strokeWidth={1.6} />
             <Text style={{ fontSize: FS.sm, color: t.muted, textAlign: 'center' }}>{tr('content.held')}</Text>
           </View>
@@ -90,9 +97,9 @@ export function ImageGallery({ images: all, testID, size = 120 }: { images: Atta
           onPress={() => open(a, shared ?? own)}
           style={({ pressed, ...st }) => [{ borderRadius: 10, overflow: 'hidden' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
         >
-          <Photo att={a} variant="preview" style={{ width: size, height: size }} />
+          <Photo att={a} variant="preview" style={tile(i)} />
           {isWaiting(a) ? (
-            <Text testID="att-image-held-mine" style={{ width: size, padding: 6, fontSize: FS.xs, color: t.text, backgroundColor: t.surface2 }}>
+            <Text testID="att-image-held-mine" style={{ width: tile(i).width, padding: 6, fontSize: FS.xs, color: t.text, backgroundColor: t.surface2 }}>
               {tr('content.heldMine')}
             </Text>
           ) : null}
@@ -241,7 +248,7 @@ export function FileRow({ att, testID, canEdit }: { att: AttachmentRow; testID?:
           testID={testID ?? 'att-file'}
           accessibilityRole="button"
           accessibilityLabel={tr('attachments.downloadLabel', { name: att.name, size: fmtBytes(att.size, locale) })}
-          onPress={() => getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setProblem(tr('attachments.fileUnavailable')))}
+          onPress={() => getUrl?.(att.id, 'full', true).then((url) => saveFile(url, att.name)).catch(() => setProblem(tr('attachments.fileUnavailable')))}
           style={({ pressed, ...st }) => [
             { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 10, borderRadius: 10, backgroundColor: t.surface2, flexShrink: 1 },
             (st as { focused?: boolean }).focused && focusRing(t),
@@ -343,7 +350,7 @@ export function RouteView({ att, canEdit, testID = 'route-view' }: { att: Attach
   if (!att.route_id) return <FileRow att={att} canEdit={canEdit} testID="route-pending" />;
 
   const title = att.route_name || att.name;
-  const download = () => void getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setProblem(tr('attachments.downloadFailed')));
+  const download = () => void getUrl?.(att.id, 'full', true).then((url) => saveFile(url, att.name)).catch(() => setProblem(tr('attachments.downloadFailed')));
   const update = (payload: { name?: string; trim_ends?: true }) => {
     setBusy(true);
     setProblem(null);
@@ -605,6 +612,9 @@ export function StagedList({ uploads, testID = 'staged-list', original, maxHeigh
         <Text testID="upload-notice" accessibilityLiveRegion="polite" style={{ color: t.danger, fontSize: FS.sm }}>
           {tr(uploads.notice.key, uploads.notice.vars)}
         </Text>
+      ) : null}
+      {uploads.notice?.key === CAMERA_DENIED ? (
+        <Button testID="open-settings" kind="secondary" label={tr('attachments.openSettings')} onPress={() => void Linking.openSettings()} style={{ alignSelf: 'flex-start' }} />
       ) : null}
     </View>
   );

@@ -11,15 +11,18 @@ import { useSafeAreaInsets } from './insets';
 
 import { useFileUrl, useGetFileUrl } from '../attachment-context';
 import type { AttachmentRow } from '../attachments';
-import { openUrl } from '../files';
+import { saveFile } from '../files';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
 import { ChevronLeft, ChevronRight, Download, Flag, type IconType, ImageIcon, X } from './icons';
+import { ZoomStage } from './image-zoom';
 import { Text, useReduceMotion } from './kit';
 import { ReportDialog } from './report';
 import { focusRing, useTheme } from './theme';
 import { VideoPlayer } from './video';
+
+const NATIVE = Platform.OS !== 'web';
 
 export interface ViewerImage {
   att: AttachmentRow;
@@ -133,6 +136,7 @@ export function ImageViewer({ att: first, list, onClose }: { att: AttachmentRow;
   const me = useMe();
   const getUrl = useGetFileUrl();
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [reporting, setReporting] = useState(false);
   const { images, older, loadOlder, goTo, index, image, gone, setId } = useCurrent(first, list, reporting);
   const { att, from } = image;
@@ -164,6 +168,17 @@ export function ImageViewer({ att: first, list, onClose }: { att: AttachmentRow;
     return () => window.removeEventListener('keydown', onKey);
   }, [step, reporting, video]);
 
+  // Die App lädt die Datei selbst, das dauert bei Videos; im Web übernimmt der Browser sofort
+  const save = () => {
+    if (!getUrl || saving) return;
+    setError(null);
+    setSaving(NATIVE);
+    getUrl(att.id, 'full', true)
+      .then((url) => saveFile(url, att.name))
+      .catch(() => setError(tr('attachments.downloadFailed')))
+      .finally(() => setSaving(false));
+  };
+
   const insets = useSafeAreaInsets();
   const dl = dateLocale(locale);
   let detail: string | null = null;
@@ -171,7 +186,7 @@ export function ImageViewer({ att: first, list, onClose }: { att: AttachmentRow;
   else if (index >= 0 && images.length > 1) detail = tr('attachments.viewer.count', { n: index + 1, count: images.length });
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose} visible>
-      <View testID={video ? 'video-viewer' : 'image-viewer'} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', padding: 12, paddingTop: 12 + insets.top, paddingBottom: 12 + insets.bottom, gap: 6 }}>
+      <View testID={video ? 'video-viewer' : 'image-viewer'} style={{ flex: 1, backgroundColor: NATIVE ? '#000' : 'rgba(0,0,0,0.9)', padding: 12, paddingTop: 12 + insets.top, paddingBottom: 12 + insets.bottom, gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {/* Beim Blättern sagt der Screenreader das neue Bild an */}
           <View testID="image-viewer-title" accessibilityLiveRegion="polite" style={{ flex: 1 }}>
@@ -188,14 +203,18 @@ export function ImageViewer({ att: first, list, onClose }: { att: AttachmentRow;
             testID="image-viewer-download"
             label={tr('attachments.download')}
             icon={Download}
-            onPress={() => getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setError(tr('attachments.downloadFailed')))}
+            onPress={save}
           />
           {att.created_by !== me ? (
             <DarkButton testID="image-viewer-report" label={tr(video ? 'attachments.video.report' : 'attachments.reportImage')} icon={Flag} size={20} onPress={() => setReporting(true)} />
           ) : null}
           <DarkButton testID="image-viewer-close" label={tr('common.close')} icon={X} size={24} onPress={onClose} />
         </View>
-        {error ? <Text style={{ color: '#fff', fontSize: FS.sm }}>{error}</Text> : null}
+        {error || saving ? (
+          <Text testID="image-viewer-note" accessibilityLiveRegion="polite" style={{ color: '#fff', fontSize: FS.sm }}>
+            {error ?? tr('common.loading')}
+          </Text>
+        ) : null}
         {video ? <VideoStage att={att} /> : <Slides prev={prev?.att} current={att} next={next?.att} onStep={step} onClose={onClose} />}
         {index === 0 && (older === 'loading' || older === 'offline') ? (
           <View testID={`image-viewer-${older}`} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', minHeight: 44 }}>
@@ -229,15 +248,35 @@ export function ImageViewer({ att: first, list, onClose }: { att: AttachmentRow;
   );
 }
 
-const NATIVE = Platform.OS !== 'web';
 const HIDDEN = { 'aria-hidden': true, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
 const ARROW: ViewStyle = { position: 'absolute', top: '50%', marginTop: -22, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.55)' };
 
+function Arrows({ prev, next, onStep }: { prev: boolean; next: boolean; onStep: (dir: -1 | 1) => void }) {
+  const { t: tr } = useI18n();
+  return (
+    <>
+      {prev ? <DarkButton testID="image-viewer-prev" label={tr('attachments.viewer.prev')} icon={ChevronLeft} size={26} onPress={() => onStep(-1)} style={{ ...ARROW, left: 4 }} /> : null}
+      {next ? <DarkButton testID="image-viewer-next" label={tr('attachments.viewer.next')} icon={ChevronRight} size={26} onPress={() => onStep(1)} style={{ ...ARROW, right: 4 }} /> : null}
+    </>
+  );
+}
+
+function Slides(props: { prev?: AttachmentRow; current: AttachmentRow; next?: AttachmentRow; onStep: (dir: -1 | 1) => void; onClose: () => void }) {
+  if (!NATIVE) return <WebSlides {...props} />;
+  return (
+    <ZoomStage
+      {...props}
+      photo={(att) => <Photo att={att} variant="full" resizeMode="contain" onDark style={{ flex: 1, width: '100%' }} />}
+      arrows={<Arrows prev={!!props.prev} next={!!props.next} onStep={props.onStep} />}
+    />
+  );
+}
+
 /**
  * Das Bild und seine Nachbarn nebeneinander: Beim Wischen folgt es dem Finger, und die Nachbarn sind schon geladen (nur
- * diese zwei, das spart Datenvolumen). Ein Tipp auf das Bild schließt.
+ * diese zwei, das spart Datenvolumen). Ein Klick auf das Bild schließt. Nur im Web, die App nimmt `ZoomStage`.
  */
-function Slides({ prev, current, next, onStep, onClose }: { prev?: AttachmentRow; current: AttachmentRow; next?: AttachmentRow; onStep: (dir: -1 | 1) => void; onClose: () => void }) {
+function WebSlides({ prev, current, next, onStep, onClose }: { prev?: AttachmentRow; current: AttachmentRow; next?: AttachmentRow; onStep: (dir: -1 | 1) => void; onClose: () => void }) {
   const { t: tr } = useI18n();
   const [width, setWidth] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
@@ -247,7 +286,7 @@ function Slides({ prev, current, next, onStep, onClose }: { prev?: AttachmentRow
   const latest = useRef({ prev, next, width, reduce, onStep });
   latest.current = { prev, next, width, reduce, onStep };
   const pan = useMemo(() => {
-    const back = () => Animated.spring(x, { toValue: 0, useNativeDriver: NATIVE, bounciness: 4 }).start();
+    const back = () => Animated.spring(x, { toValue: 0, useNativeDriver: false, bounciness: 4 }).start();
     return PanResponder.create({
       onMoveShouldSetPanResponder: (_e, g) => g.numberActiveTouches < 2 && Math.abs(g.dx) > 10 && Math.abs(g.dx) > 1.5 * Math.abs(g.dy),
       onPanResponderTerminationRequest: () => false,
@@ -260,7 +299,7 @@ function Slides({ prev, current, next, onStep, onClose }: { prev?: AttachmentRow
         const dir = g.dx < -w * 0.22 || g.vx < -0.4 ? 1 : g.dx > w * 0.22 || g.vx > 0.4 ? -1 : 0;
         if (!dir || !(dir < 0 ? latest.current.prev : latest.current.next)) return back();
         if (latest.current.reduce) return latest.current.onStep(dir);
-        Animated.timing(x, { toValue: -dir * w, duration: 140, useNativeDriver: NATIVE }).start(({ finished }) => finished && latest.current.onStep(dir));
+        Animated.timing(x, { toValue: -dir * w, duration: 140, useNativeDriver: false }).start(({ finished }) => finished && latest.current.onStep(dir));
       },
       onPanResponderTerminate: back,
     });
@@ -274,7 +313,7 @@ function Slides({ prev, current, next, onStep, onClose }: { prev?: AttachmentRow
     <View
       testID="image-viewer-stage"
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={[{ flex: 1, overflow: 'hidden' }, Platform.OS === 'web' && ({ touchAction: 'pan-y pinch-zoom' } as object)]}
+      style={[{ flex: 1, overflow: 'hidden' }, { touchAction: 'pan-y pinch-zoom' } as object]}
       {...pan.panHandlers}
     >
       <Animated.View style={{ flex: 1, transform: [{ translateX: x }] }}>
@@ -288,8 +327,7 @@ function Slides({ prev, current, next, onStep, onClose }: { prev?: AttachmentRow
           ) : null,
         )}
       </Animated.View>
-      {prev ? <DarkButton testID="image-viewer-prev" label={tr('attachments.viewer.prev')} icon={ChevronLeft} size={26} onPress={() => onStep(-1)} style={{ ...ARROW, left: 4 }} /> : null}
-      {next ? <DarkButton testID="image-viewer-next" label={tr('attachments.viewer.next')} icon={ChevronRight} size={26} onPress={() => onStep(1)} style={{ ...ARROW, right: 4 }} /> : null}
+      <Arrows prev={!!prev} next={!!next} onStep={onStep} />
     </View>
   );
 }

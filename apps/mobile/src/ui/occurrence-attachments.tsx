@@ -28,7 +28,7 @@ import { Pressable, View } from 'react-native';
 import { useAttachmentsEnabled, useGetFileUrl } from '../attachment-context';
 import { type AttachmentRow, useOccurrenceAttachments, useUploads } from '../attachments';
 import { useAllTerms } from '../club-config';
-import { openUrl } from '../files';
+import { saveFile } from '../files';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useMe, useSession } from '../session';
@@ -122,7 +122,7 @@ function RouteCard({ att, canEdit, place }: { att: AttachmentRow; canEdit: boole
   const failed = att.route_status === 'failed';
   const hasProfile = parseProfile(att.profile).length >= 2;
   const nf = new Intl.NumberFormat(dateLocale(locale));
-  const download = () => void getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setProblem(tr('attachments.downloadFailed')));
+  const download = () => void getUrl?.(att.id, 'full', true).then((url) => saveFile(url, att.name)).catch(() => setProblem(tr('attachments.downloadFailed')));
   const update = (payload: { name?: string; trim_ends?: true }) => {
     setBusy(true);
     setProblem(null);
@@ -209,7 +209,7 @@ function FileTile({ att, canEdit, testID = 'att-file' }: { att: AttachmentRow; c
         testID={testID}
         accessibilityRole="button"
         accessibilityLabel={tr('attachments.downloadLabel', { name: att.name, size: fmtBytes(att.size, locale) })}
-        onPress={() => getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setProblem(tr('attachments.fileUnavailable')))}
+        onPress={() => getUrl?.(att.id, 'full', true).then((url) => saveFile(url, att.name)).catch(() => setProblem(tr('attachments.fileUnavailable')))}
         style={({ pressed, ...st }) => [
           { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, minHeight: 64, borderRadius: RADIUS, backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 },
           (st as { focused?: boolean }).focused && focusRing(t),

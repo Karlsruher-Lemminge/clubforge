@@ -5,9 +5,10 @@
  */
 import { dateLocale, type ExportJob, fmtBytes, fmtDay, fmtTime } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { StepHeading } from '../../src/ui/event-form';
+import { saveFile } from '../../src/files';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
@@ -66,7 +67,7 @@ export default function MyData() {
     }
   };
   // Der Link ist relativ zur API des Vereins und gilt nur 10 Minuten: beim Tippen frisch holen. Im Web lädt der Browser
-  // die Datei direkt (Anhang, die Seite bleibt), in der App öffnet ihn der System-Browser.
+  // die Datei direkt (Anhang, die Seite bleibt), iOS bietet sie im Teilen-Blatt an, Android öffnet den Browser.
   const download = async (j: ExportJob) => {
     setError(null);
     try {
@@ -76,7 +77,7 @@ export default function MyData() {
       if (!link) return;
       const url = `${auth.apiBase}${link}`;
       if (Platform.OS === 'web') window.location.assign(url);
-      else await Linking.openURL(url);
+      else await saveFile(url, `datenexport-${j.created_at.slice(0, 10)}.zip`);
     } catch (e) {
       setError(e);
     }
