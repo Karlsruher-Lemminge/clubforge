@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { canDragReply, isReplyDrag, isRowSwipe, muteToggle, REPLY_AT, replyCommits, replyShift, rowOffset, rowStaysOpen, undoMillis } from './chat-gestures';
+import { canDragReply, isReplyDrag, isChatRowSwipe, muteToggle, REPLY_AT, replyCommits, replyShift, rowOffset, rowStaysOpen, undoMillis } from './chat-gestures';
 
 describe('Chatzeile wischen', () => {
   it('lässt Tippen und Scrollen in Ruhe', () => {
-    expect(isRowSwipe(-5, 0, false)).toBe(false);
-    expect(isRowSwipe(-12, 10, false)).toBe(false);
-    expect(isRowSwipe(-12, 3, false)).toBe(true);
+    expect(isChatRowSwipe(-5, 0, false)).toBe(false);
+    expect(isChatRowSwipe(-12, 10, false)).toBe(false);
+    expect(isChatRowSwipe(-12, 3, false)).toBe(true);
   });
 
   it('geht nach rechts nur, wenn die Zeile offen ist', () => {
-    expect(isRowSwipe(20, 0, false)).toBe(false);
-    expect(isRowSwipe(20, 0, true)).toBe(true);
+    expect(isChatRowSwipe(20, 0, false)).toBe(false);
+    expect(isChatRowSwipe(20, 0, true)).toBe(true);
   });
 
   it('bleibt zwischen geschlossen und ganz offen', () => {

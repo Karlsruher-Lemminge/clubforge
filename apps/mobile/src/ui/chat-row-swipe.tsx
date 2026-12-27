@@ -3,7 +3,7 @@
  * offen. Ein `PanResponder` für die ganze Liste, die Zeile meldet sich beim Aufsetzen des Fingers; die Knöpfe gibt es nur an
  * der offenen Zeile. So kostet die Geste bei Hunderten Zeilen fast nichts, und Öffnen zeichnet nur diese eine neu.
  */
-import { isRowSwipe, rowOffset, rowStaysOpen, SWIPE_ACTION_WIDTH } from '@clubforge/core';
+import { isChatRowSwipe, rowOffset, rowStaysOpen, SWIPE_ACTION_WIDTH } from '@clubforge/core';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, type PanResponderInstance, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -53,7 +53,7 @@ export function useRowSwipe(): RowSwipe {
       return true;
     };
     const { panHandlers } = PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_e, g) => g.numberActiveTouches === 1 && !!touched && isRowSwipe(g.dx, g.dy, touched === open) && !modalOpen(),
+      onMoveShouldSetPanResponderCapture: (_e, g) => g.numberActiveTouches === 1 && !!touched && isChatRowSwipe(g.dx, g.dy, touched === open) && !modalOpen(),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         active = touched;

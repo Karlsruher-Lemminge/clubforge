@@ -2,15 +2,13 @@
  * Entscheidungen der Gesten in den Chats, getrennt von `PanResponder`: Chatzeile nach links wischen (`ui/chat-row-swipe.tsx`)
  * und Nachricht zum Antworten nach rechts ziehen (`ui/reply-drag.tsx`). Wege in pt, Tempo in pt/ms.
  */
+import { isRowSwipe } from './row-gestures';
 import type { NotifyLevel } from './commands';
-
-/** Unter 10 pt, damit die Geste vor den Scrollflächen von iOS entscheidet; deutlich waagrecht, damit Scrollen Scrollen bleibt. */
-const sideways = (dx: number, dy: number): boolean => Math.abs(dx) > 8 && Math.abs(dx) > 1.5 * Math.abs(dy);
 
 export const SWIPE_ACTION_WIDTH = 88;
 
 /** Nach links legt frei; nach rechts nur, wenn die Zeile offen ist. */
-export const isRowSwipe = (dx: number, dy: number, open: boolean): boolean => sideways(dx, dy) && (dx < 0 || open);
+export const isChatRowSwipe = (dx: number, dy: number, open: boolean): boolean => isRowSwipe(dx, dy) && (dx < 0 || open);
 
 /** Lage der Zeile beim Ziehen: nie weiter als bis zum Ende der Knöpfe. */
 export const rowOffset = (from: number, dx: number, width: number): number => Math.min(0, Math.max(-width, from + dx));
@@ -30,7 +28,7 @@ export const undoMillis = (screenReader: boolean): number => (screenReader ? 20_
 /** Ab hier ist der Pfeil voll zu sehen, und Loslassen antwortet. */
 export const REPLY_AT = 60;
 
-export const isReplyDrag = (dx: number, dy: number): boolean => dx > 0 && sideways(dx, dy);
+export const isReplyDrag = (dx: number, dy: number): boolean => dx > 0 && isRowSwipe(dx, dy);
 
 /** Bis zur Schwelle folgt die Nachricht dem Finger, danach nur noch zäh. */
 export const replyShift = (dx: number): number => (dx <= REPLY_AT ? Math.max(0, dx) : Math.min(84, REPLY_AT + (dx - REPLY_AT) * 0.3));
