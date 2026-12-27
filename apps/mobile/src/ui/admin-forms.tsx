@@ -13,7 +13,7 @@ import { type AdminAction, Hint } from './admin';
 import { useLeaveGuard } from './back';
 import { FS } from './fonts';
 import { Check } from './icons';
-import { Button, CONTROL_TEXT_MAX, ScreenFooter, SwitchRow, Text, TextField, useTextScale } from './kit';
+import { Button, ScreenFooter, SwitchRow, Text, TextField, useTextScale } from './kit';
 import { Panel } from './profile-kit';
 import { CARD_RADIUS, focusRing, onFill, useTheme } from './theme';
 
@@ -227,39 +227,6 @@ export function ModuleOff({ module, text, action, testID, onDone }: { module: Mo
       <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{text}</Text>
       <SwitchRow testID={`module-on-${module}`} label={tr('admin.form.moduleOn', { name: tr(`admin.modules.item.${module}.label`) })} value={on[module]} disabled={action.busy} onChange={save} />
     </Panel>
-  );
-}
-
-/** Reiter mit Zahl; am Handy scrollen sie waagerecht. */
-export function CountTabs<K extends string>({ tabs, value, onChange, label }: { tabs: { key: K; label: string; count?: number; testID?: string }[]; /** `null`: gerade keiner (die Suche geht über alle) */
-  value: K | null; onChange: (k: K) => void; label: string }) {
-  const t = useTheme();
-  const line = onFill(t).bg;
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} role="tablist" aria-label={label} style={{ borderBottomWidth: 1, borderBottomColor: t.divider, flexGrow: 0 }}>
-      {tabs.map((x) => {
-        const on = x.key === value;
-        return (
-          <Pressable
-            key={x.key}
-            testID={x.testID}
-            role="tab"
-            aria-selected={on}
-            accessibilityLabel={x.count === undefined ? x.label : `${x.label}, ${x.count}`}
-            onPress={() => onChange(x.key)}
-            style={(s) => [
-              { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderBottomWidth: 3, borderBottomColor: on ? line : 'transparent', opacity: s.pressed ? 0.8 : 1 },
-              (s as { focused?: boolean }).focused ? focusRing(t) : null,
-            ]}
-          >
-            <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md, fontWeight: on ? '700' : '400', color: on ? t.text : t.muted }}>{x.label}</Text>
-            {x.count === undefined ? null : (
-              <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, fontWeight: '700', color: on ? t.text : t.muted, fontVariant: ['tabular-nums'] }}>{x.count}</Text>
-            )}
-          </Pressable>
-        );
-      })}
-    </ScrollView>
   );
 }
 

@@ -5,7 +5,7 @@
  * Aufbau nach dem Entwurf „Startblock“: oben, was wartet (Meldungen, Löschanfragen, Konflikte der Quelle), darunter der
  * Stand der Mitgliederquelle, alle Bereiche als Kacheln und die letzten Einträge im Protokoll.
  */
-import { dateLocale, fmtDay, fmtTime, needsSettings, type PluginOverview, sourceStatus, type SourceState } from '@clubforge/core';
+import { dateLocale, fmtWhen, needsSettings, type PluginOverview, type SourceState, sourceStatus } from '@clubforge/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -214,7 +214,7 @@ export default function AdminHome() {
             {log.map((e) => (
               <View key={e.id} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.divider }}>
                 <Text style={{ width: 130, fontSize: FS.md, color: t.muted, fontVariant: ['tabular-nums'] }}>
-                  {tr('admin.when', { day: fmtDay(e.at, dl), time: fmtTime(e.at, dl) })}
+                  {fmtWhen(e.at, dl)}
                 </Text>
                 <Text style={{ width: 130, fontSize: FS.md, fontWeight: '700', color: t.text }} numberOfLines={1}>
                   {e.actor_name ?? tr('admin.system')}

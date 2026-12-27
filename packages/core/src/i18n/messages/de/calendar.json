@@ -184,6 +184,7 @@
     "shareText": "{title}, {day}, {time}",
     "until": "bis {time}",
     "untilDay": "bis {day}, {time}",
+    "untilOnly": "bis {day}",
     "today": "heute",
     "tomorrow": "morgen",
     "inDays": {

@@ -2,7 +2,7 @@
  * Profil › Geräte (F-NOT-01): Push in diesem Browser bzw. dieser App ein- und ausschalten, Geräte mit Push verwalten. Braucht eine
  * Verbindung. Im Browser am Computer dazu der Hinweis, die Web-App zu installieren (Issue #8, pwa.web.ts).
  */
-import { dateLocale, fmtDay, fmtTime, MsgError } from '@clubforge/core';
+import { dateLocale, fmtWhen, MsgError } from '@clubforge/core';
 import * as L from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -34,7 +34,7 @@ type Tr = ReturnType<typeof useI18n>['t'];
 
 function deviceWhen(iso: string, locale: 'de' | 'en'): string {
   const dl = dateLocale(locale);
-  return `${fmtDay(iso, dl)} ${fmtTime(iso, dl)}`;
+  return fmtWhen(iso, dl);
 }
 
 /** Der Schalter zeigt auch rohe Fehler des Browsers (z. B. beim Abo); Hinweise von `push` und API-Fehler übersetzt `errorText`. */

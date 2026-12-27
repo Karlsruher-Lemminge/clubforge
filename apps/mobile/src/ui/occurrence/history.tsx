@@ -2,7 +2,7 @@
  * Änderungsverlauf (F-EVT-02 AK6) für alle, die den Termin bearbeiten dürfen: wer wann Zeit, Ort, Titel, Limit oder
  * Absage geändert hat. Online vom Server gelesen, erst beim Aufklappen; auf den Geräten liegt er nicht.
  */
-import { dateLocale, fmtDay, fmtTime, localDate } from '@clubforge/core';
+import { dateLocale, fmtDay, fmtTime, fmtWhen, localDate } from '@clubforge/core';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -77,7 +77,7 @@ function Entries({ occurrenceId, allDay }: { occurrenceId: string; allDay: boole
 
   const span = ([start, end]: Span) => {
     if (allDay) return fmtDay(start, dl);
-    const until = localDate(start) === localDate(end) ? fmtTime(end, dl) : `${fmtDay(end, dl)}, ${fmtTime(end, dl)}`;
+    const until = localDate(start) === localDate(end) ? fmtTime(end, dl) : fmtWhen(end, dl);
     return `${fmtDay(start, dl)}, ${fmtTime(start, dl)}–${until}`;
   };
   const value = (f: (typeof FIELDS)[number], v: Span | string | number | null): string =>

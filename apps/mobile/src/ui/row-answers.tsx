@@ -6,7 +6,7 @@
  *
  * Hinweis und Blatt hängen am Rahmen (`RowAnswersHost` in `shell.tsx`), damit sie Drehen und Neuladen der Liste überstehen.
  */
-import { commitAnswers, type CommitmentStatus, dateLocale, eventChatId, fmtDay, fmtTerms, fmtTime, holdAnswer, LONG_PRESS_MS, type RowAnswer, rowAnswers, statusLabel, SWIPE_UNDO_MS, swipeAnswer, withHeld } from '@clubforge/core';
+import { commitAnswers, type CommitmentStatus, dateLocale, eventChatId, fmtTerms, fmtWhen, holdAnswer, LONG_PRESS_MS, type RowAnswer, rowAnswers, statusLabel, SWIPE_UNDO_MS, swipeAnswer, withHeld } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -216,7 +216,7 @@ function RowSheet({ row, onClose }: { row: UpcomingRow; onClose: () => void }) {
   const answers = full ? rowAnswers(withHeld(full, held), now) : [];
   return (
     <Sheet testID="row-sheet" title={row.title} onClose={onClose} background={t.bg}>
-      <Text style={{ marginTop: -8, fontSize: FS.sm, color: t.muted }}>{`${fmtDay(o.start_at, dl)}, ${fmtTime(o.start_at, dl)}`}</Text>
+      <Text style={{ marginTop: -8, fontSize: FS.sm, color: t.muted }}>{fmtWhen(o.start_at, dl)}</Text>
       {answers.length ? (
         <Group>
           {answers.map((a) => (

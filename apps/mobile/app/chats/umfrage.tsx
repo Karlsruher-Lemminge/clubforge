@@ -6,16 +6,16 @@ import {
   berlinIso,
   createPoll,
   dateLocale,
-  fmtDay,
   fmtTerms,
   fmtTime,
+  fmtWhen,
   isDateValue,
-  todayValue,
-  type PollInput,
-  type PollKind,
   POLL_MAX_OPTIONS,
   POLL_QUESTION_MAX,
+  type PollInput,
+  type PollKind,
   type PollResultsVisibility,
+  todayValue,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -102,7 +102,7 @@ export default function PollNew() {
   const deadlineOptions: [DeadlineMode, string][] = [
     ['none', tr('polls.noDeadline')],
     ...(todayOffered ? ([['today', tr('polls.deadlineToday', { time: fmtTime(todayIso, dl) })]] as [DeadlineMode, string][]) : []),
-    ['two', `${fmtDay(twoIso, dl)}, ${fmtTime(twoIso, dl)}`],
+    ['two', fmtWhen(twoIso, dl)],
     ['custom', tr('polls.deadlineCustom')],
   ];
   const deadline =

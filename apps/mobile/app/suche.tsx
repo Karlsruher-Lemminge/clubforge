@@ -999,7 +999,7 @@ export default function Search() {
           </View>
         </View>
       ) : null}
-      {serverPending && !offline ? <Loading label={tr('search.running')} /> : null}
+      {serverPending && !offline ? <Loading spinner label={tr('search.running')} /> : null}
       {active && !searching && items.length === 0 && !failed && !widen ? <EmptyState>{tr('search.emptyHint')}</EmptyState> : null}
     </View>
   );

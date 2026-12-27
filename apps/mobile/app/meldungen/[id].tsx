@@ -1,5 +1,5 @@
 /** Meldung prüfen und entscheiden (F-CHAT-08 AK5/AK6). Braucht eine Verbindung; die Rechte prüft der Server (`can`). */
-import { dateLocale, fmtDay, fmtTime, type Locale, msg, MsgError, MUTE_DAYS } from '@clubforge/core';
+import { dateLocale, fmtWhen, type Locale, msg, MsgError, MUTE_DAYS } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Children, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Image, Linking, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -92,7 +92,7 @@ type Tr = ReturnType<typeof useI18n>['t'];
 /** Datum und Uhrzeit in der Vereinszeit; Deutsch bleibt `de-DE`. */
 function whenText(iso: string, locale: Locale): string {
   const dl = dateLocale(locale);
-  return `${fmtDay(iso, dl)} ${fmtTime(iso, dl)}`;
+  return fmtWhen(iso, dl);
 }
 
 function reasonLabel(tr: Tr, key: string): string {

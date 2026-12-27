@@ -4,7 +4,6 @@
  * kleine. Nach dem Tippen bleibt die Zeile an ihrem Platz und bietet „Rückgängig“ an.
  */
 import {
-  seats,
   answerDeadline,
   type CommitmentStatus,
   dateLocale,
@@ -14,6 +13,7 @@ import {
   fmtDay,
   fmtDayLong,
   fmtTime,
+  fmtWhen,
   holdAnswer,
   HOME_ANSWERS,
   isFull,
@@ -21,6 +21,7 @@ import {
   meetingAndPlace,
   meetingIsOn,
   placeLabel,
+  seats,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
@@ -101,7 +102,7 @@ function DayRowItem({ item, kind, held, nowIso }: { item: Item; kind: DaySection
   const db = usePowerSync();
   const loc = dateLocale(locale);
   const { row: o, mark, next, big } = item;
-  const when = `${fmtDay(o.start_at, loc)}, ${fmtTime(o.start_at, loc)}`;
+  const when = fmtWhen(o.start_at, loc);
   const a11y = { title: o.title, when };
   const full = isFull(o);
   const gestures = useRowGestures(o, nowIso);

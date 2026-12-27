@@ -9,14 +9,14 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { fetchJson } from '../auth/types';
 import { useAllTerms, useConfigLoaded, useMarkConfigSent, useModule } from '../club-config';
-import { useIsClubAdmin } from '../data';
+import { useClubAdminState } from '../data';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useSession } from '../session';
 import { leave } from './back';
 import { FAMILY, FS } from './fonts';
-import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, type IconType, KeyRound, LayoutDashboard, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
-import { DetailScreen, EmptyState, Text, TextInput } from './kit';
+import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, type IconType, KeyRound, LayoutDashboard, Lock, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
+import { DetailScreen, EmptyState, Skeleton, Text, TextInput } from './kit';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, useTheme } from './theme';
 
 export interface AdminAction {
@@ -355,7 +355,7 @@ export function AdminPage({
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const admin = useIsClubAdmin();
+  const admin = useClubAdminState();
   const loaded = useConfigLoaded();
   const wide = useWindowDimensions().width >= NAV_MIN_WIDTH;
   const body = (
@@ -367,13 +367,15 @@ export function AdminPage({
         </View>
       ) : null}
       {/* Erst mit dem gespeicherten Stand: Wer vorher tippt, verlöre die Eingabe, sobald er da ist */}
-      {loaded ? children : null}
+      {loaded ? children : <Skeleton />}
     </View>
   );
   return (
     <DetailScreen testID={testID} title={title} subtitle={subtitle} back="/admin" actions={admin ? actions : undefined}>
-      {!admin ? (
-        <EmptyState>{tr('admin.adminsOnly')}</EmptyState>
+      {admin === null ? (
+        <Skeleton />
+      ) : !admin ? (
+        <EmptyState icon={Lock}>{tr('admin.adminsOnly')}</EmptyState>
       ) : (
         // Schmal und breit derselbe Baum, sonst verlöre das Drehen des iPads die Eingaben
         <View style={{ flexDirection: 'row', gap: 28, alignItems: 'flex-start' }}>

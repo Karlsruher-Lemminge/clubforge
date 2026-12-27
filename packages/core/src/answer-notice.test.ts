@@ -1,9 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { answerNotice, type AnswerResultRow, answerSummary, failedAnswers } from './answer-notice';
 import { setCommitment } from './commands';
 import { ClubforgeConnector } from './connector';
 import { testDb } from './test-db';
+
+// Datumsformen hängen vom Abstand zu heute ab
+beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-24T10:00:00.000Z') }));
+afterAll(() => void vi.useRealTimers());
 
 const about = JSON.stringify({ id: 'o', title: 'Lauftreff', start_at: '2027-01-08T17:00:00.000Z' });
 const row = (r: Partial<AnswerResultRow>): AnswerResultRow => ({ ok: 0, code: null, result: null, about, ...r });
@@ -12,11 +16,11 @@ const CODES = ['capacity_full', 'rsvp_closed', 'occurrence_cancelled', 'not_foun
 describe('Hinweis zu einer Zusage', () => {
   it('nennt Termin, Grund und Folge', () => {
     expect(answerNotice(row({ code: 'capacity_full' }), 'de', 'Der Termin', 'x')).toEqual({
-      text: 'Lauftreff, Fr., 08.01., 18:00: Der Termin ist inzwischen voll. Deine Zusage kam zu spät, du bist nicht dabei.',
+      text: 'Lauftreff, Fr., 8. Januar, 18:00: Der Termin ist inzwischen voll. Deine Zusage kam zu spät, du bist nicht dabei.',
       error: true,
     });
     expect(answerNotice(row({ ok: 1, result: '{"status":"waitlist","waitlist_pos":2}' }), 'de', 'Der Termin', '')).toEqual({
-      text: 'Lauftreff, Fr., 08.01., 18:00: Der Termin ist voll – du stehst auf der Warteliste (Platz 2).',
+      text: 'Lauftreff, Fr., 8. Januar, 18:00: Der Termin ist voll – du stehst auf der Warteliste (Platz 2).',
       error: false,
     });
     expect(answerNotice(row({ ok: 1, result: '{"status":"going"}' }), 'de', 'Der Termin', '')).toBeNull();

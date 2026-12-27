@@ -4,7 +4,7 @@
  * Nur Vereins-Admins, nur online über `/api/v1/admin/integrations`. Der Inhalt steckt in `IntegrationsPanel`, damit ihn
  * der Admin-Bereich ohne eigene Kopfzeile einhängen kann; `app/admin/integrationen.tsx` ist die eigenständige Seite.
  */
-import { dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
+import { dateLocale, fmtWhen, type Locale } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -84,7 +84,7 @@ type Tr = ReturnType<typeof useI18n>['t'];
 export function whenText(iso: string | null, tr: Tr, locale: Locale): string {
   if (!iso) return '–';
   const dl = dateLocale(locale);
-  return tr('admin.when', { day: fmtDay(iso, dl), time: fmtTime(iso, dl) });
+  return fmtWhen(iso, dl);
 }
 
 /** `body`: eigener Satz, z. B. für Plugins */

@@ -56,7 +56,7 @@ export function ServerPage({ url }: { url: ServerNext }) {
     if (confirmed) void check();
   }, [confirmed, check]);
 
-  if (!age && !error) return <Loading label={tr('common.starting')} />;
+  if (!age && !error) return <Loading spinner label={tr('common.starting')} />;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, width: '100%', maxWidth: 520, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">

@@ -5,7 +5,7 @@
  * `GcalPanel`, damit ihn der Admin-Bereich (Module/Einstellungen) einhängen kann; `app/admin/google-kalender.tsx` ist
  * die eigenständige Seite.
  */
-import { cap, dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
+import { cap, dateLocale, fmtTime, fmtWhen, type Locale } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -43,7 +43,7 @@ type Tr = ReturnType<typeof useI18n>['t'];
 function whenText(iso: string | null, tr: Tr, locale: Locale): string {
   if (!iso) return '–';
   const dl = dateLocale(locale);
-  return tr('admin.when', { day: fmtDay(iso, dl), time: fmtTime(iso, dl) });
+  return fmtWhen(iso, dl);
 }
 
 function accessLabel(s: Status, tr: Tr): string {
@@ -320,7 +320,7 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
 function lastSync(iso: string, tr: Tr, locale: Locale): string {
   const dl = dateLocale(locale);
   const same = new Date(iso).toDateString() === new Date().toDateString();
-  return same ? tr('admin.gcal.today', { time: fmtTime(iso, dl) }) : tr('admin.when', { day: fmtDay(iso, dl), time: fmtTime(iso, dl) });
+  return same ? tr('admin.gcal.today', { time: fmtTime(iso, dl) }) : fmtWhen(iso, dl);
 }
 
 const styles = StyleSheet.create({

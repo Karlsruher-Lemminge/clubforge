@@ -10,10 +10,10 @@ import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { AdminPage, useAdminAction } from '../../src/ui/admin';
-import { CountTabs, Topic, UnsavedBar, useDraft } from '../../src/ui/admin-forms';
+import { Topic, UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { ImageApprovals } from '../../src/ui/image-approvals';
-import { Group, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { Group, SwitchRow, Tabs, Text, TextField } from '../../src/ui/kit';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { useTheme } from '../../src/ui/theme';
 import { WordFilterTopic } from '../../src/ui/word-filter';
@@ -32,11 +32,11 @@ export default function AdminReports() {
   const toggle = (k: 'rules' | 'filter') => () => setOpen(open === k ? null : k);
   return (
     <AdminPage testID="admin-reports" title={tr('admin.reports.title')} subtitle={isClubAdmin ? tr('admin.reports.subtitle', { compound: g.compound, groups: g.other }) : undefined} action={images}>
-      <CountTabs
+      <Tabs
         label={tr('admin.reports.title')}
         value={tab}
         onChange={setTab}
-        tabs={[
+        options={[
           { key: 'queue', label: tr('admin.reports.tabQueue'), count: pending === null ? undefined : pending + waiting, testID: 'reports-tab-queue' },
           { key: 'rules', label: tr('admin.reports.tabRules'), testID: 'reports-tab-rules' },
         ]}

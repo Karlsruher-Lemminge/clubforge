@@ -129,12 +129,13 @@ export interface ChoiceLook {
 }
 
 /**
- * Gewählter Wahl-Knopf (Häufigkeit, Tage und Uhrzeiten, Filter): getönt mit Rahmen in Textfarbe, nie in der Vereinsfarbe
- * (die bleibt den Aktionen, Umbau 0.8.3). `offInk`: Schrift nicht gewählter Knöpfe.
+ * Gewählt in einem Formular (Häufigkeit, Tage, Uhrzeiten): dunkel gefüllt, die Schrift in der Seitenfarbe. Reiter tragen
+ * einen Unterstrich (`Tabs`), Filter die helle Marke auf der Schiene (`Segmented`); Grün heißt „an“ oder „dabei“.
+ * `offInk`: Schrift nicht gewählter Knöpfe.
  */
 export function choiceLook(t: Theme, on: boolean, offInk: string = t.text): ChoiceLook {
   return on
-    ? { box: { backgroundColor: t.chip, borderColor: t.text }, ink: t.onChip, weight: '700' }
+    ? { box: { backgroundColor: t.text, borderColor: t.text }, ink: t.bg, weight: '700' }
     : { box: { backgroundColor: 'transparent', borderColor: t.border }, ink: offInk, weight: '700' };
 }
 

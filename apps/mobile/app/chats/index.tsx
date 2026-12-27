@@ -3,7 +3,7 @@
  * (Gruppe in ihrer Farbe, Personen rund, Termin und Fahrt als Symbol), Titel, letzte Nachricht, Zeit und Zähler; die
  * Vereinsfarbe steht nur dort, wo jemand die Person erwähnt. Gesucht wird über die Lupe im Kopf, sie findet auch Nachrichten.
  */
-import { attachmentPreview, cap, CHATS_ARCHIVE, CHATS_POLLS, type ChatPlaces, dateLocale, fmtDay, fmtTerms, fmtTime, lastReadChat, markdownToPlain, muteToggle, placeChats, setNotifyLevel, showsArchive, systemMessageText } from '@clubforge/core';
+import { attachmentPreview, cap, type ChatPlaces, CHATS_ARCHIVE, CHATS_POLLS, dateLocale, fmtDay, fmtStamp, fmtTerms, lastReadChat, markdownToPlain, muteToggle, placeChats, setNotifyLevel, showsArchive, systemMessageText } from '@clubforge/core';
 import { usePowerSync, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef } from 'react';
@@ -57,7 +57,7 @@ const peopleOf = (raw: string | null): number => {
 function when(iso: string | null, locale: 'de' | 'en'): string {
   if (!iso) return '';
   const dl = dateLocale(locale);
-  return new Date(iso).toDateString() === new Date().toDateString() ? fmtTime(iso, dl) : fmtDay(iso, dl);
+  return fmtStamp(iso, dl);
 }
 
 /** Übersicht `/chats`: am Handy die Liste; zweispaltig steht sie schon links (Layout), rechts dann die zuletzt gelesene Unterhaltung. */
@@ -326,10 +326,10 @@ function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture 
     ) : c.kind === 'news' ? (
       <Avatar icon={Newspaper} size={size} />
     ) : group ? (
-      <Avatar icon={Users} size={size} round />
+      <Avatar icon={Users} size={size} />
     ) : (
       // Personen rund (mit Profilbild und ihrer Farbe), Gruppen eckig
-      <Avatar id={otherOf(c.participant_ids, me)} color={c.dm_color} name={c.dm_names ?? title} size={size} round />
+      <Avatar id={otherOf(c.participant_ids, me)} color={c.dm_color} name={c.dm_names ?? title} size={size} />
     );
   // Beides gibt es für jede Unterhaltung in dieser Liste, dieselben Commands wie in ihren Details
   const actions: SwipeAction[] = [

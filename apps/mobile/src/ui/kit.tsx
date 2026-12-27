@@ -608,20 +608,21 @@ interface NavyHeaderProps {
   actions?: ReactNode;
   children?: ReactNode;
   testID?: string;
-  /** Kurzform: Titel in der Titel-Schrift und optionaler Untertitel. */
   title?: string;
-  subtitle?: string;
-  /** Kopffarbe des Vereins mit Titel darunter: nur am Termin, dort trägt der Kopf Titel und Uhrzeit */
-  dark?: boolean;
+  subtitle?: ReactNode;
+  titleStyle?: TextStyle;
+  /** Bild vor dem Titel (Gruppe, Person) */
+  leading?: ReactNode;
+  /** Gruppenfarbe als Streifen über dem Kopf */
+  stripe?: string | null;
 }
 
 /**
- * Kopf der Detailseiten: Zurück, Titel und Aktionen in einer Zeile auf dem Seitenhintergrund, wie der Kopf der Hauptseiten.
- * Am Termin (`dark`) im Hellen in der Kopffarbe des Vereins (`headerBg`), der Inhalt darunter; Schrift immer in `onNavy`.
+ * Kopf aller Detailseiten: Zurück, Titel und Aktionen in einer Zeile auf dem Seitenhintergrund; Schrift immer in `onNavy`.
  * Die Statusleiste oben deckt der Rahmen (Shell) ab.
  */
 export function NavyHeader(props: NavyHeaderProps) {
-  const patch = usePaperPatch(props.dark);
+  const patch = usePaperPatch();
   return (
     <PatchTheme patch={patch}>
       <NavyHeaderInner {...props} />
@@ -629,49 +630,43 @@ export function NavyHeader(props: NavyHeaderProps) {
   );
 }
 
-function NavyHeaderInner({ onBack, backLabel, actions, children, testID, title, subtitle, dark }: NavyHeaderProps) {
+function NavyHeaderInner({ onBack, backLabel, actions, children, testID, title, subtitle, titleStyle, leading, stripe }: NavyHeaderProps) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const full = useContext(HeaderExtras);
-  const sync = useContext(HeaderSync);
-  const extras = dark ? full : sync;
+  const extras = useContext(HeaderSync);
   const pane = useContext(NarrowPane);
   const { width } = useWindowDimensions();
   const narrow = width < 600 || pane;
   const size = narrow && (title?.length ?? 0) > 18 ? FS.xl - 2 : narrow ? FS.xl + 2 : FS.xxl;
   const heading = title ? (
-    <Text accessibilityRole="header" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, dark ? { fontSize: FS.xxl, lineHeight: 32 } : { fontSize: size, lineHeight: size + 5 }, { color: t.onNavy }]}>
+    <Text accessibilityRole="header" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: size, lineHeight: size + 5, color: t.onNavy }, titleStyle]}>
       {title}
     </Text>
   ) : null;
-  const sub = subtitle ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: dark ? FS.md : FS.sm, color: t.mutedOnNavy }}>{subtitle}</Text> : null;
+  const sub = typeof subtitle === 'string' && subtitle ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>{subtitle}</Text> : (subtitle ?? null);
   const backText = backLabel ?? tr('common.back');
   useBackTarget(onBack);
   return (
     <View testID={testID} style={{ backgroundColor: headerBg(t) }}>
+      {stripe ? <View testID="header-stripe" style={{ height: 6, backgroundColor: stripe }} /> : null}
       {/* Am Rechner liegt keine Statusleiste darüber: Luft zum Fensterrand */}
       <View style={[styles.navyInner, width >= DESKTOP_MIN && { paddingTop: 12 }]}>
         <View style={styles.navyBar}>
           {onBack ? <IconButton icon={ChevronLeft} label={backText} onPress={() => leave(onBack)} onNavy testID="back" size={24} /> : <View style={{ width: 8 }} />}
-          {!dark && (heading || sub) ? (
+          {leading ? <View style={{ marginRight: 8 }}>{leading}</View> : null}
+          {heading || sub ? (
             <View style={styles.navyTitle}>
               {heading}
               {sub}
             </View>
           ) : null}
           {/* Mit großer Schrift umbrechen statt aus dem Fenster ragen (rechtsbündig unter die erste Zeile) */}
-          <View style={[styles.navyActions, !dark && (heading || sub) ? { flex: 0, flexGrow: 0, flexShrink: 1, flexBasis: 'auto' } : null]}>
+          <View style={[styles.navyActions, heading || sub ? { flex: 0, flexGrow: 0, flexShrink: 1, flexBasis: 'auto' } : null]}>
             {actions}
             {extras}
           </View>
         </View>
-        {(dark && (heading || sub)) || children ? (
-          <View style={styles.navyBody}>
-            {dark ? heading : null}
-            {dark ? sub : null}
-            {children}
-          </View>
-        ) : null}
+        {children ? <View style={styles.navyBody}>{children}</View> : null}
       </View>
     </View>
   );
@@ -847,7 +842,7 @@ export function ListRow({
 type ButtonKind = 'primary' | 'secondary' | 'ghost' | 'danger' | 'toggle';
 
 /**
- * Aktion: `primary` gefüllt in der Primärfarbe (eine je Bereich), `secondary` in deren heller Tönung ohne Rahmen, `ghost`
+ * Aktion: `primary` gefüllt in der Primärfarbe (eine je Seite), `secondary` als ruhige Fläche mit Rahmen, `ghost`
  * als Textknopf, `danger` gefüllt rot. Gesperrt grau; den Grund nennt die Umgebung.
  * `toggle` gibt es nur noch für ältere Aufrufe, es sieht aus wie `Chip` (Neues: `Switch`,
  * `Segmented` oder `Chip`).
@@ -926,7 +921,7 @@ function actionLook(t: Theme, o: { kind: ButtonKind; disabled?: boolean; color?:
   }
   if (o.disabled) return { bg: t.rail, line: t.rail, fg: t.onRail };
   if (o.kind !== 'secondary') return { bg: base, line: base, fg: readableOn(base, t) };
-  if (!o.color) return { bg: t.tint, line: none, fg: t.onTint };
+  if (!o.color) return { bg: t.surface, line: t.border, fg: t.text };
   const bg = mixHex(t.surface, o.color, t.dark ? 0.2 : 0.11);
   return { bg, line: none, fg: ensureContrast(o.color, bg, 4.5, t.dark ? 1 : -1) };
 }
@@ -1141,6 +1136,44 @@ export function Segmented<K extends string>({
         );
       })}
     </ScrollView>
+  );
+}
+
+/**
+ * Bereiche einer Seite (Gruppe, Verwaltung): Unterstrich in der Vereinsfarbe. `value` null: gerade keiner, etwa weil die
+ * Suche über alle geht. Passen sie nicht nebeneinander, scrollt die Leiste.
+ */
+export function Tabs<K extends string>({ options, value, onChange, label }: { options: { key: K; label: string; count?: number; testID?: string }[]; value: K | null; onChange: (k: K) => void; label?: string }) {
+  const t = useTheme();
+  const accent = markInk(t);
+  return (
+    <View style={{ borderBottomWidth: 1, borderBottomColor: t.divider }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityRole="tablist" accessibilityLabel={label} style={{ flexGrow: 0, width: '100%', maxWidth: 960, alignSelf: 'center' }} contentContainerStyle={{ flexGrow: 1 }}>
+        {options.map((o) => {
+          const on = o.key === value;
+          return (
+            <Pressable
+              key={o.key}
+              testID={o.testID}
+              onPress={() => onChange(o.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              aria-selected={on}
+              accessibilityLabel={o.count === undefined ? o.label : `${o.label}, ${o.count}`}
+              style={(s) => [
+                styles.tab,
+                { borderBottomColor: on ? accent : 'transparent' },
+                (s as { focused?: boolean }).focused && { ...focusRing(t), outlineOffset: -2 },
+                s.pressed && { opacity: 0.8 },
+              ]}
+            >
+              <Text numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.md, fontWeight: '700', color: on ? accent : t.muted }}>{o.label}</Text>
+              {o.count !== undefined ? <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm, color: t.muted }}>{o.count}</Text> : null}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -1385,13 +1418,22 @@ export function SwitchRow({
   );
 }
 
-/** Leerer Zustand: ein Satz und, wenn möglich, die nächste Aktion. */
-export function EmptyState({ children, action, testID }: { children: ReactNode; action?: { label: string; onPress: () => void; testID?: string }; testID?: string }) {
+/**
+ * Leerer Zustand: Symbol, eine klare Aussage (`title`), ein Satz, wie es weitergeht, und, wo es hilft, ein Knopf.
+ * Nur mit `children`: kurzer Hinweis innerhalb einer Seite.
+ */
+export function EmptyState({ icon: Icon, title, children, action, testID }: { icon?: IconType; title?: string; children?: ReactNode; action?: { label: string; onPress: () => void; testID?: string }; testID?: string }) {
   const t = useTheme();
   return (
     <View testID={testID} style={styles.empty}>
-      <Text style={{ fontSize: FS.md, color: t.muted, textAlign: 'center', maxWidth: 360 }}>{children}</Text>
-      {action ? <Button kind="secondary" label={action.label} onPress={action.onPress} testID={action.testID} /> : null}
+      {Icon ? (
+        <View style={[styles.emptyIcon, { backgroundColor: t.surface2 }]}>
+          <Icon size={28} color={t.muted} strokeWidth={1.8} />
+        </View>
+      ) : null}
+      {title ? <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text, textAlign: 'center', maxWidth: 360 }}>{title}</Text> : null}
+      {children ? <Text style={{ fontSize: FS.md, color: t.muted, textAlign: 'center', maxWidth: 360 }}>{children}</Text> : null}
+      {action ? <Button kind={title ? 'primary' : 'secondary'} label={action.label} onPress={action.onPress} testID={action.testID} /> : null}
     </View>
   );
 }
@@ -1458,17 +1500,16 @@ export function GroupChips({ groups, onNavy, testID }: { groups: { id: string; n
 /**
  * Profilbild, wenn das Mitglied eines hat (Variante 128, ab 64 px 512), sonst Initialen auf der gespeicherten Farbe; ohne
  * sie leitet sich die Farbe aus der ID ab (F-MEM-04 AK2). Auch bei fehlender oder fehlerhafter Datei bleiben die Initialen.
- * Form wie im Entwurf: Quadrat mit der gemeinsamen Rundung, Initialen in der Titel-Schrift.
+ * Personen sind rund. Eckig (`square`) sind Gruppen, von selbst alles mit Icon (Termin, Neuigkeit, Programm).
  */
-/** Quadrat mit Initialen, Foto oder Icon; `round` für Personen in Listen, in denen auch Gruppen stehen (Chats). */
-export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5, round, imageId, imageUri }: {
+export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5, square = !!Icon, imageId, imageUri }: {
   name?: string | null;
   color?: string | null;
   size?: number;
   id?: string | null;
   icon?: IconType;
   iconScale?: number;
-  round?: boolean;
+  square?: boolean;
   /** Anhang-ID eines eigenen Bildes (Gruppe), auch über einem Icon; `null`: keines */
   imageId?: string | null;
   /** Bild auf dem Gerät, noch nicht gespeichert */
@@ -1498,7 +1539,7 @@ export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5
       style={{
         width: size,
         height: size,
-        borderRadius: round ? size / 2 : Math.min(RADIUS, size / 4),
+        borderRadius: square ? Math.min(RADIUS, size / 4) : size / 2,
         overflow: 'hidden',
         backgroundColor: bg,
         alignItems: 'center',
@@ -1519,13 +1560,32 @@ export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5
   );
 }
 
-export function Loading({ label }: { label?: string }) {
+/** Laden: Umrisse der Seite. `spinner`, wo keine Seite folgt (Start der App, Bild, Suche läuft). */
+export function Loading({ label, spinner }: { label?: string; spinner?: boolean }) {
   const t = useTheme();
   const { t: tr } = useI18n();
+  if (!spinner) return <Skeleton label={label} />;
   return (
     <View style={[styles.center, { backgroundColor: t.bg }]}>
       <ActivityIndicator color={markInk(t)} />
       <Muted style={{ marginTop: 8 }}>{label ?? tr('common.loading')}</Muted>
+    </View>
+  );
+}
+
+/** Umrisse, bis die Daten da sind; ruhig stehend, damit kurzes Laden nicht flackert. */
+export function Skeleton({ rows = 4, label }: { rows?: number; label?: string }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const bar = (width: ViewStyle['width'], height: number) => <View style={{ width, height, borderRadius: 6, backgroundColor: t.surface2 }} />;
+  return (
+    <View testID="skeleton" accessible accessibilityRole="progressbar" accessibilityLabel={label ?? tr('common.loading')} style={{ width: '100%', maxWidth: 960, alignSelf: 'center', padding: 16, gap: 22 }}>
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={{ gap: 10 }}>
+          {bar((['40%', '55%', '30%', '48%'] as const)[i % 4], 14)}
+          {bar('100%', 48)}
+        </View>
+      ))}
     </View>
   );
 }
@@ -1602,7 +1662,7 @@ const styles = StyleSheet.create({
   screenHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8, minHeight: 44 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   extras: { flexDirection: 'row', alignItems: 'center', marginRight: -10 },
-  navyInner: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 4, paddingBottom: 12 },
+  navyInner: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 4, paddingBottom: 4 },
   navyBar: { flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: 4 },
   navyTitle: { flex: 1, minWidth: 0, paddingVertical: 10 },
   navyActions: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 4 },
@@ -1626,11 +1686,13 @@ const styles = StyleSheet.create({
   answerSmall: { padding: 0, gap: 0, alignSelf: 'flex-start', overflow: 'hidden', borderRadius: ACTION_RADIUS },
   answerPart: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', minHeight: 46, borderRadius: RAIL_RADIUS - 3, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
   answerPartSmall: { flexGrow: 0, flexBasis: 'auto', width: 45, minHeight: 44, borderRadius: 0, paddingHorizontal: 0 },
+  tab: { flexGrow: 1, minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderBottomWidth: 3 },
   switch: { width: 52, height: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   switchTrack: { width: 46, height: 27, borderRadius: 14 },
   switchThumb: { position: 'absolute', top: 3, width: 21, height: 21, borderRadius: 11 },
   input: { minHeight: 48, borderRadius: INPUT_RADIUS, borderWidth: 1, paddingHorizontal: 14, fontSize: FS.md },
   empty: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 48, paddingHorizontal: 24 },
+  emptyIcon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: CARD_RADIUS, padding: 14, gap: 8 },
   pill: { minHeight: 26, justifyContent: 'center', paddingHorizontal: 9, borderRadius: RADIUS, alignSelf: 'flex-start' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },

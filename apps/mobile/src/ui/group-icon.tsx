@@ -68,5 +68,5 @@ interface GroupAvatarProps {
 export function GroupAvatar({ id, name, color, icon, size, image }: GroupAvatarProps) {
   const saved = useGroupIconKey(id);
   const own = useGroupImage(id);
-  return <Avatar name={name} color={color} icon={groupIcon(icon ?? saved) ?? undefined} iconScale={0.56} size={size} imageId={image?.hidden ? null : own} imageUri={image?.uri} />;
+  return <Avatar square name={name} color={color} icon={groupIcon(icon ?? saved) ?? undefined} iconScale={0.56} size={size} imageId={image?.hidden ? null : own} imageUri={image?.uri} />;
 }

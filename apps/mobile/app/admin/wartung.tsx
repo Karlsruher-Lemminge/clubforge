@@ -3,7 +3,7 @@
  * setzen und entfernen. Nur Vereins-Admins, nur online (der Server prüft das Recht). Die Banner selbst lesen alle Geräte
  * aus dem Sync (ui/banners.tsx). Erreichbar über Verwaltung › Wartung und Hinweise und das Profil.
  */
-import { addDays, berlinToIso, dateLocale, fmtDay, fmtTime, isDateValue, isTime, type Locale, localDate, maintenanceState, todayValue, uuid7 } from '@clubforge/core';
+import { addDays, berlinToIso, dateLocale, fmtTime, fmtWhen, isDateValue, isTime, localDate, type Locale, maintenanceState, todayValue, uuid7 } from '@clubforge/core';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -24,7 +24,7 @@ type Tr = ReturnType<typeof useI18n>['t'];
 
 function whenPlain(iso: string, tr: Tr, locale: Locale): string {
   const dl = dateLocale(locale);
-  return tr('admin.when', { day: fmtDay(iso, dl), time: fmtTime(iso, dl) });
+  return fmtWhen(iso, dl);
 }
 
 function expiryLabel(d: 0 | 1 | 7, tr: Tr): string {

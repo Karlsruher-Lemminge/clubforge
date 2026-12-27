@@ -326,7 +326,7 @@ export function SourceSetup({ src, state, onDone, onCancel, start }: { src: Sour
 
       {step === 'preview' ? (
         busy && !preview ? (
-          <Loading label={tr('admin.ms.computing')} />
+          <Loading spinner label={tr('admin.ms.computing')} />
         ) : preview ? (
           <Preview run={preview}>
             {kind === 'easyverein' ? (

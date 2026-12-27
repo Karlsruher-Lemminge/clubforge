@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { chosenFields, conflictGroups, emailFieldsFromText, fieldConfig, fmtReportValue, groupMapping, identityFieldsFromText, lockedOut, runSummary, sourceFields, type SourceInspection, sourceStatus, type SyncConflict, type SyncRun } from './member-source';
+
+// Datumsformen hängen vom Abstand zu heute ab
+beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-24T10:00:00.000Z') }));
+afterAll(() => void vi.useRealTimers());
 
 describe('Mitgliederquelle', () => {
   it('fasst einen Lauf kurz zusammen', () => {
@@ -27,13 +31,13 @@ describe('Mitgliederquelle', () => {
     expect(sourceStatus({ kind: 'none', enabled: false, config, runs: [], open_conflicts: 0 })).toBe('Nicht eingerichtet: Mitglieder werden von Hand angelegt');
     expect(sourceStatus({ kind: 'easyverein', enabled: false, config, runs: [run({ dry_run: true })], open_conflicts: 0 })).toBe('easyVerein, nicht eingeschaltet · noch kein Abgleich');
     expect(sourceStatus({ kind: 'easyverein', enabled: true, config: { departments: {}, interval_hours: 1 }, runs: [run({ status: 'running' }), run({})], open_conflicts: 2 })).toBe(
-      'easyVerein, stündlich · letzter Abgleich Do., 15.10., 14:00 Uhr · 2 offene Konflikte',
+      'easyVerein, stündlich · letzter Abgleich Do., 15. Oktober, 14:00 Uhr · 2 offene Konflikte',
     );
     const easy = { kind: 'easyverein' as const, enabled: true, runs: [] as SyncRun[], open_conflicts: 0 };
     expect(sourceStatus({ ...easy, config })).toBe('easyVerein, täglich · noch kein Abgleich');
     expect(sourceStatus({ ...easy, config: { departments: {}, interval_hours: 6 } }, 'en')).toBe('easyVerein, every 6 hours · no sync yet');
     expect(sourceStatus({ kind: 'csv', enabled: false, config, runs: [run({ source: 'csv', status: 'failed' })], open_conflicts: 1 })).toBe(
-      'CSV-Datei · letzter Abgleich Do., 15.10., 14:00 Uhr (fehlgeschlagen) · 1 offener Konflikt',
+      'CSV-Datei · letzter Abgleich Do., 15. Oktober, 14:00 Uhr (fehlgeschlagen) · 1 offener Konflikt',
     );
   });
 

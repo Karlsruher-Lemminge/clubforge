@@ -1,5 +1,5 @@
 /** Eine Neuigkeit (F-NEWS-02): Text, Reaktionen, Kommentare (als Unterhaltung), für die verfassende Person Bearbeiten und Löschen. */
-import { dateLocale, dismissBanner, fmtDay, fmtTime, markdownToPlain, markNotificationsRead, newsChatId } from '@clubforge/core';
+import { dateLocale, dismissBanner, fmtDay, fmtTime, fmtWhen, markdownToPlain, markNotificationsRead, newsChatId } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -21,7 +21,7 @@ import { BlockedNews, NewsReactions } from '../../src/ui/news';
 import { ReportDialog } from '../../src/ui/report';
 import { focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
 
-const whenText = (iso: string, loc: string) => `${fmtDay(iso, loc)}, ${fmtTime(iso, loc)}`;
+const whenText = (iso: string, loc: string) => fmtWhen(iso, loc);
 
 function draftLabel(tr: ReturnType<typeof useI18n>['t'], moderated: boolean, publishAt: string | null): string {
   if (moderated) return tr('news.removed');

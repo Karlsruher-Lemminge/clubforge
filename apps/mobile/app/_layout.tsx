@@ -62,7 +62,7 @@ function LogRoute() {
 function Gate() {
   const { state } = useSession();
   const { t: tr } = useI18n();
-  if (state.status === 'loading') return <Loading label={tr('common.starting')} />;
+  if (state.status === 'loading') return <Loading spinner label={tr('common.starting')} />;
   if (state.status === 'anonymous') {
     return (
       <KeyboardRoom>

@@ -163,7 +163,7 @@ export function ImageCrop({ file, title, onDone, onClose }: { file: PickedFile; 
                 <Image source={{ uri: source.uri }} style={{ width: full.width, height: full.height }} resizeMode="stretch" alt="" />
               </View>
             ) : (
-              <Loading />
+              <Loading spinner />
             )}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16 }}>

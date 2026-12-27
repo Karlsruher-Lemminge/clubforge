@@ -13,9 +13,9 @@ import { useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
 import { AdminPage, Hint, SingleAdminWarning, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
-import { CheckFace, CountTabs, GroupPicker, type PickItem, SelectionBar } from '../../src/ui/admin-forms';
+import { CheckFace, GroupPicker, type PickItem, SelectionBar } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
-import { Avatar, Button, Chip, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Avatar, Button, Chip, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
 import { Sheet } from '../../src/ui/sheet';
 import { CARD_RADIUS, focusRing, useTheme } from '../../src/ui/theme';
 
@@ -165,11 +165,11 @@ export default function AdminMembers() {
     <AdminPage testID="admin-members" title={cap(terms.member.other)} subtitle={tr('admin.members.subtitle')} action={{ error: a.error ?? loading.error, done: a.done }}>
       <SingleAdminWarning activeAdmins={list?.active_admins} />
       <View style={{ gap: 8 }}>
-        <CountTabs
+        <Tabs
           label={cap(terms.member.other)}
           value={query ? null : (tab ?? 'ungrouped')}
           onChange={(k) => (setTab(k), setQ(''), setSel([]))}
-          tabs={(['ungrouped', 'never', 'all'] as const).map((k) => ({
+          options={(['ungrouped', 'never', 'all'] as const).map((k) => ({
             key: k,
             label: k === 'ungrouped' ? tr('admin.structure.without', { one: terms.group.one }) : k === 'never' ? tr('admin.members.neverFilter') : tr('admin.members.tabAll'),
             count: list?.counts[k],

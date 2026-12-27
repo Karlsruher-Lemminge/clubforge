@@ -143,7 +143,7 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
     mark = (
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 46, height: 40 }}>
         {others.slice(0, 3).map((n, i) => (
-          <View key={n.id} style={{ position: 'absolute', left: [0, 18, 9][i], top: [0, 4, 14][i], borderWidth: 2, borderColor: headerBg(h), borderRadius: RADIUS }}>
+          <View key={n.id} style={{ position: 'absolute', left: [0, 18, 9][i], top: [0, 4, 14][i], borderWidth: 2, borderColor: headerBg(h), borderRadius: 14 }}>
             <Avatar name={n.display_name} size={24} />
           </View>
         ))}

@@ -31,7 +31,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useGroupImage } from '../../src/attachment-context';
 import { useGroupTone } from '../../src/group-tones';
@@ -56,7 +56,7 @@ import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { GroupAvatar } from '../../src/ui/group-icon';
 import { ReportGroupImage, useSaveGroupImage } from '../../src/ui/group-image';
-import { Avatar, Badge, Button, Chip, CHROME_TEXT_MAX, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, ListRow, Loading, NavyHeader, readableOn, SwitchFace, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Avatar, Badge, Button, Chip, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, ListRow, Loading, NavyHeader, SwitchFace, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
 import { GroupPlugins } from '../../src/ui/extensions';
 import { ImageApprovals } from '../../src/ui/image-approvals';
@@ -64,7 +64,7 @@ import { LAST_OPENED, useStored } from '../../src/ui/remember';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, PALETTE, VISIBILITY } from '../../src/ui/rudel-meta';
-import { accentText, CARD_RADIUS, focusRing, FONT, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, focusRing, useTheme } from '../../src/ui/theme';
 
 type Tab = 'kanal' | 'themen' | 'mitglieder' | 'info';
 type Tr = ReturnType<typeof useI18n>['t'];
@@ -118,10 +118,8 @@ export function RudelView({ id, resting }: { id: string; resting?: boolean }) {
 
   return (
     <View testID="rudel-page" style={{ flex: 1, backgroundColor: t.bg }}>
-      {/* Leiste mit Zurück sowie (Handy) Sync, Suche und Glocke vom Rahmen; darunter der Kopf in der Gruppenfarbe */}
-      <NavyHeader onBack={back} />
-      <GroupBand rudel={{ ...rudel, color: tone(rudel.id, rudel.color) }} archived={archived} member={member} />
-      <TabBar value={active} onChange={setTab} options={tabs} />
+      <GroupHead rudel={{ ...rudel, color: tone(rudel.id, rudel.color) }} archived={archived} member={member} back={back} />
+      <Tabs value={active} onChange={setTab} options={tabs} />
 
       {active === 'kanal' && member ? <ChannelNews rudelId={rudel.id} /> : null}
       {active === 'kanal' && member ? <Chat conversationId={rudel.conversation_id} resting={resting} /> : null}
@@ -132,80 +130,40 @@ export function RudelView({ id, resting }: { id: string; resting?: boolean }) {
   );
 }
 
-/**
- * Kopf der Gruppe (Entwurf: Fläche in der Gruppenfarbe, Symbol, Name in Großbuchstaben, „Abteilung, Art, Mitglieder“).
- * Schrift je nach Farbe hell oder dunkel; ohne gültige Farbe die gewählte Fläche des Vereins.
- */
-function GroupBand({ rudel, archived, member }: { rudel: RudelRow; archived: boolean; member: boolean }) {
-  const t = useTheme();
+/** Kopf der Gruppe: ihre Farbe nur als Streifen und im Bild, sonst wie jede Seite. */
+function GroupHead({ rudel, archived, member, back }: { rudel: RudelRow; archived: boolean; member: boolean; back?: () => void }) {
   const { t: tr } = useI18n();
   const g = useTerms();
   const M = useAllTerms().member;
   const db = usePowerSync();
   const me = useMe();
-  const bg = isHex(rudel.color) ? rudel.color : t.surface2;
-  const fg = isHex(rudel.color) ? readableOn(rudel.color, t) : t.text;
   const joinLabel = rudel.visibility === 'open' ? tr('rudel.join') : tr('rudel.requestJoin');
+  const members = `${rudel.member_count} ${rudel.member_count === 1 ? M.one : M.other}`;
   return (
-    <View style={{ backgroundColor: bg }}>
-      <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16, gap: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-          <GroupAvatar id={rudel.id} name={rudel.name} color={t.bg} size={56} />
-          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <Text accessibilityRole="header" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: 32, lineHeight: 34, color: fg }]}>
-              {rudel.name}
-            </Text>
-            <Text testID="rudel-meta" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: 15, color: fg }}>
-              {[rudel.department_name, VISIBILITY[rudel.visibility].label, `${rudel.member_count} ${rudel.member_count === 1 ? M.one : M.other}`].filter(Boolean).join(', ')}
-            </Text>
-          </View>
-          {archived ? <Tag testID="rudel-archived-pill" label={tr('rudel.archived')} /> : null}
+    <NavyHeader
+      onBack={back}
+      stripe={isHex(rudel.color) ? rudel.color : null}
+      leading={<GroupAvatar id={rudel.id} name={rudel.name} color={rudel.color} size={44} />}
+      title={rudel.name}
+      subtitle={<HeadNote testID="rudel-meta">{[rudel.department_name, members, VISIBILITY[rudel.visibility].label].filter(Boolean).join(', ')}</HeadNote>}
+    >
+      {archived ? <Tag testID="rudel-archived-pill" label={tr('rudel.archived')} /> : null}
+      {member || archived ? null : (
+        <View style={{ alignSelf: 'flex-start' }}>
+          {rudel.request_status === 'pending' ? (
+            <Tag testID="rudel-requested" label={tr('rudel.requestedAdmin', { compound: g.compound })} />
+          ) : (
+            <Button testID="rudel-join" label={joinLabel} onPress={() => void joinRudel(db, me, rudel.id, rudel.visibility)} />
+          )}
         </View>
-        {!member && !archived ? (
-          <View style={{ alignSelf: 'flex-start' }}>
-            {rudel.request_status === 'pending' ? (
-              <Tag testID="rudel-requested" label={tr('rudel.requestedAdmin', { compound: g.compound })} />
-            ) : (
-              <Button testID="rudel-join" kind="secondary" color={fg} label={joinLabel} onPress={() => void joinRudel(db, me, rudel.id, rudel.visibility)} />
-            )}
-          </View>
-        ) : null}
-      </View>
-    </View>
+      )}
+    </NavyHeader>
   );
 }
 
-/** Reiter mit Unterstrich in der Akzentfarbe (Entwurf: „Kanal · Termine · Mitglieder · Infos“). */
-function TabBar({ value, onChange, options }: { value: Tab; onChange: (k: Tab) => void; options: { key: Tab; label: string; testID: string }[] }) {
+function HeadNote({ children, testID }: { children: string; testID: string }) {
   const t = useTheme();
-  const accent = accentText(t);
-  return (
-    <View style={{ borderBottomWidth: 1, borderBottomColor: t.divider, backgroundColor: t.bg }}>
-      <View accessibilityRole="tablist" style={{ width: '100%', maxWidth: 960, alignSelf: 'center', flexDirection: 'row', paddingHorizontal: 8 }}>
-        {options.map((o) => {
-          const on = o.key === value;
-          return (
-            <Pressable
-              key={o.key}
-              testID={o.testID}
-              onPress={() => onChange(o.key)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              style={(s) => [
-                { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderBottomWidth: 3, borderBottomColor: on ? accent : 'transparent' },
-                (s as { focused?: boolean }).focused && focusRing(t),
-                s.pressed && { opacity: 0.8 },
-              ]}
-            >
-              <Text numberOfLines={1} adjustsFontSizeToFit={Platform.OS !== 'web'} minimumFontScale={0.8} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.md, fontWeight: '700', color: on ? accent : t.muted }}>
-                {o.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
+  return <Text testID={testID} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>{children}</Text>;
 }
 
 /** `FormScroll` statt Screen: Die Seite hat bereits einen festen Kopf. */

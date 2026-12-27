@@ -3,15 +3,47 @@ import { type Locale, translate } from './i18n';
 
 export const TZ = 'Europe/Berlin';
 
-export const fmtDay = (iso: string, locale = 'de-DE') =>
-  new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: TZ }).format(new Date(iso));
+const part = (iso: string, locale: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...o, timeZone: TZ }).format(new Date(iso));
+
+/** Kalendertage von `now` bis `iso`, negativ für Vergangenes. */
+const daysAway = (iso: string, now: Date) => Math.round((Date.parse(localDate(iso)) - Date.parse(localDate(now.toISOString()))) / 86_400_000);
+
+/** Ab hier steht das Jahr statt des Wochentags: Vorher ist auch über den Jahreswechsel klar, welcher Januar gemeint ist. */
+const FAR_DAYS = 300;
+
+/** Tag im Satz („am So., 17. Januar“), weiter weg „17. Januar 2028“. Allein stehend: `fmtNear` und `fmtWhen`. */
+export const fmtDay = (iso: string, locale = 'de-DE', now: Date = new Date()) =>
+  part(iso, locale, Math.abs(daysAway(iso, now)) > FAR_DAYS ? { day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'short', day: 'numeric', month: 'long' });
+
+/** Tag für sich allein: „Heute“, „Gestern“, „Morgen“, in dieser Woche „Di.“, sonst wie `fmtDay`. */
+export function fmtNear(iso: string, locale = 'de-DE', now: Date = new Date()): string {
+  const days = daysAway(iso, now);
+  if (Math.abs(days) <= 1) {
+    const word = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day');
+    return word.charAt(0).toUpperCase() + word.slice(1);
+  }
+  if (Math.abs(days) > 6) return fmtDay(iso, locale, now);
+  const weekday = part(iso, locale, { weekday: 'short' });
+  return locale.startsWith('de') && !weekday.endsWith('.') ? `${weekday}.` : weekday;
+}
+
+/** „Heute, 18:00“, „Di., 18:00“, „So., 17. Januar, 18:00“ */
+export const fmtWhen = (iso: string, locale = 'de-DE', now: Date = new Date()) => `${fmtNear(iso, locale, now)}, ${fmtTime(iso, locale)}`;
+
+/** Schmale Spalte am Ende einer Zeile (Chats, Gruppen, Glocke): heute die Uhrzeit, sonst der Tag, älter „18. Dez.“ */
+export function fmtStamp(iso: string, locale = 'de-DE', now: Date = new Date()): string {
+  const days = daysAway(iso, now);
+  if (days === 0) return fmtTime(iso, locale);
+  if (Math.abs(days) <= 6) return fmtNear(iso, locale, now);
+  return part(iso, locale, { day: 'numeric', month: 'short', ...(Math.abs(days) > FAR_DAYS ? { year: 'numeric' } : {}) });
+}
 
 /**
- * „Sonntag, 9. August“; `year`: `always` mit Jahr (Termindetail), `other` nur außerhalb des laufenden Jahres (Listen,
- * Suche), damit ein Termin aus dem Vorjahr nicht wie einer von diesem aussieht.
+ * „Sonntag, 9. August“; `year`: `always` mit Jahr, `other` nur, wenn der Tag so weit weg ist, dass er ohne Jahr zu
+ * verwechseln wäre (Listen, Suche).
  */
 export const fmtDayLong = (iso: string, locale = 'de-DE', year: 'never' | 'other' | 'always' = 'never', now: Date = new Date()) => {
-  const withYear = year === 'always' || (year === 'other' && localDate(iso).slice(0, 4) !== localDate(now.toISOString()).slice(0, 4));
+  const withYear = year === 'always' || (year === 'other' && Math.abs(daysAway(iso, now)) > FAR_DAYS);
   return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}), timeZone: TZ }).format(new Date(iso));
 };
 

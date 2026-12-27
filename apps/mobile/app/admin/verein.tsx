@@ -42,10 +42,10 @@ import { useBranding } from '../../src/clubs/branding';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction, useAdminWide, useUpload } from '../../src/ui/admin';
-import { CountTabs, UnsavedBar, useDraft } from '../../src/ui/admin-forms';
+import { UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS, useFaces } from '../../src/ui/fonts';
 import { Check } from '../../src/ui/icons';
-import { Button, Group, Section, Segmented, Tag, Text, TextField } from '../../src/ui/kit';
+import { Button, Group, Section, Segmented, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
 import { accentText, ACTION_RADIUS, CARD_RADIUS, focusRing, FONT, RADIUS, useTheme } from '../../src/ui/theme';
 
 const COLOR_KEYS = ['primary', 'dark', 'accent', 'signal'] as const;
@@ -137,7 +137,7 @@ export default function AdminClub() {
 
   return (
     <AdminPage testID="admin-club" title={tr('admin.club.title')} subtitle={tr('admin.club.subtitle')} action={a}>
-      <CountTabs label={tr('admin.club.title')} value={tab} onChange={setTab} tabs={TABS.map((k) => ({ key: k, label: tr(`admin.club.tab.${k}`), testID: `club-tab-${k}` }))} />
+      <Tabs label={tr('admin.club.title')} value={tab} onChange={setTab} options={TABS.map((k) => ({ key: k, label: tr(`admin.club.tab.${k}`), testID: `club-tab-${k}` }))} />
       {tab === 'terms' ? (
         <Section title={tr('admin.club.terms')} testID="terms-form">
           <View style={{ gap: 12 }}>

@@ -31,7 +31,7 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
-import { Badge, Button, GroupChips, IconButton, Loading, NavyHeader, Screen, StatusPill, SwitchRow, Text } from '../../src/ui/kit';
+import { Badge, GroupChips, IconButton, Loading, NavyHeader, Screen, StatusPill, SwitchRow, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
 import { SelectLine } from '../../src/ui/select-line';
 import { AttendanceSection, MyAttendance } from '../../src/ui/attendance';
@@ -42,7 +42,7 @@ import { ShareOccurrence } from '../../src/ui/export';
 import { ExtSections } from '../../src/ui/extensions';
 import { MyGuests } from '../../src/ui/guests';
 import { OccurrenceAnswer, useStickyAnswer } from '../../src/ui/occurrence/answer';
-import { OccurrenceHero } from '../../src/ui/occurrence/hero';
+import { OccurrenceWhen } from '../../src/ui/occurrence/hero';
 import { HistoryRow } from '../../src/ui/occurrence/history';
 import { PeopleSection, responsibleIds } from '../../src/ui/occurrence/people';
 import { MeetingRow, PlaceRow } from '../../src/ui/occurrence/rows';
@@ -57,13 +57,11 @@ export default function OccurrenceScreen() {
   const { t: tr } = useI18n();
   const E = useAllTerms().event;
   const { occurrence: o, isLoading } = useOccurrence(id);
-  // Sehr schmal (oder „Gut lesbar“ am kleinen Handy): Bearbeiten nur als Symbol, damit der Kopf in eine Zeile passt
-  const narrow = useDetailWidth() < 380;
 
   if (isLoading || !o)
     return (
       <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
-        <NavyHeader dark onBack={back} backLabel={tr('common.back')} />
+        <NavyHeader onBack={back} backLabel={tr('common.back')} />
         {/* Nicht auf dem Gerät: älter als das Sync-Fenster oder nicht sichtbar; online nachlesen (archive.ts) */}
         {isLoading ? <Loading label={tr('common.loading')} /> : <ArchivedOccurrenceView id={id} />}
       </View>
@@ -73,31 +71,18 @@ export default function OccurrenceScreen() {
   return (
     <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
       <NavyHeader
-        dark
         onBack={back}
         backLabel={tr('common.back')}
+        title={o.title}
+        titleStyle={o.cancelled_at ? { textDecorationLine: 'line-through' } : undefined}
+        subtitle={<OccurrenceWhen o={o} />}
         actions={
           <>
-            {canEdit && narrow ? (
-              <IconButton testID="occ-edit" icon={Pencil} onNavy label={tr('calendar.editOne', { one: E.one })} onPress={() => router.push(`/termin/bearbeiten/${o.id}`)} />
-            ) : canEdit ? (
-              <Button
-                testID="occ-edit"
-                kind="secondary"
-                onNavy
-                icon={Pencil}
-                label={tr('common.edit')}
-                a11yLabel={tr('calendar.editOne', { one: E.one })}
-                onPress={() => router.push(`/termin/bearbeiten/${o.id}`)}
-                style={{ minHeight: 44, paddingHorizontal: 12 }}
-              />
-            ) : null}
             <ShareOccurrence o={o} onNavy />
+            {canEdit ? <IconButton testID="occ-edit" icon={Pencil} onNavy label={tr('calendar.editOne', { one: E.one })} onPress={() => router.push(`/termin/bearbeiten/${o.id}`)} /> : null}
           </>
         }
-      >
-        <OccurrenceHero o={o} />
-      </NavyHeader>
+      />
       <Detail o={o} canEdit={canEdit} />
     </View>
   );

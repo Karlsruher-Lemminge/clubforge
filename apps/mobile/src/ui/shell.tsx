@@ -36,9 +36,8 @@ import { LogoutGuard } from './logout-guard';
 import { useClaimedResults } from './report';
 import { RowAnswersHost } from './row-answers';
 import { QuickSearchButton } from './quick-search';
-import { useSplitSection } from './split';
 import { pressTab } from './tab-again';
-import { CARD_RADIUS, focusRing, headerBg, INPUT_RADIUS, navBg, RADIUS, type Theme, useTheme } from './theme';
+import { CARD_RADIUS, focusRing, INPUT_RADIUS, navBg, RADIUS, type Theme, useTheme } from './theme';
 import { useToastSpace } from './toast-space';
 
 interface NavItem {
@@ -64,9 +63,6 @@ const BELL = { href: '/glocke' as const, label: 'Benachrichtigungen', icon: Bell
 /** Verwaltung (F-ADM): nur Vereins-Admins, in der Seitenleiste; am Handy über „Verein“ */
 const ADMIN: NavItem = { href: '/admin', label: 'Verwaltung', icon: Settings, testID: 'nav-admin', match: (p) => p.startsWith('/admin') };
 
-/** Nur Termin und Vorschau haben einen Kopf in der Kopffarbe (`NavyHeader dark`); er färbt den Streifen der Statusleiste. */
-const DARK_HEAD = /^\/(termin|vorschau)\/(?!neu$)[^/]+$/;
-
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -77,9 +73,6 @@ export function Shell({ children }: { children: ReactNode }) {
   const { logout } = useSession();
   const unread = useUnreadTotal();
   const bell = useUnreadNotifications();
-  // Zweispaltig (Tablet) steht oben links die Liste mit dem Kopf einer Reiter-Seite, auch wenn rechts eine Detailseite offen ist
-  const split = useSplitSection();
-  const ownHeader = DARK_HEAD.test(path) && !split;
   const { multi, setCounts } = useClubs();
   const { data: queue, isLoading: queueLoading } = useQuery<{ n: number }>(Q_UNSENT);
   const unsent = queue[0]?.n ?? 0;
@@ -117,17 +110,14 @@ export function Shell({ children }: { children: ReactNode }) {
     { ...CLUB, label: tr('nav.club') },
     { ...PROFILE, label: tr('nav.me') },
   ];
-  // Streifen der Statusleiste in der Farbe des Seitenkopfs: nur der Termin in der Kopffarbe
-  const top = ownHeader ? headerBg(t) : t.bg;
-  const lightTop = !t.dark && !ownHeader;
   // Ein Baum für schmal und breit: Dreht jemand das iPad oder zieht das Fenster breiter, bleibt die Seite mit allen Eingaben
   // stehen. Mit zwei getrennten Bäumen baute React sie neu auf, und ein halb ausgefülltes Formular war leer.
   return (
     <HeaderBrand.Provider value={wide ? null : <Brand t={t} size={40} compact />}>
-    <HeaderExtras.Provider value={wide ? null : <MobileHeaderActions t={t} path={path} bell={bell} onNavy={ownHeader} />}>
+    <HeaderExtras.Provider value={wide ? null : <MobileHeaderActions t={t} path={path} bell={bell} />}>
     <HeaderSync.Provider value={wide ? null : <SyncStatus t={t} compact />}>
     {/* Breit: Statusleiste auf einem Streifen in der Farbe der Seitenleiste, seitlich Platz für die Aussparung */}
-    <View style={[styles.fill, { paddingTop: insets.top }, wide ? { flexDirection: 'row', backgroundColor: navBg(t), paddingLeft: insets.left } : { backgroundColor: top }]}>
+    <View style={[styles.fill, { paddingTop: insets.top }, wide ? { flexDirection: 'row', backgroundColor: navBg(t), paddingLeft: insets.left } : { backgroundColor: t.bg }]}>
       {wide ? (
         <View style={[styles.sidebar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.sideBrand}>
@@ -157,7 +147,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </View>
         </View>
       ) : (
-        <StatusBar style={lightTop ? 'dark' : 'light'} />
+        <StatusBar style={t.dark ? 'light' : 'dark'} />
       )}
       <KeyboardRoom style={{ backgroundColor: t.bg, paddingLeft: wide ? 0 : insets.left, paddingRight: insets.right, paddingBottom: wide ? insets.bottom : 0 }}>
         <UpdateBanner />
@@ -193,13 +183,13 @@ export function Shell({ children }: { children: ReactNode }) {
 }
 
 /** Sync-Status, Suche und Glocke: rechts im Kopf jeder Seite (Handy). Auf Detailseiten liegt der Kopf auf der Kopffarbe. */
-function MobileHeaderActions({ t, path, bell, onNavy }: { t: Theme; path: string; bell: number; onNavy: boolean }) {
+function MobileHeaderActions({ t, path, bell }: { t: Theme; path: string; bell: number }) {
   const { t: tr } = useI18n();
   return (
     <>
       <SyncStatus t={t} compact />
-      <IconButton testID={SEARCH.testID} icon={Search} label={tr('nav.search')} onNavy={onNavy} onPress={() => leave(() => router.push(SEARCH.href))} active={SEARCH.match(path)} />
-      <IconButton testID={BELL.testID} icon={Bell} label={tr('nav.notifications')} onNavy={onNavy} count={bell} onPress={() => leave(() => router.push(BELL.href))} active={BELL.match(path)} />
+      <IconButton testID={SEARCH.testID} icon={Search} label={tr('nav.search')} onPress={() => leave(() => router.push(SEARCH.href))} active={SEARCH.match(path)} />
+      <IconButton testID={BELL.testID} icon={Bell} label={tr('nav.notifications')} count={bell} onPress={() => leave(() => router.push(BELL.href))} active={BELL.match(path)} />
     </>
   );
 }

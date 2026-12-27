@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dateLocale, fmtDayLong, MESSAGE_MAX, messageLength, statusLabel, systemMessageText, ttlDays, ttlLabel } from './format';
+import { dateLocale, fmtDay, fmtDayLong, fmtNear, fmtStamp, fmtWhen, MESSAGE_MAX, messageLength, statusLabel, systemMessageText, ttlDays, ttlLabel } from './format';
 
 describe('selbstlöschende Nachrichten (F-CHAT-09)', () => {
   it('liest die Frist aus dem Postgres-Interval', () => {
@@ -39,7 +39,31 @@ describe('selbstlöschende Nachrichten (F-CHAT-09)', () => {
 
 describe('Tag mit Jahr', () => {
   const now = new Date('2026-10-24T10:00:00.000Z');
-  it('nennt das Jahr immer oder nur außerhalb des laufenden', () => {
+  it('schreibt den Tag in vier Formen, je nach Abstand', () => {
+    const at = (iso: string) => fmtWhen(iso, 'de-DE', now);
+    expect(at('2026-10-24T16:00:00.000Z')).toBe('Heute, 18:00');
+    expect(at('2026-10-23T22:30:00.000Z')).toBe('Heute, 00:30');
+    expect([at('2026-10-23T16:00:00.000Z'), at('2026-10-25T17:00:00.000Z')]).toEqual(['Gestern, 18:00', 'Morgen, 18:00']);
+    expect(at('2026-10-30T17:00:00.000Z')).toBe('Fr., 18:00');
+    expect(at('2026-10-31T17:00:00.000Z')).toBe('Sa., 31. Oktober, 18:00');
+    expect(fmtNear('2027-01-17T17:00:00.000Z', 'de-DE', now)).toBe('So., 17. Januar');
+    expect(fmtNear('2028-01-17T17:00:00.000Z', 'de-DE', now)).toBe('17. Januar 2028');
+    expect(fmtNear('2026-10-25T17:00:00.000Z', 'en', now)).toBe('Tomorrow');
+    expect(fmtNear('2026-10-27T17:00:00.000Z', 'en', now)).toBe('Tue');
+  });
+
+  it('bleibt im Satz beim Tag, ohne „Heute“', () => {
+    expect(fmtDay('2026-10-24T16:00:00.000Z', 'de-DE', now)).toBe('Sa., 24. Oktober');
+  });
+
+  it('kürzt für die schmale Spalte', () => {
+    const at = (iso: string) => fmtStamp(iso, 'de-DE', now);
+    expect(['2026-10-24T05:12:00.000Z', '2026-10-23T05:12:00.000Z', '2026-10-20T05:12:00.000Z'].map(at)).toEqual(['07:12', 'Gestern', 'Di.']);
+    expect(at('2026-09-18T05:12:00.000Z')).toMatch(/^18\. Sept?\.$/);
+    expect(at('2025-08-18T05:12:00.000Z')).toBe('18. Aug. 2025');
+  });
+
+  it('nennt das Jahr immer oder nur, wenn der Tag weit weg ist', () => {
     expect(fmtDayLong('2026-08-09T07:00:00.000Z', 'de-DE', 'always', now)).toBe('Sonntag, 9. August 2026');
     expect(fmtDayLong('2026-08-09T07:00:00.000Z', 'de-DE', 'other', now)).toBe('Sonntag, 9. August');
     expect(fmtDayLong('2025-10-08T17:30:00.000Z', 'de-DE', 'other', now)).toBe('Mittwoch, 8. Oktober 2025');

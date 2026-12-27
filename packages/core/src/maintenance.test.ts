@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { activeNotices, maintenanceState, maintenanceText, type MaintenanceWindow } from './maintenance';
+
+// Datumsformen hängen vom Abstand zu heute ab
+beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-24T10:00:00.000Z') }));
+afterAll(() => void vi.useRealTimers());
 
 const H = 3_600_000;
 // Do., 16.10.2026, 22:00–23:00 Uhr Vereinszeit (Sommerzeit, UTC+2)
@@ -27,15 +31,15 @@ describe('Wartungszustand (F-ADM-10)', () => {
   });
 
   it('Texte in Vereinszeit, auch über die Zeitumstellung und Mitternacht', () => {
-    expect(maintenanceText(maintenanceState([W], start - H, true), start - H)?.title).toBe('Wartung am Fr., 16.10., 22:00–23:00 Uhr');
+    expect(maintenanceText(maintenanceState([W], start - H, true), start - H)?.title).toBe('Wartung am Fr., 16. Oktober, 22:00–23:00 Uhr');
     expect(maintenanceText(maintenanceState([W], start, true), start)?.title).toBe('Wartungsarbeiten im Gange, voraussichtlich bis 23:00 Uhr');
     // Nacht der Umstellung auf Winterzeit: 01:30 MESZ bis 03:30 MEZ
     const dst = { ...W, starts_at: '2026-10-24T23:30:00.000Z', ends_at: '2026-10-25T02:30:00.000Z', message: 'Neuer Server' };
     const s = maintenanceState([dst], Date.parse(dst.starts_at) - H, true);
-    expect(maintenanceText(s, Date.parse(dst.starts_at) - H)).toEqual({ title: 'Wartung am So., 25.10., 01:30–03:30 Uhr', detail: 'Neuer Server' });
+    expect(maintenanceText(s, Date.parse(dst.starts_at) - H)).toEqual({ title: 'Wartung am So., 25. Oktober, 01:30–03:30 Uhr', detail: 'Neuer Server' });
     // über Mitternacht: Ende mit Datum
     const late = { ...W, ends_at: '2026-10-16T23:30:00.000Z' };
-    expect(maintenanceText(maintenanceState([late], start - H, true), start - H)?.title).toBe('Wartung am Fr., 16.10., 22:00–Sa., 17.10., 01:30 Uhr');
+    expect(maintenanceText(maintenanceState([late], start - H, true), start - H)?.title).toBe('Wartung am Fr., 16. Oktober, 22:00–Sa., 17. Oktober, 01:30 Uhr');
     expect(maintenanceText(maintenanceState([W], start + 2 * H, false), start + 2 * H)?.title).toBe('Die Wartung dauert länger als geplant');
   });
 

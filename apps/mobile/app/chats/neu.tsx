@@ -3,7 +3,7 @@
  * Unterhaltung geöffnet. Ohne Suche stehen oben die Personen, mit denen ich am meisten direkt schreibe, darunter die
  * eigenen Gruppen: Dort startet die Auswahl ein neues Thema (F-CHAT-01, dieselbe Funktion wie auf der Gruppen-Seite).
  */
-import { cap, createTopic, dateLocale, fmtDay, fmtTerms, fmtTime, startDirect } from '@clubforge/core';
+import { cap, createTopic, dateLocale, fmtStamp, fmtTerms, startDirect } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -30,7 +30,7 @@ type Tr = ReturnType<typeof useI18n>['t'];
 
 /** Wann zuletzt: heute die Uhrzeit, sonst der Tag. */
 function when(iso: string, dl: string) {
-  return new Date(iso).toDateString() === new Date().toDateString() ? fmtTime(iso, dl) : fmtDay(iso, dl);
+  return fmtStamp(iso, dl);
 }
 
 function contextLine(c: FrequentContact | undefined, tr: Tr, dl: string): string | undefined {

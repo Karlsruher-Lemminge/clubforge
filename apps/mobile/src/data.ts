@@ -533,10 +533,13 @@ export const useAddableMembers = (rudelId: string, search: string) =>
   useQuery<{ id: string; display_name: string; avatar_color: string | null }>(Q_ADDABLE_MEMBERS, [rudelId, search]);
 
 /** Vereins-Admin (Anzeige: Rudel anlegen, Rudel verwalten). Der Server prüft das Recht selbst. */
-export function useIsClubAdmin() {
+export const useIsClubAdmin = () => useClubAdminState() === true;
+
+/** `null`: noch nicht bekannt, weil die eigene Zeile nicht auf dem Gerät ist (vor dem ersten Abgleich). */
+export function useClubAdminState(): boolean | null {
   const me = useMe();
   const { data } = useQuery<{ is_club_admin: number | null }>(Q_AM_CLUB_ADMIN, [me]);
-  return data[0]?.is_club_admin === 1;
+  return data.length ? data[0].is_club_admin === 1 : null;
 }
 
 /**

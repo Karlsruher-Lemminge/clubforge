@@ -14,10 +14,10 @@ import { useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
-import { AddPanel, CheckRow, CountTabs, SelectionBar } from '../../src/ui/admin-forms';
+import { AddPanel, CheckRow, SelectionBar } from '../../src/ui/admin-forms';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { ChevronDown } from '../../src/ui/icons';
-import { Button, IconButton, Section, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Button, IconButton, Section, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Dept {
@@ -268,11 +268,11 @@ function AssignGroups({ depts, rudel, a }: { depts: Dept[]; rudel: RudelRow[]; a
     <Section title={tr('admin.structure.assign', { groups: cap(terms.group.other), departments: D.other })} testID="department-rudel">
       <View style={{ gap: 12 }}>
         <Hint>{tr('admin.structure.assignHint', { group: terms.group.one, department: D.one, deptGen: D.the.gen })}</Hint>
-        <CountTabs
+        <Tabs
           label={cap(D.other)}
           value={query ? null : current}
           onChange={(k) => (setTab(k), setQ(''), setSel([]))}
-          tabs={[{ id: NONE, name: without }, ...depts].map((d) => ({ key: d.id, label: d.name, count: rudel.filter((r) => of(r) === d.id).length, testID: `dept-tab-${d.id || 'none'}` }))}
+          options={[{ id: NONE, name: without }, ...depts].map((d) => ({ key: d.id, label: d.name, count: rudel.filter((r) => of(r) === d.id).length, testID: `dept-tab-${d.id || 'none'}` }))}
         />
         <TextField testID="dept-group-search" label={tr('admin.form.searchGroups', { groups: cap(terms.group.other) })} value={q} onChangeText={setQ} autoCapitalize="none" autoCorrect={false} />
         <View testID="dept-groups" style={{ borderRadius: CARD_RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: 1, borderColor: t.divider }}>
