@@ -12,7 +12,7 @@ import { useNowIso } from '../data';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { Text } from './kit';
-import { usePublicEvents } from './public-events';
+import { useMissingInPreview, usePublicEvents } from './public-events';
 import { CARD_RADIUS, useTheme } from './theme';
 
 const Q_NEWS = `SELECT id, title FROM news_post WHERE published = 1 AND audience = 'club' AND published_at > ? ORDER BY published_at DESC LIMIT 3`;
@@ -25,7 +25,9 @@ export function ScreenPreview({ form }: { form: { name: string; rudel_ids: strin
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
   const club = useBranding().name;
-  const events = useAllTerms().event.other;
+  const terms = useAllTerms();
+  const events = terms.event.other;
+  const missing = useMissingInPreview(form.rudel_ids);
   const now = useNowIso(60_000);
   const rows = usePublicEvents(form);
   const { data: news } = useQuery<{ id: string; title: string }>(Q_NEWS, [new Date(Date.parse(now) - 14 * 86_400_000).toISOString()]);
@@ -65,6 +67,7 @@ export function ScreenPreview({ form }: { form: { name: string; rudel_ids: strin
           </View>
         ) : null}
       </View>
+      {missing ? <Text testID="preview-missing" style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.screens.previewMissing', { events, groups: terms.group.other })}</Text> : null}
     </View>
   );
 }

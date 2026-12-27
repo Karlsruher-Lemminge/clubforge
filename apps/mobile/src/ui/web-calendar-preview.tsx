@@ -10,7 +10,7 @@ import { jsonIds } from '../event-templates';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { Text } from './kit';
-import { usePublicEvents } from './public-events';
+import { useMissingInPreview, usePublicEvents } from './public-events';
 import { CARD_RADIUS, markInk, useTheme } from './theme';
 
 export type WebTheme = 'auto' | 'light' | 'dark';
@@ -24,7 +24,9 @@ export function WebCalendarPreview({ form, groups }: { form: { name: string; rud
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
-  const events = useAllTerms().event.other;
+  const terms = useAllTerms();
+  const events = terms.event.other;
+  const missing = useMissingInPreview(form.rudel_ids);
   const rows = usePublicEvents(form);
   const ink = (form.theme === 'auto' ? t.dark : form.theme === 'dark') ? DARK : LIGHT;
   const text = { fontSize: FS.md, color: ink.text } as const;
@@ -61,6 +63,7 @@ export function WebCalendarPreview({ form, groups }: { form: { name: string; rud
           );
         })}
       </View>
+      {missing ? <Text testID="preview-missing" style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.screens.previewMissing', { events, groups: terms.group.other })}</Text> : null}
     </View>
   );
 }

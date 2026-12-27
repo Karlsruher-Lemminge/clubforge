@@ -1889,6 +1889,7 @@
     "never": "Noch nicht geöffnet",
     "preview": "Vorschau",
     "previewEmpty": "Keine {events} in diesem Zeitraum",
+    "previewMissing": "Die Vorschau zeigt nur {events}, die du in der App siehst. Von {groups} ohne dich fehlen sie nur hier.",
     "previewNews": "Neuigkeiten",
     "allDay": "Ganztägig",
     "cancelled": "Abgesagt"

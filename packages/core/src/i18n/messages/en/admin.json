@@ -1889,6 +1889,7 @@
     "never": "Not opened yet",
     "preview": "Preview",
     "previewEmpty": "No {events} in this period",
+    "previewMissing": "The preview only shows {events} you can see in the app. Those of {groups} you are not in are missing only here.",
     "previewNews": "News",
     "allDay": "All day",
     "cancelled": "Cancelled"

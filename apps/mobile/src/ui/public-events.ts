@@ -5,7 +5,7 @@
 import { addDays, berlinToIso, todayValue } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 
-import { useNowIso } from '../data';
+import { useMyRudel, useNowIso } from '../data';
 
 const Q_EVENTS = `
   SELECT o.id, coalesce(o.title_override, e.title) AS title, o.start_at, e.all_day, o.cancelled_at,
@@ -29,4 +29,10 @@ export interface PublicEvent {
 export function usePublicEvents({ rudel_ids, days, groups_only }: { rudel_ids: string[]; days: number; groups_only?: boolean }): PublicEvent[] {
   const now = useNowIso(60_000);
   return useQuery<PublicEvent>(Q_EVENTS, [now, berlinToIso(addDays(todayValue(), days), '00:00'), groups_only ? 0 : 1, JSON.stringify(rudel_ids)]).data;
+}
+
+/** Gewählte Gruppen, in denen man selbst nicht ist: Deren Termine fehlen auf dem Gerät und damit nur in der Vorschau. */
+export function useMissingInPreview(rudel_ids: string[]): boolean {
+  const { data, isLoading } = useMyRudel();
+  return !isLoading && rudel_ids.some((id) => !data.some((r) => r.id === id));
 }

@@ -18,6 +18,7 @@ test('Website-Kalender: anlegen, einbetten, abschalten, erneuern', async ({ brow
   await ada.page.getByTestId('webcal-groups-only').click();
   await ada.page.getByTestId('webcal-domains').fill('verein.example.org');
   await expect(ada.page.getByTestId('webcal-preview')).toContainText(NAME);
+  await expect(ada.page.getByTestId('preview-missing')).toBeVisible(); // Ada ist nicht in der Gruppe
   await ada.page.getByTestId('webcal-save').click();
   const url = (await ada.page.getByTestId('webcal-url').innerText()).trim();
   const embed = (await ada.page.getByTestId('webcal-embed').innerText()).trim();
