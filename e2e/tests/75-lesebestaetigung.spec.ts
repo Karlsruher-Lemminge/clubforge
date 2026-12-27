@@ -33,7 +33,7 @@ test('Namen erscheinen, der Schalter wirkt in beide Richtungen', async ({ browse
   await expect(tom.page.getByTestId('reader')).toContainText('Mia');
   await expect(tom.page.getByTestId('readers-note')).toContainText('noch nicht gelesen oder ohne Angabe');
   await expectLayout(tom.page, 'Gelesen von');
-  await tom.page.getByTestId('readers-close').click();
+  await tom.page.getByTestId('readers-sheet-close').click();
 
   // Mia schaltet aus: weg bei Tom, auch über das Menü der Nachricht
   await mia.page.goto('/profil');

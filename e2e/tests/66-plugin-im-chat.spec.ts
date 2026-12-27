@@ -47,7 +47,7 @@ test('Plugin im Gruppenkanal: schreibt unter seinem Namen und antwortet auf @Nam
   await row.getByTestId('message').click();
   await expect(page.getByTestId('msg-report')).toBeVisible();
   await expect(page.getByTestId('msg-block')).toHaveCount(0);
-  await row.getByTestId('message').click();
+  await page.getByTestId('msg-sheet-close').click();
 
   // Vorschlag beim Tippen; die Frage kann das Plugin lesen, eine andere Nachricht nicht
   const input = page.getByTestId('composer');

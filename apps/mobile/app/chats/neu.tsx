@@ -20,7 +20,7 @@ import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Check, Search, X } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
-import { Avatar, Button, KeyboardSafe, NavyHeader, Screen, Tag, Text, TextField, TextInput } from '../../src/ui/kit';
+import { Avatar, Button, KeyboardSafe, NavyHeader, Screen, Tag, Text, TextField, TextInput, useTextScale } from '../../src/ui/kit';
 import { focusRing, INPUT_RADIUS, markInk, RADIUS, statusFill, type Theme, useTheme } from '../../src/ui/theme';
 
 const MAX_OTHERS = 9; // zusammen mit mir höchstens 10 Personen
@@ -39,6 +39,7 @@ const firstName = (name: string) => name.split(/\s+/)[0] || name;
 
 export default function NewChat() {
   const t = useTheme();
+  const stack = useTextScale() >= 1.5;
   const tone = useGroupTone();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -132,6 +133,12 @@ export default function NewChat() {
   const tokens = rudel ? [{ id: rudel.id, name: rudel.name, testID: `dm-chosen-rudel-${rudel.id}`, remove: () => setRudel(null) }] : chosen.map((c) => ({ ...c, testID: `dm-chosen-${c.id}`, remove: () => toggle(c.id, c.name) }));
   const searchLabel = fmtTerms(tr('chat.new.searchAny'), g, terms);
 
+  const hint = note ? (
+    <Text testID="dm-note" style={{ color: t.muted, fontSize: FS.md - 1, lineHeight: 20 }}>
+      {note}
+    </Text>
+  ) : null;
+
   return (
     <KeyboardSafe testID="chat-new-page" style={{ backgroundColor: t.bg }}>
       <NavyHeader title={tr('chat.newChat')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/chats'))} />
@@ -217,14 +224,12 @@ export default function NewChat() {
             {tr('chat.new.noneFound')}
           </Text>
         ) : null}
+        {/* Bei großer Schrift nähme der Hinweis in der Fußleiste der Liste den Platz */}
+        {stack ? hint : null}
       </Screen>
       <View style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
         <View style={[styles.band, { paddingHorizontal: 0 }]}>
-          {note ? (
-            <Text testID="dm-note" style={{ color: t.muted, fontSize: FS.md - 1, lineHeight: 20 }}>
-              {note}
-            </Text>
-          ) : null}
+          {stack ? null : hint}
           {field}
           <Button testID="dm-start" label={cta} disabled={disabled} onPress={() => void start()} style={{ minHeight: 52, alignSelf: 'stretch' }} />
         </View>

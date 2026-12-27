@@ -126,6 +126,7 @@ test('Gruppen-DM: Titel, Beteiligte sehen sie, Verlassen entfernt sie vom Gerät
   await ole.page.getByTestId('chat-menu').click();
   await ole.page.getByTestId('chat-people').click();
   await expect(ole.page.getByTestId('chat-people-panel')).toContainText('Pia');
+  await ole.page.getByTestId('chat-details-back').click();
   await ole.page.getByTestId('chat-leave').click();
   await ole.page.getByTestId('chat-leave').click(); // zweite Bestätigung
   await expect(ole.page.getByTestId('chats')).toBeVisible();
@@ -453,7 +454,7 @@ test('Formatieren beim Schreiben: Tastenkürzel und Leiste, Strg+Z nimmt es zur�
   await ctx.close();
 });
 
-test('Links: anklickbar in neuem Tab, ein Tipp daneben klappt die Aktionen auf', async ({ browser }) => {
+test('Links: anklickbar in neuem Tab, ein Tipp daneben öffnet die Aktionen', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
   // Die Zielseite kommt aus dem Test, nicht aus dem Internet
   await ctx.route('https://docs.example.org/**', (r) => r.fulfill({ contentType: 'text/html', body: '<title>Ziel</title>' }));
@@ -471,7 +472,7 @@ test('Links: anklickbar in neuem Tab, ein Tipp daneben klappt die Aktionen auf',
   const [tab] = await Promise.all([ctx.waitForEvent('page'), links.first().click()]);
   await expect(tab).toHaveURL(doc);
   await tab.close();
-  await expect(page.getByTestId('msg-reply')).toHaveCount(0); // der Link klappt nichts auf
+  await expect(page.getByTestId('msg-reply')).toHaveCount(0); // der Link öffnet das Menü nicht
   await links.first().focus();
   const [byKey] = await Promise.all([ctx.waitForEvent('page'), page.keyboard.press('Enter')]);
   await byKey.close();
@@ -504,6 +505,7 @@ test('Linkvorschau: Karte erscheint bei allen, folgt dem Bearbeiten und lässt s
   await theirs.click({ position: { x: 14, y: 14 } });
   await expect(ole.page.getByTestId('msg-reply')).toBeVisible();
   await expect(ole.page.getByTestId('msg-remove-preview')).toHaveCount(0);
+  await ole.page.getByTestId('msg-sheet-close').click();
 
   // Anderer Link: neue Karte
   const edit = async (text: string) => {
@@ -573,13 +575,13 @@ test('Reaktionen: höchstens eine pro Person, eine andere ersetzt sie, dieselbe 
   const row = (page: Page) => page.getByTestId('msg-row').filter({ has: original(page, text) });
 
   await original(ole.page, text).click();
-  await row(ole.page).getByTestId('reaction-👍').click();
+  await ole.page.getByTestId('react-👍').click();
   await expect(row(ole.page).getByTestId('reaction-👍')).toHaveText('👍 1');
   await expect(row(mia.page).getByTestId('reaction-👍')).toHaveText('👍 1', { timeout: 30_000 });
 
   // Eine andere ersetzt die bisherige, auch lokal sofort (nie kurz zwei)
   await original(ole.page, text).click();
-  await row(ole.page).getByTestId('reaction-❤️').click();
+  await ole.page.getByTestId('react-❤️').click();
   await expect(row(ole.page).getByTestId('reaction-❤️')).toHaveText('❤️ 1');
   await expect(row(ole.page).getByTestId('reaction-👍')).toHaveCount(0);
   await expect(row(mia.page).getByTestId('reaction-❤️')).toHaveText('❤️ 1', { timeout: 30_000 });

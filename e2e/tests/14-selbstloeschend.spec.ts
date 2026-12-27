@@ -32,6 +32,7 @@ test('Selbstlöschende Nachrichten: Ada stellt 1 Tag ein, beide sehen die System
   await ada.page.getByTestId('ttl-confirm').click();
   await expect(ada.page.getByTestId('system-message').filter({ hasText: 'auf 1 Tag gestellt' }).last()).toBeVisible({ timeout: 30_000 });
   await expect(ada.page.getByTestId('ttl-badge')).toContainText('1 Tag');
+  await ada.page.getByTestId('chat-details-close').click();
 
   // Pia sieht Systemnachricht und Uhr-Symbol, hat aber dieselbe Einstellung (in einer DM darf jede beteiligte Person)
   await openChats(pia.page);
@@ -49,6 +50,9 @@ test('Selbstlöschende Nachrichten: Ada stellt 1 Tag ein, beide sehen die System
   await expect(bubble(ada.page, text)).toHaveCount(0, { timeout: 60_000 });
 
   // Wieder ausschalten (Wiederholbarkeit): gilt sofort, ohne Hinweis
+  await ada.page.getByTestId('chat-menu').click();
+  await expect(ada.page.getByTestId('chat-ttl')).toContainText('1 Tag');
+  await ada.page.getByTestId('chat-ttl').click();
   await ada.page.getByTestId('ttl-off').click();
   await expect(ada.page.getByTestId('system-message').filter({ hasText: 'ausgeschaltet' }).last()).toBeVisible({ timeout: 30_000 });
   await expect(ada.page.getByTestId('ttl-badge')).toHaveCount(0);

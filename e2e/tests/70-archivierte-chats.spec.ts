@@ -62,6 +62,7 @@ test('Archivieren in den Details, unter „Archiviert“ finden und zurückholen
   await page.getByTestId('chat-unarchive').click();
   await expect(page.getByTestId('chat-archive')).toBeVisible(); // bleibt offen, der Knopf wechselt zurück
   await expect.poll(archived, { timeout: 30_000 }).toBe(false);
+  await page.getByTestId('chat-details-close').click();
   await openChats(page);
   await expect(chatByTitle(page, TITLE)).toBeVisible();
   await ctx.close();
