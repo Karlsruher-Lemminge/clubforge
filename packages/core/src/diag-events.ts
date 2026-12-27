@@ -125,7 +125,7 @@ export const ROUTES: ReadonlySet<string> = new Set([
   '/', '/admin', '/admin/anmeldung', '/admin/datenschutz', '/admin/fehlerberichte', '/admin/google-kalender', '/admin/inhalte',
   '/admin/integrationen', '/admin/loeschanfragen', '/admin/meldungen', '/admin/mitglieder', '/admin/mitgliederquelle', '/admin/module',
   '/admin/bildschirme', '/admin/orte', '/admin/plugins', '/admin/profil', '/admin/apps', '/admin/programme', '/admin/protokoll', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system', '/admin/videotreffen',
-  '/admin/verein', '/admin/wartung', '/anmelden', '/chats', '/chats/[id]', '/chats/archiv', '/chats/neu', '/chats/umfrage', '/chats/umfragen', '/einsendungen/[slug]', '/erweiterung/[slug]/[seite]', '/glocke', '/info/[id]',
+  '/admin/verein', '/admin/wartung', '/admin/web-calendar', '/anmelden', '/chats', '/chats/[id]', '/chats/archiv', '/chats/neu', '/chats/umfrage', '/chats/umfragen', '/einsendungen/[slug]', '/erweiterung/[slug]/[seite]', '/glocke', '/info/[id]',
   '/join', '/kalender', '/meldungen/[id]', '/neuigkeiten', '/neuigkeiten/[id]', '/neuigkeiten/bearbeiten/[id]', '/neuigkeiten/neu', '/profil',
   '/profil/anmeldewege', '/profil/bearbeiten', '/profil/benachrichtigungen', '/profil/darstellung', '/profil/daten',
   '/profil/fehler-melden', '/profil/geraete', '/profil/konto-loeschen', '/profil/meldungen', '/profil/plugins', '/profil/apps', '/profil/programme', '/profil/regeln', '/profil/ueber', '/rudel',

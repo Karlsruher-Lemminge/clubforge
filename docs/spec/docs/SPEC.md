@@ -69,7 +69,6 @@ easyVerein bleibt die **führende Quelle** dafür, wer Mitglied ist. Den Login �
 - Mitfahrt-Gesuche („suche Platz“), Fahrten ohne Vereinstermin und Kostenteilung.
 - Sprachnachrichten, Videos in der App aufnehmen und schneiden (vorhandene lassen sich im Chat anhängen, F-CHAT-03 AK7), Standort im Hintergrund oder als Verlauf (Live-Standort bei offener App: F-CHAT-10).
 - Fragebögen mit Freitextfragen (es gibt nur Abstimmung und Terminfindung).
-- Öffentlicher, anonym einsehbarer Kalender und Widget für die Website.
 - Anwesenheitsstatistik je Person oder Rudel (die Anwesenheit selbst ist ein zuschaltbares Modul, F-RSVP-06).
 - Zusagen für Kinder oder Familienmitglieder.
 - Mehrere Vereine auf einer Installation: es gibt genau **einen** Verein.
@@ -698,6 +697,14 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 - AK3: Die Beschreibung enthält einen Link zur App. Teilnehmernamen werden nicht übertragen.
 - AK4: Manuelle Änderungen im Google-Kalender werden beim nächsten Abgleich überschrieben (Hinweis in der Kalenderbeschreibung).
 
+**F-CAL-03: Kalender für die Vereinswebsite**
+- AK1: Ein Vereins-Admin legt unter Verwaltung › Kalender für die Website einen Kalender an (Überschrift, Zeitraum bis 366 Tage, Gruppen, Ort ja/nein, Farben, erlaubte Websites) und bekommt Vorschau, Code zum Einbetten, öffentliches Kalender-Abo und direkten Link. Standard: kein Kalender, nichts ist öffentlich.
+- AK2: Auswahl wie beim Bildschirm im Vereinsheim (eine Datenbankfunktion, `cf_public_occurrences`): Termine für den ganzen Verein und die ausdrücklich gewählter, nicht privater Gruppen.
+- AK3: Nach außen gehen nur Titel, Zeit, Ortsname, Gruppe, Abteilung und Absage. Nie Personen, Zahlen, Beschreibung, Absagegrund, Links, Koordinaten, Videotreffen oder die ID des Termins.
+- AK4: Der Link lässt sich erneuern, abschalten und wieder einschalten. Gespeichert ist nur seine Prüfsumme; ein unbekannter, alter oder abgeschalteter Link antwortet immer gleich mit 404. Jede Änderung steht im Audit-Log.
+- AK5: `GET /embed/calendar/{token}` rendert der Server in Vereinsfarben, hell und dunkel, deutsch und englisch, ab 320 px, ohne Skript, Cookie und Inhalte Dritter; `GET /embed/calendar/{token}.ics` liefert dieselben Termine. Beide mit ETag, 5 min Cache und Grenze je Anschluss.
+- AK6: Nur diese Seite darf in fremde Seiten eingebettet werden, wahlweise nur in eingetragene Websites (`frame-ancestors`).
+
 ### 3.13 Startseite (`F-HOME`)
 
 Stand 2026-12-22. Die Seite heißt „Heute“ und
@@ -1024,7 +1031,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | Suche | `GET /search?q&type&rudel&from&to&author` |
 | Benachrichtigungen | `GET /notifications`, `POST /notifications/read` |
 | Orte | `GET /places?query` (Vereinsorte und Geocoder) |
-| Kalender | `GET /ical/{token}.ics` (ohne Login, über das Token) |
+| Kalender | `GET /ical/{token}.ics` (ohne Login, über das Token), `GET /embed/calendar/{token}[.ics]` (öffentlich, F-CAL-03), `/admin/web-calendars` |
 | Admin | `/admin/rudel`, `/admin/roles`, `/admin/members`, `/admin/sync` (`POST /admin/sync/run?dry_run`), `/admin/conflicts`, `/admin/reports`, `/admin/places`, `/admin/synonyms`, `/admin/audit`, `/admin/banner` |
 | Health | `GET /healthz` (lebt der Prozess), `GET /readyz` (Datenbank, Meilisearch und Object Storage erreichbar) |
 

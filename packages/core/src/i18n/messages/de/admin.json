@@ -63,7 +63,8 @@
       "system": "version update speicher",
       "fehlerberichte": "absturz problem",
       "suche": "index neu aufbauen",
-      "protokoll": "audit verlauf wer hat geändert"
+      "protokoll": "audit verlauf wer hat geändert",
+      "web-calendar": "homepage iframe einbetten ical abo termine"
     }
   },
   "home": {
@@ -152,7 +153,9 @@
       "mail_help": "Ohne Mailserver keine Anmeldelinks und keine Mails. Das richtet ein, wer den Server betreibt."
     },
     "sourceSynced": "Abgeglichen: {when}",
-    "nothing": "Gerade ist nichts zu erledigen."
+    "nothing": "Gerade ist nichts zu erledigen.",
+    "webcal": "Kalender für die Website",
+    "webcalSub": "Kommende {events} auf der eigenen Website zeigen"
   },
   "modules": {
     "unavailableNote": "Auf diesem Server nicht verfügbar: Es ist kein Speicher für Dateien (S3) eingerichtet. Die Technik kann ihn nachrüsten.",
@@ -680,7 +683,8 @@
       "meet": "Videotreffen",
       "address_owner": "Geteilte Adressen",
       "rudel": "{^groups}",
-      "poll": "Umfragen"
+      "poll": "Umfragen",
+      "web_calendar": "Kalender für die Website"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -814,7 +818,13 @@
       "address_owner_set": "Geteilte Adresse zugeordnet",
       "address_owner_unset": "Zuordnung einer Adresse aufgehoben",
       "rudel_add_members": "Mehrere Personen hinzugefügt",
-      "poll_export": "Ergebnis einer Umfrage exportiert"
+      "poll_export": "Ergebnis einer Umfrage exportiert",
+      "web_calendar_create": "Kalender für die Website angelegt",
+      "web_calendar_update": "Kalender für die Website geändert",
+      "web_calendar_link": "Neue Links für Kalender der Website",
+      "web_calendar_enable": "Kalender für die Website eingeschaltet",
+      "web_calendar_disable": "Kalender für die Website abgeschaltet",
+      "web_calendar_delete": "Kalender für die Website entfernt"
     },
     "field": {
       "name": "Name",
@@ -1939,5 +1949,46 @@
       "corpus_christi": "Gilt hier nur in einzelnen Gemeinden."
     },
     "saved": "Feiertage gespeichert"
+  },
+  "webcal": {
+    "intro": "Zeigt kommende {events} auf eurer Website. Du kopierst dafür ein Stück Code und fügst es dort ein.",
+    "who": "Alle im Internet sehen {events} des ganzen Vereins mit Titel, Zeit und Ort. Namen, Zusagen und Beschreibungen stehen nie dort.",
+    "none": "Noch kein Kalender",
+    "new": "Neuer Kalender",
+    "name": "Überschrift",
+    "namePh": "Unsere Termine",
+    "daysN": {
+      "one": "Heute",
+      "other": "{count} Tage"
+    },
+    "theme": "Farben",
+    "themes": {
+      "auto": "Wie das Gerät",
+      "light": "Hell",
+      "dark": "Dunkel"
+    },
+    "domains": "Nur auf diesen Websites einbetten",
+    "domainsHelp": "Leer: überall. Mehrere mit Komma trennen. Direkter Link und Kalender-Abo gehen immer.",
+    "create": "Kalender anlegen",
+    "created": "Kalender angelegt",
+    "linksBody": "Kopiere, was du brauchst. Code und Links stehen nur jetzt hier.",
+    "link": {
+      "embed": "Code zum Einbetten",
+      "ics": "Kalender-Abo",
+      "url": "Direkter Link"
+    },
+    "linkHelp": {
+      "embed": "In der Website als HTML einfügen, die Höhe lässt sich dort ändern.",
+      "ics": "Für Kalender-Apps, zum Verlinken oder Verschicken.",
+      "url": "Zeigt dieselbe Seite ohne Website."
+    },
+    "copyFailed": "Kopieren ging nicht",
+    "active": "{name} öffentlich zeigen",
+    "on": "Öffentlich",
+    "off": "Abgeschaltet",
+    "newLink": "Neuer Code und neue Links",
+    "newLinkConfirm": "Die alten gelten dann nicht mehr. Erstellen?",
+    "removed": "Kalender entfernt",
+    "removeConfirm": "Wirklich entfernen? Die Website zeigt dann keine Termine mehr."
   }
 }
