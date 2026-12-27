@@ -1,48 +1,68 @@
 {
   "progress": "Schritt {step} von {total}",
-  "later": "Später einrichten",
-  "stepLabel": "Schritt {step}: {name}",
-  "stepName": "Name",
-  "skip": "Überspringen",
+  "later": "Später",
   "hello": {
     "title": "Willkommen, {name}!",
-    "body": "Hier findest du {event.other}, Nachrichten und Neuigkeiten des Vereins. In zwei Minuten ist alles eingerichtet; jeden Schritt kannst du überspringen.",
-    "nameLabel": "So sehen dich die anderen",
-    "nameHelp": "Dein Anzeigename, z. B. ein Spitzname. Weitere Angaben und wer sie sieht: Ich › Profil bearbeiten."
-  },
-  "saveName": "Namen speichern",
-  "photo": {
-    "step": "Profilbild",
-    "title": "Zeig dich",
-    "body": "Ein Bild hilft den anderen, dich beim Training zu erkennen. Es ist freiwillig; ohne Bild stehen dort deine Initialen. Ändern oder entfernen kannst du es jederzeit unter Ich › Profil bearbeiten."
+    "body": "So sehen dich die anderen im Verein.",
+    "nameLabel": "Dein Name in der App",
+    "nameFixed": "Kommt aus der Mitgliederverwaltung. Stimmt etwas nicht, melde dich bitte dort.",
+    "take": "Foto aufnehmen",
+    "choose": "Aus Fotos wählen",
+    "optional": "Ein Bild ist freiwillig. Ohne Bild stehen dort deine Initialen."
   },
   "rudel": {
-    "title": "{^other} entdecken",
-    "body": "In {a.dat} schreibst du {channel.in}. Im Kalender siehst du {event.other} des Vereins und deiner {other}, {event.other} weiterer {other} erst nach dem Beitritt. Mit „Beitreten“ bist du sofort dabei, mit „Anfragen“ entscheiden die Admins.",
-    "empty": "Gerade gibt es keine weiteren offenen {other}.",
+    "title": "Welche {other} passen zu dir?",
+    "body": "Du siehst dann ihre {event.other} und schreibst im Chat mit.",
+    "match": "Passt zu {poss} {department.one}",
     "possFem": "deiner",
     "possOther": "deinem",
-    "match": "passt zu {poss} {department.one}",
-    "joined": "beigetreten",
-    "requested": "angefragt",
-    "join": "Beitreten",
-    "request": "Anfragen"
+    "others": "Weitere {other}",
+    "all": "Alle {count} anzeigen",
+    "empty": "Gerade gibt es keine weiteren offenen {other}.",
+    "request": "Admins bestätigen dich",
+    "requested": "Schon angefragt",
+    "joinOne": "Beitreten",
+    "joinMany": "{count} {groups} beitreten",
+    "ask": "Anfragen",
+    "none": "Keine davon"
   },
   "push": {
-    "body": "Damit du Absagen, Nachrücken von der Warteliste und Nachrichten mitbekommst. Was genau kommt, stellst du später unter Ich › Benachrichtigungen ein.",
+    "title": "Nichts verpassen",
+    "body": "Zum Beispiel solche Mitteilungen:",
+    "samples": {
+      "cancelTitle": "Training fällt aus",
+      "cancelText": "Schwimmen heute, 18:00",
+      "waitTitle": "Du bist nachgerückt",
+      "waitText": "Ein Platz im Trainingslager ist frei",
+      "chatTitle": "Tom hat dir geschrieben",
+      "chatText": "Nimmst du mich morgen mit?"
+    },
+    "note": "Nachts ist Ruhe. Was genau kommt, änderst du unter „Ich“.",
     "installTitle": "Zum Home-Bildschirm hinzufügen",
     "installBody": "Auf dem iPhone und iPad gibt es Benachrichtigungen nur für Apps auf dem Home-Bildschirm: In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Danach die App von dort öffnen und Benachrichtigungen unter Ich › Geräte einschalten.",
     "unsupported": "Auf diesem Gerät gibt es hier keine Push-Benachrichtigungen. Glocke und Mail funktionieren trotzdem.",
     "on": "Benachrichtigungen sind an",
-    "allow": "Benachrichtigungen erlauben"
+    "allow": "Benachrichtigungen erlauben",
+    "notNow": "Nicht jetzt"
   },
   "rules": {
-    "need": "Ohne Bestätigung kannst du alles lesen, aber nichts schreiben."
+    "title": "So gehen wir miteinander um",
+    "accept": "Ich halte mich daran",
+    "later": "Später entscheiden",
+    "need": "Ohne Zustimmung kannst du alles lesen, aber noch nicht schreiben."
   },
   "mail": {
-    "title": "Mail und Kalender",
-    "digestTitle": "Zusammenfassung per Mail",
-    "calendar": "Deine Termine im eigenen Kalender (Apple, Google, Outlook): unter Ich › Kalender-Abo bekommst du einen persönlichen Link."
+    "title": "Deine {event.other}, wo du sie brauchst",
+    "calendar": "Im eigenen Kalender",
+    "connect": "Kalender verbinden",
+    "connectHelp": "Apple, Google oder Outlook",
+    "digestTitle": "Übersicht per Mail",
+    "daily": "Jeden Morgen",
+    "dailyHelp": "Täglich um 7 Uhr",
+    "weekly": "Einmal pro Woche",
+    "weeklyHelp": "Montags um 7 Uhr",
+    "off": "Keine Mail",
+    "offHelp": "Alles steht auch in der App"
   },
   "sync": {
     "loading": "Deine Daten werden geladen …{percent}",

@@ -19,6 +19,7 @@ import {
   PROFILE_FIELDS,
   profileFieldsOf,
   type ProfileVisibility,
+  nameIsFixed,
   setDisplayName,
   setProfileField,
   setProfileVisibility,
@@ -349,6 +350,7 @@ export default function EditProfile() {
   const cfg = useClubConfig();
   const offered = profileFieldsOf(cfg, PROFILE_FIELDS);
   const own = ownFieldsOf(cfg);
+  const fixed = nameIsFixed(cfg, row);
   // Eben angetippte leere Felder stehen unten in der Liste und bleiben dort, auch wenn sie gespeichert sind
   const [adding, setAdding] = useState<AnyProfileField[]>([]);
   const [name, setName] = useState('');
@@ -380,6 +382,8 @@ export default function EditProfile() {
         <Section title={tr('profile.edit.share')}>
           <Group>
         <EditRow testID="pf-display-name" label={tr('profile.edit.displayName')} value={row?.display_name ?? ''}>
+          {fixed ? <Text testID="pf-display-name-fixed" style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr('profile.edit.nameFixed')}</Text> : (
+          <>
           <TextField
             testID="pf-display-name-input"
             label={tr('profile.edit.displayName')}
@@ -393,6 +397,8 @@ export default function EditProfile() {
           <View style={{ alignSelf: 'flex-start' }}>
             <Button testID="pf-display-name-save" kind="secondary" label={tr('common.save')} onPress={() => void saveName()} />
           </View>
+          </>
+          )}
         </EditRow>
             {/* erst nach dem ersten Lesen der gespeicherten Felder, sonst überschreiben sie die Eingabe */}
             {fields.isLoading ? null : shown.map((e) => <FieldRow key={`${e.key}-${e.own?.kind ?? ''}`} field={e} me={me} start={adding.includes(e.key)} onGone={() => setAdding((a) => a.filter((k) => k !== e.key))} />)}

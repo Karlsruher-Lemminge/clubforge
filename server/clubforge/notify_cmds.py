@@ -48,7 +48,7 @@ class OnboardingDone(BaseModel):
 
 
 # Hinweise, die sich je Person dauerhaft wegklicken lassen (core: DISMISSIBLE_HINTS)
-DISMISSIBLE_HINTS = ("hint:calendar-groups", "hint:home-nav", "hint:read-receipts")
+DISMISSIBLE_HINTS = ("hint:calendar-groups", "hint:home-nav", "hint:read-receipts", "hint:setup")
 
 
 class HintDismiss(BaseModel):

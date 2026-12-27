@@ -1089,7 +1089,11 @@
     "receiptsShortOff": "Read receipts off",
     "receiptsHelp": "Applies to all chats. Whoever writes a message can see who has read it. Everyone can turn this off for themselves.",
     "receiptsOn": "Read receipts are on and apply from now on.",
-    "receiptsOff": "Read receipts are off for everyone."
+    "receiptsOff": "Read receipts are off for everyone.",
+    "realNames": "Use real names",
+    "realNamesHelp": "Everyone appears with first and last name from the member records and cannot change the name in the app. Existing nicknames are replaced.",
+    "realNamesOn": "Real names are on. Names now come from the member records.",
+    "realNamesOff": "Real names are off. Names stay as they are and can be changed again."
   },
   "gcal": {
     "subtitle": "{^events} appear in the calendar automatically.",

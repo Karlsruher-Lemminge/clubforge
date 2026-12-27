@@ -3,7 +3,7 @@
  * Benachrichtigungen für diesen Verein. Was eine Person selbst eingestellt hat, geht weiter vor. Je Thema eine Zeile;
  * Schalter und Auswahlen gelten sofort, Zahlen speichert die Leiste am unteren Rand.
  */
-import { type Channels, DEFAULT_EVENT, dmHistoryForNew, readReceiptsOn, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, parsePersonGb, PERSON_GB, personGb, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS, parseWithin, VIDEO_PARALLEL, VIDEO_SECONDS, videoParallel, videoSeconds } from '@clubforge/core';
+import { type Channels, DEFAULT_EVENT, dmHistoryForNew, readReceiptsOn, realNamesOn, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, parsePersonGb, PERSON_GB, personGb, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS, parseWithin, VIDEO_PARALLEL, VIDEO_SECONDS, videoParallel, videoSeconds } from '@clubforge/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -141,6 +141,13 @@ export default function AdminDefaults() {
           sub={`${tr(hiddenUntilLogin(cfg) ? 'admin.defaults.membersShortHidden' : 'admin.defaults.membersShortShown')}, ${tr(noMailUntilLogin(cfg) ? 'admin.defaults.membersShortNoMail' : 'admin.defaults.membersShortMail')}`}
         >
           <View>
+            <SwitchRow
+              testID="def-real-names"
+              label={tr('admin.defaults.realNames')}
+              help={tr('admin.defaults.realNamesHelp')}
+              value={realNamesOn(cfg)}
+              onChange={(on) => void a.save('real_names', { enabled: on }, tr(on ? 'admin.defaults.realNamesOn' : 'admin.defaults.realNamesOff'))}
+            />
             <SwitchRow
               testID="def-members-hidden"
               label={tr('admin.defaults.membersHidden')}

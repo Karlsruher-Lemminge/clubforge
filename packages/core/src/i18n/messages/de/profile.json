@@ -105,7 +105,8 @@
     "share": "Das sehen andere",
     "removedField": "Entferntes Feld",
     "noChoice": "Noch nichts ausgewählt",
-    "moreTitle": "Noch etwas angeben?"
+    "moreTitle": "Noch etwas angeben?",
+    "nameFixed": "In deinem Verein gelten Klarnamen. Der Name kommt aus der Mitgliederverwaltung. Stimmt etwas nicht, melde dich bitte dort."
   },
   "photo": {
     "title": "Profilbild",

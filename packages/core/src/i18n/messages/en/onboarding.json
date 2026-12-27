@@ -1,48 +1,68 @@
 {
   "progress": "Step {step} of {total}",
-  "later": "Set up later",
-  "stepLabel": "Step {step}: {name}",
-  "stepName": "Name",
-  "skip": "Skip",
+  "later": "Later",
   "hello": {
     "title": "Welcome, {name}!",
-    "body": "Here you will find the club's {event.other}, messages, and news. Everything is set up in two minutes; you can skip any step.",
-    "nameLabel": "How others see you",
-    "nameHelp": "Your display name, for example a nickname. More details and who sees them: Me › Edit profile."
-  },
-  "saveName": "Save name",
-  "photo": {
-    "step": "Profile picture",
-    "title": "Show yourself",
-    "body": "A picture helps the others recognise you at training. It is optional; without one, your initials are shown. You can change or remove it any time under Me › Edit profile."
+    "body": "This is how others in the club see you.",
+    "nameLabel": "Your name in the app",
+    "nameFixed": "Comes from the member records. If something is wrong, please contact the office.",
+    "take": "Take photo",
+    "choose": "Choose photo",
+    "optional": "A photo is optional. Without one, your initials are shown."
   },
   "rudel": {
-    "title": "Discover {other}",
-    "body": "In {a.dat} you write {channel.in}. In the calendar you see {event.other} of the club and of your {other}; {event.other} of other {other} only after you join. With “Join” you are in right away, with “Request” the admins decide.",
-    "empty": "There are no other open {other} right now.",
+    "title": "Which {other} suit you?",
+    "body": "You will see their {event.other} and can join the chat.",
+    "match": "Matches your {department.one}",
     "possFem": "your",
     "possOther": "your",
-    "match": "matches {poss} {department.one}",
-    "joined": "joined",
-    "requested": "requested",
-    "join": "Join",
-    "request": "Request"
+    "others": "More {other}",
+    "all": "Show all {count}",
+    "empty": "There are no other open {other} right now.",
+    "request": "Admins confirm you",
+    "requested": "Already requested",
+    "joinOne": "Join",
+    "joinMany": "Join {count} {groups}",
+    "ask": "Send request",
+    "none": "None of these"
   },
   "push": {
-    "body": "So you hear about cancellations, moving up from the waitlist, and messages. You choose later what arrives, under Me › Notifications.",
+    "title": "Miss nothing",
+    "body": "For example, messages like these:",
+    "samples": {
+      "cancelTitle": "Training is cancelled",
+      "cancelText": "Swimming today, 18:00",
+      "waitTitle": "You got a place",
+      "waitText": "A place at the training camp is free",
+      "chatTitle": "Tom wrote to you",
+      "chatText": "Can you give me a lift tomorrow?"
+    },
+    "note": "Nights are quiet. You can change what arrives under “Me”.",
     "installTitle": "Add to the Home Screen",
     "installBody": "On iPhone and iPad, notifications only work for apps on the Home Screen: in Safari tap “Share”, then “Add to Home Screen”. Then open the app from there and turn on notifications under Me › Devices.",
     "unsupported": "This device does not get push notifications here. The bell and email still work.",
     "on": "Notifications are on",
-    "allow": "Allow notifications"
+    "allow": "Allow notifications",
+    "notNow": "Not now"
   },
   "rules": {
-    "need": "Without confirming, you can read everything, but you cannot write."
+    "title": "How we treat each other",
+    "accept": "I agree",
+    "later": "Decide later",
+    "need": "Without agreeing you can read everything but not write yet."
   },
   "mail": {
-    "title": "Email and calendar",
-    "digestTitle": "Email digest",
-    "calendar": "Your events in your own calendar (Apple, Google, Outlook): under Me › Calendar subscription you get a personal link."
+    "title": "Your {event.other} where you need them",
+    "calendar": "In your own calendar",
+    "connect": "Connect calendar",
+    "connectHelp": "Apple, Google or Outlook",
+    "digestTitle": "Overview by email",
+    "daily": "Every morning",
+    "dailyHelp": "Daily at 7 am",
+    "weekly": "Once a week",
+    "weeklyHelp": "Mondays at 7 am",
+    "off": "No email",
+    "offHelp": "Everything is in the app too"
   },
   "sync": {
     "loading": "Your data is loading …{percent}",

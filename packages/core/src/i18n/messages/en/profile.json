@@ -105,7 +105,8 @@
     "share": "What others see",
     "removedField": "Removed field",
     "noChoice": "Nothing selected yet",
-    "moreTitle": "Anything to add?"
+    "moreTitle": "Anything to add?",
+    "nameFixed": "Your club uses real names. The name comes from the member records. If something is wrong, please contact the office."
   },
   "photo": {
     "title": "Profile photo",

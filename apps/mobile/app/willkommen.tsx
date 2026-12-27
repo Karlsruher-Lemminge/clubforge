@@ -1,33 +1,36 @@
 /**
- * Onboarding beim ersten Login (SPEC.md F-AUTH-04, UMSETZUNG-B P10): Begrüßung mit Anzeigename, Profilbild (nur mit
- * Anhängen), Rudel entdecken, Benachrichtigungen erlauben, Verhaltensregeln bestätigen (nur wenn nötig),
- * Mail-Zusammenfassung und Kalender-Abo. Jeder Schritt ist überspringbar; „Fertig“ und „Überspringen“ merken es sich
- * (`member_setting.onboarded_at`, auch offline). Unter Profil lässt es sich erneut aufrufen.
+ * Einführung nach der ersten Anmeldung (SPEC.md F-AUTH-04, UMSETZUNG-B P10), ohne Navigation der App (`Shell`): Name und
+ * Bild, Gruppen, Benachrichtigungen, Verhaltensregeln (nur wenn nötig), Kalender und Mail. Jede Seite hat einen großen Knopf
+ * für das, worum es geht, und einen leisen zum Weitergehen. Das Ende und „Später“ merken es sich
+ * (`member_setting.onboarded_at`, auch offline); nach „Später“ erinnert „Heute“ an das, was fehlt (`SetupHint`). Unter Ich
+ * lässt sich die Einführung erneut öffnen.
  */
-import { acceptRules, cap, finishOnboarding, fmtTerms, joinRudel, type RudelVisibility, setDisplayName } from '@clubforge/core';
+import { acceptRules, type DigestFrequency, dismissBanner, dismissHint, finishOnboarding, fmtTerms, joinRudel, nameIsFixed, type RudelVisibility, setDigest, setDisplayName, SETUP_HINT } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { type ReactNode, useRef, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { useGroupTone } from '../src/group-tones';
-import { useAttachmentsEnabled } from '../src/attachment-context';
-import { useAllTerms } from '../src/club-config';
+import { useAllTerms, useClubConfig } from '../src/club-config';
 import { useTerms } from '../src/clubs/branding';
 import { SAME_ORIGIN } from '../src/config';
 import { useRules } from '../src/data';
-import { canPickFiles } from '../src/files';
+import { useGroupTone } from '../src/group-tones';
 import { useErrorText, useI18n } from '../src/i18n';
 import { enablePush, notificationPermission, pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
-import { DigestChoice } from '../src/ui/digest';
-import { FAMILY, FS } from '../src/ui/fonts';
+import { useBackTarget } from '../src/ui/back';
 import { LogoTile } from '../src/ui/brand';
-import { Check } from '../src/ui/icons';
+import { useMySetting } from '../src/ui/digest';
+import { FAMILY, FS } from '../src/ui/fonts';
 import { GroupAvatar } from '../src/ui/group-icon';
-import { Button, Screen, Tag, Text, TextField } from '../src/ui/kit';
+import { IcalCard } from '../src/ui/ical-card';
+import { ChevronLeft, CalendarDays, Camera, Check, Lock } from '../src/ui/icons';
+import { Avatar, Button, CONTROL_TEXT_MAX, FormScroll, Group, IconButton, ListRow, Tag, Text, TextField } from '../src/ui/kit';
 import { Markdown } from '../src/ui/markdown';
-import { ProfilePhoto } from '../src/ui/profile-photo';
+import { ProfilePhotoStatus, useProfilePhoto } from '../src/ui/profile-photo';
+import { RadioRow } from '../src/ui/radio-row';
+import { Sheet } from '../src/ui/sheet';
 import { accentText, CARD_RADIUS, focusRing, useTheme } from '../src/ui/theme';
 
 /** Offene und „auf Anfrage“-Rudel, in denen ich nicht bin; die aus Abteilungen meiner Rudel zuerst (AK3). */
@@ -42,9 +45,13 @@ const Q_SUGGESTED_RUDEL = `
   WHERE r.visibility IN ('open', 'request') AND r.kind = 'normal' AND r.archived_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = r.id AND rm.member_id = ?1)
   ORDER BY matches DESC, d.sort IS NULL, d.sort, r.name
-  LIMIT 12`;
+  LIMIT 60`;
 
-type Step = 'hello' | 'photo' | 'rudel' | 'push' | 'rules' | 'mail';
+type Step = 'hello' | 'rudel' | 'push' | 'rules' | 'mail';
+/** Ab dieser Fensterbreite steht die Einführung als Karte in der Mitte. */
+const CARD_MIN = 720;
+/** So viele weitere Gruppen stehen da, bevor jemand alle aufklappt. */
+const OTHERS_SHOWN = 4;
 
 /** Sätze, die `push` als `Error` wirft; der Katalog hält das Deutsche wortgleich. */
 const PUSH_ERROR: Record<string, string> = {
@@ -62,22 +69,37 @@ function shownFailure(tr: ReturnType<typeof useI18n>['t'], showError: (e: unknow
   return showError(e);
 }
 
+interface Action {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}
+/** Was jede Seite vom Rahmen braucht. */
+interface PageProps {
+  next: () => void;
+  last: boolean;
+  frame: (body: ReactNode, main: Action, aside?: Action) => ReactNode;
+}
+
 export default function Welcome() {
   const t = useTheme();
   const { t: tr } = useI18n();
   const db = usePowerSync();
   const me = useMe();
   const { needsAcceptance } = useRules();
-  // Profilbild (AK2) nur, wo es Anhänge gibt und das Gerät Bilder wählen kann (wie ProfilePhoto selbst)
-  const photo = useAttachmentsEnabled() && canPickFiles;
+  // Einmal nötig, bleibt die Seite bis zum Ende dabei: Mit der Zustimmung verrutschten sonst die Schritte
+  const rules = useRef(false);
+  if (needsAcceptance) rules.current = true;
   // Eine App ohne Push bekommt keinen Schritt, der nur das Fehlen erklärt; im Browser hilft der Hinweis weiter
   const push = SAME_ORIGIN || pushSupport() !== 'unsupported';
-  const steps: Step[] = ['hello', ...(photo ? (['photo'] as Step[]) : []), 'rudel', ...(push ? (['push'] as Step[]) : []), ...(needsAcceptance ? (['rules'] as Step[]) : []), 'mail'];
+  const steps: Step[] = ['hello', 'rudel', ...(push ? (['push'] as Step[]) : []), ...(rules.current ? (['rules'] as Step[]) : []), 'mail'];
   const [i, setI] = useState(0);
-  const step = steps[Math.min(i, steps.length - 1)];
-  const last = i >= steps.length - 1;
+  const at = Math.min(i, steps.length - 1);
+  const step = steps[at];
+  const last = at === steps.length - 1;
+  const card = useWindowDimensions().width >= CARD_MIN;
 
-  // Eingetippter, noch nicht gespeicherter Name: jeder Weg aus dem ersten Schritt sichert ihn
+  // Eingetippter Name: jeder Weg aus dem ersten Schritt sichert ihn
   const typed = useRef<string | null>(null);
   const keepName = async () => {
     const name = typed.current;
@@ -88,82 +110,73 @@ export default function Welcome() {
     void keepName();
     setI(k);
   };
-  const done = async () => {
+  const leave = async (finished: boolean) => {
     await keepName();
     await finishOnboarding(db, me);
+    // Wer alles gesehen hat, wird auf „Heute“ nicht noch einmal gefragt
+    if (finished) await dismissBanner(db, SETUP_HINT).then(() => dismissHint(db, me, SETUP_HINT));
     router.replace('/');
   };
-  const next = () => (last ? void done() : go(i + 1));
+  const next = () => (last ? void leave(true) : go(at + 1));
+  const back = at > 0 ? () => go(at - 1) : undefined;
+  useBackTarget(back);
 
-  const g = useTerms();
-  const names: Record<Step, string> = {
-    hello: tr('onboarding.stepName'),
-    photo: tr('onboarding.photo.step'),
-    rudel: cap(g.other),
-    push: tr('nav.notifications'),
-    rules: tr('profile.rules.heading'),
-    mail: tr('onboarding.mail.title'),
-  };
-  const current = Math.min(i, steps.length - 1);
-
-  return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <Screen testID="onboarding">
-        <View style={{ maxWidth: 560, width: '100%', alignSelf: 'center', gap: 16 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <LogoTile size={40} />
-            <Text testID="onboarding-progress" style={{ flex: 1, fontSize: FS.md - 1, color: t.muted }}>
-              {tr('onboarding.progress', { step: current + 1, total: steps.length })}
-            </Text>
-            <Button testID="onboarding-skip-all" kind="ghost" label={tr('onboarding.later')} onPress={() => void done()} />
-          </View>
-          <View accessibilityRole="tablist" style={styles.steps}>
-            {steps.map((s, k) => {
-              const cur = k === current;
-              const past = k < current;
-              const color = cur ? accentText(t) : past ? t.text : t.faint;
-              return (
-                <Pressable
-                  key={s}
-                  testID={`onboarding-step-${s}`}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: cur }}
-                  accessibilityLabel={tr('onboarding.stepLabel', { step: k + 1, name: names[s] })}
-                  onPress={() => go(k)}
-                  style={(st) => [styles.step, (st as { focused?: boolean }).focused && focusRing(t)]}
-                >
-                  <View style={[styles.bar, { backgroundColor: cur ? accentText(t) : past ? t.text : t.divider }]} />
-                  <Text style={{ fontFamily: FAMILY.display, fontSize: FS.md, color }}>{k + 1}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {step === 'hello' ? <Hello onTyped={(name) => (typed.current = name)} /> : null}
-          {step === 'photo' ? <PhotoStep /> : null}
-          {step === 'rudel' ? <RudelStep /> : null}
-          {step === 'push' ? <PushStep /> : null}
-          {step === 'rules' ? <RulesStep /> : null}
-          {step === 'mail' ? <MailStep /> : null}
-        </View>
-      </Screen>
-      <View style={[styles.footer, { backgroundColor: t.surface, borderTopColor: t.divider }]}>
-        <View style={styles.footerInner}>
-          {i > 0 ? <Button kind="secondary" label={tr('common.back')} onPress={() => go(i - 1)} style={{ minHeight: 52, paddingHorizontal: 18 }} /> : null}
-          <Button testID="onboarding-next" label={last ? tr('common.done') : tr('common.next')} onPress={next} style={{ flex: 1, minHeight: 52 }} />
-        </View>
+  const frame: PageProps['frame'] = (body, main, aside) => (
+    <>
+      {/* Neue Seite beginnt oben, auch wenn die vorige gescrollt war */}
+      <FormScroll key={step} testID="onboarding" style={card ? { flexGrow: 0, flexShrink: 1 } : { flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: 8, gap: 14 }}>
+        {body}
+      </FormScroll>
+      <View style={styles.footer}>
+        <Button testID="onboarding-next" label={main.label} disabled={main.disabled} onPress={main.onPress} style={{ minHeight: 52 }} />
+        {aside ? <Button testID="onboarding-aside" kind="ghost" color={t.text} label={aside.label} onPress={aside.onPress} style={{ minHeight: 48 }} /> : null}
       </View>
+    </>
+  );
+  const page: PageProps = { next, last, frame };
+
+  const inner = (
+    <>
+      <View style={styles.head}>
+        {back ? <IconButton testID="onboarding-back" icon={ChevronLeft} label={tr('common.back')} onPress={back} /> : null}
+        <View
+          testID="onboarding-progress"
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={tr('onboarding.progress', { step: at + 1, total: steps.length })}
+          accessibilityValue={{ min: 1, max: steps.length, now: at + 1 }}
+          style={styles.progress}
+        >
+          {steps.map((s, k) => (
+            <View key={s} style={[styles.bar, { backgroundColor: k <= at ? accentText(t) : t.divider }]} />
+          ))}
+        </View>
+        <Button testID="onboarding-skip-all" kind="ghost" color={t.muted} label={tr('onboarding.later')} onPress={() => void leave(false)} />
+      </View>
+      {step === 'hello' ? <Hello {...page} onTyped={(name) => (typed.current = name)} /> : null}
+      {step === 'rudel' ? <RudelStep {...page} /> : null}
+      {step === 'push' ? <PushStep {...page} /> : null}
+      {step === 'rules' ? <RulesStep {...page} /> : null}
+      {step === 'mail' ? <MailStep {...page} /> : null}
+    </>
+  );
+  if (!card) return <View style={{ flex: 1, backgroundColor: t.bg }}>{inner}</View>;
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <View testID="onboarding-card" style={[styles.sheet, { backgroundColor: t.surface, borderColor: t.divider }]}>{inner}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  steps: { flexDirection: 'row', gap: 5 },
-  step: { flex: 1, minHeight: 44, justifyContent: 'center', gap: 6 },
-  bar: { height: 4, borderRadius: 1 },
-  footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
-  footerInner: { flexDirection: 'row', gap: 8, width: '100%', maxWidth: 560, alignSelf: 'center' },
-  card: { borderRadius: CARD_RADIUS, padding: 14, gap: 8 },
-  rudel: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingLeft: 16, paddingRight: 6, paddingTop: 6 },
+  progress: { flex: 1, flexDirection: 'row', gap: 5 },
+  bar: { flex: 1, height: 5, borderRadius: 3 },
+  footer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14, gap: 2 },
+  sheet: { width: '100%', maxWidth: 560, maxHeight: '100%', borderWidth: 1, borderRadius: CARD_RADIUS, paddingHorizontal: 8, paddingVertical: 6 },
+  sample: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1 },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingHorizontal: 12 },
+  dot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   on: { minHeight: 52, borderRadius: CARD_RADIUS, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
 });
 
@@ -176,148 +189,212 @@ function Title({ children }: { children: string }) {
   );
 }
 
-/** AK1: Begrüßung mit Namen aus der Mitgliederverwaltung; Anzeigename änderbar. */
-function Hello({ onTyped }: { onTyped: (name: string | null) => void }) {
+function Lead({ children }: { children: string }) {
+  const t = useTheme();
+  return <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 22 }}>{children}</Text>;
+}
+
+function Head({ children }: { children: string }) {
+  const t = useTheme();
+  return (
+    <Text accessibilityRole="header" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text, marginTop: 4 }}>
+      {children}
+    </Text>
+  );
+}
+
+/** AK1, AK2: wie mich die anderen sehen. Mit Klarnamen steht der Name fest; das Bild ist freiwillig. */
+function Hello({ next, frame, onTyped }: PageProps & { onTyped: (name: string | null) => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const terms = useAllTerms();
-  const db = usePowerSync();
   const me = useMe();
-  const { data } = useQuery<{ display_name: string; first_name: string | null }>('SELECT display_name, first_name FROM member WHERE id = ?', [me]);
+  const cfg = useClubConfig();
+  const { data } = useQuery<{ display_name: string; first_name: string | null; last_name: string | null; avatar_color: string | null }>(
+    'SELECT display_name, first_name, last_name, avatar_color FROM member WHERE id = ?',
+    [me],
+  );
   const row = data[0];
+  const photo = useProfilePhoto();
   const [name, setName] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const value = name ?? row?.display_name ?? '';
-  return (
-    <View testID="onboarding-hello" style={{ gap: 12 }}>
+  const fixed = nameIsFixed(cfg, row);
+  const short = value.trim().length < 2;
+  return frame(
+    <View testID="onboarding-hello" style={{ gap: 14 }}>
       <Title>{tr('onboarding.hello.title', { name: row?.first_name || row?.display_name || '' })}</Title>
-      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{fmtTerms(tr('onboarding.hello.body'), terms.group, terms)}</Text>
-      <TextField
-        testID="onboarding-name"
-        label={tr('onboarding.hello.nameLabel')}
-        help={tr('onboarding.hello.nameHelp')}
-        value={value}
-        onChangeText={(v) => {
-          setName(v);
-          setSaved(false);
-          onTyped(v.trim() && v.trim() !== row?.display_name ? v.trim() : null);
-        }}
-        maxLength={60}
-      />
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <Button
-          testID="onboarding-name-save"
-          kind="secondary"
-          label={saved ? tr('profile.saved') : tr('onboarding.saveName')}
-          disabled={!value.trim() || value.trim() === row?.display_name}
-          onPress={() => {
-            onTyped(null);
-            void setDisplayName(db, me, value.trim()).then(() => setSaved(true));
-          }}
-        />
-        <Button kind="ghost" label={tr('profile.editOpen')} onPress={() => router.push('/profil/bearbeiten')} />
+      <Lead>{tr('onboarding.hello.body')}</Lead>
+      <View style={{ alignItems: 'center', gap: 14, paddingVertical: 8 }}>
+        <Avatar id={me} name={value} color={row?.avatar_color} size={128} />
+        {photo.available ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+            {photo.take ? <Button testID="profile-photo-take" kind="secondary" icon={Camera} label={tr('onboarding.hello.take')} disabled={photo.busy} onPress={photo.take} /> : null}
+            <Button testID="profile-photo-upload" kind="secondary" label={tr('onboarding.hello.choose')} disabled={photo.busy} onPress={photo.choose} />
+            {photo.has ? <Button testID="profile-photo-remove" kind={photo.armed ? 'danger' : 'ghost'} label={photo.armed ? tr('profile.photo.confirm') : tr('profile.remove')} onPress={photo.remove} /> : null}
+          </View>
+        ) : null}
+        <ProfilePhotoStatus photo={photo} />
       </View>
-    </View>
+      {fixed ? (
+        <Group testID="onboarding-name-fixed">
+          <ListRow title={value} subtitle={tr('onboarding.hello.nameFixed')} trailing={<Lock size={16} color={t.muted} />} />
+        </Group>
+      ) : (
+        <TextField
+          testID="onboarding-name"
+          label={tr('onboarding.hello.nameLabel')}
+          value={value}
+          onChangeText={(v) => {
+            setName(v);
+            const n = v.trim();
+            onTyped(n.length >= 2 && n !== row?.display_name ? n : null);
+          }}
+          maxLength={40}
+        />
+      )}
+      {photo.available && !photo.has ? <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('onboarding.hello.optional')}</Text> : null}
+    </View>,
+    { label: tr('common.next'), onPress: next, disabled: !fixed && !!row && short },
   );
 }
 
-/** AK2: optionales Profilbild; ohne Bild zeigen die anderen die Initialen. Hochladen braucht eine Verbindung. */
-function PhotoStep() {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  const me = useMe();
-  const { data } = useQuery<{ display_name: string; avatar_color: string | null }>('SELECT display_name, avatar_color FROM member WHERE id = ?', [me]);
-  return (
-    <View testID="onboarding-photo" style={{ gap: 12 }}>
-      <Title>{tr('onboarding.photo.title')}</Title>
-      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('onboarding.photo.body')}</Text>
-      <ProfilePhoto name={data[0]?.display_name} color={data[0]?.avatar_color} />
-    </View>
-  );
+interface Suggested {
+  id: string;
+  name: string;
+  description: string | null;
+  visibility: RudelVisibility;
+  color: string | null;
+  department_name: string | null;
+  matches: number;
+  request_status: string | null;
 }
 
-/** AK3: Rudel passend zu meinen Abteilungen; offenen trete ich mit einem Tipp bei, sonst Anfrage. */
-function RudelStep() {
-  const tone = useGroupTone();
+/** AK3: Gruppen antippen und allen gewählten auf einmal beitreten; wo Admins zustimmen, geht eine Anfrage raus. */
+function RudelStep({ next, frame }: PageProps) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const db = usePowerSync();
   const me = useMe();
-  const { data } = useQuery<{
-    id: string;
-    name: string;
-    description: string | null;
-    visibility: RudelVisibility;
-    color: string | null;
-    department_name: string | null;
-    matches: number;
-    request_status: string | null;
-  }>(Q_SUGGESTED_RUDEL, [me]);
-  const [joined, setJoined] = useState<string[]>([]);
   const g = useTerms();
   const terms = useAllTerms();
-  const D = terms.department;
-  return (
+  const { data } = useQuery<Suggested>(Q_SUGGESTED_RUDEL, [me]);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [all, setAll] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const fits = data.filter((r) => r.matches);
+  const others = data.filter((r) => !r.matches);
+  const shown = all || others.length <= OTHERS_SHOWN + 1 ? others : others.slice(0, OTHERS_SHOWN);
+  const chosen = data.filter((r) => picked.includes(r.id) && r.request_status !== 'pending');
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const join = async () => {
+    setBusy(true);
+    for (const r of chosen) await joinRudel(db, me, r.id, r.visibility);
+    next();
+  };
+  const rows = (list: Suggested[]) => list.map((r) => <PickRow key={r.id} r={r} on={picked.includes(r.id)} onPress={() => toggle(r.id)} />);
+  const poss = terms.department.gender === 'f' ? tr('onboarding.rudel.possFem') : tr('onboarding.rudel.possOther');
+  const label = !chosen.length
+    ? tr('common.next')
+    : chosen.every((r) => r.visibility === 'request')
+      ? tr('onboarding.rudel.ask')
+      : chosen.length === 1
+        ? tr('onboarding.rudel.joinOne')
+        : tr('onboarding.rudel.joinMany', { count: chosen.length, groups: g.other });
+  return frame(
     <View testID="onboarding-rudel" style={{ gap: 12 }}>
       <Title>{fmtTerms(tr('onboarding.rudel.title'), g)}</Title>
-      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{fmtTerms(tr('onboarding.rudel.body'), g, terms)}</Text>
-      {data.length === 0 ? (
-        <Text style={{ fontSize: FS.sm, color: t.muted }}>{fmtTerms(tr('onboarding.rudel.empty'), g)}</Text>
+      {data.length ? <Lead>{fmtTerms(tr('onboarding.rudel.body'), g, terms)}</Lead> : <Lead>{fmtTerms(tr('onboarding.rudel.empty'), g)}</Lead>}
+      {fits.length ? (
+        <>
+          <Head>{fmtTerms(tr('onboarding.rudel.match', { poss }), g, terms)}</Head>
+          <Group>{rows(fits)}</Group>
+        </>
+      ) : null}
+      {others.length ? (
+        <>
+          {fits.length ? <Head>{fmtTerms(tr('onboarding.rudel.others'), g)}</Head> : null}
+          <Group>
+            {rows(shown)}
+            {shown.length < others.length ? <Button testID="onboarding-rudel-all" kind="ghost" color={t.text} label={tr('onboarding.rudel.all', { count: others.length })} onPress={() => setAll(true)} style={{ minHeight: 48 }} /> : null}
+          </Group>
+        </>
+      ) : null}
+    </View>,
+    { label, onPress: chosen.length ? () => void join() : next, disabled: busy },
+    chosen.length ? { label: tr('onboarding.rudel.none'), onPress: next } : undefined,
+  );
+}
+
+function PickRow({ r, on, onPress }: { r: Suggested; on: boolean; onPress: () => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const tone = useGroupTone();
+  const pending = r.request_status === 'pending';
+  const sub = [r.visibility === 'request' ? tr('onboarding.rudel.request') : null, r.description || (r.matches ? null : r.department_name)].filter(Boolean).join('. ');
+  const checked = on && !pending;
+  return (
+    <Pressable
+      testID={`onboarding-pick-${r.id}`}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked, disabled: pending }}
+      aria-checked={checked}
+      disabled={pending}
+      onPress={onPress}
+      style={(s) => [styles.pick, checked && { backgroundColor: t.surface2 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
+    >
+      <GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={40} />
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{r.name}</Text>
+        {sub ? <Text numberOfLines={2} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, color: t.muted }}>{sub}</Text> : null}
+      </View>
+      {pending ? (
+        <Tag label={tr('onboarding.rudel.requested')} tone="chip" />
       ) : (
-        <View style={{ gap: 8 }}>
-          {data.map((r) => {
-            const pending = r.request_status === 'pending' || (joined.includes(r.id) && r.visibility === 'request');
-            const member = joined.includes(r.id) && r.visibility === 'open';
-            const poss = D.gender === 'f' ? tr('onboarding.rudel.possFem') : tr('onboarding.rudel.possOther');
-            const match = fmtTerms(tr('onboarding.rudel.match', { poss }), g, terms);
-            const sub = [r.matches ? match : r.department_name, r.description].filter(Boolean).join(' · ');
-            return (
-              <View key={r.id} testID={`onboarding-rudel-${r.id}`} style={[styles.rudel, { backgroundColor: t.surface }]}>
-                <GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={44} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{r.name}</Text>
-                  {sub ? (
-                    <Text numberOfLines={2} style={{ fontSize: FS.sm, color: r.matches ? t.text : t.muted }}>
-                      {sub}
-                    </Text>
-                  ) : null}
-                </View>
-                {member ? (
-                  <Tag label={tr('onboarding.rudel.joined')} tone="chip" />
-                ) : pending ? (
-                  <Tag label={tr('onboarding.rudel.requested')} tone="chip" />
-                ) : (
-                  <Button
-                    testID={`onboarding-join-${r.id}`}
-                    kind="secondary"
-                    label={r.visibility === 'open' ? tr('onboarding.rudel.join') : tr('onboarding.rudel.request')}
-                    onPress={() => void joinRudel(db, me, r.id, r.visibility).then(() => setJoined([...joined, r.id]))}
-                  />
-                )}
-              </View>
-            );
-          })}
-        </View>
+        <View style={[styles.dot, checked ? { backgroundColor: t.text } : { borderWidth: 2, borderColor: t.faint }]}>{checked ? <Check size={18} color={t.bg} strokeWidth={3} /> : null}</View>
       )}
-    </View>
+    </Pressable>
   );
 }
 
 /** AK4: Erlaubnis für Benachrichtigungen; auf iOS ohne Home-Bildschirm-App stattdessen die Anleitung. */
-function PushStep() {
+function PushStep({ next, frame }: PageProps) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const showError = useErrorText();
   const { auth } = useSession();
   const support = pushSupport();
-  const [state, setState] = useState<'idle' | 'busy' | 'on' | 'error'>(notificationPermission() === 'granted' ? 'on' : 'idle');
+  const [state, setState] = useState<'idle' | 'busy' | 'on'>(notificationPermission() === 'granted' ? 'on' : 'idle');
   const [error, setError] = useState<unknown>(null);
-  return (
+  const ask = support === 'ok' && state !== 'on';
+  const allow = () => {
+    setState('busy');
+    setError(null);
+    enablePush(auth).then(
+      () => {
+        setState('on');
+        next();
+      },
+      (e: unknown) => {
+        setState('idle');
+        setError(e);
+      },
+    );
+  };
+  return frame(
     <View testID="onboarding-push" style={{ gap: 12 }}>
-      <Title>{tr('nav.notifications')}</Title>
-      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('onboarding.push.body')}</Text>
+      <Title>{tr('onboarding.push.title')}</Title>
+      <Lead>{tr('onboarding.push.body')}</Lead>
+      {(['cancel', 'wait', 'chat'] as const).map((k) => (
+        <View key={k} style={[styles.sample, { backgroundColor: t.surface, borderColor: t.divider }]}>
+          <LogoTile size={36} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr(`onboarding.push.samples.${k}Title`)}</Text>
+            <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr(`onboarding.push.samples.${k}Text`)}</Text>
+          </View>
+        </View>
+      ))}
+      <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('onboarding.push.note')}</Text>
       {support === 'needs-install' ? (
-        <View testID="onboarding-push-install" style={[styles.card, { backgroundColor: t.surface }]}>
+        <View testID="onboarding-push-install" style={[styles.sample, { backgroundColor: t.surface, borderColor: t.divider, flexDirection: 'column', alignItems: 'stretch', gap: 6 }]}>
           <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('onboarding.push.installTitle')}</Text>
           <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{tr('onboarding.push.installBody')}</Text>
         </View>
@@ -326,70 +403,78 @@ function PushStep() {
           {tr('onboarding.push.unsupported')}
         </Text>
       ) : state === 'on' ? (
-        <View testID="onboarding-push-on" style={[styles.on, { backgroundColor: t.chip }]}>
-          <Check size={20} color={t.onChip} strokeWidth={2.5} />
-          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.onChip }}>{tr('onboarding.push.on')}</Text>
-        </View>
-      ) : (
-        <Button
-          testID="onboarding-push-enable"
-          style={{ minHeight: 52 }}
-          label={tr('onboarding.push.allow')}
-          disabled={state === 'busy'}
-          onPress={() => {
-            setState('busy');
-            enablePush(auth)
-              .then(() => setState('on'))
-              .catch((e: unknown) => {
-                setState('error');
-                setError(e);
-              });
-          }}
-        />
-      )}
-      {error != null ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{shownFailure(tr, showError, error)}</Text> : null}
+        <Done testID="onboarding-push-on" label={tr('onboarding.push.on')} />
+      ) : null}
+      {error != null ? <Text accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>{shownFailure(tr, showError, error)}</Text> : null}
+    </View>,
+    ask ? { label: tr('onboarding.push.allow'), onPress: allow, disabled: state === 'busy' } : { label: tr('common.next'), onPress: next },
+    ask ? { label: tr('onboarding.push.notNow'), onPress: next } : undefined,
+  );
+}
+
+function Done({ label, testID }: { label: string; testID: string }) {
+  const t = useTheme();
+  return (
+    <View testID={testID} style={[styles.on, { backgroundColor: t.chip }]}>
+      <Check size={20} color={t.onChip} strokeWidth={2.5} />
+      <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.onChip }}>{label}</Text>
     </View>
   );
 }
 
 /** Verhaltensregeln (F-CHAT-08 AK10), nur wenn eine Bestätigung aussteht. */
-function RulesStep() {
+function RulesStep({ next, frame }: PageProps) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const db = usePowerSync();
   const me = useMe();
   const { rules, needsAcceptance } = useRules();
-  if (!rules) return null;
-  return (
+  const ask = !!rules && needsAcceptance;
+  return frame(
     <View testID="onboarding-rules" style={{ gap: 12 }}>
-      <Title>{tr('profile.rules.heading')}</Title>
-      <View style={[styles.card, { backgroundColor: t.surface }]}>
-        <Markdown source={rules.body} />
-      </View>
-      {needsAcceptance ? (
-        <Button testID="onboarding-rules-accept" style={{ minHeight: 52 }} label={tr('profile.rules.accept')} onPress={() => void acceptRules(db, me, rules.version)} />
-      ) : (
-        <View testID="onboarding-rules-done" style={[styles.on, { backgroundColor: t.chip }]}>
-          <Check size={20} color={t.onChip} strokeWidth={2.5} />
-          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.onChip }}>{tr('profile.rules.done')}</Text>
-        </View>
-      )}
-      {needsAcceptance ? <Text style={{ fontSize: FS.sm, color: t.signal }}>{tr('onboarding.rules.need')}</Text> : null}
-    </View>
+      <Title>{tr('onboarding.rules.title')}</Title>
+      {rules ? (
+        <Group style={{ padding: 14 }}>
+          <Markdown source={rules.body} />
+        </Group>
+      ) : null}
+      {ask ? <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('onboarding.rules.need')}</Text> : <Done testID="onboarding-rules-done" label={tr('profile.rules.done')} />}
+    </View>,
+    ask ? { label: tr('onboarding.rules.accept'), onPress: () => void acceptRules(db, me, rules.version).then(next) } : { label: tr('common.next'), onPress: next },
+    ask ? { label: tr('onboarding.rules.later'), onPress: next } : undefined,
   );
 }
 
-/** AK5: Mail-Zusammenfassung und Kalender-Abo kurz erklärt. */
-function MailStep() {
-  const t = useTheme();
+/** AK5: Kalender verbinden und Übersicht per Mail wählen. */
+function MailStep({ next, last, frame }: PageProps) {
   const { t: tr } = useI18n();
-  return (
+  const db = usePowerSync();
+  const me = useMe();
+  const g = useTerms();
+  const terms = useAllTerms();
+  const { digest } = useMySetting();
+  const [ical, setIcal] = useState(false);
+  return frame(
     <View testID="onboarding-mail" style={{ gap: 12 }}>
-      <Title>{tr('onboarding.mail.title')}</Title>
-      <DigestChoice title={tr('onboarding.mail.digestTitle')} />
-      <View style={[styles.card, { backgroundColor: t.surface }]}>
-        <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 22 }}>{tr('onboarding.mail.calendar')}</Text>
+      <Title>{fmtTerms(tr('onboarding.mail.title'), g, terms)}</Title>
+      <Head>{tr('onboarding.mail.calendar')}</Head>
+      <Group>
+        <ListRow testID="onboarding-ical" icon={CalendarDays} title={tr('onboarding.mail.connect')} subtitle={tr('onboarding.mail.connectHelp')} onPress={() => setIcal(true)} />
+      </Group>
+      <Head>{tr('onboarding.mail.digestTitle')}</Head>
+      <View testID="digest" accessibilityRole="radiogroup" accessibilityLabel={tr('onboarding.mail.digestTitle')}>
+        <Group>
+          {(['daily', 'weekly', 'off'] as const satisfies readonly DigestFrequency[]).map((k) => (
+            <RadioRow key={k} testID={`digest-${k}`} label={tr(`onboarding.mail.${k}`)} help={tr(`onboarding.mail.${k}Help`)} on={digest === k} onPress={() => void setDigest(db, me, k)} />
+          ))}
+        </Group>
       </View>
-    </View>
+      {ical ? (
+        <Sheet testID="onboarding-ical-sheet" title={tr('onboarding.mail.connect')} onClose={() => setIcal(false)}>
+          <IcalCard />
+        </Sheet>
+      ) : null}
+    </View>,
+    { label: tr(last ? 'common.done' : 'common.next'), onPress: next },
   );
 }

@@ -74,5 +74,13 @@
     "title": "New: read receipts",
     "text": "You can now see who has read your messages, and others can see it for theirs. You can turn this off at any time.",
     "open": "Go to the switch"
+  },
+  "setup": {
+    "one": "One more thing for you",
+    "two": "Two more things for you",
+    "both": "Photo and notifications",
+    "photo": "A photo helps others recognise you",
+    "push": "Allow notifications so you miss nothing",
+    "dismiss": "Hide this hint"
   }
 }

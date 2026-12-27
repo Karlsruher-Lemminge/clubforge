@@ -67,9 +67,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const { width } = useWindowDimensions();
-  const wide = width >= DESKTOP_MIN;
   const insets = useSafeAreaInsets();
   const path = usePathname();
+  // Die Einführung steht für sich, ohne Seitenleiste und untere Leiste
+  const bare = path === '/willkommen';
+  const wide = width >= DESKTOP_MIN && !bare;
   const { logout } = useSession();
   const unread = useUnreadTotal();
   const bell = useUnreadNotifications();
@@ -149,7 +151,7 @@ export function Shell({ children }: { children: ReactNode }) {
       ) : (
         <StatusBar style={t.dark ? 'light' : 'dark'} />
       )}
-      <KeyboardRoom style={{ backgroundColor: t.bg, paddingLeft: wide ? 0 : insets.left, paddingRight: insets.right, paddingBottom: wide ? insets.bottom : 0 }}>
+      <KeyboardRoom style={{ backgroundColor: t.bg, paddingLeft: wide ? 0 : insets.left, paddingRight: insets.right, paddingBottom: wide || bare ? insets.bottom : 0 }}>
         <UpdateBanner />
         <ReloadBanner />
         <OfflineBanner />
@@ -165,7 +167,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <LogoutGuard />
         <LeaveGuard />
       </KeyboardRoom>
-      {wide ? null : (
+      {wide || bare ? null : (
         <View
           style={[styles.tabbar, { backgroundColor: navBg(t), borderTopColor: t.dark ? t.divider : navBg(t), paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: Math.max(insets.bottom, 6) }]}
           accessibilityRole="tablist"

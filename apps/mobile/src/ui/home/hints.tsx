@@ -21,6 +21,7 @@ import { useWidthClass } from '../layout';
 import { RulesPrompt } from '../report';
 import { CARD_RADIUS, useTheme } from '../theme';
 import { newsHintKey } from './news';
+import { SetupHint } from './setup-hint';
 
 /** Zeile mit Marke in Signalfarbe; rechts optional „ausblenden“. */
 function AlertRow({ testID, label, text, onPress, dismiss }: { testID: string; label: string; text: string; onPress: () => void; dismiss?: ReactNode }) {
@@ -55,6 +56,7 @@ export function HomeHints({ lead }: { lead: NewsRow | undefined }) {
       ) : null}
       <NavHint />
       <ReceiptsHint />
+      <SetupHint />
     </>
   );
 }

@@ -74,5 +74,13 @@
     "title": "Neu: Lesebestätigung",
     "text": "Unter deinen Nachrichten steht jetzt, wer sie gelesen hat. Andere sehen das auch von dir. Du kannst es jederzeit ausschalten.",
     "open": "Zum Schalter"
+  },
+  "setup": {
+    "one": "Noch etwas für dich",
+    "two": "Noch zwei Dinge für dich",
+    "both": "Bild und Benachrichtigungen",
+    "photo": "Mit einem Bild erkennen dich die anderen",
+    "push": "Benachrichtigungen erlauben, dann verpasst du nichts",
+    "dismiss": "Hinweis ausblenden"
   }
 }
