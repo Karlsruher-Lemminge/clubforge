@@ -30,6 +30,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Geändert
 
+- **Google Meet erstellen:** Während Google arbeitet, siehst du einen Ladekreis, und „Anlegen“ wartet auf den Link. Danach steht statt des rohen
+  Links eine Karte mit „Link kopieren“, „Ändern“ und „Entfernen“, auch bei eingefügten Links von Teams, Zoom und anderen.
 - **„Das braucht dich“ in der Mitgliederquelle:** Je Problem steht da, was los ist und was hilft. Bei gemeinsamen Adressen siehst du für jede Person,
   ob und womit sie hineinkommt.
 
