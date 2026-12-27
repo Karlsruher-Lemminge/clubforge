@@ -541,7 +541,11 @@ export async function openFormRow(page: Page, id: string) {
   const row = page.getByTestId(`ev-row-${id}-toggle`);
   const extras = page.getByTestId('ev-row-extras-toggle');
   await expect(row.or(extras).first()).toBeVisible();
-  if (!(await row.count())) await extras.click();
+  // Lädt die Zeile „Vorlage“ erst jetzt, rückt „Mehr“ nach unten und der Klick geht daneben: dann noch einmal
+  await expect(async () => {
+    if (!(await row.count()) && (await extras.getAttribute('aria-expanded', { timeout: 1000 })) !== 'true') await extras.click({ timeout: 2000 });
+    await expect(row).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
   if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
   await expect(row).toHaveAttribute('aria-expanded', 'true');
 }
