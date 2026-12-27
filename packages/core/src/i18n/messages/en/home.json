@@ -40,7 +40,9 @@
   },
   "empty": {
     "text": "Nothing coming up for you right now.",
-    "calendar": "Go to calendar"
+    "calendar": "Go to calendar",
+    "help": "See what else is on in the calendar.",
+    "discover": "Join {groups} and their dates will show up here."
   },
   "intro": {
     "title": "Finding your way around",

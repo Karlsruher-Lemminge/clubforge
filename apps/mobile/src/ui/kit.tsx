@@ -1182,7 +1182,7 @@ export type AnswerOption = CommitmentStatus | 'waitlist';
 
 /**
  * Die eigene Antwort: ein breites Feld mit zwei oder drei Teilen. Vor der Antwort neutral, danach in der Statusfarbe, die
- * in jedem Verein gleich ist. `size="small"`: nur Haken und Kreuz für Listen, der Name steht für Screenreader in
+ * in jedem Verein gleich ist. `size="small"`: zwei Knöpfe mit Haken und Kreuz für Listen, der Name steht für Screenreader in
  * `a11yLabels`. Bei großer Schrift stehen die Teile untereinander.
  *
  * Zustände: `full` (voll: „Dabei“ heißt „Warteliste“, gewählt wird weiter `going`, den Platz vergibt der Server),
@@ -1236,10 +1236,9 @@ export function AnswerBar({
       testID={testID}
       role="group"
       aria-label={label ?? tr('calendar.yourAnswer')}
-      {...(small ? ringInside : null)}
-      style={[styles.answer, { backgroundColor: t.rail }, small && styles.answerSmall, stack && { flexDirection: 'column' }]}
+      style={[styles.answer, small ? styles.answerSmall : { backgroundColor: t.rail }, stack && { flexDirection: 'column' }]}
     >
-      {options.map((s, i) => {
+      {options.map((s) => {
         const on = value === s || (s === 'going' && value === 'waitlist');
         const off = disabled || (closed && s !== 'declined') || !!isDisabled?.(s);
         const waiting = s === 'waitlist' || (s === 'going' && (value === 'waitlist' || (!!full && value !== 'going')));
@@ -1261,8 +1260,8 @@ export function AnswerBar({
             style={(st) => [
               styles.answerPart,
               !small && !(off && !on) && { backgroundColor: t.thumb },
-              small && i > 0 && { borderLeftWidth: 1, borderLeftColor: t.border },
-              on && { backgroundColor: fill },
+              small && { borderColor: t.border, backgroundColor: off ? t.rail : t.surface },
+              on && { backgroundColor: fill, borderColor: fill },
               readable && !small && { minHeight: 60 },
               stack && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
               small && styles.answerPartSmall,
@@ -1683,9 +1682,9 @@ const styles = StyleSheet.create({
   segment: { minHeight: 44, minWidth: 44, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   segmentFace: { position: 'absolute', top: 3, bottom: 3, left: 3, right: 3, borderRadius: RAIL_RADIUS - 3 },
   answer: { flexDirection: 'row', gap: 2, padding: 4, borderRadius: RAIL_RADIUS },
-  answerSmall: { padding: 0, gap: 0, alignSelf: 'flex-start', overflow: 'hidden', borderRadius: ACTION_RADIUS },
+  answerSmall: { padding: 0, gap: 6, alignSelf: 'flex-start' },
   answerPart: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', minHeight: 46, borderRadius: RAIL_RADIUS - 3, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
-  answerPartSmall: { flexGrow: 0, flexBasis: 'auto', width: 45, minHeight: 44, borderRadius: 0, paddingHorizontal: 0 },
+  answerPartSmall: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: 44, minHeight: 44, borderRadius: 12, borderWidth: 1, paddingHorizontal: 0 },
   tab: { flexGrow: 1, minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderBottomWidth: 3 },
   switch: { width: 52, height: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   switchTrack: { width: 46, height: 27, borderRadius: 14 },

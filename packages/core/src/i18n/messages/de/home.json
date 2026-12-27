@@ -40,7 +40,9 @@
   },
   "empty": {
     "text": "Für dich steht gerade nichts an.",
-    "calendar": "Zum Kalender"
+    "calendar": "Zum Kalender",
+    "help": "Was im Verein sonst los ist, steht im Kalender.",
+    "discover": "Tritt {groups} bei, dann stehen ihre Termine hier."
   },
   "intro": {
     "title": "So findest du dich zurecht",

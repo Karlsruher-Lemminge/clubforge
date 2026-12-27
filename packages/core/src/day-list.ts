@@ -18,7 +18,7 @@ export interface DayRow extends AnswerRow {
 }
 
 export interface DayListContext extends AnswerContext {
-  /** Gehaltene Antworten („Rückgängig“ noch möglich): Die Zeile bleibt stehen, das große Feld springt nicht weiter. */
+  /** Gehaltene Antworten („Rückgängig“ noch möglich): Die Zeile bleibt stehen. */
   held?: ReadonlyMap<string, string>;
 }
 
@@ -28,10 +28,8 @@ export type DayMark = 'open' | 'held' | 'going' | 'maybe' | 'waitlist' | 'cancel
 export interface DayItem<T> {
   row: T;
   mark: DayMark;
-  /** Der nächste Beginn, mit großer Uhrzeit (höchstens einer) */
+  /** Der nächste Beginn (höchstens einer) */
   next: boolean;
-  /** Großes Antwortfeld (höchstens einer), die übrigen offenen bekommen das kleine */
-  big: boolean;
   running: boolean;
   /** Letzter Kalendertag, wenn der Termin über Mitternacht hinausgeht */
   lastDay: string | null;
@@ -103,14 +101,13 @@ export function dayList<T extends DayRow>(rows: readonly T[], c: DayListContext,
   const upcoming = shown.filter((o) => !o.cancelled_at);
   // Ein Lager über mehrere Tage nimmt dem nächsten Beginn nicht den Platz
   const next = upcoming.find((o) => !running(o)) ?? upcoming[0];
-  const big = shown.find((o) => asked.has(o.id));
   const sections: DaySection<T>[] = [];
   for (const o of shown) {
     const start = localDate(o.start_at);
     const day = start < today ? today : start;
     if (sections[sections.length - 1]?.day !== day) sections.push({ kind: daySection(day, today), day, items: [] });
     const mark: DayMark = o.cancelled_at ? 'cancelled' : asked.has(o.id) ? (c.held?.has(o.id) ? 'held' : 'open') : (o.my_status as DayMark);
-    sections[sections.length - 1].items.push({ row: o, mark, next: o === next, big: o === big, running: running(o), lastDay: lastDayOf(o) });
+    sections[sections.length - 1].items.push({ row: o, mark, next: o === next, running: running(o), lastDay: lastDayOf(o) });
   }
   return { sections, open: open.length, more: all.length - shown.length };
 }

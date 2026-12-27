@@ -73,3 +73,25 @@ export function fmtDuration(min: number, locale: Locale = 'de'): string {
     .filter(Boolean)
     .join(' ');
 }
+
+/** Übliche Zeit eines Vereins: so oft (`n`) beginnt dort ein Termin um `time` und dauert `duration_min`. */
+export interface UsualTime {
+  time: string;
+  duration_min: number;
+  n?: number;
+}
+
+/** Vorschläge, solange der Verein zu wenige eigene Termine hat. */
+const COMMON_TIMES: readonly UsualTime[] = [
+  { time: '18:00', duration_min: 90 },
+  { time: '07:00', duration_min: 60 },
+  { time: '10:00', duration_min: 120 },
+];
+
+/** Bis zu drei Vorschläge für „Neuer Termin“: die häufigsten Zeiten des Vereins, jede Uhrzeit nur einmal, sonst gängige. */
+export function usualTimes(rows: readonly UsualTime[], max = 3): UsualTime[] {
+  const own = rows.filter((r) => isTime(r.time) && r.duration_min > 0 && r.duration_min < 24 * 60).sort((a, b) => (b.n ?? 0) - (a.n ?? 0) || (a.time < b.time ? -1 : 1));
+  const picked = new Map<string, UsualTime>();
+  for (const r of [...own, ...COMMON_TIMES]) if (picked.size < max && !picked.has(r.time)) picked.set(r.time, { time: r.time, duration_min: r.duration_min });
+  return [...picked.values()];
+}

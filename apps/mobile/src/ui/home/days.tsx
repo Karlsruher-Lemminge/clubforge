@@ -1,7 +1,7 @@
 /**
  * „Heute“ nach Tagen: zugesagte Termine und solche, bei denen die Antwort fehlt, in einer Reihenfolge (Auswahl in core,
- * `day-list.ts`). Der nächste Beginn trägt die große Uhrzeit, der nächste offene das große Antwortfeld, alle weiteren das
- * kleine. Nach dem Tippen bleibt die Zeile an ihrem Platz und bietet „Rückgängig“ an.
+ * `day-list.ts`). Alle Zeilen haben dieselbe Form: Uhrzeit, Titel, Gruppe und Belegung, rechts die Antwort oder die beiden
+ * Knöpfe dafür. Nach dem Tippen bleibt die Zeile an ihrem Platz und bietet „Rückgängig“ an.
  */
 import {
   answerDeadline,
@@ -20,13 +20,12 @@ import {
   localDate,
   meetingAndPlace,
   meetingIsOn,
-  placeLabel,
   seats,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { takeBack, useTakenBack } from '../../answers';
 import { SeatsLine } from '../seats';
@@ -101,7 +100,7 @@ function DayRowItem({ item, kind, held, nowIso }: { item: Item; kind: DaySection
   const { t: tr, locale } = useI18n();
   const db = usePowerSync();
   const loc = dateLocale(locale);
-  const { row: o, mark, next, big } = item;
+  const { row: o, mark, next } = item;
   const when = fmtWhen(o.start_at, loc);
   const a11y = { title: o.title, when };
   const full = isFull(o);
@@ -133,13 +132,12 @@ function DayRowItem({ item, kind, held, nowIso }: { item: Item; kind: DaySection
     // Begonnen an einem anderen Tag: Die Uhrzeit links allein führte in die Irre
     kind === 'today' && localDate(o.start_at) < localDate(nowIso) ? tr('home.days.since', { day: fmtDay(o.start_at, loc) }) : null,
     item.lastDay ? tr('home.days.until', { day: fmtDay(o.end_at, loc) }) : null,
-    next ? placeLabel(o, tr('calendar.video.name')) : null,
   ].filter((x): x is string => !!x);
   // Mit der gehaltenen Zusage, die erst nach „Rückgängig“ zum Command wird
   const going = mark === 'cancelled' ? null : seats(held === 'going' && !full && o.my_status !== 'going' ? { ...o, going: (o.going ?? 0) + 1 } : o, locale);
   const bar = asking ? (
     <AnswerBar
-      size={big ? 'large' : 'small'}
+      size="small"
       // Voll: Der Server setzt aus „Dabei“ die Warteliste, wie auf der Terminseite
       options={[full ? 'waitlist' : 'going', 'declined']}
       onSelect={(s) => answer(s === 'declined' ? 'declined' : 'going')}
@@ -148,12 +146,13 @@ function DayRowItem({ item, kind, held, nowIso }: { item: Item; kind: DaySection
       a11yLabels={{ going: tr('home.answers.goingA11y', a11y), waitlist: tr('home.answers.waitlistA11y', a11y), declined: tr('home.answers.declinedA11y', a11y) }}
     />
   ) : null;
-  // `flexWrap` bricht unter iOS bei großer Schrift nicht um
-  const stack = useTextScale() >= 1.5;
+  const scale = useTextScale();
+  // Neben zwei Knöpfen bliebe sonst kein Platz für den Titel
+  const stack = scale >= 1.5 || useWindowDimensions().width / scale < 330;
   const side = held ? (
     <Button testID={`answer-${o.id}-undo`} kind="ghost" label={tr('home.answers.undo')} a11yLabel={tr('home.answers.undoA11y', a11y)} onPress={undo} />
   ) : asking ? (
-    big ? null : bar
+    bar
   ) : (
     <Mark item={item} />
   );
@@ -174,7 +173,6 @@ function DayRowItem({ item, kind, held, nowIso }: { item: Item; kind: DaySection
                 maxFontSizeMultiplier={CHROME_TEXT_MAX}
                 style={[
                   styles.time,
-                  next ? { fontSize: 40, lineHeight: 42 } : { fontSize: 23, lineHeight: 26, minWidth: 56 },
                   { color: mark === 'cancelled' ? t.muted : t.text, textDecorationLine: mark === 'cancelled' ? 'line-through' : 'none' },
                 ]}
               >
@@ -182,7 +180,7 @@ function DayRowItem({ item, kind, held, nowIso }: { item: Item; kind: DaySection
               </Text>
               {/* Der Druck gilt der Karte, auch wenn ein Sync den Text darin austauscht (`calendar/list.tsx`) */}
               <View pointerEvents="none" style={[styles.text, stack && { flex: undefined }]}>
-                <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: next ? FS.xl - 1 : FS.md + 1, lineHeight: next ? 24 : 21, fontWeight: '700', color: t.text }}>{o.title}</Text>
+                <Text numberOfLines={stack ? undefined : 2} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: '700', color: t.text }}>{o.title}</Text>
                 {held ? (
                   <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} testID={`answer-${o.id}-said`} style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>
                     {held === 'declined' ? tr('home.answers.saidDeclined') : held === 'maybe' ? tr('home.answers.saidMaybe') : full ? tr('home.answers.saidWaitlist') : tr('home.answers.saidGoing')}
@@ -196,7 +194,6 @@ function DayRowItem({ item, kind, held, nowIso }: { item: Item; kind: DaySection
             </Pressable>
             {stack && side ? <View style={{ alignSelf: 'flex-start' }}>{side}</View> : side}
           </View>
-          {big && !held ? bar : null}
           {join ? (
             <View style={{ alignSelf: 'flex-start' }}>
               <Button testID={`home-join-${o.id}`} label={tr('calendar.video.join')} a11yLabel={tr('calendar.video.joinA11y', { title: o.title })} onPress={() => openLink(join.url)} />
@@ -243,12 +240,12 @@ function Mark({ item }: { item: Item }): ReactNode {
 
 const styles = StyleSheet.create({
   box: { paddingVertical: 10, paddingHorizontal: 14, gap: 10, outlineStyle: 'none' as never },
-  // Schmal oder mit großer Schrift rutscht die Antwort unter den Text
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: 12, rowGap: 8 },
-  main: { flexGrow: 1, flexShrink: 1, flexBasis: 190, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 14 },
-  rowStacked: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  main: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // Mit großer Schrift steht die Antwort unter dem Text
+  rowStacked: { flexDirection: 'column', alignItems: 'stretch' },
   mainStacked: { flexDirection: 'column', alignItems: 'stretch', flexGrow: 0, flexShrink: 0, flexBasis: 'auto', gap: 4 },
-  time: { fontFamily: FAMILY.display, fontVariant: ['tabular-nums'] },
+  time: { fontFamily: FAMILY.display, fontSize: 21, lineHeight: 25, minWidth: 48, fontVariant: ['tabular-nums'] },
   text: { flex: 1, minWidth: 0, gap: 2 },
   dot: { width: 9, height: 9, borderRadius: 2 },
 });

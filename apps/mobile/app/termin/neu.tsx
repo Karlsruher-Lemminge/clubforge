@@ -77,8 +77,7 @@ export default function EventNew() {
       ) : null}
       <EventForm
         initial={initial}
-        submitLabel={tr('calendar.create')}
-        onCancel={() => router.replace('/kalender')}
+        submitLabel={tr('calendar.createOne', { one: E.one })}
         onSubmit={create}
         templates
         datePinned={!!p.date}

@@ -1,5 +1,5 @@
 /** „Neu im Verein“ auf „Heute“: höchstens drei Neuigkeiten als Zeilen, der Rest unter „Alle“. */
-import { dateLocale, fmtDay } from '@clubforge/core';
+import { dateLocale, fmtNear } from '@clubforge/core';
 import { router } from 'expo-router';
 
 import { useI18n } from '../../i18n';
@@ -46,7 +46,7 @@ export function HomeNews({ rows }: { rows: NewsRow[] }) {
             testID={`news-${n.id}`}
             // Von einer blockierten Person: zugeklappt wie im Feed, auch dort erst auf Tippen sichtbar
             title={n.blocked ? tr('content.news.blocked') : n.title}
-            subtitle={n.blocked ? undefined : [n.author_name, n.published_at ? fmtDay(n.published_at, dateLocale(locale)) : null].filter(Boolean).join(', ')}
+            subtitle={n.blocked ? undefined : [n.author_name, n.published_at ? fmtNear(n.published_at, dateLocale(locale)) : null].filter(Boolean).join(', ')}
             trailing={
               n.blocked ? undefined : n.important_now ? <StatusPill testID="news-important" label={tr('news.important')} color={t.signal} /> : n.pinned ? <Tag testID="news-pinned" tone="muted" label={tr('news.pinned')} /> : undefined
             }

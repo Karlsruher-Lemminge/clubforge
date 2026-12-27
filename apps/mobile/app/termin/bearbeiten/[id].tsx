@@ -2,7 +2,7 @@
  * Termin bearbeiten (F-EVT-04/05): „Nur dieser Termin“, „Dieser und alle folgenden“ oder „Alle Termine“.
  * Vor dem Speichern einer Serienänderung zeigt der Dialog die Folgen, die der Server berechnet (AK4).
  */
-import { cap, dateLocale, fmtDay, fmtDuration, fmtTime, isDateValue, isTime, type Meeting, meetingAndPlace, meetingText, minutesBetween, opensChoice, readInvitation, type RsvpOpens, shiftWall } from '@clubforge/core';
+import { cap, dateLocale, fmtTime, fmtWhen, isDateValue, isTime, type Meeting, meetingAndPlace, meetingText, opensChoice, readInvitation, type RsvpOpens } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -14,14 +14,14 @@ import { useErrorText, useI18n } from '../../../src/i18n';
 import { runOnline, useIntent } from '../../../src/online';
 import { useSession } from '../../../src/session';
 import { leave, useDraftGuard, useLeaveGuard } from '../../../src/ui/back';
-import { Choice, DurationChips, EndsAtLabel, EventForm, type EventValues, fromRRule, RadioCard, shortDate, StepHeading, SubLabel, toFields } from '../../../src/ui/event-form';
+import { Choice, dayText, durationError, EventForm, type EventValues, fromRRule, RadioCard, StepHeading, SubLabel, TimeFields, toFields } from '../../../src/ui/event-form';
 import { useMeet, VideoField } from '../../../src/ui/video-field';
 import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Loading, Tag, Text } from '../../../src/ui/kit';
 import { FS } from '../../../src/ui/fonts';
 import { ChevronRight } from '../../../src/ui/icons';
 import { CARD_RADIUS, useTheme } from '../../../src/ui/theme';
 import { Field } from '../../../src/ui/rudel-form';
-import { DateField, TimeField } from '../../../src/ui/date-field';
+import { DateField } from '../../../src/ui/date-field';
 
 interface EventFull {
   id: string;
@@ -86,7 +86,7 @@ function EventSummary({ title, start, end, series, cancelled, color }: { title: 
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
-  const line = [`${fmtDay(start, dl)}, ${fmtTime(start, dl)}–${fmtTime(end, dl)}`, series ? tr('calendar.form.partOfSeries') : null].filter(Boolean).join(', ');
+  const line = [`${fmtWhen(start, dl)}–${fmtTime(end, dl)}`, series ? tr('calendar.form.partOfSeries') : null].filter(Boolean).join(', ');
   return (
     <View testID="edit-summary" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider, maxWidth: 720 }}>
       <View style={{ width: 10, height: 36, borderRadius: 2, flexShrink: 0, backgroundColor: HEX.test(color ?? '') ? (color as string) : t.border }} />
@@ -138,7 +138,7 @@ export default function EditOccurrence() {
   if (!ev) return plain(error ? <EmptyState>{error}</EmptyState> : <Loading label={tr('common.loading')} />);
   if (!ev.can_edit) return plain(<EmptyState>{tr('calendar.cannotEdit', { thisAcc: E.this.acc })}</EmptyState>);
   const back = () => router.replace(`/termin/${o.id}`);
-  const day = shortDate(berlin(o.start_at, { year: 'numeric', month: '2-digit', day: '2-digit' }), dateLocale(locale));
+  const day = dayText(berlin(o.start_at, { year: 'numeric', month: '2-digit', day: '2-digit' }), dateLocale(locale));
   const summary = <EventSummary title={o.title} start={o.start_at} end={o.end_at} series={!!ev.rrule} cancelled={!!o.cancelled_at} color={ev.color} />;
   const source = ev.source?.active ? <SourceNote source={ev.source} onFollow={() => runOnline(auth, 'event.follow_source', { event_id: ev.id }).then(() => setEv({ ...ev, source: { ...ev.source!, hand: [] } })).catch((e) => setError(errorText(e)))} /> : null;
   const chevron = <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />;
@@ -168,7 +168,6 @@ export default function EditOccurrence() {
               <Button testID="scope-cancel" kind="secondary" color={t.signal} label={tr('calendar.form.cancelOn', { one: E.one, day })} onPress={() => setScope('this')} style={{ minHeight: 52 }} />
             </View>
           ) : null}
-          <Button kind="ghost" label={tr('common.cancel')} onPress={back} />
         </View>
       </DetailScreen>
     );
@@ -255,7 +254,6 @@ export default function EditOccurrence() {
         resume={edited ?? undefined}
         detailsOnly={once}
         submitLabel={tr(once ? 'common.save' : 'common.next')}
-        onCancel={back}
         onSubmit={(v) => {
           // Einmalig: Titel und Zeit des Events unverändert mitgeben, sonst gälte eine einzelne Verschiebung doppelt
           const fields = toFields(once ? { ...v, title: ev.title, date: ev.local_start.slice(0, 10), time: ev.local_start.slice(11, 16), duration_min: ev.duration_min } : v);
@@ -338,7 +336,7 @@ function EditSingle({
   onDetails?: () => void;
 }) {
   const t = useTheme();
-  const { t: tr, locale } = useI18n();
+  const { t: tr } = useI18n();
   const errorText = useErrorText();
   const groups = useTerms().other;
   const E = useAllTerms().event;
@@ -370,14 +368,7 @@ function EditSingle({
   const initial = { date, time, duration };
   const [orig] = useState(initial);
   const startOk = isDateValue(date) && isTime(time);
-  const endAt = startOk ? shiftWall(date, time, duration) : { date: '', time: '' };
-  const setEnd = (d: string, h: string) => {
-    if (startOk && isDateValue(d) && isTime(h)) setDuration(minutesBetween({ date, time }, { date: d, time: h }));
-  };
-  let endError: string | null = null;
-  if (duration <= 0) endError = tr('calendar.endAfterStart');
-  else if (duration > 20_160) endError = tr('calendar.maxDays');
-  const row = { flexDirection: 'row' as const, gap: 12, flexWrap: 'wrap' as const, alignItems: 'flex-start' as const };
+  const endError = durationError(tr, duration);
   const divided = { gap: 10, paddingTop: 14, borderTopWidth: 1, borderTopColor: t.divider };
 
   return (
@@ -386,26 +377,8 @@ function EditSingle({
         {summary}
         {error ? <Text testID="edit-error" style={{ fontSize: FS.md, color: t.danger }}>{error}</Text> : null}
         <Field label={tr('calendar.titleField')} value={name} onChange={setName} testID="occ-title" />
-        <View style={row}>
-          <View style={{ flex: 3, minWidth: 170 }}>
-            <DateField label={tr('calendar.date')} value={date} onChange={setDate} testID="occ-date" error={isDateValue(date) ? null : tr('calendar.pickDay')} />
-          </View>
-          <View style={{ flex: 2, minWidth: 120 }}>
-            <TimeField label={tr('calendar.start')} value={time} onChange={setTime} testID="occ-time" error={isTime(time) ? null : tr('calendar.pickTime')} />
-          </View>
-        </View>
-        <View style={{ gap: 8 }}>
-          <EndsAtLabel date={date} end={endAt} />
-          <DurationChips value={duration} onChange={setDuration} testID="occ-duration" />
-        </View>
-        <View style={row}>
-          <View style={{ flex: 3, minWidth: 170 }}>
-            <DateField label={tr('calendar.endsOn')} value={endAt.date} min={date} onChange={(d) => setEnd(d, endAt.time)} testID="occ-end-date" />
-          </View>
-          <View style={{ flex: 2, minWidth: 120 }}>
-            <TimeField label={tr('calendar.end')} value={endAt.time} onChange={(h) => setEnd(endAt.date, h)} testID="occ-end-time" help={endError ? undefined : tr('calendar.duration', { duration: fmtDuration(duration, locale) })} error={endError} />
-          </View>
-        </View>
+        <DateField label={tr('calendar.date')} value={date} onChange={setDate} testID="occ-date" error={isDateValue(date) ? null : tr('calendar.pickDay')} />
+        <TimeFields prefix="occ" date={date} time={time} duration={duration} onTime={setTime} onDuration={setDuration} />
         {seriesVideo === undefined ? null : <VideoField testID="occ-video" meet={meet} value={video} onChange={setVideo} />}
         {guestsOn ? (
           <View testID="occ-guests" style={{ gap: 6 }}>
@@ -473,7 +446,6 @@ function EditSingle({
         </View>
         <View style={[divided, { alignItems: 'flex-start' }]}>
           <ConfirmButton testID="occ-delete" label={tr('calendar.deleteOnly', { one: E.one })} confirm={tr('calendar.deleteForever', { one: E.one })} onPress={() => run('occurrence.delete', {}, () => router.replace('/kalender'))} />
-          <Button kind="ghost" label={tr('common.cancel')} onPress={() => leave(onDone)} />
         </View>
       </View>
     </DetailScreen>

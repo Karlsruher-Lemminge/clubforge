@@ -53,13 +53,13 @@ describe('Tagesliste auf „Heute“', () => {
     expect(l).toEqual({ sections: [], open: 0, more: 0 });
   });
 
-  it('große Uhrzeit beim nächsten Beginn, großes Feld beim nächsten offenen: das kann derselbe sein oder nicht', () => {
+  it('der nächste Beginn ist genau einer, mit oder ohne Antwort', () => {
     const a = row('a', berlin('2026-06-10', '18:00'));
     const b = row('b', berlin('2026-06-11', '18:00'));
     const same = dayList([a, b], ctx());
-    expect(items(same).map((i) => [i.next, i.big])).toEqual([[true, true], [false, false]]);
+    expect(items(same).map((i) => i.next)).toEqual([true, false]);
     const differ = dayList([{ ...a, ...going }, b], ctx());
-    expect(items(differ).map((i) => [i.next, i.big])).toEqual([[true, false], [false, true]]);
+    expect(items(differ).map((i) => i.next)).toEqual([true, false]);
   });
 
   it('ein laufender Termin über mehrere Tage steht einmal unter heute und verdrängt den nächsten Beginn nicht', () => {
@@ -67,7 +67,7 @@ describe('Tagesliste auf „Heute“', () => {
     const l = dayList([camp, row('abend', berlin('2026-06-10', '18:00'))], ctx());
     expect(shape(l)).toEqual([['today', 'lager abend']]);
     expect(item(l, 'lager')).toMatchObject({ running: true, next: false, lastDay: '2026-06-14' });
-    expect(item(l, 'abend')).toMatchObject({ next: true, big: true, lastDay: null });
+    expect(item(l, 'abend')).toMatchObject({ next: true, lastDay: null });
     expect(item(dayList([camp], ctx()), 'lager').next).toBe(true);
   });
 
@@ -78,12 +78,12 @@ describe('Tagesliste auf „Heute“', () => {
     expect(lastDayOf({ start_at: at, end_at: at })).toBeNull();
   });
 
-  it('abgesagt: nur mit eigener Antwort, an seiner Stelle, nie groß', () => {
+  it('abgesagt: nur mit eigener Antwort, an seiner Stelle, nie der nächste', () => {
     const off = { cancelled_at: NOW };
     const l = dayList([row('ohne', berlin('2026-06-10', '17:00'), off), row('meiner', berlin('2026-06-10', '18:00'), { ...off, ...going }), row('offen', berlin('2026-06-10', '19:00'))], ctx());
     expect(shape(l)).toEqual([['today', 'meiner offen']]);
-    expect(item(l, 'meiner')).toMatchObject({ mark: 'cancelled', next: false, big: false });
-    expect(item(l, 'offen')).toMatchObject({ next: true, big: true });
+    expect(item(l, 'meiner')).toMatchObject({ mark: 'cancelled', next: false });
+    expect(item(l, 'offen')).toMatchObject({ next: true });
   });
 
   it('Warteliste ist eine eigene Antwort; voll mit Warteliste fragt weiter, voll ohne nicht', () => {
@@ -96,7 +96,7 @@ describe('Tagesliste auf „Heute“', () => {
       ],
       ctx(),
     );
-    expect(items(l).map((i) => [i.row.id, i.mark, i.big])).toEqual([['platz2', 'waitlist', false], ['liste', 'open', true]]);
+    expect(items(l).map((i) => [i.row.id, i.mark])).toEqual([['platz2', 'waitlist'], ['liste', 'open']]);
   });
 
   it('Frist vorbei: fragt nicht mehr, eine Zusage bleibt', () => {
@@ -105,18 +105,17 @@ describe('Tagesliste auf „Heute“', () => {
     expect(shape(l)).toEqual([['tomorrow', 'ja']]);
   });
 
-  it('gehaltene Antwort: Zeile und großes Feld bleiben, auch wenn die Anmeldung inzwischen endet', () => {
+  it('gehaltene Antwort: die Zeile bleibt, auch wenn die Anmeldung inzwischen endet', () => {
     const a = row('a', berlin('2026-06-10', '18:00'));
     const b = row('b', berlin('2026-06-11', '18:00'));
     const held = new Map([['a', 'declined']]);
     const l = dayList([a, b], ctx({ held }));
-    expect(item(l, 'a')).toMatchObject({ mark: 'held', big: true });
-    expect(item(l, 'b').big).toBe(false);
+    expect(item(l, 'a')).toMatchObject({ mark: 'held' });
     const closed = dayList([{ ...a, rsvp_deadline_min: 600 }, b], ctx({ held }));
     expect(item(closed, 'a').mark).toBe('held');
-    // Übernommen: Das große Feld geht weiter
+    // Übernommen: gefragt ist nur noch der andere
     const done = dayList([{ ...a, my_status: 'declined' }, b], ctx());
-    expect(item(done, 'b').big).toBe(true);
+    expect(items(done).map((i) => i.mark)).toEqual(['open']);
   });
 });
 
@@ -138,7 +137,7 @@ describe('Umfang', () => {
   it('bald endende Anmeldung geht vor, auch wenn der Termin später liegt', () => {
     const urgent = row('frist', berlin('2026-06-20', '09:00'), { rsvp_deadline_min: 9 * 24 * 60 });
     const l = dayList([...many(10, '2026-06-15', going), urgent], ctx());
-    expect(item(l, 'frist')).toMatchObject({ mark: 'open', big: true });
+    expect(item(l, 'frist')).toMatchObject({ mark: 'open' });
     expect(items(l)).toHaveLength(DAY_LIST_MAX);
   });
 

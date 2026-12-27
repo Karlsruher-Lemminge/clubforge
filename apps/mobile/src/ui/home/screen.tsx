@@ -18,12 +18,11 @@ import { useMe } from '../../session';
 import { DAY } from '../calendar/parts';
 import { JoinGroupsSheet, useGroupCounts } from '../calendar-groups';
 import { ExtCards } from '../extensions';
-import { FS } from '../fonts';
-import { Button, Screen, ScreenHeader, Text } from '../kit';
+import { CalendarDays } from '../icons';
+import { EmptyState, Screen, ScreenHeader } from '../kit';
 import { useWidthClass } from '../layout';
 import { OnboardingGate } from '../onboarding';
 import { OpenPolls } from '../poll';
-import { useTheme } from '../theme';
 import { dayStartIso } from '../week-nav';
 import { HomeDays, useAnswered } from './days';
 import { HomeHints } from './hints';
@@ -91,7 +90,7 @@ function Blocks({ today }: { today: string }) {
   };
   const show = (ids: HomeBlock[]) => ids.map((id) => <Fragment key={id}>{blocks[id]}</Fragment>);
   const order = layoutBlocks(HOME_BLOCKS);
-  if (!columns) return <View style={{ gap: 20, maxWidth: 720, width: '100%' }}>{show(order)}</View>;
+  if (!columns) return <View style={{ gap: 20, width: '100%' }}>{show(order)}</View>;
   // Am Rechner zwei Spalten unter den Hinweisen: links, was mich betrifft, rechts Neues und Apps
   return (
     <View style={{ gap: 20 }}>
@@ -106,20 +105,19 @@ function Blocks({ today }: { today: string }) {
 
 /** Nichts steht an: der Weg in den Kalender, ohne eigene Gruppe der zu den Gruppen. */
 function Nothing() {
-  const t = useTheme();
   const { t: tr } = useI18n();
   const g = useTerms();
   const counts = useGroupCounts();
   const [join, setJoin] = useState(false);
   const discover = !counts.loading && counts.myGroups === 0 && counts.joinable > 0;
+  const calendar = { testID: 'home-calendar', label: tr('home.empty.calendar'), onPress: () => router.navigate('/kalender') };
+  const groups = { testID: 'home-discover', label: tr('calendar.discover', { groups: g.other }), onPress: () => setJoin(true) };
   return (
-    <View testID="home-empty" style={{ gap: 12 }}>
-      <Text style={{ fontSize: FS.lg, color: t.text }}>{tr('home.empty.text')}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {discover ? <Button testID="home-discover" label={tr('calendar.discover', { groups: g.other })} onPress={() => setJoin(true)} /> : null}
-        <Button testID="home-calendar" kind="secondary" label={tr('home.empty.calendar')} onPress={() => router.navigate('/kalender')} />
-      </View>
+    <>
+      <EmptyState testID="home-empty" icon={CalendarDays} title={tr('home.empty.text')} action={discover ? groups : calendar}>
+        {discover ? tr('home.empty.discover', { groups: g.other }) : tr('home.empty.help')}
+      </EmptyState>
       {join ? <JoinGroupsSheet onClose={() => setJoin(false)} /> : null}
-    </View>
+    </>
   );
 }

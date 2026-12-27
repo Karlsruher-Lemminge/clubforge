@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fmtDateValue, fmtDuration, fmtTimeValue, fmtWall, isDateValue, minutesBetween, nextFullHour, shiftWall, suggestedStart, todayValue } from './wallclock';
+import { fmtDateValue, fmtDuration, fmtTimeValue, fmtWall, isDateValue, minutesBetween, nextFullHour, shiftWall, suggestedStart, todayValue, usualTimes } from './wallclock';
 import { fmtTime } from './format';
 
 describe('Datum und Uhrzeit in Formularen', () => {
@@ -71,5 +71,22 @@ describe('suggestedStart', () => {
     expect(suggestedStart(new Date('2026-12-31T20:15:00Z'))).toEqual({ date: '2027-01-01', time: '18:00' }); // 21:15
     expect(suggestedStart(new Date('2026-10-17T21:30:00Z'))).toEqual({ date: '2026-10-18', time: '18:00' }); // 23:30
     expect(suggestedStart(new Date('2026-12-02T01:15:00Z'))).toEqual({ date: '2026-12-02', time: '18:00' }); // 02:15
+  });
+});
+
+describe('usualTimes', () => {
+  it('ohne eigene Termine gängige Zeiten', () => {
+    expect(usualTimes([]).map((u) => `${u.time}/${u.duration_min}`)).toEqual(['18:00/90', '07:00/60', '10:00/120']);
+  });
+  it('die häufigsten zuerst, jede Uhrzeit einmal, Rest aufgefüllt', () => {
+    const rows = [
+      { time: '19:00', duration_min: 90, n: 3 },
+      { time: '18:00', duration_min: 60, n: 9 },
+      { time: '18:00', duration_min: 120, n: 5 },
+    ];
+    expect(usualTimes(rows)).toEqual([{ time: '18:00', duration_min: 60 }, { time: '19:00', duration_min: 90 }, { time: '07:00', duration_min: 60 }]);
+  });
+  it('Unlesbares und Mehrtägiges zählt nicht', () => {
+    expect(usualTimes([{ time: '', duration_min: 60, n: 9 }, { time: '08:00', duration_min: 2880, n: 9 }]).map((u) => u.time)).toEqual(['18:00', '07:00', '10:00']);
   });
 });
