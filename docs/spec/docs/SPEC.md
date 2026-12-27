@@ -206,6 +206,9 @@ Als Mitglied entscheide ich, was andere über mich sehen.
 **F-MEM-04: Profilbild**
 - AK1: Ich kann ein Bild hochladen, zuschneiden (quadratisch) und löschen. Gespeichert wird es in 512 px und 128 px als WebP; EXIF-Daten werden entfernt.
 - AK2: Ohne eigenes Bild werden Initialen auf einer Farbe aus der Vereinspalette angezeigt, abgeleitet aus der Mitglieds-ID.
+- AK3: Beim Zuschneiden liegt der runde Ausschnitt schon auf dem Gesicht, wenn der Vereinsserver eines findet. Ist es klein oder keines zu sehen, steht ein Hinweis dabei; übernehmen lässt sich jedes Bild. Ohne Verbindung, bei Fehlern oder nach 3 Sekunden geht es ohne Vorschlag weiter.
+- AK4: Ist man auf dem gespeicherten Bild kaum zu erkennen, steht unter „Ich“ ein Hinweis nur für die Person selbst, möglichst mit besserem Ausschnitt. Weggetippt kommt er für dieses Bild nicht wieder.
+- AK5: Gesucht wird nur, wo ein Gesicht ist, nie wessen. Angaben über Gesichter werden nicht gespeichert.
 
 **F-MEM-05: Daten aus easyVerein**
 - AK1: Vorname, Nachname, Status, Abteilungen und Eintrittsjahr kommen aus easyVerein und sind in der App nicht änderbar. Der Hinweis lautet: „Änderungen bitte an die Mitgliederverwaltung“.

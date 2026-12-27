@@ -357,6 +357,7 @@ test('Jeder angemeldete Aufruf im Web nennt die Person, die der Tab zeigt', asyn
     const chooser = page.waitForEvent('filechooser');
     await page.getByTestId('profile-photo-upload').click();
     await (await chooser).setFiles(png);
+    await page.getByTestId('image-crop-done').click({ timeout: 30_000 });
     await expect.poll(() => named.has('POST /api/v1/files'), { timeout: 30_000 }).toBe(true);
     expect([...missing]).toEqual([]);
     expect(named.size).toBeGreaterThan(6);

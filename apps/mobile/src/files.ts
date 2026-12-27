@@ -6,7 +6,7 @@
  * Variante bis kurz vor Ablauf, höchstens aber 5 Minuten: Ein Video braucht seine URL noch beim Abspielen. Gleichzeitige
  * Anfragen teilen sich eine Antwort.
  */
-import { ACCEPT_ALL, ACCEPT_IMAGES, ACCEPT_VIDEOS, type FileVariant, type Msg, msg, MsgError, type UploadResult, translate, uploadErrorText } from '@clubforge/core';
+import { ACCEPT_ALL, ACCEPT_IMAGES, ACCEPT_VIDEOS, FACE_CHECK_MS, type FaceBox, type FileVariant, type Msg, msg, MsgError, parseFace, type UploadResult, translate, uploadErrorText } from '@clubforge/core';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
@@ -132,6 +132,38 @@ export async function uploadVideo(auth: AuthClient, file: PickedFile, opts: { si
   });
 }
 
+/**
+ * Wo ist auf diesem Bild ein Gesicht (F-MEM-04 AK3)? `null`: keins gefunden, `undefined`: unbekannt (ohne Verbindung, Fehler,
+ * zu langsam). Wirft nie: Ohne Antwort geht es ohne Vorschlag weiter.
+ */
+export async function findFace(auth: AuthClient, small: () => Promise<PickedFile>): Promise<FaceBox | null | undefined> {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => {
+      abort.abort();
+      resolve(undefined);
+    }, FACE_CHECK_MS);
+  });
+  const ask = async () => {
+    const file = await small();
+    const body = file.file ?? (await (await fetch(file.uri ?? '')).blob());
+    const res = await fetch(`${auth.apiBase}/api/v1/files/face-check`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/octet-stream', ...(await auth.headers()) },
+      body,
+      signal: abort.signal,
+    });
+    return res.ok ? parseFace(await res.json()) : undefined;
+  };
+  try {
+    return await Promise.race([ask().catch(() => undefined), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Hochgeladene Datei verwerfen, die niemand anhängt. Klappt es nicht, räumt der Server sie nach 7 Tagen. */
 export const discardUpload = (auth: AuthClient, fileId: string): void => {
   auth.apiSend('DELETE', `/api/v1/files/uploads/${fileId}`).catch(() => undefined);
@@ -142,15 +174,19 @@ export function uploadFailure(e: unknown, video = false): Msg {
   return e instanceof ApiError ? uploadErrorText(e.code, e.status, video) : uploadErrorText(undefined, 0);
 }
 
+/** Gibt es eine Kamera, die sich direkt öffnen lässt? Am Rechner zeigt der Browser trotz `capture` nur den Dateidialog. */
+export const canTakePhoto = (): boolean => Platform.OS !== 'web' || (typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches);
+
 /** Web: Dateidialog des Browsers; nativ: Kamera, Mediathek (expo-image-picker) und Dateien (expo-document-picker). */
 export const canPickFiles = Platform.OS !== 'web' || typeof document !== 'undefined';
 
 /**
  * Dateien wählen. Im Web der Dateidialog des Browsers; nativ zuerst die Quelle (Foto aufnehmen, Mediathek, Datei;
- * bei `accept = ACCEPT_IMAGES` ohne Datei). `videos` bietet auch Videos an. Bei Abbruch kommt eine leere Liste.
+ * bei `accept = ACCEPT_IMAGES` ohne Datei), außer `source` nennt sie schon. `videos` bietet auch Videos an. Bei Abbruch
+ * kommt eine leere Liste.
  */
-export function pickFiles(opts: { accept?: string; multiple?: boolean; limit?: number; videos?: boolean } = {}): Promise<PickedFile[]> {
-  if (Platform.OS !== 'web') return pickNative(opts.accept === ACCEPT_IMAGES, opts.multiple ?? true, opts.limit, opts.videos);
+export function pickFiles(opts: { accept?: string; multiple?: boolean; limit?: number; videos?: boolean; source?: 'camera' | 'library' } = {}): Promise<PickedFile[]> {
+  if (Platform.OS !== 'web') return pickNative(opts.accept === ACCEPT_IMAGES, opts.multiple ?? true, opts.limit, opts.videos, opts.source);
   if (!canPickFiles) return Promise.resolve([]);
   return pickInBrowser(opts.videos ? { ...opts, accept: `${opts.accept ?? ACCEPT_ALL},${ACCEPT_VIDEOS}` } : opts).then((files) => files.map((f) => ({ name: f.name, size: f.size, type: f.type, file: f })));
 }
@@ -159,12 +195,13 @@ export function pickFiles(opts: { accept?: string; multiple?: boolean; limit?: n
  * Öffnet den Dateidialog des Browsers über ein dynamisch angelegtes `<input type="file">` (so lässt es sich in E2E-Tests
  * über das `filechooser`-Ereignis bedienen).
  */
-function pickInBrowser(opts: { accept?: string; multiple?: boolean }): Promise<File[]> {
+function pickInBrowser(opts: { accept?: string; multiple?: boolean; source?: 'camera' | 'library' }): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = opts.accept ?? ACCEPT_ALL;
     input.multiple = opts.multiple ?? true;
+    if (opts.source === 'camera') input.capture = 'user';
     input.style.display = 'none';
     const done = (files: File[]) => {
       input.remove();
@@ -220,12 +257,13 @@ function fromImage(a: ImagePicker.ImagePickerAsset, i: number): PickedFile {
   return { name, size: a.fileSize ?? 0, type, uri: a.uri };
 }
 
-async function pickNative(imagesOnly: boolean, multiple: boolean, limit?: number, videos = false): Promise<PickedFile[]> {
-  const source = await chooseSource(imagesOnly);
+async function pickNative(imagesOnly: boolean, multiple: boolean, limit?: number, videos = false, given?: Source): Promise<PickedFile[]> {
+  const source = given ?? (await chooseSource(imagesOnly));
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) throw new PickNotice(msg(CAMERA_DENIED));
-    const r = await ImagePicker.launchCameraAsync(IMAGE_OPTIONS);
+    // mit vorgegebener Quelle nur beim Profilbild: Da will man sich selbst sehen
+    const r = await ImagePicker.launchCameraAsync({ ...IMAGE_OPTIONS, ...(given ? { cameraType: ImagePicker.CameraType.front } : {}) });
     return r.canceled ? [] : r.assets.map(fromImage);
   }
   if (source === 'library') {

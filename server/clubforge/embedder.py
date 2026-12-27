@@ -15,6 +15,9 @@ import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+# Ab Werk meldet onnxruntime Nutzungsdaten an Microsoft, schon beim Import
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
+
 import numpy as np
 import onnxruntime as ort
 from tokenizers import Tokenizer

@@ -377,7 +377,7 @@ export default function EditProfile() {
   return (
     <DetailScreen testID="profile-edit" title={tr('profile.edit.title')} back="/profil">
       <View style={{ maxWidth: 800, width: '100%', gap: 18 }}>
-        <ProfilePhoto centered name={row?.display_name} color={row?.avatar_color} />
+        <ProfilePhoto name={row?.display_name} color={row?.avatar_color} />
 
         <Section title={tr('profile.edit.share')}>
           <Group>

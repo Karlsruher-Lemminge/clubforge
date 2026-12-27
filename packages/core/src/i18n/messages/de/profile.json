@@ -112,11 +112,23 @@
     "title": "Profilbild",
     "with": "Andere sehen dieses Bild bei deinem Namen.",
     "without": "Ohne Bild sehen andere deine Initialen.",
-    "change": "Bild ändern",
-    "upload": "Bild hochladen",
     "confirm": "Wirklich entfernen?",
     "onlyImage": "Als Profilbild geht nur ein Bild (JPEG, PNG, WebP oder GIF).",
-    "remove": "Entfernen"
+    "remove": "Entfernen",
+    "crop": "Dein Ausschnitt",
+    "take": "Foto aufnehmen",
+    "choose": "Bild wählen",
+    "hint": {
+      "title": "Man erkennt dich kaum",
+      "body": "Mit diesem Ausschnitt finden dich die anderen leichter.",
+      "bodyOther": "Auf deinem Bild ist kaum ein Gesicht zu sehen.",
+      "private": "Diesen Hinweis siehst nur du.",
+      "now": "Jetzt",
+      "better": "Vorschlag",
+      "use": "Vorschlag übernehmen",
+      "adjust": "Anpassen",
+      "keep": "So lassen"
+    }
   },
   "rules": {
     "heading": "Verhaltensregeln",

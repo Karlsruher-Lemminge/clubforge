@@ -229,7 +229,7 @@ function Hello({ next, frame, onTyped }: PageProps & { onTyped: (name: string | 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
             {photo.take ? <Button testID="profile-photo-take" kind="secondary" icon={Camera} label={tr('onboarding.hello.take')} disabled={photo.busy} onPress={photo.take} /> : null}
             <Button testID="profile-photo-upload" kind="secondary" label={tr('onboarding.hello.choose')} disabled={photo.busy} onPress={photo.choose} />
-            {photo.has ? <Button testID="profile-photo-remove" kind={photo.armed ? 'danger' : 'ghost'} label={photo.armed ? tr('profile.photo.confirm') : tr('profile.remove')} onPress={photo.remove} /> : null}
+            {photo.has ? <Button testID="profile-photo-remove" kind={photo.armed ? 'danger' : 'ghost'} label={photo.armed ? tr('profile.photo.confirm') : tr('profile.photo.remove')} onPress={photo.remove} /> : null}
           </View>
         ) : null}
         <ProfilePhotoStatus photo={photo} name={value} />

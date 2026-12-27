@@ -45,6 +45,7 @@ import { Avatar, Button, CONTROL_TEXT_MAX, Loading, Screen, ScreenHeader, Text, 
 import { useDesktop } from '../src/ui/layout';
 import { LanguageSwitch } from '../src/ui/language';
 import { IcalCard } from '../src/ui/ical-card';
+import { PhotoHint } from '../src/ui/photo-hint';
 import { MyReceiptsRow } from '../src/ui/receipts';
 import { ChoiceGrid, MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
 import { CARD_RADIUS, RADIUS, useTheme } from '../src/ui/theme';
@@ -239,8 +240,9 @@ export default function Profile() {
       <ScreenHeader title={tr('nav.me')} />
       {/* Am Rechner steht die Karte mit Verein und „Abmelden“ neben den Einstellungen */}
       <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: 24, maxWidth: 1080, width: '100%' } : { gap: 22 }}>
-        <View style={columns ? { width: 320, gap: 22 } : undefined}>
+        <View style={columns ? { width: 320, gap: 22 } : { gap: 22 }}>
           <MeCard member={member.data[0]} profile={profile} />
+          <PhotoHint name={member.data[0]?.display_name} />
           {columns ? <ClubBlock /> : null}
         </View>
         <View style={columns ? { flex: 1, minWidth: 0, gap: 22 } : { gap: 22 }}>

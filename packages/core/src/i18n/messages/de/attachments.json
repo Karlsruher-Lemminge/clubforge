@@ -107,8 +107,15 @@
     "frame": "Bildausschnitt",
     "zoomIn": "Vergrößern",
     "zoomOut": "Verkleinern",
-    "use": "Übernehmen",
-    "unreadable": "Dieses Bild lässt sich nicht öffnen. Bitte nimm ein anderes (JPEG, PNG, WebP oder GIF)."
+    "use": "Bild übernehmen",
+    "unreadable": "Dieses Bild lässt sich nicht öffnen. Bitte nimm ein anderes (JPEG, PNG, WebP oder GIF).",
+    "preview": "So sehen dich die anderen",
+    "faceSmall": "Dein Gesicht ist sehr klein",
+    "faceSmallHelp": "Näher heran, dann erkennen dich die anderen.",
+    "faceNone": "Hier ist kein Gesicht zu sehen",
+    "faceNoneHelp": "Du kannst das Bild trotzdem nehmen.",
+    "closer": "Näher heran",
+    "other": "Anderes Foto"
   },
   "attachOrRoute": "Datei oder Strecke anhängen"
 }

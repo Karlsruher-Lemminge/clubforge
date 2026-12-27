@@ -33,6 +33,7 @@ export * from './holidays';
 export * from './home-blocks';
 export * from './i18n';
 export * from './ics';
+export * from './face-crop';
 export * from './image-crop';
 export * from './image-view';
 export * from './ids';

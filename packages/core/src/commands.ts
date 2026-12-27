@@ -1369,7 +1369,9 @@ export const HOME_NAV_HINT = 'hint:home-nav' satisfies DismissibleHint;
 export const RECEIPTS_HINT = 'hint:read-receipts' satisfies DismissibleHint;
 /** „Heute“: Bild oder Benachrichtigungen fehlen noch */
 export const SETUP_HINT = 'hint:setup' satisfies DismissibleHint;
-export type DismissibleHint = (typeof DISMISSIBLE_HINTS)[number];
+/** Hinweis zum eigenen Profilbild (F-MEM-04 AK4), je Bild; gemerkt wird nur der zum letzten. */
+export const photoHint = (attachmentId: string) => `hint:photo:${attachmentId}` as const;
+export type DismissibleHint = (typeof DISMISSIBLE_HINTS)[number] | ReturnType<typeof photoHint>;
 
 /** Liste aus `member_setting.dismissed_hints` (JSON-Text); Unlesbares zählt als leer. */
 export function parseDismissedHints(raw: string | null | undefined): string[] {
@@ -1386,7 +1388,7 @@ export async function dismissHint(db: AbstractPowerSyncDatabase, me: string, key
   await db.writeTransaction(async (tx) => {
     const id = stableId('member_setting', me);
     const row = await tx.getOptional<{ dismissed_hints: string | null }>('SELECT dismissed_hints FROM member_setting WHERE id = ?', [id]);
-    const hints = parseDismissedHints(row?.dismissed_hints);
+    const hints = parseDismissedHints(row?.dismissed_hints).filter((h) => h === key || !key.startsWith('hint:photo:') || !h.startsWith('hint:photo:'));
     if (!hints.includes(key)) hints.push(key);
     if (row) {
       await tx.execute('UPDATE member_setting SET dismissed_hints = ?, updated_at = ? WHERE id = ?', [JSON.stringify(hints), nowIso(), id]);

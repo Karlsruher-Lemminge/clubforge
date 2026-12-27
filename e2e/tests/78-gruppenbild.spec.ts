@@ -71,7 +71,7 @@ test('Gruppenbild: hochladen, zuschneiden, ersetzen, entfernen', async ({ browse
 
   // Abbrechen im Zuschneiden lässt alles, wie es war
   await choose(page, png);
-  await page.getByTestId('image-crop-cancel').click();
+  await page.getByTestId('image-crop-close').click();
   await expect(page.getByTestId('image-crop')).toHaveCount(0);
   await expect(page.getByTestId('rudel-image-remove')).toHaveCount(0);
 

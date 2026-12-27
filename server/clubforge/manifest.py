@@ -9,7 +9,7 @@ import json
 
 from fastapi import APIRouter, Request, Response
 
-from . import club_config, club_font, login_broker, push_gateway
+from . import club_config, club_font, faces, login_broker, push_gateway
 from .config import CLUBFORGE_INK, SERVER_VERSION, Club, Settings, settings
 from .login_broker import AUTH_MIN_APP_VERSION
 
@@ -127,6 +127,8 @@ def build_manifest(s: Settings, methods: list[dict], cfg: dict | None = None,
         "attachments": s.s3.enabled,
         # Eigenes Bild je Gruppe (F-RUD-05 AK5): ältere Server lehnen es ab, die App bietet es nur mit dieser Angabe an
         "group_images": s.s3.enabled,
+        # Gesicht im Profilbild finden (F-MEM-04): ohne schlägt die App keinen Ausschnitt vor und gibt keinen Hinweis
+        "face_check": s.s3.enabled and faces.available(),
         "read_receipts": True,  # der Server kennt sie (ab 0.8.15); ob sie an sind, steht in der Konfiguration
         "maps": _maps(s),
         # Semantische Suche (F-SRCH-02): Der Server hat einen Embedding-Dienst; ob der Verein ihn nutzt, steht in

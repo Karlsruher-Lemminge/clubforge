@@ -60,7 +60,9 @@ URL = re.compile(r"\b[a-z][a-z0-9+.-]*://([^\s/\"'`<>)\\,;]*)", re.I)
 HOSTS_OK = {"json-schema.org", "caddyserver.com", "127.0.0.1", "0.0.0.0", "localhost"}
 RESERVED = {"example", "test", "invalid", "localhost", "local"}  # RFC 2606 und 6762
 # Beispiele, Adressen von Diensten und Angaben zu fremder Software
+# Der Copyright-Vermerk eines mitgelieferten Modells muss wörtlich stehen bleiben (server/clubforge/models)
 MAIL_OK = re.compile(
+    r"^shiqi\.yu@gmail\.com$|"
     r"@(?:[\w-]+\.)*example\.(?:org|com|net)$|^-?git@github\.com$|^noreply@anthropic\.com$|@users\.noreply\.github\.com$|"
     r"@group\.calendar\.google\.com$|@verein-fiktiv\.iam\.gserviceaccount\.com$|^vor\.?name@(?:gmail|googlemail)\.com$|"
     r"^pw@fcm\.googleapis\.com$|^team@latofonts\.com$",

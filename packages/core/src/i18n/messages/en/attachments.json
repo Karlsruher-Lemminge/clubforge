@@ -107,8 +107,15 @@
     "frame": "Image section",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "use": "Use this",
-    "unreadable": "This image can't be opened. Please pick another one (JPEG, PNG, WebP, or GIF)."
+    "use": "Use picture",
+    "unreadable": "This image can't be opened. Please pick another one (JPEG, PNG, WebP, or GIF).",
+    "preview": "This is how others see you",
+    "faceSmall": "Your face is very small",
+    "faceSmallHelp": "Move closer so others recognize you.",
+    "faceNone": "No face can be seen here",
+    "faceNoneHelp": "You can use the picture anyway.",
+    "closer": "Move closer",
+    "other": "Another photo"
   },
   "attachOrRoute": "Attach a file or route"
 }

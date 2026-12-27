@@ -54,7 +54,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
 
-from . import authz, club_config, gpx, pdfrender, wordfilter
+from . import authz, club_config, faces, gpx, pdfrender, wordfilter
 from . import events as event_cmds
 from . import rudel as rudel_cmds
 from .auth import CurrentPrincipal
@@ -91,6 +91,9 @@ warnings.simplefilter("error", Image.DecompressionBombWarning)  # über MAX_PIXE
 _image_slots = threading.BoundedSemaphore(IMAGE_SLOTS)
 _upload_slots: anyio.Semaphore | None = None  # im Event-Loop: Warten belegt keinen Faden des Threadpools
 _failed: dict[UUID, deque[float]] = {}
+# Gesichtsprüfungen je Person im selben Zeitraum: Sie hinterlassen nichts, woran das Kontingent sie zählen könnte
+FACE_MAX = 60
+_face_checks: dict[UUID, deque[float]] = {}
 CSP = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox"
 INLINE = ("image/webp", "video/mp4")  # erzeugt der Server selbst; alles andere nur als Download
 RANGE = re.compile(r"^bytes=(\d+-\d*|-\d+)$")
@@ -426,14 +429,18 @@ def _check_quota(member: UUID, size: int, video: bool = False) -> None:
 
 
 def _failed_recent(member: UUID) -> int:
+    return _recent(_failed, member)
+
+
+def _recent(log_of: dict[UUID, deque[float]], member: UUID) -> int:
     now = time.monotonic()
-    q = _failed.get(member)
+    q = log_of.get(member)
     if q is None:
         return 0
     while q and q[0] < now - FAILED_WINDOW_S:
         q.popleft()
     if not q:
-        del _failed[member]  # nichts aufbewahren, was nicht mehr zählt
+        del log_of[member]  # nichts aufbewahren, was nicht mehr zählt
         return 0
     return len(q)
 
@@ -448,9 +455,13 @@ def _needs_slot(data: bytes, name: str) -> bool:
 
 
 async def _process_limited(data: bytes, name: str, purpose: str, original: bool = False) -> dict:
-    global _upload_slots
     if not _needs_slot(data, name):
         return await run_in_threadpool(process, data, name, purpose, original)
+    return await _in_slot(process, data, name, purpose, original)
+
+
+async def _in_slot[**P, T](run: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
+    global _upload_slots
     if _upload_slots is None:
         _upload_slots = anyio.Semaphore(IMAGE_SLOTS)
     try:
@@ -460,7 +471,7 @@ async def _process_limited(data: bytes, name: str, purpose: str, original: bool 
         raise Problem(503, "upload_busy", "Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal "
                                           "versuchen") from None
     try:
-        return await run_in_threadpool(process, data, name, purpose, original)
+        return await run_in_threadpool(run, *args, **kwargs)
     finally:
         _upload_slots.release()
 
@@ -526,6 +537,60 @@ async def upload(request: Request, p: CurrentPrincipal, name: str = "Datei",
             "width": info["width"], "height": info["height"],
             "has_preview": "preview" in info["variants"] or purpose == "avatar",
             "original_size": info.get("original_size"), "had_timestamps": info["had_timestamps"], "route": summary}
+
+
+def _face(data: bytes) -> dict | None:
+    if not _looks_like_image(data):
+        raise Problem(415, "unsupported_type", "Als Profilbild gehen nur Bilder (JPEG, PNG, WebP, GIF)")
+    if len(data) > MAX_IMAGE:
+        raise Problem(413, "too_large", "Bilder dürfen höchstens 10 MB groß sein")
+    with _image_slots:
+        im = _open_image(data)
+        if im is None:
+            raise Problem(422, "invalid_file", "Das Bild lässt sich nicht lesen")
+        return faces.find(im)
+
+
+@router.post("/files/face-check")
+async def face_check(request: Request, p: CurrentPrincipal) -> dict:
+    """Wo ist auf diesem Bild ein Gesicht (F-MEM-04)? Rohdaten im Body wie beim Upload, dieselben Grenzen; nichts wird
+    gespeichert. `available: false`: Die Prüfung geht gerade nicht, die App macht ohne Vorschlag weiter."""
+    _need_s3()
+    if _failed_recent(p.member_id) >= FAILED_MAX:
+        raise Problem(429, "upload_quota", "Zu viele abgelehnte Uploads, bitte später noch einmal versuchen")
+    if _recent(_face_checks, p.member_id) >= FACE_MAX:
+        raise Problem(429, "rate_limited", "Zu viele Versuche. Bitte warte ein paar Minuten.")
+    _face_checks.setdefault(p.member_id, deque()).append(time.monotonic())
+    if not faces.available():
+        return {"available": False, "face": None}
+    data = await _read_body(request)
+    try:
+        return {"available": True, "face": await _in_slot(_face, data)}
+    except faces.Unavailable:
+        return {"available": False, "face": None}
+    except Problem as e:
+        if e.status in (413, 415, 422):
+            _note_failed(p.member_id)
+        raise
+
+
+@router.get("/files/avatar")
+def own_avatar(p: CurrentPrincipal) -> Response:
+    """Das eigene Profilbild (512 px) über die API: Zum neuen Zuschneiden braucht die App die Bildpunkte, und eine
+    vorsignierte S3-URL gibt sie einem Browser ohne CORS nicht."""
+    _need_s3()
+    with tx(p.member_id) as conn:
+        fid = conn.execute(text("""SELECT file_id FROM attachment
+                                   WHERE owner_type = 'member' AND owner_id = :m AND created_by = :m
+                                   ORDER BY created_at DESC LIMIT 1"""), {"m": p.member_id}).scalar_one_or_none()
+    if fid is None:
+        raise Problem(404, "not_found", "Datei nicht gefunden")
+    try:
+        chunks, _ = Client().stream(object_key(fid, "512"), None)
+    except FileNotFoundError:
+        raise Problem(404, "not_found", "Datei nicht gefunden") from None
+    return StreamingResponse(chunks, media_type="image/webp", headers={
+        "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": CSP})
 
 
 @router.delete("/files/uploads/{file_id}")

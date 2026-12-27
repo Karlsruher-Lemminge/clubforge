@@ -4,9 +4,11 @@
  * iOS und Android (ab API 28, die App verlangt 29) dekodieren HEIC selbst; expo-image-manipulator schreibt das
  * Ergebnis als JPEG ohne EXIF in den Cache.
  */
-import { ATTACH_LIMITS, CROP_SIDE, type CropRect, fitWithin, isHeic, jpegName, type Msg, msg, MsgError, originalProblem } from '@clubforge/core';
+import { ATTACH_LIMITS, CROP_SIDE, type CropRect, FACE_CHECK_SIDE, fitWithin, isHeic, jpegName, type Msg, msg, MsgError, originalProblem } from '@clubforge/core';
+import { File, Paths } from 'expo-file-system';
 import { ImageManipulator, type ImageManipulatorContext, type ImageRef, SaveFormat } from 'expo-image-manipulator';
 
+import type { AuthClient } from './auth/types';
 import type { PickedFile } from './files';
 
 // tsc liest wegen `moduleSuffixes` auch hier die Web-Typen des Pakets; die beschreiben das Modul als Klasse statt als
@@ -78,6 +80,31 @@ export async function openForCrop(picked: PickedFile): Promise<CropSource> {
     return { uri, width, height, name: picked.name, close: () => undefined };
   } catch {
     throw new MsgError(msg('attachments.crop.unreadable'));
+  } finally {
+    for (const r of refs) r.release();
+  }
+}
+
+/** Das eigene Profilbild als Datei im Cache; überschreibt die vom letzten Mal. */
+export async function ownAvatar(auth: AuthClient, attachmentId: string): Promise<PickedFile> {
+  const { url } = await auth.apiGet<{ url: string }>(`/api/v1/files/${attachmentId}/url?variant=512`);
+  const file = new File(Paths.cache, 'profilbild.webp');
+  await File.downloadFileAsync(url, file, { idempotent: true });
+  return { name: 'profilbild.webp', size: 0, type: 'image/webp', uri: (file as unknown as { uri: string }).uri };
+}
+
+/** Verkleinerte Fassung für die Gesichtsprüfung; mehr braucht der Server dafür nicht zu sehen. */
+export async function smallCopy(source: CropSource): Promise<PickedFile> {
+  const refs: { release(): void }[] = [];
+  try {
+    const ctx = manipulator.manipulate(source.uri);
+    refs.push(ctx);
+    const size = fitWithin(source.width, source.height, FACE_CHECK_SIDE);
+    if (size.width < source.width) ctx.resize(size);
+    const image = await ctx.renderAsync();
+    refs.push(image);
+    const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.85 });
+    return { name: 'klein.jpg', size: 0, type: 'image/jpeg', uri: saved.uri };
   } finally {
     for (const r of refs) r.release();
   }

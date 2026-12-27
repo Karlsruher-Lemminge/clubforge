@@ -99,6 +99,8 @@ export interface ClubManifest {
   semantic_search?: boolean;
   /** Der Server nimmt eigene Bilder für Gruppen an (F-RUD-05 AK5); ältere kennen sie nicht */
   group_images?: boolean;
+  /** Der Server findet Gesichter in Profilbildern (F-MEM-04 AK3); ältere nennen es nicht */
+  face_check?: boolean;
   /** Datenschutz, Impressum, Kontolöschung (SPEC-plattform § 5.1); fehlt bei älteren Servern und gespeicherten Manifesten. */
   legal?: ClubLegal;
 }
@@ -425,6 +427,7 @@ export function parseManifest(raw: unknown, appVersion: string, host?: string): 
     maps: maps(raw.maps),
     semantic_search: raw.semantic_search === true,
     group_images: raw.group_images === true,
+    face_check: raw.face_check === true,
     legal: legal(raw.legal),
   };
 }

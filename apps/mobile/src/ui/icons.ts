@@ -51,6 +51,7 @@ export const Wrench = i(L.Wrench);
 export const TriangleAlert = i(L.TriangleAlert);
 export const ListChecks = i(L.ListChecks);
 export const ListIcon = i(L.List);
+export const ArrowRight = i(L.ArrowRight);
 export const SlidersHorizontal = i(L.SlidersHorizontal);
 export const HeadingIcon = i(L.Heading);
 export const LinkIcon = i(L.Link);

@@ -10,6 +10,7 @@ und `apps/desktop/src-tauri/Cargo.lock`; ihre Lizenztexte liegen den Paketen bei
 |---|---|---|
 | Lato (Schrift) | `deploy/branding/Lato_400Regular.ttf` | SIL OFL 1.1, Text in `deploy/branding/OFL-Lato.txt` |
 | qrcode-generator 2.0.4 | `site/join/qrcode.js` | MIT, Text in `site/join/LICENSE-qrcode.txt` |
+| YuNet (Modell, findet Gesichter in Profilbildern) | `server/clubforge/models/face_detection_yunet_2023mar.onnx` | MIT, Text in `server/clubforge/models/LICENSE-yunet.txt` |
 | Änderungen am PowerSync Service | `scripts/powersync-patch/*.patch` | wie der PowerSync Service 1.27.2, siehe unten |
 
 ## In der App

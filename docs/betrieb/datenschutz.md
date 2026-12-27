@@ -196,6 +196,13 @@ Der Server bereinigt Anhänge vor dem Speichern:
   Zeit und Gerät fallen dabei weg; die hochgeladene Datei wird nach dem Umwandeln gelöscht.
 - **GPX-Dateien** verlieren Zeitstempel, Herzfrequenz und ähnliche Sensordaten; es bleibt die Strecke.
 
+**Gesichtsprüfung bei Profilbildern:** Wer ein Profilbild wählt, bekommt einen Ausschnitt vorgeschlagen, auf dem das Gesicht gut zu sehen ist.
+Dafür schickt die App eine verkleinerte Fassung (höchstens 640 Pixel) an den **Vereinsserver**; ein kleines Modell dort sagt, wo ein Gesicht
+ist und wie groß, nicht wessen. Es gibt keine Wiedererkennung, keinen Vergleich und keine biometrischen Merkmale, kein fremder Dienst ist beteiligt.
+Das Bild für die Prüfung und ihr Ergebnis speichert und protokolliert der Server nicht. Ein schon vorhandenes Bild prüft die App der Person
+selbst einmal; das Ergebnis bleibt auf ihrem Gerät. Tippt sie den Hinweis dazu weg oder übernimmt ein Bild trotz Hinweis, merkt sich der Server
+in ihren persönlichen Einstellungen nur, dass der Hinweis zu diesem Bild erledigt ist; andere Mitglieder und die Verwaltung der App sehen das nicht.
+
 Das **eigene Bild einer Gruppe** sehen alle, die die Gruppe sehen, das einer privaten Gruppe nur ihre Mitglieder. Gespeichert ist nur der
 zugeschnittene Ausschnitt. Es gehört der Gruppe und bleibt, wenn die Person, die es hochgeladen hat, den Verein verlässt.
 

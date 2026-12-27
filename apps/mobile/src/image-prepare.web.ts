@@ -4,8 +4,9 @@
  * kann er es nicht, gibt es einen klaren Hinweis statt eines Fehlers vom Server. Ein eigener HEIF-Decoder wäre im Web zu
  * groß und auf dem Server eine zusätzliche Angriffsfläche für Eingaben von außen.
  */
-import { ATTACH_LIMITS, CROP_SIDE, type CropRect, fitWithin, imageSize, isHeic, jpegName, looksLikeImage, limiter, type Msg, msg, MsgError, needsShrink, originalProblem, SHRINK } from '@clubforge/core';
+import { ATTACH_LIMITS, CROP_SIDE, type CropRect, FACE_CHECK_SIDE, fitWithin, imageSize, isHeic, jpegName, looksLikeImage, limiter, type Msg, msg, MsgError, needsShrink, originalProblem, SHRINK } from '@clubforge/core';
 
+import type { AuthClient } from './auth/types';
 import type { PickedFile } from './files';
 
 /** So groß darf ein Bild vor dem Verkleinern sein. */
@@ -132,6 +133,30 @@ export async function openForCrop(picked: PickedFile): Promise<CropSource> {
   const source: CropSource = { uri, width, height, name: file.name, close: () => URL.revokeObjectURL(uri) };
   openFiles.set(source, file);
   return source;
+}
+
+/** Das eigene Profilbild als Datei. Über die API, nicht über `fileUrl`: Der S3-Bucket gibt einem Browser keine Bildpunkte. */
+export async function ownAvatar(auth: AuthClient, _attachmentId: string): Promise<PickedFile> {
+  const res = await fetch(`${auth.apiBase}/api/v1/files/avatar`, { credentials: 'same-origin', headers: await auth.headers() });
+  if (!res.ok) throw new Error(`avatar ${res.status}`);
+  const file = new File([await res.blob()], 'profilbild.webp', { type: 'image/webp' });
+  return { name: file.name, size: file.size, type: file.type, file };
+}
+
+/** Verkleinerte Fassung für die Gesichtsprüfung; mehr braucht der Server dafür nicht zu sehen. */
+export function smallCopy(source: CropSource): Promise<PickedFile> {
+  return oneAtATime(async () => {
+    const file = openFiles.get(source);
+    const decoded = file && (await decode(file));
+    if (!decoded) throw new MsgError(msg('attachments.crop.unreadable'));
+    try {
+      const blob = await encode(decoded, fitWithin(decoded.width, decoded.height, FACE_CHECK_SIDE));
+      const out = new File([blob], 'klein', { type: blob.type });
+      return { name: out.name, size: out.size, type: out.type, file: out };
+    } finally {
+      decoded.close();
+    }
+  });
 }
 
 export function cropSquare(source: CropSource, rect: CropRect): Promise<PickedFile> {

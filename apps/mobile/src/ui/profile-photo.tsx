@@ -1,22 +1,49 @@
-/** Profilbild hochladen und entfernen (F-MEM-04): in der Einführung als Zeile, in „Mein Profil“ mittig mit Namen (`centered`). Ohne Bild zeigt `Avatar` die Initialen auf der Vereinsfarbe (AK2). */
-import { ACCEPT_IMAGES, addAttachments, dropAttachmentLocal, isWaiting } from '@clubforge/core';
+/**
+ * Eigenes Profilbild (F-MEM-04): wählen oder aufnehmen, zuschneiden, hochladen, entfernen. `useProfilePhoto` liefert die
+ * Aktionen; `ProfilePhotoStatus` gehört einmal auf die Seite und zeigt das Zuschneiden, den Fortschritt und Fehler.
+ * Ohne Bild zeigt `Avatar` die Initialen auf der Vereinsfarbe (AK2).
+ */
+import {
+  ACCEPT_IMAGES,
+  addAttachments,
+  checkUploadSize,
+  dismissHint,
+  dropAttachmentLocal,
+  type FaceRating,
+  isWaiting,
+  looksLikeImage,
+  type Msg,
+  msg,
+  MsgError,
+  photoHint,
+} from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAttachmentsEnabled, useMemberPhoto } from '../attachment-context';
 import { useOwnerAttachments, useUploads } from '../attachments';
-import { canPickFiles } from '../files';
+import { useClubs } from '../clubs/context';
+import { canPickFiles, canTakePhoto, findFace, IMAGE_SOURCE_BYTES, type PickedFile, pickFiles } from '../files';
 import { useErrorText, useI18n } from '../i18n';
+import { type CropSource, smallCopy } from '../image-prepare';
 import { runOnline } from '../online';
 import { useMe, useSession } from '../session';
 import { StagedList } from './attachments';
 import { FS } from './fonts';
+import { ImageCrop } from './image-crop';
 import { Avatar, Button, Text } from './kit';
 import { FONT, useTheme } from './theme';
 
-export function ProfilePhoto({ name, color, centered }: { name?: string | null; color?: string | null; centered?: boolean }) {
-  const t = useTheme();
+/** Findet der Vereinsserver Gesichter? Dann die Suche für `ImageCrop`, sonst `undefined`. */
+export function useFindFace(): ((source: CropSource) => ReturnType<typeof findFace>) | undefined {
+  const { auth } = useSession();
+  const supported = useClubs().active?.manifest?.face_check === true;
+  const find = useCallback((source: CropSource) => findFace(auth, () => smallCopy(source)), [auth]);
+  return supported ? find : undefined;
+}
+
+export function useProfilePhoto() {
   const { t: tr } = useI18n();
   const showError = useErrorText();
   const me = useMe();
@@ -26,69 +53,122 @@ export function ProfilePhoto({ name, color, centered }: { name?: string | null; 
   const photo = useMemberPhoto(me);
   const waiting = useOwnerAttachments('member', me).data.some((a) => a.id === photo && isWaiting(a));
   const uploads = useUploads();
-  const [error, setError] = useState<'onlyImage' | unknown>(null);
+  const [picked, setPicked] = useState<PickedFile | null>(null);
+  const [problem, setProblem] = useState<Msg | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [armed, setArmed] = useState(false);
-  const may = enabled && canPickFiles;
-  if (!may && !centered) return null;
 
-  const change = async () => {
-    setError(null);
-    const results = await uploads.pick({ accept: ACCEPT_IMAGES, multiple: false, slots: 1, purpose: 'avatar' });
+  const start = () => {
+    setProblem(null);
+    setFailed(null);
+    setArmed(false);
+    uploads.clear();
+  };
+  const pick = async (source: 'camera' | 'library') => {
+    start();
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return setProblem(msg('attachments.err.offline'));
+    try {
+      const [file] = await pickFiles({ accept: ACCEPT_IMAGES, multiple: false, limit: 1, source });
+      if (!file) return;
+      if (!looksLikeImage(file.name, file.type)) return setProblem(msg('profile.photo.onlyImage'));
+      const tooBig = file.size ? checkUploadSize(file.name, file.size, file.type, IMAGE_SOURCE_BYTES) : null;
+      if (tooBig) setProblem(tooBig);
+      else setPicked(file);
+    } catch (e) {
+      setProblem(e instanceof MsgError ? e.msg : msg('attachments.err.pickFailed'));
+    }
+  };
+  /** Zugeschnittenes hochladen und anhängen. Wer ein Bild trotz Hinweis nimmt, bekommt ihn unter „Ich“ nicht noch einmal. */
+  const use = async (file: PickedFile, rating: FaceRating | null) => {
+    setPicked(null);
+    const [image] = await uploads.add([file], { slots: 1, purpose: 'avatar' });
     uploads.dropDone();
-    const image = results.find((r) => r.kind === 'image');
-    if (results.length && !image) setError('onlyImage');
-    if (image) await addAttachments(db, me, 'member', me, [image]);
+    if (!image) return;
+    const [id] = await addAttachments(db, me, 'member', me, [image]);
+    if (id && (rating === 'small' || rating === 'none')) await dismissHint(db, me, photoHint(id));
   };
   const remove = () => {
     if (!photo) return;
     if (!armed) return setArmed(true);
-    setArmed(false);
+    start();
     runOnline(auth, 'attachment.remove', { attachment_id: photo })
       .then(() => dropAttachmentLocal(db, photo))
-      .catch((e) => setError(e));
+      .catch(setFailed);
   };
-  const message = error === 'onlyImage' ? tr('profile.photo.onlyImage') : error ? showError(error) : null;
 
-  const buttons = (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: centered ? 'center' : 'flex-start' }}>
-      <Button testID="profile-photo-upload" kind={centered ? 'ghost' : 'secondary'} label={photo ? tr('profile.photo.change') : tr('profile.photo.upload')} disabled={uploads.busy} onPress={() => void change()} />
-      {photo ? <Button testID="profile-photo-remove" kind={armed ? 'danger' : 'ghost'} color={centered && !armed ? t.muted : undefined} label={armed ? tr('profile.photo.confirm') : tr('profile.photo.remove')} onPress={remove} /> : null}
-    </View>
-  );
-  if (centered)
-    return (
-      <View testID="profile-photo" style={{ alignItems: 'center', gap: 6 }}>
-        <Avatar id={me} name={name} color={color} size={96} />
-        <Text style={[FONT.title, { fontSize: FS.xxl, lineHeight: 32, color: t.text, textAlign: 'center' }]}>{name ?? ''}</Text>
-        {waiting ? <Text style={{ fontSize: FS.sm, color: t.muted, textAlign: 'center' }}>{tr('content.heldMine')}</Text> : null}
-        {may ? buttons : null}
-        <StagedList uploads={uploads} testID="profile-photo-staged" />
-        {message ? (
-          <Text testID="profile-photo-error" style={{ color: t.danger, fontSize: FS.sm, textAlign: 'center' }}>
-            {message}
-          </Text>
-        ) : null}
-      </View>
-    );
+  return {
+    /** Der Server nimmt Bilder an und das Gerät kann welche wählen; sonst die Aktionen weglassen */
+    available: enabled && canPickFiles,
+    has: !!photo,
+    /** wartet auf die Freigabe der Moderation */
+    waiting,
+    busy: uploads.busy,
+    /** `null`, wo sich keine Kamera öffnen lässt (Rechner) */
+    take: canTakePhoto() ? () => void pick('camera') : null,
+    choose: () => void pick('library'),
+    /** Erster Aufruf setzt `armed`, der zweite entfernt */
+    remove,
+    armed,
+    /** Vorhandene Datei zuschneiden, z. B. das jetzige Bild */
+    edit: (file: PickedFile) => {
+      start();
+      setPicked(file);
+    },
+    use,
+    fail: setFailed,
+    picked,
+    close: () => setPicked(null),
+    uploads,
+    error: problem ? tr(problem.key, problem.vars) : failed ? showError(failed) : null,
+  };
+}
 
+export type ProfilePhotoEdit = ReturnType<typeof useProfilePhoto>;
+
+export function ProfilePhotoStatus({ photo, name }: { photo: ProfilePhotoEdit; name?: string | null }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const find = useFindFace();
   return (
-    <View testID="profile-photo" style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <Avatar id={me} name={name} color={color} size={72} />
-        <View style={{ flex: 1, gap: 6 }}>
-          <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>
-            {tr('profile.photo.title')}
-          </Text>
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{waiting ? tr('content.heldMine') : photo ? tr('profile.photo.with') : tr('profile.photo.without')}</Text>
-          {buttons}
-        </View>
-      </View>
-      <StagedList uploads={uploads} testID="profile-photo-staged" />
-      {message ? (
-        <Text testID="profile-photo-error" style={{ color: t.danger, fontSize: FS.sm }}>
-          {message}
+    <>
+      <StagedList uploads={photo.uploads} testID="profile-photo-staged" />
+      {photo.error ? (
+        <Text testID="profile-photo-error" accessibilityRole="alert" style={{ color: t.danger, fontSize: FS.sm }}>
+          {photo.error}
         </Text>
       ) : null}
+      {photo.picked ? (
+        <ImageCrop
+          file={photo.picked}
+          title={tr('profile.photo.crop')}
+          portrait={{ name, find, onOther: photo.choose }}
+          onDone={(file, rating) => void photo.use(file, rating)}
+          onClose={photo.close}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** Oben in „Mein Profil“: Bild und Name mittig; ohne Bilder am Server bleiben die Initialen. */
+export function ProfilePhoto({ name, color }: { name?: string | null; color?: string | null }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const me = useMe();
+  const photo = useProfilePhoto();
+  return (
+    <View testID="profile-photo" style={{ alignItems: 'center', gap: 6 }}>
+      <Avatar id={me} name={name} color={color} size={96} />
+      <Text style={[FONT.title, { fontSize: FS.xxl, lineHeight: 32, color: t.text, textAlign: 'center' }]}>{name ?? ''}</Text>
+      {photo.waiting ? <Text style={{ fontSize: FS.sm, color: t.muted, textAlign: 'center' }}>{tr('content.heldMine')}</Text> : null}
+      {photo.available ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+          {photo.take ? <Button testID="profile-photo-take" kind="ghost" label={tr('profile.photo.take')} disabled={photo.busy} onPress={photo.take} /> : null}
+          <Button testID="profile-photo-upload" kind="ghost" label={tr('profile.photo.choose')} disabled={photo.busy} onPress={photo.choose} />
+          {photo.has ? <Button testID="profile-photo-remove" kind={photo.armed ? 'danger' : 'ghost'} color={photo.armed ? undefined : t.muted} label={photo.armed ? tr('profile.photo.confirm') : tr('profile.photo.remove')} onPress={photo.remove} /> : null}
+        </View>
+      ) : null}
+      <ProfilePhotoStatus photo={photo} name={name} />
     </View>
   );
 }

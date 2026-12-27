@@ -112,11 +112,23 @@
     "title": "Profile photo",
     "with": "Other people see this picture next to your name.",
     "without": "Without a picture, other people see your initials.",
-    "change": "Change picture",
-    "upload": "Upload picture",
     "confirm": "Really remove?",
     "onlyImage": "A profile photo has to be an image (JPEG, PNG, WebP, or GIF).",
-    "remove": "Remove"
+    "remove": "Remove",
+    "crop": "Your crop",
+    "take": "Take a photo",
+    "choose": "Choose picture",
+    "hint": {
+      "title": "You are hard to recognize",
+      "body": "With this crop, others find you more easily.",
+      "bodyOther": "Your picture hardly shows a face.",
+      "private": "Only you see this note.",
+      "now": "Now",
+      "better": "Suggestion",
+      "use": "Use suggestion",
+      "adjust": "Adjust",
+      "keep": "Keep it"
+    }
   },
   "rules": {
     "heading": "Rules of conduct",

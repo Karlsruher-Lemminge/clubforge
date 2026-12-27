@@ -5,10 +5,10 @@ vom Standard der Regel-Matrix; wer alles auf Standard zurückstellt, hat danach 
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 from sqlalchemy import Connection, text
 
 from .errors import Problem, say_group
@@ -51,8 +51,13 @@ class OnboardingDone(BaseModel):
 DISMISSIBLE_HINTS = ("hint:calendar-groups", "hint:home-nav", "hint:read-receipts", "hint:setup")
 
 
+# Hinweis zum eigenen Profilbild (F-MEM-04), gilt für genau dieses Bild (Anhang-ID)
+PHOTO_HINT = "hint:photo:"
+
+
 class HintDismiss(BaseModel):
-    key: Literal[DISMISSIBLE_HINTS]
+    key: Literal[DISMISSIBLE_HINTS] | Annotated[str, StringConstraints(
+        pattern=r"^hint:photo:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")]
 
 
 class RudelPrefSet(BaseModel):
@@ -132,6 +137,12 @@ def onboarding_done(conn: Connection, actor: UUID, cmd: OnboardingDone) -> dict:
 
 def hint_dismiss(conn: Connection, actor: UUID, cmd: HintDismiss) -> dict:
     """Weggeklickt bleibt weggeklickt, auf allen Geräten und nach neuer Anmeldung; ein zweiter Aufruf ändert nichts."""
+    if cmd.key.startswith(PHOTO_HINT):  # nur der zum letzten Bild bleibt, sonst wüchse die Liste mit jedem neuen
+        conn.execute(text("""UPDATE member_setting SET dismissed_hints =
+                               (SELECT coalesce(jsonb_agg(h), '[]'::jsonb)
+                                FROM jsonb_array_elements_text(dismissed_hints) h
+                                WHERE h NOT LIKE 'hint:photo:%' OR h = :k)
+                             WHERE member_id = :m"""), {"m": actor, "k": cmd.key})
     conn.execute(
         text("""WITH k AS (SELECT jsonb_build_array(CAST(:k AS text)) AS v)
                 INSERT INTO member_setting (id, member_id, dismissed_hints) SELECT :id, :m, v FROM k

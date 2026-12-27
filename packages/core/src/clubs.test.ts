@@ -311,7 +311,7 @@ describe('parseManifest', () => {
 
   it('gibt unbekannte Felder nicht weiter', () => {
     const m = parseManifest({ ...raw(), extra: 1, legal: { privacy: {}, extra: 'x' } }, '0.1.0');
-    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'group_images', 'legal', 'maps', 'min_app_version', 'modules',
+    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'face_check', 'group_images', 'legal', 'maps', 'min_app_version', 'modules',
       'push_gateway_transports', 'read_receipts', 'schema', 'semantic_search', 'server_version', 'terms', 'theme', 'unavailable']);
     expect(m.legal).toEqual({ privacy: null, imprint: null, account_deletion: null });
   });
@@ -325,6 +325,11 @@ describe('parseManifest', () => {
   it('meldet Gruppenbilder nur bei true; ältere Server nennen sie nicht', () => {
     expect(parseManifest(raw(), '0.1.0').group_images).toBe(false);
     expect(parseManifest({ ...raw(), group_images: true }, '0.1.0').group_images).toBe(true);
+  });
+
+  it('meldet die Gesichtsprüfung nur bei true', () => {
+    expect(parseManifest(raw(), '0.1.0').face_check).toBe(false);
+    expect(parseManifest({ ...raw(), face_check: true }, '0.1.0').face_check).toBe(true);
   });
 
   it('liest technisch nicht verfügbare Module (z. B. Anhänge ohne S3); fehlt die Angabe, keine', () => {
