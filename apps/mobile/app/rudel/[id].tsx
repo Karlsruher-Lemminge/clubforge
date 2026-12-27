@@ -495,7 +495,6 @@ function PreviewSetting({ rudel }: { rudel: RudelRow }) {
 function InfoTab({ rudel, member, canManage, isClubAdmin }: { rudel: RudelRow; member: boolean; canManage: boolean; isClubAdmin: boolean }) {
   const integrations = useModule('integrations');
   const db = usePowerSync();
-  const me = useMe();
   const t = useTheme();
   const { t: tr } = useI18n();
   const g = useTerms();

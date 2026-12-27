@@ -19,6 +19,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Neue Einführung:** Name und Bild stehen auf einer Seite, Gruppen tippst du an und trittst allen auf einmal bei, Benachrichtigungen erklären sich
   mit Beispielen, und den eigenen Kalender verbindest du gleich dort. Wer „Später“ tippt, sieht auf „Heute“ eine Zeile, solange Bild oder
   Benachrichtigungen fehlen.
+- **Chats sortieren:** Der Knopf neben den Filtern ordnet die Liste nach letzter Nachricht oder nach Namen. Gruppen ohne Nachrichten stehen jetzt am
+  Ende von A bis Z.
 - **Chats:** Details, Nachrichtenmenü, Melden, Blockieren, Lesebestätigung und Standort teilen öffnen sich einheitlich als Blatt von unten. Die Liste
   der Gruppen zeigt die letzte Nachricht mit Uhrzeit, „Wer fehlt noch?“ zeigt zuerst zehn Namen, der eigene steht vorn.
 - **Verwaltung:** Der Start zeigt unter „Zu erledigen“, was offen ist, auch bei der Einrichtung. In den Listen öffnet ein Tipp auf die Zeile die

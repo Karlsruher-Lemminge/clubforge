@@ -323,5 +323,10 @@
   "day": {
     "today": "Today",
     "yesterday": "Yesterday"
+  },
+  "sort": {
+    "title": "Sort",
+    "activity": "Latest message",
+    "name": "Name, A to Z"
   }
 }

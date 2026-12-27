@@ -6,8 +6,8 @@ import { fmtTerms } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Platform, Share, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Linking, View } from 'react-native';
 
 import { useGroupTone } from '../src/group-tones';
 import { useAllTerms, useClubConfig, useModule } from '../src/club-config';
@@ -47,7 +47,7 @@ import { LanguageSwitch } from '../src/ui/language';
 import { IcalCard } from '../src/ui/ical-card';
 import { PhotoHint } from '../src/ui/photo-hint';
 import { MyReceiptsRow } from '../src/ui/receipts';
-import { ChoiceGrid, MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
+import { MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
 import { CARD_RADIUS, RADIUS, useTheme } from '../src/ui/theme';
 
 const Eye = L.Eye as unknown as IconType;

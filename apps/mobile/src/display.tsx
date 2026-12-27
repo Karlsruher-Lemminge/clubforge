@@ -3,7 +3,7 @@
  * gilt das vor der Wahl der Person; „Gut lesbar“ kann kein Verein sperren (F-DAR-02 AK3). Ohne eigene Wahl gilt der
  * Start des jeweiligen Vereins (`club`, F-DAR-02 AK4).
  */
-import { GROUP_SORTS, type GroupSort, resolveDark, type SchemeDefault, type SchemePref } from '@clubforge/core';
+import { CHAT_SORTS, type ChatSort, GROUP_SORTS, type GroupSort, resolveDark, type SchemeDefault, type SchemePref } from '@clubforge/core';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 
@@ -16,9 +16,11 @@ export interface DisplayPrefs {
   readable: boolean;
   /** Reihenfolge der Gruppenliste; `null`: Standard (`groupSortFor`) */
   groupSort: GroupSort | null;
+  /** Reihenfolge der Chat-Liste */
+  chatSort: ChatSort;
 }
 
-export const DEFAULT_DISPLAY: DisplayPrefs = { scheme: 'club', readable: false, groupSort: null };
+export const DEFAULT_DISPLAY: DisplayPrefs = { scheme: 'club', readable: false, groupSort: null, chatSort: 'activity' };
 /** Textgröße bei „Gut lesbar“ (SPEC-darstellung § 2: „Groß“). Die Textgröße des Systems wirkt zusätzlich. */
 export const READABLE_SCALE = 1.18;
 
@@ -38,6 +40,7 @@ function parse(raw: string | null): DisplayPrefs {
       scheme: v.scheme === 'light' || v.scheme === 'dark' || v.scheme === 'system' ? v.scheme : 'club',
       readable: v.readable === true,
       groupSort: GROUP_SORTS.find((s) => s === v.groupSort) ?? null,
+      chatSort: CHAT_SORTS.find((s) => s === v.chatSort) ?? 'activity',
     };
   } catch {
     return DEFAULT_DISPLAY;
@@ -70,13 +73,13 @@ export function DisplayProvider({ children }: { children: ReactNode }) {
     });
   }, []);
   // Jede Änderung speichert den ganzen Stand, auch „Standard“ bei der ersten Wahl: Danach gilt das Gerät als gewählt
-  // (die Reihenfolge der Gruppen allein ist keine Wahl der Darstellung)
+  // (die Reihenfolge von Gruppen und Chats allein ist keine Wahl der Darstellung)
   const set = useCallback((p: Partial<DisplayPrefs>) => {
     if ('scheme' in p || 'readable' in p) chosen.current = true;
     const picked = chosen.current;
     setPrefs((cur) => {
       const next = { ...cur, ...p };
-      void saveDisplay(JSON.stringify(picked ? next : { groupSort: next.groupSort })).catch(() => {});
+      void saveDisplay(JSON.stringify(picked ? next : { groupSort: next.groupSort, chatSort: next.chatSort })).catch(() => {});
       return next;
     });
     setStored({ loaded: true, chosen: picked });

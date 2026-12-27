@@ -19,12 +19,12 @@ import { useDisplay } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import { ArrowUpDown, Check, Lock, Users } from '../../src/ui/icons';
+import { ArrowUpDown, Lock, Users } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
 import { Button, CONTROL_TEXT_MAX, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Segmented, Tag, Text, useTextScale } from '../../src/ui/kit';
 import { useRemembered } from '../../src/ui/remember';
 import { VISIBILITY } from '../../src/ui/rudel-meta';
-import { Sheet } from '../../src/ui/sheet';
+import { SortSheet } from '../../src/ui/sort-sheet';
 import { RestingPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
@@ -119,7 +119,6 @@ function SortButton({ rows, mine }: { rows: RudelRow[]; mine: boolean }) {
   const D = useAllTerms().department;
   const { prefs, set } = useDisplay();
   const [open, setOpen] = useState(false);
-  const t = useTheme();
   if (rows.length < 4) return null;
   const sort = groupSortFor(rows, mine, prefs.groupSort);
   const label = (s: GroupSort) => tr(`rudel.sort.${s}`, { department: D.one });
@@ -127,24 +126,7 @@ function SortButton({ rows, mine }: { rows: RudelRow[]; mine: boolean }) {
     <View style={{ alignSelf: 'flex-start' }}>
       <Button testID="rudel-sort" kind="ghost" icon={ArrowUpDown} label={tr('rudel.sort.by', { sort: label(sort) })} onPress={() => setOpen(true)} />
       {open ? (
-        <Sheet testID="rudel-sort-sheet" title={tr('rudel.sort.title')} onClose={() => setOpen(false)}>
-          <Group>
-            {groupSorts(rows, mine).map((s) => (
-              <ListRow
-                key={s}
-                testID={`rudel-sort-${s}`}
-                title={label(s)}
-                chevron={false}
-                selected={s === sort}
-                trailing={s === sort ? <Check size={20} color={t.text} strokeWidth={2.4} /> : undefined}
-                onPress={() => {
-                  set({ groupSort: s });
-                  setOpen(false);
-                }}
-              />
-            ))}
-          </Group>
-        </Sheet>
+        <SortSheet testID="rudel-sort" title={tr('rudel.sort.title')} options={groupSorts(rows, mine)} value={sort} label={label} onPick={(s) => set({ groupSort: s })} onClose={() => setOpen(false)} />
       ) : null}
     </View>
   );

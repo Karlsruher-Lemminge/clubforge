@@ -3,6 +3,17 @@
  * der Chats von selbst zeigt.
  */
 
+/** Reihenfolge der Chat-Liste, je Gerät gewählt; Ungelesenes steht immer in seinem Abschnitt oben. */
+export const CHAT_SORTS = ['activity', 'name'] as const;
+export type ChatSort = (typeof CHAT_SORTS)[number];
+
+/** Nach letzter Nachricht (`rows` kommt so aus der Abfrage) oder nach Name; ohne Nachricht immer am Ende nach Name. */
+export function sortChats<T extends { last_message_at: string | null }>(rows: readonly T[], sort: ChatSort, title: (row: T) => string, locale: string): T[] {
+  const byName = (list: T[]) => list.map((r) => ({ r, n: title(r) })).sort((a, b) => a.n.localeCompare(b.n, locale, { sensitivity: 'base', numeric: true })).map((x) => x.r);
+  if (sort === 'name') return byName([...rows]);
+  return [...rows.filter((r) => r.last_message_at), ...byName(rows.filter((r) => !r.last_message_at))];
+}
+
 export interface ChatPlaces {
   unread: string[];
   read: string[];

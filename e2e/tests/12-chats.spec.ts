@@ -213,6 +213,26 @@ test('Desktop: Chats öffnen markiert nichts als gelesen, die Liste springt nich
   for (const s of [tom, mia]) await s.ctx.close();
 });
 
+test('Chat-Liste: nach Name oder letzter Nachricht sortieren, die Wahl bleibt nach dem Neuladen', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'ada');
+  try {
+    await page.goto('/chats');
+    await page.getByTestId('chip-rudel').click();
+    const titles = () => page.getByTestId('chats-read').getByTestId('chat-title').allTextContents();
+    const sorted = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true }));
+    await expect.poll(async () => (await titles()).length, { timeout: 60_000 }).toBeGreaterThan(3);
+    await page.getByTestId('chat-sort').click();
+    await page.getByTestId('chat-sort-name').click();
+    await expect(page.getByTestId('chat-sort-sheet')).toHaveCount(0);
+    await expect.poll(async () => { const l = await titles(); return l.length > 3 && l.join('|') === sorted(l).join('|'); }).toBe(true);
+    await page.reload();
+    await expect(page.getByTestId('chats-read')).toBeVisible({ timeout: 60_000 });
+    await expect.poll(async () => { const l = await titles(); return l.length > 3 && l.join('|') === sorted(l).join('|'); }, { timeout: 30_000 }).toBe(true);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('Nachrichten: Erwähnung, Antwort, Bearbeiten, Löschen', async ({ browser }) => {
   const mia = await openApp(browser, 'mia');
   const ole = await openApp(browser, 'ole');

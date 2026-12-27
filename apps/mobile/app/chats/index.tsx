@@ -3,10 +3,10 @@
  * (Gruppe in ihrer Farbe, Personen rund, Termin und Fahrt als Symbol), Titel, letzte Nachricht, Zeit und Zähler; die
  * Vereinsfarbe steht nur dort, wo jemand die Person erwähnt. Gesucht wird über die Lupe im Kopf, sie findet auch Nachrichten.
  */
-import { cap, type ChatPlaces, CHATS_ARCHIVE, CHATS_POLLS, dateLocale, fmtDay, fmtStamp, fmtTerms, lastReadChat, markdownToPlain, muteToggle, placeChats, setNotifyLevel, showsArchive } from '@clubforge/core';
+import { cap, CHAT_SORTS, type ChatPlaces, CHATS_ARCHIVE, CHATS_POLLS, dateLocale, fmtDay, fmtStamp, fmtTerms, lastReadChat, markdownToPlain, muteToggle, placeChats, setNotifyLevel, showsArchive, sortChats } from '@clubforge/core';
 import { usePowerSync, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useArchiveChat } from '../../src/archive-chat';
@@ -14,6 +14,7 @@ import { lastMessageLine } from '../../src/chat-preview';
 import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type ChatRow, useArchivedChatCount, useChats, usePolls } from '../../src/data';
+import { useDisplay } from '../../src/display';
 import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
@@ -21,11 +22,12 @@ import { leave } from '../../src/ui/back';
 import { conversationTitle } from '../../src/ui/chat';
 import { rowA11yActions, type RowSwipe, type SwipeAction, SwipeList, SwipeRow, useRowSwipe } from '../../src/ui/chat-row-swipe';
 import { FS } from '../../src/ui/fonts';
-import { Archive, CalendarDays, Car, ChevronLeft, ChevronRight, Hash, type IconType, ListChecks, MessageCircle, Newspaper, Plus, Users } from '../../src/ui/icons';
+import { Archive, ArrowUpDown, CalendarDays, Car, ChevronLeft, ChevronRight, Hash, type IconType, ListChecks, MessageCircle, Newspaper, Plus, Users } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
 import { Avatar, Badge, CONTROL_TEXT_MAX, EmptyState, HeaderBrand, IconButton, NavyHeader, Screen, ScreenHeader, Segmented, Text, useTextScale } from '../../src/ui/kit';
 import { ListPlaceholders, useFirstSync } from '../../src/ui/list-placeholders';
 import { CHAT_OPENED, CHAT_RESTING, type RestingChat, useRemembered, useStored } from '../../src/ui/remember';
+import { SortSheet } from '../../src/ui/sort-sheet';
 import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { accentText, focusRing, useTheme } from '../../src/ui/theme';
 import { showUndo, UndoHint } from '../../src/ui/undo-hint';
@@ -172,13 +174,20 @@ function QuietLink({ testID, icon: Icon, label, to }: { testID: string; icon: Ic
   );
 }
 
+/** Titel einer Zeile, nach dem auch „Name, A bis Z“ ordnet. */
+const chatTitle = (c: ChatRow, tr: ReturnType<typeof useI18n>['t'], terms: ReturnType<typeof useAllTerms>, locale: 'de' | 'en'): string =>
+  c.kind === 'event' ? (c.event_title ?? cap(terms.event.one)) : c.kind === 'ride' ? tr('chat.kind.rideTitle', { event: c.event_title ?? terms.event.one }) : conversationTitle(c, tr, terms, locale);
+
 function ChatList({ archived }: { archived: boolean }) {
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
   const dm = useModule('direct_messages');
   const rides = useModule('rides');
-  const { data, isLoading } = useChats(archived);
+  const { data: chats, isLoading } = useChats(archived);
+  const { prefs, set } = useDisplay();
+  const [sorting, setSorting] = useState(false);
+  const data = useMemo(() => sortChats(chats, prefs.chatSort, (c) => chatTitle(c, tr, terms, locale), dateLocale(locale)), [chats, prefs.chatSort, tr, terms, locale]);
   const synced = !!useStatus().hasSynced;
   const firstSync = useFirstSync();
   const waiting = (isLoading || firstSync) && !data.length;
@@ -190,6 +199,11 @@ function ChatList({ archived }: { archived: boolean }) {
   // Steht rechts eine Unterhaltung, bleibt jede Zeile an ihrem Platz, bis man die Chats neu öffnet (`placeChats`). Vor dem
   // ersten Sync nicht: da kommen die Unterhaltungen erst nach und nach
   const places = useRef<ChatPlaces | null>(null);
+  const sorted = useRef(prefs.chatSort);
+  if (sorted.current !== prefs.chatSort) {
+    sorted.current = prefs.chatSort;
+    places.current = null; // neu gewählt: alles neu ordnen, auch neben einer offenen Unterhaltung
+  }
   const placed = useMemo(() => (places.current = placeChats(places.current, data, synced && !!open.id, open.reading)), [data, synced, open.id, open.reading]);
   const sections = useMemo(() => {
     const byId = new Map(data.map((c) => [c.id, c]));
@@ -220,9 +234,11 @@ function ChatList({ archived }: { archived: boolean }) {
             title={tr('nav.chats')}
             actions={dm ? <IconButton testID="chat-new" icon={Plus} label={tr('chat.newChat')} filled={pane} onPress={create} /> : undefined}
           />
-          <View style={{ maxWidth: 720 }}>
+          <View style={{ maxWidth: 720, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
             <Segmented value={filter} onChange={setFilter} options={filters.map((key) => ({ key, label: label[key], testID: `chip-${key}` }))} />
+            {data.length > 3 ? <IconButton testID="chat-sort" icon={ArrowUpDown} label={tr('chat.sort.title')} onPress={() => setSorting(true)} /> : null}
           </View>
+          {sorting ? <SortSheet testID="chat-sort" title={tr('chat.sort.title')} options={CHAT_SORTS} value={prefs.chatSort} label={(k) => tr(`chat.sort.${k}`)} onPick={(k) => set({ chatSort: k })} onClose={() => setSorting(false)} /> : null}
         </>
       )}
       {waiting ? <ListPlaceholders testID="chats-loading" /> : null}
@@ -289,7 +305,7 @@ function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture 
   const unread = c.unread > 0;
   const dated = (c.kind === 'event' || c.kind === 'ride') && !!c.event_start;
   const day = c.event_start ? fmtDay(c.event_start, dl) : null;
-  const title = c.kind === 'event' ? (c.event_title ?? cap(terms.event.one)) : c.kind === 'ride' ? tr('chat.kind.rideTitle', { event: c.event_title ?? terms.event.one }) : conversationTitle(c, tr, terms, locale);
+  const title = chatTitle(c, tr, terms, locale);
   const people = peopleOf(c.participant_ids);
   const group = c.kind === 'dm' && people > 2;
   // Art der Unterhaltung: im Bild zu sehen, für Screenreader am Bild benannt

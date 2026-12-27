@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { lastReadChat, placeChats } from './chat-list';
+import { lastReadChat, placeChats, sortChats } from './chat-list';
 
 const c = (id: string, unread = 0) => ({ id, unread });
 
@@ -46,6 +46,15 @@ describe('placeChats', () => {
     const once = placeChats({ unread: ['a'], read: ['b'] }, rows, true, 'a');
     expect(placeChats(once, rows, true, 'a')).toEqual(once);
   });
+});
+
+describe('sortChats', () => {
+  const r = (n: string, last_message_at: string | null = null) => ({ n, last_message_at });
+  const rows = [r('Rad', '2026-12-27'), r('Vorstand'), r('Laufen', '2026-12-20'), r('übung'), r('Athletik')];
+  const names = (sort: 'activity' | 'name') => sortChats(rows, sort, (x) => x.n, 'de').map((x) => x.n);
+
+  it('letzte Nachricht zuerst, Stille danach von A bis Z', () => expect(names('activity')).toEqual(['Rad', 'Laufen', 'Athletik', 'übung', 'Vorstand']));
+  it('nach Name ohne Rücksicht auf Nachrichten', () => expect(names('name')).toEqual(['Athletik', 'Laufen', 'Rad', 'übung', 'Vorstand']));
 });
 
 describe('lastReadChat', () => {
