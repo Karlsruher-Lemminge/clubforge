@@ -48,7 +48,8 @@ Vereins liegen und nicht beim Herausgeber, ändert daran nichts.
 | `OtherDataTypes` | Other Data Types | Geburtstag und Wohnort im Profil (freiwillig) |
 
 **Nicht** anzugeben: Standort (die App fragt ihn nicht ab; eine hochgeladene Strecke ist ein Inhalt der Person und trägt keine
-Zeiten mehr), Kontakte, Gesundheit, Käufe, Werbedaten.
+Zeiten mehr), Kalender (die App liest ihn nicht; einen Termin trägt die Person im Dialog des Systems selbst ein, nur iOS 16 fragt
+dafür nach Zugriff), Kontakte, Gesundheit, Käufe, Werbedaten.
 
 Apple nennt das Push-Token bei „Device ID“ nicht ausdrücklich. Es ist eine Kennung des Geräts und wird gespeichert, deshalb steht
 es hier. Kommt eine neue Art von Daten dazu, gehört sie in `COLLECTED_DATA`, in diese Tabelle und in die Datenschutzseite.

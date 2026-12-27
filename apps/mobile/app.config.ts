@@ -32,8 +32,9 @@ function checkStoreLinks(): void {
 
 /**
  * Begründungstexte der Systemabfragen. iOS nimmt sie je Sprache aus InfoPlist.strings (`locales`); dort ersetzt es kein
- * $(PRODUCT_NAME), deshalb steht der Name im Text. Standort und Face ID fragt die App nie ab, aber MapLibre und
- * expo-secure-store enthalten die Aufrufe, und Apple verlangt dafür einen Text.
+ * $(PRODUCT_NAME), deshalb steht der Name im Text. Standort, Face ID und Erinnerungen fragt die App nie ab,
+ * aber MapLibre, expo-secure-store und expo-calendar enthalten die Aufrufe, und Apple verlangt dafür einen Text. Nach dem
+ * Kalender fragt nur iOS 16; ab iOS 17 geht der Dialog zum Eintragen ohne.
  */
 function permissionTexts(app: string): Record<'de' | 'en', Record<string, string>> {
   return {
@@ -41,6 +42,10 @@ function permissionTexts(app: string): Record<'de' | 'en', Record<string, string
       NSCameraUsageDescription: `${app} nutzt die Kamera, wenn du ein Foto aufnimmst, um es zu teilen oder als Profilbild zu verwenden.`,
       NSPhotoLibraryUsageDescription: `${app} greift auf deine Fotos zu, wenn du ein Bild in einer Nachricht, an einem Termin oder als Profilbild teilen möchtest.`,
       NSPhotoLibraryAddUsageDescription: `${app} legt ein Bild oder Video in deinen Fotos ab, wenn du es dort sichern möchtest.`,
+      NSCalendarsUsageDescription: `${app} trägt einen Termin in deinen Kalender ein, wenn du das am Termin auswählst.`,
+      NSCalendarsFullAccessUsageDescription: `${app} fragt deinen Kalender nicht ab. Termine trägst du im Dialog des Systems selbst ein.`,
+      NSRemindersUsageDescription: `${app} fragt deine Erinnerungen nicht ab. Die Kalenderbibliothek enthält diese Funktion, die App nutzt sie nicht.`,
+      NSRemindersFullAccessUsageDescription: `${app} fragt deine Erinnerungen nicht ab. Die Kalenderbibliothek enthält diese Funktion, die App nutzt sie nicht.`,
       NSLocationWhenInUseUsageDescription: `${app} fragt deinen Standort nicht ab. Die Kartenbibliothek enthält diese Funktion, die App nutzt sie nicht.`,
       NSFaceIDUsageDescription: `${app} fragt Face ID nicht ab. Der sichere Speicher für deine Anmeldung enthält diese Funktion, die App nutzt sie nicht.`,
     },
@@ -48,6 +53,10 @@ function permissionTexts(app: string): Record<'de' | 'en', Record<string, string
       NSCameraUsageDescription: `${app} uses the camera when you take a photo to share it or to use it as your profile picture.`,
       NSPhotoLibraryUsageDescription: `${app} accesses your photos when you want to share a picture in a message, with an event or as your profile picture.`,
       NSPhotoLibraryAddUsageDescription: `${app} adds a picture or video to your photos when you choose to save it there.`,
+      NSCalendarsUsageDescription: `${app} adds an event to your calendar when you choose to do so.`,
+      NSCalendarsFullAccessUsageDescription: `${app} does not read your calendar. You add events yourself in the system dialog.`,
+      NSRemindersUsageDescription: `${app} does not ask for your reminders. The calendar library contains this feature, but the app does not use it.`,
+      NSRemindersFullAccessUsageDescription: `${app} does not ask for your reminders. The calendar library contains this feature, but the app does not use it.`,
       NSLocationWhenInUseUsageDescription: `${app} does not ask for your location. The map library contains this feature, but the app does not use it.`,
       NSFaceIDUsageDescription: `${app} does not ask for Face ID. The secure storage for your sign-in contains this feature, but the app does not use it.`,
     },
@@ -146,7 +155,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     privacyManifests: PRIVACY_MANIFEST,
     ...(bundleId ? { bundleIdentifier: bundleId } : {}),
   };
-  let android = config.android;
+  // expo-calendar trägt beide ein, der Dialog zum Eintragen (Intent) braucht sie nicht
+  let android: ExpoConfig['android'] = { ...config.android, blockedPermissions: ['android.permission.READ_CALENDAR', 'android.permission.WRITE_CALENDAR'] };
   if (multi) {
     ios = { ...ios, icon: './assets/brand/icon.png' };
     android = {
