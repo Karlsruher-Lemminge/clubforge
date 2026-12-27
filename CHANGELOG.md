@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.8.12] - 2026-12-27
+
 ### Behoben
 
 - **Geräte:** Scheitert das Ein- oder Ausschalten von Mitteilungen, bleibt die Fehlermeldung stehen. Vorher verschwand sie sofort wieder.
