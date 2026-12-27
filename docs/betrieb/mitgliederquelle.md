@@ -22,8 +22,9 @@ Auf Wunsch kommt auch die **Anschrift** aus easyVerein oder der CSV ins Profil (
 
 Zuerst sieht jede Person nur ihre eigene Adresse. Freigeben kann nur sie selbst, kein Admin. Der Abgleich hält die Adresse
 aktuell und lässt die Freigabe, wie sie ist. In der App lässt sie sich nicht ändern. Wer schon selbst eine Adresse eingetragen
-hat, behält sie. Übernommen werden nur vollständige Anschriften (Straße, PLZ, Ort). Schaltest du die Übernahme oder das Feld aus,
-löscht clubforge die übernommenen Adressen sofort. Liefert die Quelle gar keine Anschrift (Spalten fehlen, der Schlüssel darf sie
+hat, behält sie. Übernommen werden nur vollständige Anschriften (Straße, PLZ, Ort). Schaltest du die Übernahme aus,
+löscht clubforge die übernommenen Adressen sofort. Wählst du nur das Feld ab, bleiben sie gespeichert: Niemand sonst sieht sie, und
+der Abgleich ändert sie nicht mehr. Braucht ihr sie nicht mehr, schalte deshalb auch die Übernahme aus. Liefert die Quelle gar keine Anschrift (Spalten fehlen, der Schlüssel darf sie
 nicht lesen), bleibt alles, wie es ist, und der Bericht weist darauf hin. Ein Dienst oder Plugin liefert keine Anschriften.
 
 Aus easyVerein liest clubforge dafür die private Anschrift des Kontakts (`street`, `zip`, `city`, `country`), und nur bei

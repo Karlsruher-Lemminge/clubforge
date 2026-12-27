@@ -361,7 +361,7 @@
     "addOwn": "Add custom field",
     "renameNamed": "Rename {name}",
     "addressHelp": "Street, postal code and city. At first only the person sees it, and only they can share it. To take it over from easyVerein or CSV, go to Member source.",
-    "addressOff": "Without the “Address” field, clubforge deletes addresses taken over from the member source. Addresses people entered themselves stay saved, but others no longer see them."
+    "addressOff": "Without the “Address” field, nobody sees other people’s addresses any more. They stay saved. To delete the ones taken over, go to Member source and turn off “Take over addresses”."
   },
   "profileField": {
     "phone": "Phone",
@@ -1525,7 +1525,8 @@
     "address": "Take over addresses",
     "addressHelp": "From the next sync. At first only the person can see theirs. Turning this off deletes the ones taken over.",
     "addressCsv": "From the next file with street, postal code and city. At first only the person can see theirs. Turning this off deletes the ones taken over.",
-    "addressNoField": "First turn on the “Address” field under “Profile and sports”."
+    "addressNoField": "First turn on the “Address” field under “Profile and sports”.",
+    "addressHidden": "The “Address” field is off under “Profile and sports”: no new ones are added, but those taken over are still saved. Turning this off deletes them."
   },
   "auth": {
     "title": "Sign-in",

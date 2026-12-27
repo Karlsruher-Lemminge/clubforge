@@ -84,7 +84,7 @@ def test_others_see_it_only_after_the_person_shares_it(client, owner, offer):
     assert r.status_code == 422 and "Postleitzahl" in r.json()["detail"]
 
 
-def test_not_offered_hides_it_and_keeps_own_entries(client, owner, offer):
+def test_not_offered_hides_it_and_deletes_nothing(client, owner, offer):
     offer(True)
     ok(set_field(client, "a", "address", HOME, "members"))
     from_source(owner, "b", "members")
@@ -93,10 +93,9 @@ def test_not_offered_hides_it_and_keeps_own_entries(client, owner, offer):
     assert public(owner, "a").fields == {} and public(owner, "b").fields == {}
     rows = "SELECT value, visibility FROM member_profile_field WHERE field = 'address' AND member_id = :m"
     assert one(owner, rows, m=TEST_MEMBERS["a"]) == (HOME, "members")
-    assert one(owner, rows, m=TEST_MEMBERS["b"]) is None
-    assert ("address", "members", "nobody") in log(owner, "b")
+    assert one(owner, rows, m=TEST_MEMBERS["b"]) == (HOME, "members")
     offer(True)
-    assert public(owner, "a").fields == {"address": HOME}
+    assert public(owner, "a").fields == public(owner, "b").fields == {"address": HOME}
 
 
 def test_taken_over_address_is_read_only(client, owner, offer, api_engine):

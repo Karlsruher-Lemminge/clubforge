@@ -10,6 +10,7 @@ test('Adresse: einschalten, eintragen, freigeben, übernommen nur lesbar, abscha
   const [before] = await ownerSql<{ value: string }>(`SELECT value::text AS value FROM club_setting WHERE key = 'profile'`);
   const clear = () => ownerSql(`DELETE FROM member_profile_field WHERE member_id = $1 AND field = 'address'`, [id]);
   await clear();
+  const stored = async () => (await ownerSql(`SELECT 1 FROM member_profile_field WHERE member_id = $1 AND field = 'address'`, [id])).length;
   const ada = await openApp(browser, 'ada');
   const mia = await openApp(browser, 'mia');
   const tom = await openApp(browser, 'tom');
@@ -55,9 +56,7 @@ test('Adresse: einschalten, eintragen, freigeben, übernommen nur lesbar, abscha
     await expect(ada.page.getByTestId('field-address-off')).toBeVisible();
     await ada.page.getByTestId('profile-config-save').click();
     await expect(mia.page.getByTestId('pf-address')).toHaveCount(0, { timeout: 60_000 });
-    await expect
-      .poll(async () => (await ownerSql(`SELECT 1 FROM member_profile_field WHERE member_id = $1 AND field = 'address'`, [id])).length)
-      .toBe(0);
+    expect(await stored()).toBe(1); // verborgen, nicht gelöscht
   } finally {
     await ownerSql(`UPDATE club_setting SET value = $1::jsonb WHERE key = 'profile'`, [before.value]);
     await clear();

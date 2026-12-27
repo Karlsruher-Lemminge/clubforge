@@ -6,8 +6,11 @@ schreibt nur `self` und ändert die Herkunft nie; `source` setzt der Abgleich (`
 Die Adresse gibt es nur, wo der Verein sie unter `profile.fields` ausdrücklich nennt. Sonst steht sie in keiner
 Projektion, auch nicht mit Freigabe: Die Person sähe das Feld nicht mehr und könnte die Freigabe nicht zurücknehmen.
 
-Übernommene Adressen löscht ein Trigger, sobald der Verein die Übernahme abschaltet, das Feld abwählt oder die Quelle
-wechselt, damit es für jeden Weg gilt. Dienstkonten bekommen die Adresse nie, auch nicht mit Freigabe für alle.
+Übernommene Adressen löscht ein Trigger, sobald der Verein die Übernahme abschaltet oder zu einer Quelle ohne
+Anschriften wechselt, damit es für jeden Weg gilt. Das Feld abzuwählen verbirgt sie nur: Ältere Apps kennen
+`address` nicht und lassen es beim Speichern der Profilfelder weg.
+
+Dienstkonten bekommen die Adresse nie, auch nicht mit Freigabe für alle.
 
 Revision ID: 0102
 """
@@ -92,10 +95,7 @@ BEGIN
   IF v_old = v_new THEN
     RETURN NULL;
   END IF;
-  IF NOT v_new THEN
-    PERFORM cf_drop_source_addresses();
-  END IF;
-  -- selbst eingetragene, freigegebene Adressen erscheinen bzw. verschwinden bei den anderen
+  -- freigegebene Adressen erscheinen bzw. verschwinden bei den anderen
   PERFORM cf_refresh_member(member_id) FROM member_profile_field WHERE field = 'address' AND visibility <> 'nobody';
   RETURN NULL;
 END
@@ -105,7 +105,7 @@ CREATE FUNCTION cf_trg_address_source() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
-  IF NOT cf_address_import() THEN
+  IF NEW.kind NOT IN ('easyverein', 'csv') OR NOT coalesce((NEW.config ->> 'import_address')::boolean, false) THEN
     PERFORM cf_drop_source_addresses();
   END IF;
   RETURN NULL;

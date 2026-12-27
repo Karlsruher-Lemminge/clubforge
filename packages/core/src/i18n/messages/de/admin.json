@@ -361,7 +361,7 @@
     "addOwn": "Eigenes Feld hinzufügen",
     "renameNamed": "{name} umbenennen",
     "addressHelp": "Straße, PLZ und Ort. Zuerst sieht sie nur die Person selbst, freigeben kann nur sie. Aus easyVerein oder CSV übernehmen: unter Mitgliederquelle.",
-    "addressOff": "Ohne das Feld „Adresse“ löscht clubforge übernommene Adressen. Selbst eingetragene bleiben gespeichert, andere sehen sie nicht mehr."
+    "addressOff": "Ohne das Feld „Adresse“ sieht niemand mehr die Adressen der anderen. Gespeichert bleiben sie. Übernommene löschst du unter Mitgliederquelle, indem du „Adressen übernehmen“ ausschaltest."
   },
   "profileField": {
     "phone": "Telefon",
@@ -1525,7 +1525,8 @@
     "address": "Adressen übernehmen",
     "addressHelp": "Ab dem nächsten Abgleich. Sehen kann sie zuerst nur die Person selbst. Ausschalten löscht die übernommenen.",
     "addressCsv": "Ab der nächsten Datei mit Straße, PLZ und Ort. Sehen kann sie zuerst nur die Person selbst. Ausschalten löscht die übernommenen.",
-    "addressNoField": "Schalte zuerst unter „Profil und Sportarten“ das Feld „Adresse“ ein."
+    "addressNoField": "Schalte zuerst unter „Profil und Sportarten“ das Feld „Adresse“ ein.",
+    "addressHidden": "Das Feld „Adresse“ ist unter „Profil und Sportarten“ aus: Es kommen keine neuen dazu, die übernommenen sind noch gespeichert. Ausschalten löscht sie."
   },
   "auth": {
     "title": "Anmeldung",

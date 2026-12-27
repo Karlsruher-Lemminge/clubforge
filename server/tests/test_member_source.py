@@ -617,7 +617,7 @@ def test_e_aenderung_austritt_wiedereintritt(ms_db, ms):
 @needs_db
 def test_e2_adressen_folgen_der_quelle(ms_db, ms):
     """F-MEM-05 AK4: Übernahme nur mit Schalter und Feld, neu immer „niemand“, die Freigabe bleibt, Abschalten löscht
-    nur Übernommenes; im Bericht stehen nur Zahlen."""
+    nur Übernommenes, das Feld abzuwählen nichts; im Bericht stehen nur Zahlen."""
     def content(*addresses: str) -> str:
         people = (f"1001;Alt;Bestand;aktiv;2010;{mail('alt')};;Abt-A",
                   f"1002;Nele;Neu-Name;aktiv;2024;{mail('nele2')};{mail('nele')};Abt-B",
@@ -683,7 +683,17 @@ def test_e2_adressen_folgen_der_quelle(ms_db, ms):
     switch(True)
     run_csv(ms_db, ms, first, dry_run=False)
     assert stored()["1001"] == ("Musterweg 1", "nobody", "source")
+    # Feld abgewählt (etwa von einer älteren App): verborgen, aber nichts gelöscht und nichts Neues übernommen
+    share("1001")
+    before = stored()
     offer(False)
+    assert stored() == before and q(ms, alt)[0][0] == {}
+    _, stats, _ = run_csv(ms_db, ms, content("Anderer Weg 7;12345;Musterstadt"), dry_run=False)
+    assert "addresses" not in stats and stored() == before
+    offer(True)
+    assert q(ms, alt)[0][0]["address"]["street"] == "Musterweg 1"
+    offer(False)
+    switch(False)  # löscht auch bei abgewähltem Feld
     assert stored() == own
 
 

@@ -67,9 +67,10 @@ export function SourceEveryday({ src, state, onEdit }: { src: SourceActions; sta
             <SwitchRow
               testID="ms-address"
               label={tr('admin.ms.address')}
-              help={tr(!offered ? 'admin.ms.addressNoField' : csv ? 'admin.ms.addressCsv' : 'admin.ms.addressHelp', { members: M.other })}
-              value={offered && !!state.config.import_address}
-              disabled={busy || !offered}
+              help={tr(!offered ? (state.config.import_address ? 'admin.ms.addressHidden' : 'admin.ms.addressNoField') : csv ? 'admin.ms.addressCsv' : 'admin.ms.addressHelp', { members: M.other })}
+              value={!!state.config.import_address}
+              // ausschalten geht immer: nur so lassen sich übernommene Adressen löschen
+              disabled={busy || (!offered && !state.config.import_address)}
               onChange={(v) => void act(() => src.save(state.kind, { ...state.config, import_address: v }))}
             />
           )}
