@@ -15,15 +15,17 @@ import { useI18n } from '../../src/i18n';
 import { useLive } from '../../src/live-location';
 import { useMe } from '../../src/session';
 import { useBackTarget } from '../../src/ui/back';
+import { ChannelBar } from '../../src/ui/channel-bar';
 import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { ChatDetails, type DetailsView } from '../../src/ui/chat-details';
 import { FS } from '../../src/ui/fonts';
 import { GroupAvatar } from '../../src/ui/group-icon';
-import { ChevronLeft, MapPin, MoreHorizontal, Newspaper, Timer } from '../../src/ui/icons';
+import { ChevronLeft, Hash, MapPin, MoreHorizontal, Newspaper, Timer } from '../../src/ui/icons';
 import { Avatar, CHROME_TEXT_MAX, HeaderSync, IconButton, Text } from '../../src/ui/kit';
 import { LiveArea, ShareLocationSheet } from '../../src/ui/live-location';
 import { CHAT_OPENED, useStored } from '../../src/ui/remember';
 import { focusRing, headerBg, PatchTheme, usePaperPatch, useTheme } from '../../src/ui/theme';
+import { RudelView } from '../rudel/[id]';
 
 const ids = (raw: string | null): string[] => {
   try {
@@ -49,8 +51,24 @@ export default function Conversation() {
   return <ConversationPage {...p} />;
 }
 
-/** Eine Unterhaltung als Seite. `resting`: steht nur da, weil am Rechner nichts gewählt ist (ohne Zurück, nichts gilt als gelesen). */
-export function ConversationPage({ id, occ, ride, news, m, resting }: ConversationParams & { resting?: boolean }) {
+/**
+ * Eine Unterhaltung als Seite; der Kanal einer Gruppe ist die Gruppenseite, dieselbe wie unter „Verein“. `resting`: steht nur
+ * da, weil am Rechner nichts gewählt ist (ohne Zurück, nichts gilt als gelesen).
+ */
+export function ConversationPage(p: ConversationParams & { resting?: boolean }) {
+  const t = useTheme();
+  const { conversation: c, isLoading } = useConversation(p.id);
+  // Erst wissen, was es ist: sonst stünde kurz der Kopf einer Unterhaltung über dem Kanal und der Chat finge zweimal an
+  const unknown = !(p.occ || p.ride || p.news) && (isLoading || (!!c && c.id !== p.id));
+  if (!unknown && !(c?.kind === 'channel' && c.rudel_id)) return <Talk {...p} />;
+  return (
+    <View testID={unknown ? undefined : 'conversation-page'} style={{ flex: 1, backgroundColor: t.bg }}>
+      {unknown || !c?.rudel_id ? null : <RudelView key={`${c.rudel_id}:${p.m ?? ''}`} id={c.rudel_id} home="/chats" focusId={p.m} resting={p.resting} />}
+    </View>
+  );
+}
+
+function Talk({ id, occ, ride, news, m, resting }: ConversationParams & { resting?: boolean }) {
   const tone = useGroupTone();
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -88,10 +106,8 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
   const kindText = !c
     ? news ? tr('chat.meta.newsComments') : ''
     : c.kind === 'topic'
-      ? tr('chat.meta.topicIn', { topic: terms.topic.one, name: c.rudel_name ?? g.one })
-      : c.kind === 'channel'
-        ? rudel ? `${fmtTerms(tr('chat.meta.channelOf'), g, terms)}, ${fmtTerms(tr('chat.meta.members', { count: rudel.member_count }), g, terms)}` : fmtTerms(tr('chat.meta.channelOf'), g, terms)
-        : c.kind === 'event'
+      ? cap(terms.topic.one)
+      : c.kind === 'event'
           ? eventChat
           : c.kind === 'ride'
             ? c.ride_people ? tr('chat.meta.ridePeople', { count: c.ride_people }) : tr('chat.meta.ride')
@@ -107,9 +123,10 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
   // Kopf auf dem Seitenhintergrund wie jede Unterseite (NavyHeader, `usePaperPatch`)
   const paper = usePaperPatch();
   const h = paper ? ({ ...t, ...paper } as typeof t) : t;
-  // Quadrat links im Kopf wie in der Chat-Liste: Gruppe in ihrer Farbe, Termin als Datum, Personen mit Bild
+  // Quadrat links im Kopf wie in der Chat-Liste: Thema in der Farbe seiner Gruppe, Termin als Datum, Personen mit Bild
+  const groupColor = tone(c?.rudel_id ?? null, rudel?.color) ?? t.primary;
   let mark: ReactNode = null;
-  if (c?.kind === 'channel' || c?.kind === 'topic') mark = <GroupAvatar id={c.rudel_id} name={c.rudel_name ?? title} color={tone(c.rudel_id, rudel?.color) ?? t.primary} size={40} />;
+  if (c?.kind === 'topic') mark = <Avatar icon={Hash} color={groupColor} size={40} />;
   else if ((c?.kind === 'event' || c?.kind === 'ride') && c.event_start) mark = <DateSquare iso={c.event_start} size={40} onNavy />;
   else if (c?.kind === 'news') mark = <Avatar icon={Newspaper} size={40} />;
   else if (other) mark = <Avatar name={title} id={other} color={c?.dm_color} size={40} />;
@@ -171,6 +188,16 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
         </View>
       </View>
       </PatchTheme>
+      {c?.kind === 'topic' && rudel ? (
+        <ChannelBar
+          testID="topic-group"
+          leading={<GroupAvatar id={rudel.id} name={rudel.name} color={groupColor} size={28} />}
+          title={rudel.name}
+          subtitle={fmtTerms(tr('chat.details.group'), g, terms)}
+          // Der Kanal unter `/chats` ist die Gruppenseite: Man bleibt im Bereich und behält links die Chats
+          onPress={() => router.push(rudel.conversation_id ? `/chats/${rudel.conversation_id}` : `/rudel/${rudel.id}`)}
+        />
+      ) : null}
       {details && c ? <ChatDetails c={c} title={title} people={people} group={group} other={other} view={details} setView={setDetails} onClose={() => setDetails(null)} onLeave={back} /> : null}
       {live ? <LiveArea live={live} onShare={() => setSharing(true)} /> : null}
       {live && sharing ? <ShareLocationSheet live={live} onClose={() => setSharing(false)} /> : null}

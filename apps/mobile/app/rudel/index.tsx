@@ -2,19 +2,18 @@
  * Gruppen-Übersicht (F-RUD-01): eigene Gruppen in gewählter Reihenfolge, ausgeblendete, „Entdecken“ mit Beitreten/Anfragen und
  * archivierte. „Meine“ und „Entdecken“ sind zwei Reiter mit Anzahl; wer noch in keiner Gruppe ist, beginnt bei „Entdecken“.
  */
-import { cap, dateLocale, fmtStamp, fmtTerms, forAll, type GroupSort, groupSortFor, groupSorts, joinRudel, sortGroups } from '@clubforge/core';
+import { cap, dateLocale, fmtStart, fmtTerms, forAll, type GroupSort, groupSortFor, groupSorts, joinRudel, sortGroups } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { RudelView } from './[id]';
-import { lastMessageLine } from '../../src/chat-preview';
 import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms } from '../../src/club-config';
 import { useGroupImage } from '../../src/attachment-context';
 import { useTerms } from '../../src/clubs/branding';
-import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel, useRudelLast } from '../../src/data';
+import { type NextStart, type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel, useRudelNext } from '../../src/data';
 import { useDisplay } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
@@ -22,17 +21,20 @@ import { FAMILY, FS } from '../../src/ui/fonts';
 import { ArrowUpDown, Lock, Users } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
 import { Button, CONTROL_TEXT_MAX, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Segmented, Tag, Text, useTextScale } from '../../src/ui/kit';
-import { useRemembered } from '../../src/ui/remember';
+import { groupsTab, type GroupsTab, useStored } from '../../src/ui/remember';
 import { VISIBILITY } from '../../src/ui/rudel-meta';
 import { SortSheet } from '../../src/ui/sort-sheet';
 import { RestingPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
+/** Gruppe mit ihrem nächsten Termin, soweit bekannt; `next_at` für die Reihenfolge */
+type ListedGroup = RudelRow & { next?: NextStart; next_at?: string };
+
 /** Schlüssel für Gruppen ohne Abteilung; angezeigt als „Für alle Abteilungen“ */
 const NONE = '';
 
-function group(rows: RudelRow[]): [string, RudelRow[]][] {
-  const map = new Map<string, RudelRow[]>();
+function group(rows: ListedGroup[]): [string, ListedGroup[]][] {
+  const map = new Map<string, ListedGroup[]>();
   for (const r of rows) map.set(r.department_name ?? NONE, [...(map.get(r.department_name ?? NONE) ?? []), r]);
   // Abteilungen in Reihenfolge ihrer Sortierung, die ohne Abteilung zuletzt
   return [...map.entries()].sort(([a, x], [b, y]) =>
@@ -73,32 +75,40 @@ function GhostAvatar({ id, name, dashed }: { id: string; name: string; dashed?: 
   );
 }
 
-/** Zweite Zeile, immer nur eine: letzte Nachricht, Beschreibung oder Mitgliederzahl. */
-function SubLine({ children, testID }: { children: string; testID?: string }) {
+/** Worum es geht (fehlt ohne Beschreibung), darunter Größe und nächster Termin. Was es Neues gibt, steht in den Chats. */
+function About({ r }: { r: ListedGroup }) {
+  const { t: tr, locale } = useI18n();
+  const { member: M, event: E } = useAllTerms();
+  const about = r.description?.trim().replace(/\s+/g, ' ');
+  // Von fremden Gruppen kennt das Gerät Termine nur aus der Vorschau: ohne sie nichts behaupten
+  const size = `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`;
+  const facts = r.next ? `${size}, ${fmtStart(r.next, dateLocale(locale))}` : r.my_role ? fmtTerms(tr('rudel.noNext', { count: size }), E) : size;
+  return (
+    <>
+      {about ? <SubLine testID={`rudel-about-${r.id}`}>{about}</SubLine> : null}
+      <SubLine testID={`rudel-facts-${r.id}`} wrap>{facts}</SubLine>
+    </>
+  );
+}
+
+function SubLine({ children, testID, wrap }: { children: string; testID?: string; wrap?: boolean }) {
   const t = useTheme();
   return (
-    <Text testID={testID} numberOfLines={1} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, color: t.muted }}>
+    <Text testID={testID} numberOfLines={wrap ? undefined : 1} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, color: t.muted }}>
       {children}
     </Text>
   );
 }
 
-/** Name, daneben das Schloss privater Gruppen, rechts die Zeit der letzten Nachricht; große Schrift stellt sie darunter. */
-function NameLine({ r, at }: { r: RudelRow; at?: string | null }) {
+/** Name, daneben das Schloss privater Gruppen. */
+function NameLine({ r }: { r: RudelRow }) {
   const t = useTheme();
-  const { locale } = useI18n();
-  const stack = useTextScale() >= 1.5;
   return (
-    <View style={stack ? { gap: 2 } : { flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-      <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={stack ? 2 : 1} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text, flexShrink: 1 }}>
-          {r.name}
-        </Text>
-        {r.visibility === 'private' ? <PrivateMark /> : null}
-      </View>
-      {at ? (
-        <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: t.muted, fontSize: FS.xs + 1, fontVariant: ['tabular-nums'] }}>{fmtStamp(at, dateLocale(locale))}</Text>
-      ) : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={useTextScale() >= 1.5 ? 2 : 1} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text, flexShrink: 1 }}>
+        {r.name}
+      </Text>
+      {r.visibility === 'private' ? <PrivateMark /> : null}
     </View>
   );
 }
@@ -114,28 +124,28 @@ function PrivateMark() {
 }
 
 /** Reihenfolge wählen (gilt für dieses Gerät); bei wenigen Gruppen lohnt sich der Knopf nicht. */
-function SortButton({ rows, mine }: { rows: RudelRow[]; mine: boolean }) {
+function SortButton({ rows }: { rows: ListedGroup[] }) {
   const { t: tr } = useI18n();
-  const D = useAllTerms().department;
+  const { department: D, event: E } = useAllTerms();
   const { prefs, set } = useDisplay();
   const [open, setOpen] = useState(false);
   if (rows.length < 4) return null;
-  const sort = groupSortFor(rows, mine, prefs.groupSort);
-  const label = (s: GroupSort) => tr(`rudel.sort.${s}`, { department: D.one });
+  const sort = groupSortFor(rows, prefs.groupSort);
+  const label = (s: GroupSort) => tr(`rudel.sort.${s}`, { department: D.one, events: E.other });
   return (
     <View style={{ alignSelf: 'flex-start' }}>
       <Button testID="rudel-sort" kind="ghost" icon={ArrowUpDown} label={tr('rudel.sort.by', { sort: label(sort) })} onPress={() => setOpen(true)} />
       {open ? (
-        <SortSheet testID="rudel-sort" title={tr('rudel.sort.title')} options={groupSorts(rows, mine)} value={sort} label={label} onPick={(s) => set({ groupSort: s })} onClose={() => setOpen(false)} />
+        <SortSheet testID="rudel-sort" title={tr('rudel.sort.title')} options={groupSorts(rows)} value={sort} label={label} onPick={(s) => set({ groupSort: s })} onClose={() => setOpen(false)} />
       ) : null}
     </View>
   );
 }
 
 /** Gruppen in der gewählten Reihenfolge; nur nach Abteilung stehen Überschriften darüber. */
-function Groups({ rows, mine, render }: { rows: RudelRow[]; mine: boolean; render: (r: RudelRow) => ReactNode }) {
+function Groups({ rows, render }: { rows: ListedGroup[]; render: (r: ListedGroup) => ReactNode }) {
   const { locale } = useI18n();
-  const sort = groupSortFor(rows, mine, useDisplay().prefs.groupSort);
+  const sort = groupSortFor(rows, useDisplay().prefs.groupSort);
   const groups = useMemo(() => group(sort === 'department' ? rows : []), [rows, sort]);
   const none = forAll(useAllTerms().department);
   if (sort !== 'department') return rows.length ? <Group>{sortGroups(rows, sort, dateLocale(locale)).map(render)}</Group> : null;
@@ -144,7 +154,7 @@ function Groups({ rows, mine, render }: { rows: RudelRow[]; mine: boolean; rende
       {groups.map(([name, items]) => (
         <View key={name || 'none'} style={{ gap: 6 }}>
           <SubHeading>{name || none}</SubHeading>
-          <Group>{items.map(render)}</Group>
+          <Group>{sortGroups(items, 'name', dateLocale(locale)).map(render)}</Group>
         </View>
       ))}
     </>
@@ -155,10 +165,9 @@ function Groups({ rows, mine, render }: { rows: RudelRow[]; mine: boolean; rende
  * Zeile unter „Entdecken“: Name und Angaben öffnen die Gruppe, der Knopf rechts tritt bei. Zwei getrennte Flächen statt
  * eines Knopfs im Knopf (im Web wären das verschachtelte `<button>`).
  */
-function DiscoverRow({ r, action, selected }: { r: RudelRow; action: ReactNode; selected?: boolean }) {
+function DiscoverRow({ r, action, selected }: { r: ListedGroup; action: ReactNode; selected?: boolean }) {
   const tone = useGroupTone();
   const t = useTheme();
-  const M = useAllTerms().member;
   return (
     <View testID={`discover-${r.id}`} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 14, minHeight: 56 }, selected && { backgroundColor: t.surface2 }]}>
       <Pressable
@@ -174,7 +183,7 @@ function DiscoverRow({ r, action, selected }: { r: RudelRow; action: ReactNode; 
         <GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={44} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <NameLine r={r} />
-          <SubLine testID={`rudel-about-${r.id}`}>{r.description?.trim().replace(/\s+/g, ' ') || `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}</SubLine>
+          <About r={r} />
         </View>
       </Pressable>
       {action}
@@ -189,7 +198,7 @@ export default function RudelIndex() {
   if (useInSplit())
     return (
       <RestingPane section="/rudel" empty={fmtTerms(tr('nav.split.rudel'), g)}>
-        {(id, resting) => <RudelView key={id} id={id} resting={resting} />}
+        {(id, resting) => <RudelView key={id} id={id} home="/rudel" resting={resting} />}
       </RestingPane>
     );
   return <RudelList />;
@@ -198,7 +207,7 @@ export default function RudelIndex() {
 export function RudelList() {
   const tone = useGroupTone();
   const t = useTheme();
-  const { t: tr, locale } = useI18n();
+  const { t: tr } = useI18n();
   const g = useTerms();
   const selected = useSelectedId('/rudel', ['neu']);
   const M = useAllTerms().member;
@@ -207,30 +216,28 @@ export function RudelList() {
   const mine = useMyRudel();
   const discover = useDiscoverRudel();
   const isAdmin = useIsClubAdmin();
-  const visible = mine.data.filter((r) => !r.hidden && !r.archived_at);
+  const next = useRudelNext();
+  const listed = (rows: RudelRow[]): ListedGroup[] => rows.map((r) => ({ ...r, next: next.get(r.id), next_at: next.get(r.id)?.start_at }));
+  const visible = listed(mine.data.filter((r) => !r.hidden && !r.archived_at));
+  const others = listed(discover.data);
   const hidden = mine.data.filter((r) => r.hidden && !r.archived_at);
   const archived = mine.data.filter((r) => r.archived_at);
-  const last = useRudelLast();
-  const [picked, setTab] = useRemembered<'mine' | 'discover' | null>(`rudel.tab.${me}`, null);
+  const [picked, setTab] = useStored<GroupsTab>(groupsTab(me));
   const loading = mine.isLoading || discover.isLoading;
   const tab = picked ?? (!loading && !mine.data.length && discover.data.length ? 'discover' : 'mine');
 
   const members = (r: RudelRow) => `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`;
-  const mineRow = (r: RudelRow) => {
-    const m = last.get(r.id);
-    return (
-      <ListRow
-        key={r.id}
-        testID={`rudel-${r.id}`}
-        onPress={() => router.push(`/rudel/${r.id}`)}
-        selected={selected === r.id}
-        chevron={false}
-        leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={44} />}
-        title={<NameLine r={r} at={m?.last_at} />}
-        subtitle={<SubLine testID={`rudel-last-${r.id}`}>{m ? lastMessageLine(m, me, tr, locale) : tr('chat.preview.none')}</SubLine>}
-      />
-    );
-  };
+  const mineRow = (r: ListedGroup) => (
+    <ListRow
+      key={r.id}
+      testID={`rudel-${r.id}`}
+      onPress={() => router.push(`/rudel/${r.id}`)}
+      selected={selected === r.id}
+      leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={44} />}
+      title={<NameLine r={r} />}
+      subtitle={<About r={r} />}
+    />
+  );
   const ghostRow = (r: RudelRow, isArchived: boolean) => (
     <ListRow
       key={r.id}
@@ -270,8 +277,8 @@ export function RudelList() {
             {fmtTerms(tr('rudel.emptyMine'), g)}
           </EmptyState>
         ) : null}
-        <SortButton rows={visible} mine />
-        <Groups rows={visible} mine render={mineRow} />
+        <SortButton rows={visible} />
+        <Groups rows={visible} render={mineRow} />
         {hidden.length ? (
           <View testID="rudel-hidden" style={{ gap: 6 }}>
             <SubHeading>{tr('rudel.hidden')}</SubHeading>
@@ -289,10 +296,9 @@ export function RudelList() {
       {tab === 'discover' ? <View testID="discover-list" style={{ gap: 12 }}>
         <DiscoverHint />
         {!discover.isLoading && discover.data.length === 0 ? <EmptyState icon={Users} title={tr('rudel.emptyDiscoverTitle')}>{fmtTerms(tr('rudel.emptyDiscover'), g)}</EmptyState> : null}
-        <SortButton rows={discover.data} mine={false} />
+        <SortButton rows={others} />
         <Groups
-          rows={discover.data}
-          mine={false}
+          rows={others}
           render={(r) => (
             <DiscoverRow
               key={r.id}

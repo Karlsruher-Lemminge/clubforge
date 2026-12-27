@@ -39,6 +39,10 @@ export interface RestingChat {
 /** Zuletzt geöffnete Gruppe bzw. Person dieser Sitzung; am Rechner steht sie neben der Liste, solange nichts gewählt ist. */
 export const LAST_OPENED = { '/rudel': 'rudel.opened', '/verzeichnis': 'verzeichnis.opened' } as const;
 
+/** Reiter der Gruppenliste je Person (`useStored`); die Chats wählen „Entdecken“ vor, bevor sie dorthin führen. */
+export type GroupsTab = 'mine' | 'discover';
+export const groupsTab = (me: string) => `rudel.tab.${me}`;
+
 const listeners = new Map<string, Set<() => void>>();
 
 /**

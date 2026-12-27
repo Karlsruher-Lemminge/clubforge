@@ -217,17 +217,30 @@ export const Q_MY_RUDEL = `
   ORDER BY r.archived_at IS NOT NULL, r.kind = 'all_members' DESC, cv.last_message_at DESC`;
 
 /**
- * Nächster Termin je Gruppe für „Verein“, nur was auf dem Gerät steht; ?1 = jetzt. Vereinsweite Termine zählen für „Alle
- * Mitglieder“.
+ * Nächster Termin je Gruppe, nur was auf dem Gerät steht; ?1 = jetzt. Vereinsweite Termine zählen für „Alle Mitglieder“,
+ * bei fremden Gruppen die Terminvorschau. `all_day` kommt aus der Zeile mit dem kleinsten Beginn (SQLite).
  */
 export const Q_RUDEL_NEXT = `
-  WITH up AS (SELECT o.start_at, o.event_id, e.rudel_ids, e.visibility FROM occurrence o JOIN event e ON e.id = o.event_id
+  WITH up AS (SELECT o.start_at, o.event_id, e.rudel_ids, e.visibility, e.all_day FROM occurrence o JOIN event e ON e.id = o.event_id
               WHERE o.start_at >= ?1 AND o.cancelled_at IS NULL)
-  SELECT rudel_id, min(start_at) AS start_at FROM (
-    SELECT j.value AS rudel_id, up.start_at FROM up, json_each(coalesce(up.rudel_ids, '[]')) j
-    UNION ALL SELECT er.rudel_id, up.start_at FROM event_rudel er JOIN up ON up.event_id = er.event_id
-    UNION ALL SELECT r.id, up.start_at FROM rudel r JOIN up ON up.visibility = 'club' WHERE r.kind = 'all_members')
+  SELECT rudel_id, min(start_at) AS start_at, all_day FROM (
+    SELECT j.value AS rudel_id, up.start_at, up.all_day FROM up, json_each(coalesce(up.rudel_ids, '[]')) j
+    UNION ALL SELECT er.rudel_id, up.start_at, up.all_day FROM event_rudel er JOIN up ON up.event_id = er.event_id
+    UNION ALL SELECT r.id, up.start_at, up.all_day FROM rudel r JOIN up ON up.visibility = 'club' WHERE r.kind = 'all_members'
+    UNION ALL SELECT p.rudel_id, p.start_at, p.all_day FROM event_preview p WHERE p.start_at >= ?1 AND p.cancelled_at IS NULL)
   GROUP BY rudel_id`;
+
+/** Der nächste Termin einer Gruppe für die Zeile über ihrem Kanal, dieselbe Auswahl wie `Q_RUDEL_NEXT`. ?1 = Gruppe, ?2 = jetzt. */
+export const Q_RUDEL_NEXT_EVENT = `
+  SELECT o.id, o.start_at, e.all_day, coalesce(o.title_override, e.title) AS title,
+         coalesce(o.location_override, e.location) AS location, coalesce(o.meeting_override, e.meeting) AS meeting,
+         coalesce(o.capacity_override, e.capacity) AS capacity, e.min_participants, s.going, s.guests, s.waitlist
+  FROM occurrence o
+  JOIN event e ON e.id = o.event_id
+  LEFT JOIN occurrence_stats s ON s.id = o.id
+  WHERE o.start_at >= ?2 AND o.cancelled_at IS NULL
+    AND (?1 IN ${eventTargets('e')} OR (e.visibility = 'club' AND EXISTS (SELECT 1 FROM rudel r WHERE r.id = ?1 AND r.kind = 'all_members')))
+  ORDER BY o.start_at LIMIT 1`;
 
 /** Zahlen für die Kacheln unter „Verein“: Mitglieder, ungelesene Neuigkeiten aus der Glocke, letzte Veröffentlichung. */
 export const Q_CLUB_COUNTS = `
@@ -395,18 +408,6 @@ export const Q_CHATS_ARCHIVED_COUNT = `
   LEFT JOIN occurrence o ON o.id = coalesce(c.occurrence_id, rd.occurrence_id)
   WHERE p.member_id = ?1 AND p.archived = 1 AND c.kind <> 'news'
     AND NOT (c.kind IN ('event', 'ride') AND coalesce(o.end_at, '9') < ?2 AND coalesce(c.last_message_at, '') < ?2)`;
-
-/** Letzte Nachricht im Kanal je eigener Gruppe, Spalten wie in `Q_CHATS`. ?1 = ich, ?2 = jetzt (ISO) für abgelaufene. */
-export const Q_RUDEL_LAST = `
-  SELECT c.rudel_id, lm.body AS last_body, lm.system_type AS last_system_type, lm.created_at AS last_at, lm.deleted_at AS last_deleted_at,
-         lm.author_id AS last_author_id, coalesce(lmm.display_name, lm.source_name) AS last_author,
-         (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = lm.author_id) AS last_blocked,
-         (SELECT group_concat(la.kind) FROM attachment la WHERE la.owner_type = 'message' AND la.owner_id = lm.id) AS last_attachment_kinds
-  FROM conversation c
-  JOIN rudel_membership rm ON rm.rudel_id = c.rudel_id AND rm.member_id = ?1
-  JOIN message lm ON lm.id = (SELECT id FROM message WHERE conversation_id = c.id AND ${LIVE('message', '?2')} ORDER BY created_at DESC LIMIT 1)
-  LEFT JOIN member lmm ON lmm.id = lm.author_id
-  WHERE c.kind = 'channel'`;
 
 /**
  * Zahl ungelesener Nachrichten (ohne stumme und archivierte Unterhaltungen) für das Zeichen am Chats-Tab. Läuft über die

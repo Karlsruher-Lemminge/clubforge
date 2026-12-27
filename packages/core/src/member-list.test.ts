@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 
 import { firstSections, letterOf, memberName, memberSections } from './member-list';
-import { Q_CLUB_COUNTS, Q_RUDEL_NEXT } from './queries';
+import { Q_CLUB_COUNTS, Q_RUDEL_NEXT, Q_RUDEL_NEXT_EVENT } from './queries';
 import { AppSchema } from './schema';
 
 const m = (id: string, display_name: string, first_name: string, last_name: string) => ({ id, display_name, first_name, last_name });
@@ -52,6 +52,15 @@ describe('Seite „Verein“', () => {
       put('occurrence', { id, event_id, start_at, cancelled_at });
     const next = Object.fromEntries(sql.prepare(Q_RUDEL_NEXT).all('2026-06-10T00:00:00.000Z').map((x) => [x.rudel_id, String(x.start_at).slice(8, 10)]));
     expect(next).toEqual({ g1: '12', geheim: '13', alle: '20' });
+    const one = (id: string) => sql.prepare(Q_RUDEL_NEXT_EVENT).get(id, '2026-06-10T00:00:00.000Z')?.id;
+    expect(['g1', 'geheim', 'alle', 'fremd'].map(one)).toEqual(['3', '4', '5', undefined]);
+  });
+
+  it('fremde Gruppen: nächster Termin aus der Vorschau', () => {
+    put('event_preview', { id: 'p1', rudel_id: 'offen', start_at: '2026-06-14T10:00:00.000Z', all_day: 0, cancelled_at: '2026-06-01T10:00:00.000Z' });
+    put('event_preview', { id: 'p2', rudel_id: 'offen', start_at: '2026-06-15T10:00:00.000Z', all_day: 1 });
+    const row = sql.prepare(Q_RUDEL_NEXT).all('2026-06-10T00:00:00.000Z').find((x) => x.rudel_id === 'offen');
+    expect(row).toMatchObject({ start_at: '2026-06-15T10:00:00.000Z', all_day: 1 });
   });
 
   it('ungelesen ist eine Neuigkeit, solange ihr Eintrag in der Glocke offen ist', () => {

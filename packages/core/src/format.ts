@@ -27,6 +27,9 @@ export function fmtNear(iso: string, locale = 'de-DE', now: Date = new Date()): 
 /** „Heute, 18:00“, „Di., 18:00“, „So., 17. Januar, 18:00“ */
 export const fmtWhen = (iso: string, locale = 'de-DE', now: Date = new Date()) => `${fmtNear(iso, locale, now)}, ${fmtTime(iso, locale)}`;
 
+/** Beginn eines Termins wie `fmtWhen`, ganztägig nur der Tag */
+export const fmtStart = (o: { start_at: string; all_day?: number | null }, locale = 'de-DE', now: Date = new Date()) => (o.all_day ? fmtNear : fmtWhen)(o.start_at, locale, now);
+
 /** Schmale Spalte am Ende einer Zeile (Chats, Gruppen, Glocke): heute die Uhrzeit, sonst der Tag, älter „18. Dez.“ */
 export function fmtStamp(iso: string, locale = 'de-DE', now: Date = new Date()): string {
   const days = daysAway(iso, now);

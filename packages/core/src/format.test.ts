@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dateLocale, fmtDay, fmtDayLong, fmtNear, fmtStamp, fmtWhen, MESSAGE_MAX, messageLength, statusLabel, systemMessageText, ttlDays, ttlLabel } from './format';
+import { dateLocale, fmtDay, fmtDayLong, fmtNear, fmtStamp, fmtStart, fmtWhen, MESSAGE_MAX, messageLength, statusLabel, systemMessageText, ttlDays, ttlLabel } from './format';
 
 describe('selbstlöschende Nachrichten (F-CHAT-09)', () => {
   it('liest die Frist aus dem Postgres-Interval', () => {
@@ -79,4 +79,10 @@ describe('messageLength', () => {
     expect(messageLength('👍'.repeat(MESSAGE_MAX))).toBe(MESSAGE_MAX);
     expect(messageLength('   ')).toBe(0);
   });
+});
+
+it('fmtStart: ganztägig nur der Tag, sonst mit Uhrzeit', () => {
+  const now = new Date('2026-12-27T12:00:00.000Z');
+  expect(fmtStart({ start_at: '2026-12-29T17:00:00.000Z', all_day: 0 }, 'de-DE', now)).toBe('Di., 18:00');
+  expect(fmtStart({ start_at: '2026-12-28T23:00:00.000Z', all_day: 1 }, 'de-DE', now)).toBe('Di.');
 });
