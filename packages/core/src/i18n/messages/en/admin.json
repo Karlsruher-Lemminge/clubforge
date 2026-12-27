@@ -1056,7 +1056,7 @@
     "channelsSaved": "Default channels saved.",
     "reset": "Reset to the product default",
     "resetDone": "Reset.",
-    "chats": "Group direct messages",
+    "chats": "Chats",
     "dmHistory": "New people see the earlier messages",
     "dmHistoryHelp": "Applies to people added to a group direct message from now on. Off: they only see messages from when they joined.",
     "dmHistoryOn": "New people now see the earlier messages.",
