@@ -8,12 +8,12 @@
 import { dateLocale, fmtWhen, needsSettings, type PluginOverview, type SourceState, sourceStatus } from '@clubforge/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { useModule } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { type AdminArea, AdminPage, AreaSearch, findAreas, Hint, OpenBadge, useAdminAreas, useAdminCounts } from '../../src/ui/admin';
+import { type AdminArea, AdminPage, AreaSearch, findAreas, Hint, NAV_MIN_WIDTH, OpenBadge, useAdminAreas, useAdminCounts } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Flag, type IconType, ImageIcon, Mail, Plug, RefreshCw, Shield, Users, UserX } from '../../src/ui/icons';
 import { Button, Group, ListRow, Section, Skeleton, Text, useTextScale } from '../../src/ui/kit';
@@ -59,6 +59,7 @@ export default function AdminHome() {
   const [log, setLog] = useState<AuditEntry[] | null>(null);
   const areas = useAdminAreas(open);
   const single = useTextScale() >= 1.5;
+  const wide = useWindowDimensions().width >= NAV_MIN_WIDTH;
   useFocusEffect(
     useCallback(() => {
       void auth
@@ -138,7 +139,8 @@ export default function AdminHome() {
       ) : null}
 
       <View testID="admin-areas" style={{ gap: 18 }}>
-        <AreaSearch testID="admin-search" value={query} onChange={setQuery} onSubmit={() => found[0] && go(found[0].href)()} />
+        {/* Breit steht dieselbe Suche schon über dem Menü links */}
+        {wide ? null : <AreaSearch testID="admin-search" value={query} onChange={setQuery} onSubmit={() => found[0] && go(found[0].href)()} />}
         {query.trim() ? (
           found.length ? <Group>{found.map(area)}</Group> : <Hint>{tr('admin.nav.none')}</Hint>
         ) : (

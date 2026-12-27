@@ -129,7 +129,7 @@ async function loseAnswer(page: Page, slug: string) {
 }
 
 const agree = (page: Page) => page.getByRole('button', { name: 'Zustimmen', exact: true }).click();
-const MISSING = 'Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.';
+const MISSING = 'Diese Seite gibt es nicht, oder sie ist nicht für dich freigegeben';
 
 test.afterAll(async ({ browser }) => {
   const { page } = await openApp(browser, 'ada');

@@ -33,7 +33,7 @@ test('Eigene Profilfelder: anlegen, ausfüllen, freigeben, streichen', async ({ 
   await openField(mia.page, 'own.lieblingsstrecke');
   await track.getByTestId('pf-own.lieblingsstrecke-input').fill('Am See entlang');
   await track.getByTestId('pf-own.lieblingsstrecke-save').click();
-  await expect(track.getByTestId('pf-own.lieblingsstrecke-vis-tag')).toHaveText('Nur du');
+  await expect(track.getByTestId('pf-own.lieblingsstrecke-vis-tag')).toHaveText('nur für dich');
   await expectLayout(mia.page, 'Eigene Profilfelder ausfüllen');
 
   const [{ id }] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.mia]);

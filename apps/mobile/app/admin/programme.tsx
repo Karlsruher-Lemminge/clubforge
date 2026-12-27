@@ -89,23 +89,27 @@ export default function ProgramsAdmin() {
           )}
           <Hint>{tr('personal.admin.provider')}</Hint>
           <Section title={tr('personal.admin.mcp')} testID="programs-mcp-section">
-            <SwitchRow
-              testID="programs-mcp"
-              label={tr('personal.admin.mcpSetting')}
-              help={tr('personal.admin.mcpHelp')}
-              value={mcpOn(cfg)}
-              onChange={(on) => void set({ mcp: on }, tr(on ? 'personal.admin.mcpOn' : 'personal.admin.mcpOff'))}
-            />
+            <Group>
+              <SwitchRow
+                testID="programs-mcp"
+                label={tr('personal.admin.mcpSetting')}
+                help={tr('personal.admin.mcpHelp')}
+                value={mcpOn(cfg)}
+                onChange={(on) => void set({ mcp: on }, tr(on ? 'personal.admin.mcpOn' : 'personal.admin.mcpOff'))}
+              />
+            </Group>
             {mcpOn(cfg) ? (
               <>
                 <Hosts hosts={assistants(cfg)} ends={(list) => ends(list, local)} busy={a.busy} onSave={(list) => set({ assistants: list }, tr('personal.admin.hostsSaved'))} />
-                <SwitchRow
-                  testID="programs-local"
-                  label={tr('personal.admin.local')}
-                  help={tr('personal.admin.localHelp')}
-                  value={local}
-                  onChange={(on) => (on || !ends(assistants(cfg), false) ? setLocal(on) : setLocalOff(true))}
-                />
+                <Group>
+                  <SwitchRow
+                    testID="programs-local"
+                    label={tr('personal.admin.local')}
+                    help={tr('personal.admin.localHelp')}
+                    value={local}
+                    onChange={(on) => (on || !ends(assistants(cfg), false) ? setLocal(on) : setLocalOff(true))}
+                  />
+                </Group>
                 {localOff ? (
                   <Panel testID="programs-local-ask" style={{ gap: 10 }}>
                     <Text accessibilityRole="alert" style={{ fontSize: FS.md, color: t.text }}>

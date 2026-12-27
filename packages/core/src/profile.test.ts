@@ -52,8 +52,9 @@ describe('Prüfung wie auf dem Server', () => {
 
 describe('Anzeige', () => {
   it('Geburtstag zeigt das Jahr nur, wenn es freigegeben ist', () => {
-    expect(formatBirthday({ day: 3, month: 4, day_month_only: true })).toBe('3.4.');
-    expect(formatBirthday({ day: 3, month: 4, year: 1990, day_month_only: false })).toBe('3.4.1990');
+    expect(formatBirthday({ day: 3, month: 4, day_month_only: true })).toBe('3. April');
+    expect(formatBirthday({ day: 29, month: 2, day_month_only: true })).toBe('29. Februar');
+    expect(formatBirthday({ day: 3, month: 4, year: 1990, day_month_only: false })).toBe('3. April 1990');
   });
   it('Farbe aus der ID ist stabil und stammt aus der Palette', () => {
     const id = '0a000000-0000-4000-8000-000000000001';

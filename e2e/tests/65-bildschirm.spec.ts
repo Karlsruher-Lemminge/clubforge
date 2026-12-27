@@ -47,6 +47,7 @@ test('Bildschirm: Link erstellen, ohne Konto öffnen, widerrufen', async ({ brow
   await own.close();
 
   const [{ id }] = await ownerSql<{ id: string }>("SELECT id FROM screen WHERE name = 'Vereinsheim E2E'");
+  await ada.page.getByTestId(`screen-edit-${id}`).click();
   await ada.page.getByTestId(`screen-link-${id}`).click();
   await ada.page.getByTestId(`screen-link-${id}-confirm`).click();
   await expect(ada.page.getByTestId('token-value')).not.toHaveText(url);

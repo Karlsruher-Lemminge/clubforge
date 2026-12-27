@@ -117,11 +117,12 @@ test('Admin: Warnung, solange nur eine Person den Verein verwaltet', async ({ br
     // Im Testverein ist Ada die einzige Vereins-Admin-Person
     await viaClub(a.page, 'club-admin');
     const warning = a.page.getByTestId('single-admin-warning');
-    await expect(warning).toContainText('Nur eine Person verwaltet den Verein.', { timeout: 30_000 });
+    const todo = a.page.getByTestId('admin-setup-second_admin');
+    await expect(todo).toBeVisible({ timeout: 30_000 });
 
     // Mitgliederquelle: echter Eintrag mit Stand statt Platzhalter, führt auf ihre Seite
-    const source = a.page.getByTestId('admin-source');
-    await expect(source).toContainText(/von Hand angelegt|Abgleich/, { timeout: 30_000 });
+    const source = a.page.getByTestId('admin-quelle');
+    await expect(source).toContainText(/von Hand angelegt|Abgleich|Abgeglichen/, { timeout: 30_000 });
     await expect(source).not.toContainText('eigene Funktion');
     await source.click();
     await expect(a.page.getByTestId('member-source-admin')).toBeVisible();
@@ -138,7 +139,8 @@ test('Admin: Warnung, solange nur eine Person den Verein verwaltet', async ({ br
     await expect(warning).toHaveCount(0);
     await a.page.goBack();
     await expect(a.page.getByTestId('admin-home')).toBeVisible();
-    await expect(warning).toHaveCount(0);
+    await expect(a.page.getByTestId('admin-areas')).toBeVisible();
+    await expect(todo).toHaveCount(0);
 
     // Recht wieder entziehen: die Warnung ist zurück
     await a.page.getByTestId('admin-mitglieder').click();

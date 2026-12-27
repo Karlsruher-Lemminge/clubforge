@@ -352,5 +352,7 @@
     "help": "Andere sehen, ob du ihre Nachricht gelesen hast. Wer sie ausschaltet, sieht auch die der anderen nicht.",
     "offline": "Gerade nicht erreichbar. Ändern geht nur mit Verbindung."
   },
-  "notificationsQuiet": "{level}, Ruhezeit ab {from}"
+  "notificationsQuiet": "{level}, Ruhezeit ab {from}",
+  "editOpenHint": "Bild, Kontakt und wer was sieht",
+  "notificationsHint": "Push, Mail, Ruhezeit"
 }

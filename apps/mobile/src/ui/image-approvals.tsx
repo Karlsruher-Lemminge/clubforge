@@ -90,7 +90,7 @@ export function ImageApprovals({ rudelId, onCount }: { rudelId?: string; /** Zah
                 </>
               ) : (
                 <>
-                  <Button testID="approval-approve" label={tr('content.approval.approve')} disabled={a.busy || (i.kind === 'video' && i.status === 'pending')} onPress={() => void decide(i.id, true)} />
+                  <Button testID="approval-approve" kind={i.id === images[0]!.id ? 'primary' : 'secondary'} label={tr('content.approval.approve')} disabled={a.busy || (i.kind === 'video' && i.status === 'pending')} onPress={() => void decide(i.id, true)} />
                   <Button testID="approval-reject" kind="secondary" label={tr('content.approval.reject')} disabled={a.busy} onPress={() => (setReason(''), setRejecting(i.id))} />
                 </>
               )}

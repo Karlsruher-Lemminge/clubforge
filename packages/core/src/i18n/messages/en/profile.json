@@ -352,5 +352,7 @@
     "help": "Others see whether you have read their message. If you turn this off, you cannot see theirs either.",
     "offline": "Not reachable right now. You need a connection to change this."
   },
-  "notificationsQuiet": "{level}, quiet hours from {from}"
+  "notificationsQuiet": "{level}, quiet hours from {from}",
+  "editOpenHint": "Photo, contact details and who sees what",
+  "notificationsHint": "Push, email, quiet hours"
 }

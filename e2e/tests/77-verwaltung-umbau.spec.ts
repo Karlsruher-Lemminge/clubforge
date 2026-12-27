@@ -83,12 +83,12 @@ test('Ausgeschaltetes Modul lässt sich auf seiner Seite einschalten; Dienstkont
   }
 });
 
-test('Anmeldung: Google steht in der Liste, „Einrichten“ führt Schritt für Schritt', async ({ browser }) => {
+test('Anmeldung: Google steht in der Liste, ein Tipp auf die Zeile führt Schritt für Schritt', async ({ browser }) => {
   await ownerSql("DELETE FROM auth_provider WHERE id = 'google'");
   const { ctx, page } = await openApp(browser, 'ada');
   try {
     await page.goto('/admin/anmeldung');
-    await expect(page.getByTestId('auth-suggest-google')).toContainText('noch nicht eingerichtet', { timeout: 60_000 });
+    await expect(page.getByTestId('auth-suggest-google')).toContainText('Noch nicht eingerichtet', { timeout: 60_000 });
     await page.getByTestId('auth-suggest-google-toggle').click();
     await expect(page.getByTestId('auth-google-redirect')).toContainText('/api/v1/auth/oidc/google/callback');
     await expect(page.getByTestId('auth-google-enabled')).toBeDisabled();

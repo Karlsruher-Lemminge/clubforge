@@ -86,9 +86,11 @@ export function mergeFields(publicFields: string | null | undefined, rudelFields
   return rudelFields.reduce<ProfileValues>((acc, f) => ({ ...parseFields(f), ...acc }), parseFields(publicFields));
 }
 
-export function formatBirthday(b: Birthday): string {
-  const dm = `${b.day}.${b.month}.`;
-  return b.year && !b.day_month_only ? `${dm}${b.year}` : dm;
+/** „1. Juli 1980“ oder ohne Jahr „1. Juli“ */
+export function formatBirthday(b: Birthday, locale = 'de-DE'): string {
+  const year = b.day_month_only ? undefined : b.year;
+  // 2000 als Ersatzjahr: ein Schaltjahr, sonst würde aus dem 29. Februar der 1. März
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(new Date(Date.UTC(year ?? 2000, b.month - 1, b.day)));
 }
 
 const PHONE = /^\+?[0-9 ()/.-]{5,30}$/;

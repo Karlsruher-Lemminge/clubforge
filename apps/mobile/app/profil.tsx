@@ -84,7 +84,7 @@ function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<t
             {member?.display_name ?? ''}
           </Text>
           {row?.departments ? (
-            <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{fmtTerms(tr('profile.edit.departments', { list: row.departments }), g, terms)}</Text>
+            <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{row.departments}</Text>
           ) : null}
           {row?.joined_year ? (
             <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{fmtTerms(tr('profile.edit.memberSince', { year: row.joined_year }), g, terms)}</Text>
@@ -206,6 +206,9 @@ function FromClub() {
 }
 
 /** Verein: Abmelden, bei mehreren Vereinen wechseln und von diesem Gerät entfernen. */
+/** „Wie System“ mitten in der Zeile: „Standard, wie System“ */
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
 function ClubBlock() {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -221,10 +224,10 @@ function ClubBlock() {
   const half = { flexGrow: 1, flexBasis: 0, minWidth: 140, minHeight: 48 } as const;
   return (
     <View testID={multi ? 'club-section' : 'profile-club'} style={{ gap: 10 }}>
-      <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted }}>
+      <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
         {tr('profile.clubSection')}
       </Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider, backgroundColor: t.surface }}>
         <View style={{ width: 40, height: 40, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           {brand.logo ? (
             <LogoImage uri={brand.logo} size={34} />
@@ -287,12 +290,13 @@ export default function Profile() {
   const columns = useDesktop();
   const displayHint = tr('profile.displayHint', {
     mode: tr(`profile.display.${lookOf(prefs)}`),
-    scheme:
+    scheme: lowerFirst(
       brand.scheme !== 'choice'
         ? tr(`profile.display.scheme.${brand.scheme}`)
         : prefs.scheme === 'club'
           ? tr(`profile.display.scheme.${brand.schemeDefault}`)
           : tr(`profile.display.scheme.${prefs.scheme}`),
+    ),
   });
 
   const devicesHint = SAME_ORIGIN

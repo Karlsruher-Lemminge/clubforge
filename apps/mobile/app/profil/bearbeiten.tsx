@@ -99,7 +99,7 @@ function savedInput(field: AnyProfileField, row: MyFieldRow | undefined): FieldI
 function rowValue(field: AnyProfileField, row: MyFieldRow | undefined, own: OwnField | undefined, disciplines: { id: string; label: string }[], dl: string): string {
   if (!row) return '';
   if (own) return ownText(own, JSON.parse(row.value), (d) => fmtDateValue(d, dl));
-  if (field === 'birthday') return formatBirthday(JSON.parse(row.value));
+  if (field === 'birthday') return formatBirthday(JSON.parse(row.value), dl);
   const v = savedInput(field, row);
   return Array.isArray(v) ? v.map((id) => disciplines.find((d) => d.id === id)?.label ?? id).join(', ') : String(v);
 }
@@ -270,7 +270,7 @@ function FieldCard({ field, own, row, me, focus, onCleared }: { field: AnyProfil
             </View>
           </View>
           <SwitchRow testID="pf-birthday-dayonly" label={tr('profile.edit.dayMonthOnly')} value={bday.onlyDayMonth || !bday.year} onChange={() => edit(setBday)({ ...bday, onlyDayMonth: !bday.onlyDayMonth })} />
-          {row ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.savedValue', { value: formatBirthday(JSON.parse(row.value)) })}</Text> : null}
+          {row ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.savedValue', { value: formatBirthday(JSON.parse(row.value), dateLocale(locale)) })}</Text> : null}
         </View>
       ) : (
         <View style={{ gap: 6 }}>

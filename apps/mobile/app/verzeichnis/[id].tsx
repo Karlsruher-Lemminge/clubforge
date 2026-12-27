@@ -2,7 +2,7 @@
  * Profil einer Person (F-MEM-02): immer sichtbare Angaben, freigegebene Felder, Gruppen und „Nachricht“.
  * Aufbau nach dem Entwurf „Startblock“ (A-Person): Kopf mit großem Avatar und Namen, darunter Chat, Gruppen, Angaben.
  */
-import { cap, dateLocale, type DisciplineOption, disciplinesOf, fmtDateValue, formatBirthday, ownFieldsOf, ownKey, ownText, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect, unblockMember } from '@clubforge/core';
+import { cap, dateLocale, DESKTOP_MIN, type DisciplineOption, disciplinesOf, fmtDateValue, formatBirthday, ownFieldsOf, ownKey, ownText, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect, unblockMember } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -18,17 +18,16 @@ import { FS } from '../../src/ui/fonts';
 import { Contact, Flag, MessageCircle } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
 import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Tag, Text } from '../../src/ui/kit';
-import { useInListPane } from '../../src/ui/split';
-import { useDesktop } from '../../src/ui/layout';
+import { useDetailWidth } from '../../src/ui/split';
 import { LAST_OPENED, useStored } from '../../src/ui/remember';
 import { BlockDialog } from '../../src/ui/block';
 import { ReportDialog } from '../../src/ui/report';
 import { accentText, FONT, useTheme } from '../../src/ui/theme';
 
-function fieldText(field: ProfileField, v: ProfileValues, disciplines: DisciplineOption[] = []): string {
+function fieldText(field: ProfileField, v: ProfileValues, dl: string, disciplines: DisciplineOption[] = []): string {
   switch (field) {
     case 'birthday':
-      return v.birthday ? formatBirthday(v.birthday) : '';
+      return v.birthday ? formatBirthday(v.birthday, dl) : '';
     case 'disciplines':
       return (v.disciplines ?? []).map((d) => disciplines.find((x) => x.id === d)?.label ?? d).join(', ');
     case 'instagram':
@@ -80,6 +79,7 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
   const tone = useGroupTone();
   const t = useTheme();
   const { t: tr, locale } = useI18n();
+  const dl = dateLocale(locale);
   const g = useTerms();
   const terms = useAllTerms();
   const db = usePowerSync();
@@ -90,8 +90,8 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
   const { row, isLoading, fields, rudel } = useProfile(id);
   const mine = useMyRudel();
   const own = id === me;
-  // Am Rechner als ganze Seite zweispaltig; neben der Liste ist dafür kein Platz
-  const columns = useDesktop() && !useInListPane();
+  // Am Rechner als ganze Seite zweispaltig; neben der Liste meist kein Platz
+  const columns = useDetailWidth() >= DESKTOP_MIN;
   const [reporting, setReporting] = useState(false);
   const [blocking, setBlocking] = useState(false);
   const blocked = useMyBlocks().data.some((b) => b.member_id === id);
@@ -118,9 +118,9 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
       </View>
     );
 
-  const shown = PROFILE_FIELDS.filter((f) => fieldText(f, fields, disciplines));
+  const shown = PROFILE_FIELDS.filter((f) => fieldText(f, fields, dl, disciplines));
   const ownShown = ownFieldsOf(cfg)
-    .map((f) => ({ key: ownKey(f), label: f.label, text: ownText(f, fields[ownKey(f)], (d) => fmtDateValue(d, dateLocale(locale))) }))
+    .map((f) => ({ key: ownKey(f), label: f.label, text: ownText(f, fields[ownKey(f)], (d) => fmtDateValue(d, dl)) }))
     .filter((f) => f.text);
   const myRudel = new Set(mine.data.map((r) => r.id));
   const accent = accentText(t);
@@ -211,7 +211,7 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
                           testID={`profile-field-${f}-value`}
                           style={{ fontSize: long ? FS.md : 17, lineHeight: long ? 23 : undefined, fontWeight: long ? '400' : '700', color: link ? accent : t.text }}
                         >
-                          {fieldText(f, fields, disciplines)}
+                          {fieldText(f, fields, dl, disciplines)}
                         </Text>
                       }
                     />
