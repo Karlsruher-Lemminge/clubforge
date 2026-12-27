@@ -22,6 +22,7 @@ import { Lato_400Regular } from '@expo-google-fonts/lato/400Regular';
 import { Lato_700Bold } from '@expo-google-fonts/lato/700Bold';
 import { Lato_900Black } from '@expo-google-fonts/lato/900Black';
 import { type BrandFont, type ClubFont, CUSTOM_FONT, DEFAULT_FONT_SET, type FontFiles, type FontSetId } from '@clubforge/core';
+import { Asset } from 'expo-asset';
 import * as Font from 'expo-font';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
@@ -177,6 +178,18 @@ async function loadCustom(f: ClubFont, faces: Faces): Promise<void> {
   faceSet.forEach((face) => fonts.add(face));
 }
 
+/**
+ * Mitgelieferte Schriften. Im Web nicht über `Font.loadAsync`: Das wartet mit `fontfaceobserver`, der in WebKit hängen
+ * bleibt. Safari nimmt expo-font davon aus, die Mac-App (WKWebView, ohne „Safari“ in der Kennung) nicht; dort blieb
+ * „Gut lesbar“ bis zum nächsten Bildschirm in der alten Schrift.
+ */
+async function loadBundled(files: Record<string, number>): Promise<void> {
+  if (Platform.OS !== 'web') return Font.loadAsync(files);
+  const faces = await Promise.all(Object.entries(files).map(([family, file]) => new FontFace(family, `url(${JSON.stringify(Asset.fromModule(file).uri)})`).load()));
+  const fonts = document.fonts as unknown as { add(face: FontFace): void };
+  faces.forEach((face) => fonts.add(face));
+}
+
 /** Schnitte des gewünschten Paars; solange es lädt (oder scheitert), die des Standards. `custom` braucht die Schrift der Instanz. */
 export function useFaces(id: FaceSetId, custom?: ClubFont | null): Faces {
   useSyncExternalStore(subscribe, () => version, () => version);
@@ -184,7 +197,7 @@ export function useFaces(id: FaceSetId, custom?: ClubFont | null): Faces {
   const key = own ? `custom:${own.display}:${own.w400}:${own.w700}` : id === CUSTOM_FONT ? DEFAULT_FONT_SET : id;
   useEffect(() => {
     if (own && custom) void load(key, () => loadCustom(custom, own));
-    else void load(key, () => Font.loadAsync(FILES[key as FontSetId | 'readable']));
+    else void load(key, () => loadBundled(FILES[key as FontSetId | 'readable']));
   }, [key, own, custom]);
   if (!loaded.has(key)) return FACES[DEFAULT_FONT_SET];
   return own ?? FACES[key as FontSetId | 'readable'];
@@ -197,7 +210,7 @@ export function useAppFonts(): boolean {
   const [ready, setReady] = useState(loaded.has(DEFAULT_FONT_SET));
   useEffect(() => {
     const id = setTimeout(() => setReady(true), SYSTEM_FALLBACK_MS);
-    void load(DEFAULT_FONT_SET, () => Font.loadAsync(FILES[DEFAULT_FONT_SET])).finally(() => setReady(true));
+    void load(DEFAULT_FONT_SET, () => loadBundled(FILES[DEFAULT_FONT_SET])).finally(() => setReady(true));
     return () => clearTimeout(id);
   }, []);
   return ready;

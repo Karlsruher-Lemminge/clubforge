@@ -12,6 +12,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Mac-App:** Die Rücktaste außerhalb eines Textfelds blättert nicht mehr eine Seite zurück; Eingaben in Formularen gingen dabei verloren.
 - **Mac-App:** Menüleiste und Dateidialog sind auf einem deutschen System deutsch.
 - **Mac-App:** Nach dem Wechsel in den Vollbildmodus und zurück funktionieren Tastenkürzel wie ⌘K ohne vorherigen Klick.
+- **Mac-App:** „Gut lesbar“ zeigt die gut lesbare Schrift sofort. Vorher blieb der erste Bildschirm in der alten Schrift.
 - **Desktop-App:** Bietet der Verein keine Mitteilungen am Desktop an, steht unter „Geräte“ kein Schalter mehr, der nichts bewirkt.
 - **Kalender in schmalen Fenstern:** In der Woche stehen die Spalten beider Reihen genau untereinander, und der Zeitraum im Titel wird nicht mehr gekürzt.
 - **„Gut lesbar“ am Rechner:** „Benachrichtigungen“ in der Seitenleiste wird nicht mehr abgeschnitten.
