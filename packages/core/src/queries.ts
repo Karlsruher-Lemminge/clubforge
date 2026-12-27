@@ -344,7 +344,7 @@ export const Q_UNSENT = `
  * ?1 = ich, ?2 = Grenze für alte Event-Chats (ISO): Event- und Fahrt-Chats vergangener Termine ohne Aktivität seit
  * 7 Tagen rutschen aus der Standardansicht (F-CHAT-05 AK2). ?3 = jetzt (ISO) für abgelaufene Nachrichten.
  */
-export const Q_CHATS = `
+const chatsQuery = (archived: 0 | 1) => `
   SELECT c.id, c.kind, c.rudel_id, c.occurrence_id, c.ride_id, c.subject, c.participant_ids, c.locked, c.last_message_at, c.created_at, c.message_ttl,
          r.name AS rudel_name, r.color AS rudel_color, r.archived_at AS rudel_archived_at,
          coalesce(o.title_override, ev.title) AS event_title, o.start_at AS event_start,
@@ -377,11 +377,24 @@ export const Q_CHATS = `
                                      AND ${LIVE('m', '?3')} AND m.author_id IS NOT ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')
                                    ORDER BY m.created_at DESC LIMIT 1)
   LEFT JOIN member mnm ON mnm.id = mn.author_id
-  WHERE coalesce(p.archived, 0) = 0
+  WHERE coalesce(p.archived, 0) = ${archived}
     AND NOT (c.kind IN ('event', 'ride') AND coalesce(o.end_at, '9') < ?2 AND coalesce(c.last_message_at, '') < ?2)
     AND c.kind <> 'news' -- Kommentare zu Neuigkeiten stehen bei der Neuigkeit, nicht in der Chat-Liste
   ORDER BY (unread > 0) DESC, coalesce(c.last_message_at, c.created_at) DESC
   LIMIT 300`;
+
+export const Q_CHATS = chatsQuery(0);
+/** Archivierte, mit denselben Regeln: Ein alter Event-Chat verschwände nach dem Zurückholen sonst aus beiden Listen. */
+export const Q_CHATS_ARCHIVED = chatsQuery(1);
+
+/** Zahl der Archivierten unter der Chat-Liste, dieselbe Auswahl wie `Q_CHATS_ARCHIVED`. ?1 = ich, ?2 = Grenze für alte Event-Chats. */
+export const Q_CHATS_ARCHIVED_COUNT = `
+  SELECT count(*) AS n FROM conversation_participant p
+  JOIN conversation c ON c.id = p.conversation_id
+  LEFT JOIN ride rd ON rd.id = c.ride_id
+  LEFT JOIN occurrence o ON o.id = coalesce(c.occurrence_id, rd.occurrence_id)
+  WHERE p.member_id = ?1 AND p.archived = 1 AND c.kind <> 'news'
+    AND NOT (c.kind IN ('event', 'ride') AND coalesce(o.end_at, '9') < ?2 AND coalesce(c.last_message_at, '') < ?2)`;
 
 /**
  * Zahl ungelesener Nachrichten (ohne stumme und archivierte Unterhaltungen) für das Zeichen am Chats-Tab. Läuft über die
@@ -448,6 +461,7 @@ export const Q_CONVERSATION = `
                  OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?2)))) AS mention_all,
          (SELECT count(*) FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2 AND p.notify_level = 'muted') AS muted,
          (SELECT notify_level FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2) AS notify_level,
+         (SELECT count(*) FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2 AND p.archived = 1) AS archived,
          (SELECT last_read_at FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2) AS last_read_at,
          (SELECT body FROM draft WHERE id = c.id) AS draft,
          np.title AS news_title, np.comments_enabled AS news_comments

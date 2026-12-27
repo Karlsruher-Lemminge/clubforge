@@ -34,6 +34,18 @@ export function placeChats(prev: ChatPlaces | null, rows: readonly ChatPlaceRow[
   return { unread: [...fresh.unread, ...unread], read: [...fresh.read, ...read] };
 }
 
+/** Adresse der archivierten Unterhaltungen. */
+export const CHATS_ARCHIVE = '/chats/archiv';
+
+/**
+ * Zeigt die Liste neben der Unterhaltung die Archivierten? Eine offene Unterhaltung (`/chats/<id>`) sagt es nicht, dann bleibt
+ * es, wie es war: Wer im Archiv eine öffnet, behält es links.
+ */
+export const showsArchive = (before: boolean, path: string): boolean => (path === CHATS_ARCHIVE ? true : path === '/chats' ? false : before);
+
+/** Kommentare zu Neuigkeiten stehen in keiner der beiden Listen, Archivieren hätte dort kein Ziel. */
+export const canArchiveChat = (c: { kind: string; archived: number }): boolean => c.kind !== 'news' || !!c.archived;
+
 interface LastReadRow {
   id: string;
   last_read_at: string | null;

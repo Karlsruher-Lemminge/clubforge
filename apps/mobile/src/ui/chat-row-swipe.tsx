@@ -3,15 +3,14 @@
  * offen. Ein `PanResponder` für die ganze Liste, die Zeile meldet sich beim Aufsetzen des Fingers; die Knöpfe gibt es nur an
  * der offenen Zeile. So kostet die Geste bei Hunderten Zeilen fast nichts, und Öffnen zeichnet nur diese eine neu.
  */
-import { isRowSwipe, rowOffset, rowStaysOpen, SWIPE_ACTION_WIDTH, undoMillis } from '@clubforge/core';
-import { createContext, type ReactNode, type Ref, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, PanResponder, type PanResponderInstance, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { isRowSwipe, rowOffset, rowStaysOpen, SWIPE_ACTION_WIDTH } from '@clubforge/core';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, PanResponder, type PanResponderInstance, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { CONTROL_TEXT_MAX, Text, useReduceMotion } from './kit';
 import { modalOpen } from './modal';
-import { CARD_RADIUS, useTheme } from './theme';
+import { useTheme } from './theme';
 
 export const ROW_SWIPE = Platform.OS !== 'web';
 
@@ -158,67 +157,10 @@ function Row({ actions, children }: { actions: readonly SwipeAction[]; children:
   );
 }
 
-export interface UndoHintHandle {
-  show: (text: string, undo: () => void) => void;
-}
-
-/** Hinweis mit „Rückgängig“ am unteren Rand der Liste. Eigener Zustand, damit die Liste dafür nicht neu zeichnet. */
-export function UndoHint({ ref }: { ref: Ref<UndoHintHandle> }) {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  const [hint, setHint] = useState<{ text: string; undo: () => void } | null>(null);
-  const reader = useRef(false);
-  useEffect(() => {
-    void AccessibilityInfo.isScreenReaderEnabled().then((on) => (reader.current = on));
-    const sub = AccessibilityInfo.addEventListener('screenReaderChanged', (on) => (reader.current = on));
-    return () => sub.remove();
-  }, []);
-  useImperativeHandle(
-    ref,
-    () => ({
-      show: (text, undo) => {
-        setHint({ text, undo });
-        // Android liest die Live-Region selbst vor
-        if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
-      },
-    }),
-    [],
-  );
-  useEffect(() => {
-    if (!hint) return;
-    const timer = setTimeout(() => setHint(null), undoMillis(reader.current));
-    return () => clearTimeout(timer);
-  }, [hint]);
-  if (!hint) return null;
-  return (
-    <View pointerEvents="box-none" style={styles.hintWrap}>
-      <View testID="chat-undo-hint" accessibilityLiveRegion="polite" style={[styles.hint, { backgroundColor: t.text }]}>
-        <Text numberOfLines={2} style={{ flex: 1, color: t.bg, fontSize: FS.md }}>
-          {hint.text}
-        </Text>
-        <Pressable
-          testID="chat-undo"
-          accessibilityRole="button"
-          onPress={() => {
-            setHint(null);
-            hint.undo();
-          }}
-          style={({ pressed }) => [styles.undo, pressed && { opacity: 0.7 }]}
-        >
-          <Text style={{ color: t.bg, fontSize: FS.md, fontWeight: '700', textDecorationLine: 'underline' }}>{tr('chat.swipe.undo')}</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   // Bis an den Rand der Seite (`Screen` hat 16 Innenabstand), die Zeile selbst bleibt an ihrem Platz
   row: { marginHorizontal: -16, overflow: 'hidden' },
   front: { paddingHorizontal: 16 },
   actions: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row' },
   action: { width: SWIPE_ACTION_WIDTH, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  hintWrap: { position: 'absolute', left: 12, right: 12, bottom: 12, alignItems: 'center' },
-  hint: { width: '100%', maxWidth: 520, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16, paddingRight: 4, paddingVertical: 4, borderRadius: CARD_RADIUS },
-  undo: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
 });

@@ -114,14 +114,22 @@
     "lockTopic": "Lock {topic}",
     "everyoneWrites": "Everyone can write",
     "adminsWrite": "Only admins can write",
-    "archiveHelp": "Disappears from your list. The others won’t notice."
+    "archiveHelp": "Moves to “Archived” at the end of your chats. The others won’t notice.",
+    "unarchive": "Move back",
+    "unarchiveHelp": "Appears in your chats again."
+  },
+  "archive": {
+    "title": "Archived",
+    "row": "Archived ({count})",
+    "empty": "Nothing archived."
   },
   "swipe": {
     "mute": "Mute",
     "unmute": "Unmute",
     "muted": "“{title}” is muted",
     "unmuted": "“{title}” is unmuted",
-    "archived": "“{title}” is archived",
+    "archived": "“{title}” is now under “Archived”, at the end of your chats",
+    "restored": "“{title}” is back in your chats",
     "undo": "Undo"
   },
   "notify": {

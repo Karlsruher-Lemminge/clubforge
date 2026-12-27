@@ -136,6 +136,9 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Antworten ziehen `ui/reply-drag.tsx`. Je Liste ein `PanResponder` außen herum, die Zeile meldet sich mit `onTouchStart`; nie einer je Zeile (Kosten,
   und bei offener Tastatur fragt React Native die Zeilen nicht mehr). Jede Geste braucht einen Knopf und eine `accessibilityAction` mit derselben Wirkung.
   Was in einer Nachricht selbst waagrecht scrollt, hält das Ziehen mit `useKeepReplyDragOff` fern.
+- Archivierte Chats: `/chats/archiv` ist dieselbe Liste (`ChatsList`) mit `Q_CHATS_ARCHIVED`; Bedingungen dort, in `Q_CHATS` und in
+  `Q_CHATS_ARCHIVED_COUNT` gemeinsam ändern. Neben der Unterhaltung entscheidet `showsArchive`, welche Liste links steht. Archivieren und
+  Zurückholen nur über `useArchiveChat` (Command, Hinweis und „Rückgängig“ in `ui/undo-hint.tsx`).
 - Listen, zu denen man zurückkehrt: `<Screen remember=…>`, Filter dazu mit `useRemembered`. Hängen sie an IDs, gehört die Person in den Schlüssel.
 
 ### Benachrichtigungen (Migration `0010`)
