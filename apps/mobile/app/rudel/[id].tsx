@@ -55,9 +55,9 @@ import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { GroupAvatar } from '../../src/ui/group-icon';
-import { Hash, Users } from '../../src/ui/icons';
+import { Hash, MoreHorizontal, Users } from '../../src/ui/icons';
 import { ReportGroupImage, useSaveGroupImage } from '../../src/ui/group-image';
-import { Avatar, Badge, Button, Chip, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, ListRow, Loading, NavyHeader, SwitchFace, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
+import { Avatar, Badge, Button, Chip, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, IconButton, ListRow, Loading, NavyHeader, SwitchFace, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
 import { GroupPlugins } from '../../src/ui/extensions';
 import { ImageApprovals } from '../../src/ui/image-approvals';
@@ -65,6 +65,7 @@ import { LAST_OPENED, useStored } from '../../src/ui/remember';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, PALETTE, VISIBILITY } from '../../src/ui/rudel-meta';
+import { Sheet } from '../../src/ui/sheet';
 import { CARD_RADIUS, focusRing, useTheme } from '../../src/ui/theme';
 
 type Tab = 'kanal' | 'themen' | 'mitglieder' | 'info';
@@ -140,8 +141,10 @@ function GroupHead({ rudel, archived, member, back }: { rudel: RudelRow; archive
   const me = useMe();
   const joinLabel = rudel.visibility === 'open' ? tr('rudel.join') : tr('rudel.requestJoin');
   const members = `${rudel.member_count} ${rudel.member_count === 1 ? M.one : M.other}`;
-  return (
+  const [menu, setMenu] = useState(false);
+  const head = (
     <NavyHeader
+      actions={member ? <IconButton testID="rudel-menu" icon={MoreHorizontal} label={tr('rudel.menu')} onNavy onPress={() => setMenu(true)} /> : undefined}
       onBack={back}
       stripe={isHex(rudel.color) ? rudel.color : null}
       leading={<GroupAvatar id={rudel.id} name={rudel.name} color={rudel.color} size={44} />}
@@ -159,6 +162,52 @@ function GroupHead({ rudel, archived, member, back }: { rudel: RudelRow; archive
         </View>
       )}
     </NavyHeader>
+  );
+  return (
+    <>
+      {head}
+      {menu ? (
+        <Sheet testID="rudel-menu-sheet" title={rudel.name} onClose={() => setMenu(false)}>
+          <Membership rudel={rudel} />
+        </Sheet>
+      ) : null}
+    </>
+  );
+}
+
+/** Eigene Mitgliedschaft: ausblenden und verlassen; im Menü des Kopfes und unten in den Infos. */
+function Membership({ rudel }: { rudel: RudelRow }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const g = useTerms();
+  const db = usePowerSync();
+  const me = useMe();
+  const canLeave = rudel.kind === 'normal' && rudel.my_source !== 'auto' && rudel.archived_at === null;
+  return (
+    <View style={{ gap: 8 }}>
+      <Button
+        testID="rudel-hide"
+        kind="secondary"
+        label={rudel.hidden ? tr('rudel.showInMine', { other: g.other }) : tr('rudel.hideFromMine', { other: g.other })}
+        onPress={() => void hideRudel(db, me, rudel.id, !rudel.hidden)}
+      />
+      {canLeave ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <ConfirmButton
+            testID="rudel-leave"
+            label={tr('rudel.leave', { one: g.one })}
+            confirm={tr('rudel.leaveConfirm')}
+            onPress={() => {
+              void leaveRudel(db, me, rudel.id);
+              router.replace('/rudel');
+            }}
+          />
+        </View>
+      ) : null}
+      {!canLeave && rudel.archived_at === null ? (
+        <Text style={{ fontSize: FS.sm, lineHeight: 19, color: t.muted }}>{tr('errors.cannot_leave', { thisGroup: g.this.dat })}</Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -459,7 +508,6 @@ function InfoTab({ rudel, member, canManage, isClubAdmin }: { rudel: RudelRow; m
   const image = useGroupImage(rudel.id);
   const saveImage = useSaveGroupImage();
   const admins = members.data.filter((m) => m.role === 'admin');
-  const canLeave = member && rudel.kind === 'normal' && rudel.my_source !== 'auto' && rudel.archived_at === null;
   const canArchive = isClubAdmin && member && rudel.kind !== 'all_members' && rudel.archived_at === null;
   const canPreview = canManage && rudel.kind !== 'all_members' && rudel.archived_at === null;
 
@@ -572,32 +620,7 @@ function InfoTab({ rudel, member, canManage, isClubAdmin }: { rudel: RudelRow; m
         </View>
       ) : null}
 
-      {member ? (
-        <View style={{ gap: 8 }}>
-          <Button
-            testID="rudel-hide"
-            kind="secondary"
-            label={rudel.hidden ? tr('rudel.showInMine', { other: g.other }) : tr('rudel.hideFromMine', { other: g.other })}
-            onPress={() => void hideRudel(db, me, rudel.id, !rudel.hidden)}
-          />
-          {canLeave ? (
-            <View style={{ alignSelf: 'flex-start' }}>
-              <ConfirmButton
-                testID="rudel-leave"
-                label={tr('rudel.leave', { one: g.one })}
-                confirm={tr('rudel.leaveConfirm')}
-                onPress={() => {
-                  void leaveRudel(db, me, rudel.id);
-                  router.replace('/rudel');
-                }}
-              />
-            </View>
-          ) : null}
-          {!canLeave && rudel.archived_at === null ? (
-            <Text style={{ fontSize: FS.sm, lineHeight: 19, color: t.muted }}>{tr('errors.cannot_leave', { thisGroup: g.this.dat })}</Text>
-          ) : null}
-        </View>
-      ) : null}
+      {member ? <Membership rudel={rudel} /> : null}
     </Scroll>
   );
 }

@@ -624,7 +624,7 @@
     "title": "Sort",
     "by": "Sorted by: {sort}",
     "activity": "Last activity",
-    "name": "Name",
+    "name": "Name, A to Z",
     "members": "Number of members",
     "department": "{^department}"
   },
@@ -632,5 +632,6 @@
   "toDiscover": "Discover",
   "emptyDiscoverTitle": "Nothing to discover",
   "createOnlyAdminsTitle": "Club admins only",
-  "notFoundTitle": "{^this.nom} does not exist for you"
+  "notFoundTitle": "{^this.nom} does not exist for you",
+  "menu": "Membership"
 }

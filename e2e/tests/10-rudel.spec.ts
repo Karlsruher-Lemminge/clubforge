@@ -83,7 +83,7 @@ test('Rudel: Beitritt auf Anfrage, Rudel-Admin nimmt an, Kanal erscheint ohne Na
   await expect(mia.page.locator('[data-testid^="role-"]')).toHaveCount(0);
 
   // Aufräumen, damit die Suite mit denselben Fixtures wiederholbar ist: Mia tritt wieder aus
-  await mia.page.getByTestId('tab-info').click();
+  await mia.page.getByTestId('rudel-menu').click();
   await mia.page.getByTestId('rudel-leave').click();
   await mia.page.getByTestId('rudel-leave-confirm').click();
   await mia.page.getByTestId('rudel-tab-discover').click();

@@ -624,7 +624,7 @@
     "title": "Sortieren",
     "by": "Sortiert nach: {sort}",
     "activity": "Letzte Aktivität",
-    "name": "Name",
+    "name": "Name, A bis Z",
     "members": "Mitgliederzahl",
     "department": "{^department}"
   },
@@ -632,5 +632,6 @@
   "toDiscover": "Entdecken",
   "emptyDiscoverTitle": "Nichts zu entdecken",
   "createOnlyAdminsTitle": "Nur für Vereins-Admins",
-  "notFoundTitle": "{^this.nom} gibt es für dich nicht"
+  "notFoundTitle": "{^this.nom} gibt es für dich nicht",
+  "menu": "Mitgliedschaft"
 }
