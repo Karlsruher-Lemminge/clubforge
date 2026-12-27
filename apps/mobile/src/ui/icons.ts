@@ -83,6 +83,7 @@ export const RouteIcon = i(L.Route);
 export const ImageIcon = i(L.Image);
 export const VideoIcon = i(L.Video);
 export const Shield = i(L.Shield);
+export const ShieldCheck = i(L.ShieldCheck);
 export const Lock = i(L.Lock);
 export const Hash = i(L.Hash);
 export const Palette = i(L.Palette);

@@ -25,7 +25,7 @@ type Row = { id: string; name: string };
 /** „Nutzen dürfen es: …“; null, solange die Namen laden. */
 function useAccessSummary(value: Access): string | null {
   const { t: tr, locale } = useI18n();
-  const roles = useQuery<Row>('SELECT id, name FROM club_role ORDER BY name');
+  const roles = useQuery<Row>('SELECT id, name FROM club_role ORDER BY sort, name');
   const groups = useQuery<Row>(Q_OPEN_GROUPS);
   const people = useQuery<Row>('SELECT id, display_name AS name FROM member WHERE id IN (SELECT value FROM json_each(?)) ORDER BY display_name', [JSON.stringify(value.member_ids)]);
   if (roles.isLoading || groups.isLoading || people.isLoading) return null;
@@ -36,7 +36,7 @@ export function AccessPicker({ value, onChange, testID }: { value: Access; onCha
   const t = useTheme();
   const { t: tr } = useI18n();
   const g = useTerms();
-  const roles = useQuery<Row>('SELECT id, name FROM club_role ORDER BY name');
+  const roles = useQuery<Row>('SELECT id, name FROM club_role ORDER BY sort, name');
   const groups = useQuery<Row>(Q_OPEN_GROUPS);
   const summary = useAccessSummary(value);
   const hidden = groups.isLoading ? [] : value.rudel_ids.filter((id) => !groups.data.some((r) => r.id === id));

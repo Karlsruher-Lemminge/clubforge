@@ -79,7 +79,7 @@ export default function AdminMembers() {
   const me = useMe();
   const { auth } = useSession();
   const a = useAdminAction();
-  const { data: roles } = useQuery<{ id: string; name: string }>('SELECT id, name FROM club_role ORDER BY name');
+  const { data: roles } = useQuery<{ id: string; name: string }>('SELECT id, name FROM club_role ORDER BY sort, name');
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<Tab | null>(null);
   const [list, setList] = useState<Listing | null>(null);

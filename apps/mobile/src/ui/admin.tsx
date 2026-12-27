@@ -15,7 +15,7 @@ import { runOnline } from '../online';
 import { useSession } from '../session';
 import { leave } from './back';
 import { FAMILY, FS } from './fonts';
-import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, type IconType, KeyRound, LayoutDashboard, Lock, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
+import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, type IconType, KeyRound, LayoutDashboard, Lock, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, ShieldCheck, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
 import { DetailScreen, EmptyState, Skeleton, Text, TextInput } from './kit';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, useTheme } from './theme';
 
@@ -170,6 +170,7 @@ export function useAdminAreas(open: AdminCounts = {}): AdminGroup[] {
       icon: Users,
       items: [
         area('mitglieder', 'admin-mitglieder', Users, tr('admin.nav.allMembers', { members: terms.member.other }), tr('admin.home.membersSub')),
+        area('roles', 'admin-roles-open', ShieldCheck, tr('admin.home.roles'), tr('admin.home.rolesSub')),
         area('mitgliederquelle', 'admin-quelle', RefreshCw, tr('admin.home.source'), tr('admin.home.sourceSub'), open.conflicts),
         area('anmeldung', 'admin-anmeldung', KeyRound, tr('admin.home.auth'), tr('admin.home.authSub')),
         area('meldungen', 'admin-meldungen', Flag, tr('admin.home.reports'), tr('admin.home.reportsSub'), open.reports),
@@ -343,6 +344,7 @@ export function AdminPage({
   subtitle,
   action,
   actions,
+  back = '/admin',
   children,
 }: {
   testID: string;
@@ -351,6 +353,8 @@ export function AdminPage({
   action?: Pick<AdminAction, 'error' | 'done'>;
   /** Hauptaktion oben rechts (z. B. „Ort anlegen“). */
   actions?: ReactNode;
+  /** Seite darüber, wenn es kein Zurück gibt */
+  back?: string;
   children: ReactNode;
 }) {
   const t = useTheme();
@@ -371,7 +375,7 @@ export function AdminPage({
     </View>
   );
   return (
-    <DetailScreen testID={testID} title={title} subtitle={subtitle} back="/admin" actions={admin ? actions : undefined}>
+    <DetailScreen testID={testID} title={title} subtitle={subtitle} back={back} actions={admin ? actions : undefined}>
       {admin === null ? (
         <Skeleton />
       ) : !admin ? (

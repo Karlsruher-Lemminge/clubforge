@@ -458,7 +458,7 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
-  const { data: clubRoles } = useQuery<{ id: string; name: string }>('SELECT id, name FROM club_role ORDER BY name');
+  const { data: clubRoles } = useQuery<{ id: string; name: string }>('SELECT id, name FROM club_role ORDER BY sort, name');
   const { data: groups, isLoading } = useQuery<{ id: string; name: string }>(Q_OPEN_GROUPS);
   const infos = [...m.scopes, ...m.optional_scopes].map((s) => data.scopes.find((i) => i.scope === s)).filter((i): i is PluginScopeInfo => !!i);
   const { hints, club, fixed, bound } = pluginGroupHints(m, choice, data.scopes);

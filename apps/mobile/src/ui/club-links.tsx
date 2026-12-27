@@ -1,7 +1,8 @@
 /**
- * Apps, Info-Seiten und Menü-Links des Vereins (SPEC-plattform § 4.2): in der Seitenleiste (Web) und im Profil (App).
+ * Ansprechpersonen, Apps, Info-Seiten und Menü-Links des Vereins (SPEC-plattform § 4.2): in der Seitenleiste (Web) und im Profil (App).
  * Info-Seiten öffnen `/info/<id>` (Markdown), Links die https-Adresse außerhalb der App.
  */
+import { appHelpers, contactSections } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Linking, Pressable, View } from 'react-native';
 
@@ -9,8 +10,9 @@ import { useClubConfig, useModule } from '../club-config';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { leave } from './back';
-import { AppWindow, ExternalLink, FileText } from './icons';
+import { AppWindow, ExternalLink, FileText, type IconType, Users } from './icons';
 import { Group, ListRow, Section, Text } from './kit';
+import { useContacts } from './roles';
 import { focusRing, INPUT_RADIUS, useTheme } from './theme';
 
 export const openLink = (url: string) => void Linking.openURL(url);
@@ -22,8 +24,14 @@ export function ClubLinks({ variant }: { variant: 'sidebar' | 'profile' }) {
   const pages = cfg.info_pages?.pages ?? [];
   const links = cfg.menu_links?.links ?? [];
   const apps = useModule('apps');
-  if (!apps && !pages.length && !links.length) return null;
-  const items = [
+  const { roles, people } = useContacts();
+  const contacts = contactSections(roles, people).map((s) => s.role.name);
+  const help = appHelpers(people).length > 0;
+  if (!apps && !pages.length && !links.length && !contacts.length && !help) return null;
+  const items: { key: string; title: string; sub?: string; icon: IconType; onPress: () => void }[] = [
+    ...(contacts.length || help
+      ? [{ key: 'open-contacts', title: tr('directory.contacts.title'), sub: [...contacts.slice(0, 2), help ? tr('directory.contacts.help') : ''].filter(Boolean).join(', '), icon: Users, onPress: () => leave(() => router.navigate('/contacts')) }]
+      : []),
     ...(apps ? [{ key: 'open-apps', title: tr('apps.title'), icon: AppWindow, onPress: () => leave(() => router.navigate('/profil/apps' as never)) }] : []),
     ...pages.map((p) => ({ key: `info-${p.id}`, title: p.title, icon: FileText, onPress: () => leave(() => router.navigate(`/info/${p.id}` as never)) })),
     ...links.map((l, i) => ({ key: `link-${i}`, title: l.title, icon: ExternalLink, onPress: () => openLink(l.url) })),
@@ -33,7 +41,7 @@ export function ClubLinks({ variant }: { variant: 'sidebar' | 'profile' }) {
       <Section title={tr('profile.clubSection')} testID="club-links">
         <Group>
           {items.map((x) => (
-            <ListRow key={x.key} testID={x.key} icon={x.icon} title={x.title} onPress={x.onPress} />
+            <ListRow key={x.key} testID={x.key} icon={x.icon} title={x.title} subtitle={x.sub} onPress={x.onPress} />
           ))}
         </Group>
       </Section>

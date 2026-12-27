@@ -3,7 +3,7 @@
  * Tipp oder Ziehen zu einem Buchstaben. Suche nach Namen, Filter nach Gruppe, Abteilung und Rolle.
  * Aufbau nach dem Entwurf „Startblock“ (A-Mitglieder): Suchfeld mit Lupe, Filterknöpfe mit aufklappender Auswahl.
  */
-import { cap, firstSections, fmtTerms, memberName, memberSections } from '@clubforge/core';
+import { cap, CLUB_ADMIN, firstSections, fmtTerms, memberName, memberSections } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -17,7 +17,8 @@ import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, Search } from '../../src/ui/icons';
 import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, ScreenScroll, Tag, Text, TextInput } from '../../src/ui/kit';
-import { scrollMemory, useRemembered } from '../../src/ui/remember';
+import { scrollMemory } from '../../src/ui/remember';
+import { ClubAdminTag, useDirectoryFilters } from '../../src/ui/roles';
 import { RestingPane, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { CARD_RADIUS, choiceLook, focusRing, INPUT_RADIUS, markInk, useTheme } from '../../src/ui/theme';
 
@@ -148,10 +149,7 @@ export function Directory() {
   const pane = useInListPane();
   // Suche, Filter und Scrollstand bleiben, wenn man aus einem Profil zurückkommt; je Person, die IDs gelten nur in ihrem Verein
   const me = useMe();
-  const [search, setSearch] = useRemembered(`directory.search.${me}`, '');
-  const [rudel, setRudel] = useRemembered(`directory.rudel.${me}`, '');
-  const [department, setDepartment] = useRemembered(`directory.department.${me}`, '');
-  const [role, setRole] = useRemembered(`directory.role.${me}`, '');
+  const { search, setSearch, rudel, setRudel, department, setDepartment, role, setRole, reset } = useDirectoryFilters();
   const [open, setOpen] = useState<string | null>(null);
   const list = useDirectory(search.trim(), rudel, department, role);
   const rudelOptions = useDirectoryRudel();
@@ -177,7 +175,7 @@ export function Directory() {
   const pickers = [
     { id: 'rudel', label: cap(g.one), options: rudelOptions.data, value: rudel, set: setRudel },
     { id: 'abteilung', label: cap(terms.department.one), options: departments.data, value: department, set: setDepartment },
-    { id: 'rolle', label: tr('directory.role'), options: roles.data, value: role, set: setRole },
+    { id: 'rolle', label: tr('directory.role'), options: [...roles.data, { id: CLUB_ADMIN, name: tr('directory.contacts.clubAdmins') }], value: role, set: setRole },
   ];
   const active = pickers.find((p) => p.id === open);
   const memberCount = `${list.data.length} ${list.data.length === 1 ? terms.member.one : terms.member.other}`;
@@ -208,10 +206,7 @@ export function Directory() {
               testID="dir-reset"
               label={tr('directory.resetFilters')}
               onPress={() => {
-                setSearch('');
-                setRudel('');
-                setDepartment('');
-                setRole('');
+                reset();
                 setOpen(null);
               }}
             />
@@ -277,9 +272,10 @@ export function Directory() {
                     }
                     subtitle={m.departments ? <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>{m.departments}</Text> : undefined}
                     trailing={
-                      m.roles ? (
-                        <View style={{ maxWidth: pane ? 110 : 160 }}>
-                          <Tag label={m.roles} />
+                      m.roles || m.is_club_admin ? (
+                        <View style={{ maxWidth: pane ? 130 : 160, alignItems: 'flex-end', gap: 4 }}>
+                          {m.is_club_admin ? <ClubAdminTag testID="dir-club-admin" /> : null}
+                          {m.roles ? <Tag label={m.roles} /> : null}
                         </View>
                       ) : undefined
                     }

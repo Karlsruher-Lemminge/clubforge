@@ -48,7 +48,7 @@
       "inhalte": "netiquette satzung seite link",
       "bildschirme": "fernseher aushang monitor",
       "datenschutz": "impressum anschrift dsgvo",
-      "struktur": "abteilung rolle vorstand trainer",
+      "struktur": "abteilung sparte sortieren",
       "profil": "telefon geburtstag feld sport",
       "standards": "erinnerung benachrichtigung frist mail push",
       "orte": "adresse karte halle",
@@ -63,13 +63,14 @@
       "system": "version update speicher",
       "fehlerberichte": "absturz problem",
       "suche": "index neu aufbauen",
-      "protokoll": "audit verlauf wer hat geändert"
+      "protokoll": "audit verlauf wer hat geändert",
+      "roles": "rolle vereinsrolle vorstand trainer rechte berechtigung ansprechpersonen hilfe vereins-admin ernennen"
     }
   },
   "home": {
     "brandTitle": "Verein und Marke",
     "structure": "Struktur",
-    "structureHelp": "{^departments}, Vereinsrollen und {groups} zuordnen",
+    "structureHelp": "{^departments} anlegen und {groups} zuordnen",
     "waiting": "Zu erledigen",
     "recent": "Zuletzt geändert",
     "recentAll": "Ganzes Protokoll",
@@ -152,7 +153,9 @@
       "mail_help": "Ohne Mailserver keine Anmeldelinks und keine Mails. Das richtet ein, wer den Server betreibt."
     },
     "sourceSynced": "Abgeglichen: {when}",
-    "nothing": "Gerade ist nichts zu erledigen."
+    "nothing": "Gerade ist nichts zu erledigen.",
+    "roles": "Rollen und Admins",
+    "rolesSub": "Wer welche Rolle hat, was sie darf und wer bei der App hilft"
   },
   "modules": {
     "unavailableNote": "Auf diesem Server nicht verfügbar: Es ist kein Speicher für Dateien (S3) eingerichtet. Die Technik kann ihn nachrüsten.",
@@ -386,11 +389,7 @@
     "assignHint": "Welche {group} zu welcher {department} gehört; mit einer Mitgliederquelle kommen die Mitglieder {deptGen} automatisch aus ihr hinein.",
     "manageGroups": "{^groups} anlegen und archivieren",
     "roles": "Vereinsrollen",
-    "visible": "im Profil sichtbar",
-    "hidden": "nicht im Profil",
-    "mayImportant": "darf „Wichtig“ senden",
     "showInProfile": "Im Profil sichtbar",
-    "maySend": "Darf Neuigkeiten als „Wichtig“ senden",
     "maySendHelp": "Mail an alle in der Zielgruppe, auch wenn sie Mails abgeschaltet haben",
     "roleSaved": "Rolle gespeichert.",
     "deleteRole": "Rolle löschen",
@@ -401,7 +400,6 @@
     "newRole": "Neue Rolle",
     "rolePlaceholder": "z. B. Jugendwart",
     "roleCreated": "Rolle angelegt.",
-    "rolesHint": "Rollen weist du unter „{members}“ zu.",
     "addDept": "{^one} anlegen",
     "addRole": "Rolle anlegen",
     "without": "Ohne {one}",
@@ -817,7 +815,9 @@
       "address_owner_set": "Geteilte Adresse zugeordnet",
       "address_owner_unset": "Zuordnung einer Adresse aufgehoben",
       "rudel_add_members": "Mehrere Personen hinzugefügt",
-      "poll_export": "Ergebnis einer Umfrage exportiert"
+      "poll_export": "Ergebnis einer Umfrage exportiert",
+      "club_role_sort": "Rollen sortiert",
+      "member_set_app_help": "„Hilfe zur App“ geändert"
     },
     "field": {
       "name": "Name",
@@ -870,7 +870,9 @@
       "api_rights": "darf im Namen der Person",
       "enabled": "eingeschaltet",
       "key": "Schlüssel",
-      "label": "Bezeichnung"
+      "label": "Bezeichnung",
+      "show_as_contact": "unter „Ansprechpersonen“ zeigen",
+      "app_help": "unter „Hilfe zur App“ zeigen"
     },
     "value": {
       "open": "offen",
@@ -1952,5 +1954,57 @@
       "corpus_christi": "Gilt hier nur in einzelnen Gemeinden."
     },
     "saved": "Feiertage gespeichert"
+  },
+  "roles": {
+    "builtIn": "Fest eingebaut",
+    "adminSub": "{people}, volle Verwaltung",
+    "people": {
+      "one": "{count} Person",
+      "other": "{count} Personen"
+    },
+    "rights": {
+      "one": "{count} Recht",
+      "other": "{count} Rechte"
+    },
+    "noRights": "keine Rechte",
+    "orderHint": "Die Reihenfolge gilt auch für „Ansprechpersonen“.",
+    "gone": "Diese Rolle gibt es nicht mehr",
+    "edit": "Name und Beschreibung ändern",
+    "descriptionHelp": "Steht unter „Ansprechpersonen“, zum Beispiel wofür die Rolle zuständig ist.",
+    "what": "Was darf diese Rolle?",
+    "none": "Diese Rolle hat keine eigenen Rechte. Rechte gibst du ihr in {groups}, bei Apps und bei Plugins.",
+    "groupHint": "In {groupIn} gilt das nur für Personen, die dort dabei sind. Ändern lässt es sich dort unter „Infos“.",
+    "important": "Neuigkeiten als „Wichtig“ senden",
+    "importantWhere": "Der Schalter dafür steht unter „Einstellungen“.",
+    "app": "App „{name}“ nutzen",
+    "plugin": "Plugin „{name}“ nutzen",
+    "within": "Rolle darin: {roles}",
+    "privateGroups": {
+      "one": "{count} privat",
+      "other": "{count} privat"
+    },
+    "foreignGroups": "Ändern kann es nur, wer dabei ist: {names}",
+    "settings": "Einstellungen",
+    "asContact": "Unter „Ansprechpersonen“ zeigen",
+    "asContactHidden": "Nur möglich, wenn die Rolle im Profil sichtbar ist.",
+    "persons": "Personen",
+    "nobody": "Noch hat niemand diese Rolle.",
+    "showAll": "Alle {count} anzeigen",
+    "assign": "Person zuweisen",
+    "unassign": "{name} die Rolle nehmen",
+    "assigned": "{name} hat jetzt diese Rolle.",
+    "unassigned": "{name} hat diese Rolle nicht mehr.",
+    "noHits": "Niemand gefunden, der noch dazukommen kann.",
+    "adminWhat": "Was dürfen Vereins-Admins?",
+    "adminText": "Die ganze Verwaltung mit {members} und Einstellungen, Meldungen prüfen und alle Rechte in ihren eigenen {groups}.",
+    "inHelp": "Unter „Hilfe zur App“ zeigen",
+    "inHelpOf": "{name} unter „Hilfe zur App“ zeigen",
+    "helpHint": "Mindestens eine Person bleibt dort. Das Zeichen „Vereins-Admin“ im Profil sehen alle in jedem Fall.",
+    "also": "Auch {roles}",
+    "appoint": "Admin ernennen",
+    "appointAsk": "{name} zum Vereins-Admin ernennen? Die Person kommt damit in die ganze Verwaltung und sieht auch E-Mail-Adressen und Meldungen.",
+    "other": "Andere Person",
+    "appointed": "{name} ist jetzt Vereins-Admin.",
+    "revoke": "Das Recht entziehst du unter „{members}“ bei der Person."
   }
 }

@@ -1,9 +1,9 @@
 /**
- * Verwaltung › Struktur (F-ADM-01, F-ADM-02): Abteilungen benennen und sortieren, Abteilungs-Rudel festlegen,
- * Vereinsrollen anlegen, umbenennen und löschen. Gruppen ordnet man gesammelt zu: ankreuzen, dann die Abteilung antippen
+ * Verwaltung › Struktur (F-ADM-01): Abteilungen benennen und sortieren, Abteilungs-Rudel festlegen (Vereinsrollen: `roles/`).
+ * Gruppen ordnet man gesammelt zu: ankreuzen, dann die Abteilung antippen
  * (eine Gruppe gehört zu höchstens einer, `rudel.department_id`). Rudel selbst legt man unter „Rudel“ an und archiviert sie dort.
  */
-import { cap, manifestText, matchesWords, type ManifestText, uuid7 } from '@clubforge/core';
+import { cap, matchesWords, uuid7 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -15,22 +15,14 @@ import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { AddPanel, CheckRow, SelectionBar, Topic } from '../../src/ui/admin-forms';
-import { FS } from '../../src/ui/fonts';
 import { ChevronDown, ChevronUp, Pencil } from '../../src/ui/icons';
-import { Button, Group, IconButton, Section, SwitchRow, Tabs, Text, TextField } from '../../src/ui/kit';
+import { Button, Group, IconButton, Section, Tabs, TextField } from '../../src/ui/kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Dept {
   id: string;
   name: string;
   sort: number;
-}
-interface Role {
-  id: string;
-  name: string;
-  description: string | null;
-  show_in_profile: number;
-  may_send_important: number;
 }
 interface RudelRow {
   id: string;
@@ -41,28 +33,15 @@ interface RudelRow {
 }
 
 export default function AdminStructure() {
-  const t = useTheme();
-  const { t: tr, locale } = useI18n();
-  const { auth } = useSession();
+  const { t: tr } = useI18n();
   const terms = useAllTerms();
   const a = useAdminAction();
   const { data: depts } = useQuery<Dept>('SELECT id, name, sort FROM department ORDER BY sort, name');
-  const { data: roles } = useQuery<Role>('SELECT id, name, description, show_in_profile, may_send_important FROM club_role ORDER BY name');
   const { data: rudel } = useQuery<RudelRow>("SELECT id, name, color, department_id, kind FROM rudel WHERE archived_at IS NULL AND kind <> 'all_members' ORDER BY name");
   const [addDept, setAddDept] = useState(false);
-  const [addRole, setAddRole] = useState(false);
   const [deptName, setDeptName] = useState('');
   const [openDept, setOpenDept] = useState<string | null>(null);
   const [edit, setEdit] = useState<Record<string, string>>({});
-  const [roleName, setRoleName] = useState('');
-  const [roleEdit, setRoleEdit] = useState<Role | null>(null);
-  /** Rückfrage vor dem Löschen: Was die Rolle freigibt, weiß nur der Server */
-  const [inUse, setInUse] = useState<{ id: string; names: string[] } | null>(null);
-  const editRole = (r: Role | null) => (setInUse(null), setRoleEdit(r));
-  const askDelete = async (id: string) => {
-    const r = await a.wrap(() => auth.apiGet<{ plugins: { name: ManifestText }[]; personal: string[]; apps: string[] }>(`/api/v1/admin/club-roles/${id}/access`));
-    if (r) setInUse({ id, names: [...r.plugins.map((p) => manifestText(p.name, locale)), ...r.apps, ...r.personal.map((x) => tr(`admin.access.target.${x.replace('personal:', '')}`))] });
-  };
 
   const move = (i: number, d: -1 | 1) => {
     const ids = depts.map((x) => x.id);
@@ -127,83 +106,6 @@ export default function AdminStructure() {
           <AssignGroups depts={depts} rudel={rudel} a={a} />
         </View>
       </View>
-
-      <Section title={tr('admin.structure.roles')} testID="roles">
-        <View style={{ gap: 12 }}>
-          <Hint>{tr('admin.structure.rolesHint', { members: terms.member.other })}</Hint>
-          {roles.length ? (
-            <Group>
-            {roles.map((r) => {
-              const isOpen = roleEdit?.id === r.id;
-              return (
-                <Topic
-                  key={r.id}
-                  testID={`role-${r.id}`}
-                  toggleID={`role-open-${r.id}`}
-                  title={r.name}
-                  sub={[r.description, tr(r.show_in_profile ? 'admin.structure.visible' : 'admin.structure.hidden'), r.may_send_important ? tr('admin.structure.mayImportant') : null].filter(Boolean).join(', ')}
-                  open={isOpen}
-                  onToggle={() => editRole(isOpen ? null : r)}
-                >
-                  {isOpen && roleEdit ? (
-                    <View testID="role-edit" style={{ gap: 12 }}>
-                      <TextField testID="role-edit-name" label={tr('admin.name')} value={roleEdit.name} onChangeText={(v) => setRoleEdit({ ...roleEdit, name: v })} maxLength={80} />
-                      <TextField label={tr('admin.description')} value={roleEdit.description ?? ''} onChangeText={(v) => setRoleEdit({ ...roleEdit, description: v })} maxLength={500} multiline />
-                      <View style={{ borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider }}>
-                        <SwitchRow label={tr('admin.structure.showInProfile')} value={!!roleEdit.show_in_profile} onChange={(v) => setRoleEdit({ ...roleEdit, show_in_profile: v ? 1 : 0 })} />
-                        <View style={{ height: 1, backgroundColor: t.divider }} />
-                        <SwitchRow label={tr('admin.structure.maySend')} help={tr('admin.structure.maySendHelp')} value={!!roleEdit.may_send_important} onChange={(v) => setRoleEdit({ ...roleEdit, may_send_important: v ? 1 : 0 })} />
-                      </View>
-                      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                        <Button
-                          testID="role-edit-save"
-                          label={tr('common.save')}
-                          disabled={!roleEdit.name.trim() || a.busy}
-                          onPress={() =>
-                            void a
-                              .run('club_role.update', { id: roleEdit.id, name: roleEdit.name.trim(), description: roleEdit.description || null, show_in_profile: !!roleEdit.show_in_profile, may_send_important: !!roleEdit.may_send_important }, tr('admin.structure.roleSaved'))
-                              .then((res) => res && editRole(null))
-                          }
-                        />
-                        {inUse ? null : <Button testID="role-delete" kind="ghost" color={t.danger} label={tr('admin.structure.deleteRole')} disabled={a.busy} onPress={() => void askDelete(roleEdit.id)} />}
-                      </View>
-                      {inUse?.id === roleEdit.id ? (
-                        <View testID="role-delete-ask" accessibilityRole="alert" style={{ gap: 8 }}>
-                          {inUse.names.length ? (
-                            <>
-                              <Text style={{ fontSize: FS.md, color: t.text }}>{tr('admin.structure.roleGrants')}</Text>
-                              {inUse.names.map((n) => (
-                                <Text key={n} style={{ fontSize: FS.md, color: t.text }}>{`• ${n}`}</Text>
-                              ))}
-                              <Hint>{tr('admin.structure.roleGrantsHelp')}</Hint>
-                            </>
-                          ) : null}
-                          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                            <Button testID="role-delete-confirm" kind="danger" label={tr('admin.structure.deleteRoleConfirm')} disabled={a.busy} onPress={() => void a.run('club_role.delete', { id: roleEdit.id }, tr('admin.structure.roleDeleted')).then((res) => res && editRole(null))} />
-                            <Button testID="role-delete-cancel" kind="ghost" label={tr('common.cancel')} onPress={() => setInUse(null)} />
-                          </View>
-                        </View>
-                      ) : null}
-                    </View>
-                  ) : null}
-                </Topic>
-              );
-            })}
-            </Group>
-          ) : null}
-          <AddPanel testID="role-add-open" label={tr('admin.structure.addRole')} open={addRole} onOpen={(v) => (setAddRole(v), setRoleName(''))}>
-            <TextField testID="role-new" label={tr('admin.structure.newRole')} value={roleName} onChangeText={setRoleName} maxLength={80} placeholder={tr('admin.structure.rolePlaceholder')} />
-            <View style={{ alignSelf: 'flex-start' }}>
-              <Button
-                testID="role-add"
-                label={tr('admin.create')}
-                disabled={!roleName.trim() || a.busy}
-                onPress={() => void a.run('club_role.create', { id: uuid7(), name: roleName.trim() }, tr('admin.structure.roleCreated')).then((r) => r && (setRoleName(''), setAddRole(false)))}
-              />
-            </View>
-          </AddPanel>
-        </View>
-      </Section>
     </AdminPage>
   );
 }

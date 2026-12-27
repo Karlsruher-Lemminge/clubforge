@@ -48,7 +48,7 @@
       "inhalte": "page link statutes",
       "bildschirme": "tv notice board monitor",
       "datenschutz": "imprint address gdpr privacy",
-      "struktur": "department role board coach",
+      "struktur": "department section sort",
       "profil": "phone birthday field sport",
       "standards": "reminder notification deadline mail push",
       "orte": "address map venue",
@@ -63,13 +63,14 @@
       "system": "version update storage",
       "fehlerberichte": "crash problem",
       "suche": "rebuild index",
-      "protokoll": "audit history who changed"
+      "protokoll": "audit history who changed",
+      "roles": "role club role board coach rights permission contacts help club admin appoint"
     }
   },
   "home": {
     "brandTitle": "Club and brand",
     "structure": "Structure",
-    "structureHelp": "Assign {departments}, club roles, and {groups}",
+    "structureHelp": "Create {departments} and assign {groups}",
     "waiting": "To do",
     "recent": "Recently changed",
     "recentAll": "Full audit log",
@@ -152,7 +153,9 @@
       "mail_help": "Without a mail server there are no sign-in links and no emails. Whoever runs the server sets this up."
     },
     "sourceSynced": "Synced: {when}",
-    "nothing": "Nothing to do right now."
+    "nothing": "Nothing to do right now.",
+    "roles": "Roles and admins",
+    "rolesSub": "Who has which role, what it allows, and who helps with the app"
   },
   "modules": {
     "unavailableNote": "Not available on this server: no file storage (S3) is set up. Your technical team can add it.",
@@ -386,11 +389,7 @@
     "assignHint": "Which {group} belongs to which {department}. With a member source, the members of {deptGen} are added from it automatically.",
     "manageGroups": "Create and archive {groups}",
     "roles": "Club roles",
-    "visible": "visible on the profile",
-    "hidden": "not on the profile",
-    "mayImportant": "may send “Important”",
     "showInProfile": "Visible on the profile",
-    "maySend": "May send news as “Important”",
     "maySendHelp": "Email to everyone in the audience, even if they have turned email off",
     "roleSaved": "Role saved.",
     "deleteRole": "Delete role",
@@ -401,7 +400,6 @@
     "newRole": "New role",
     "rolePlaceholder": "for example youth lead",
     "roleCreated": "Role created.",
-    "rolesHint": "You assign roles under “{members}”.",
     "addDept": "Add {one}",
     "addRole": "Add role",
     "without": "No {one}",
@@ -817,7 +815,9 @@
       "address_owner_set": "Shared address assigned",
       "address_owner_unset": "Address assignment removed",
       "rudel_add_members": "Several people added",
-      "poll_export": "Poll result exported"
+      "poll_export": "Poll result exported",
+      "club_role_sort": "Roles sorted",
+      "member_set_app_help": "“Help with the app” changed"
     },
     "field": {
       "name": "Name",
@@ -870,7 +870,9 @@
       "api_rights": "may do in the person’s name",
       "enabled": "switched on",
       "key": "Key",
-      "label": "Label"
+      "label": "Label",
+      "show_as_contact": "show under “Contacts”",
+      "app_help": "show under “Help with the app”"
     },
     "value": {
       "open": "open",
@@ -1952,5 +1954,57 @@
       "corpus_christi": "Here only in some municipalities."
     },
     "saved": "Public holidays saved"
+  },
+  "roles": {
+    "builtIn": "Built in",
+    "adminSub": "{people}, full admin access",
+    "people": {
+      "one": "{count} person",
+      "other": "{count} people"
+    },
+    "rights": {
+      "one": "{count} permission",
+      "other": "{count} permissions"
+    },
+    "noRights": "no permissions",
+    "orderHint": "This order also applies to “Contacts”.",
+    "gone": "This role no longer exists",
+    "edit": "Edit name and description",
+    "descriptionHelp": "Shown under “Contacts”, for example what the role is responsible for.",
+    "what": "What can this role do?",
+    "none": "This role has no permissions of its own. You grant them in {groups}, for apps, and for plugins.",
+    "groupHint": "In {groupIn}, this only applies to people who belong to it. You can change it there under “Info”.",
+    "important": "Send news as “Important”",
+    "importantWhere": "The switch for this is under “Settings”.",
+    "app": "Use the app “{name}”",
+    "plugin": "Use the plugin “{name}”",
+    "within": "Role in it: {roles}",
+    "privateGroups": {
+      "one": "{count} private",
+      "other": "{count} private"
+    },
+    "foreignGroups": "Only people who belong to it can change this: {names}",
+    "settings": "Settings",
+    "asContact": "Show under “Contacts”",
+    "asContactHidden": "Only possible if the role is visible on the profile.",
+    "persons": "People",
+    "nobody": "Nobody has this role yet.",
+    "showAll": "Show all {count}",
+    "assign": "Assign a person",
+    "unassign": "Remove the role from {name}",
+    "assigned": "{name} has this role now.",
+    "unassigned": "{name} no longer has this role.",
+    "noHits": "Nobody found who can be added.",
+    "adminWhat": "What can club admins do?",
+    "adminText": "The entire admin area with {members} and settings, reviewing reports, and all permissions in their own {groups}.",
+    "inHelp": "Show under “Help with the app”",
+    "inHelpOf": "Show {name} under “Help with the app”",
+    "helpHint": "At least one person stays there. Everyone sees the “Club admin” label on the profile either way.",
+    "also": "Also {roles}",
+    "appoint": "Appoint an admin",
+    "appointAsk": "Appoint {name} as club admin? They get access to the entire admin area, including email addresses and reports.",
+    "other": "Someone else",
+    "appointed": "{name} is a club admin now.",
+    "revoke": "You remove the permission under “{members}”, in the person’s entry."
   }
 }

@@ -53,7 +53,7 @@ const HOME: NavItem = { href: '/', label: 'Heute', icon: House, testID: 'nav-heu
 const CALENDAR: NavItem = { href: '/kalender', label: 'Kalender', icon: CalendarDays, testID: 'nav-kalender', match: (p) => /^\/(kalender|termin|vorschau)(\/|$)/.test(p) };
 const CHATS: NavItem = { href: '/chats', label: 'Chats', icon: MessageCircle, testID: 'nav-chats', match: (p) => p.startsWith('/chats') };
 /** Handy und Tablet: ein Reiter für alles, was am Desktop einzeln in der Seitenleiste steht */
-const CLUB: NavItem = { href: '/verein', label: 'Verein', icon: Building, testID: 'nav-verein', match: (p) => /^\/(verein|rudel|verzeichnis|neuigkeiten|info|admin)(\/|$)/.test(p) };
+const CLUB: NavItem = { href: '/verein', label: 'Verein', icon: Building, testID: 'nav-verein', match: (p) => /^\/(verein|contacts|rudel|verzeichnis|neuigkeiten|info|admin)(\/|$)/.test(p) };
 const GROUPS: NavItem = { href: '/rudel', label: 'Gruppen', icon: Users, testID: 'nav-rudel', match: (p) => p.startsWith('/rudel') };
 const MEMBERS: NavItem = { href: '/verzeichnis', label: 'Mitglieder', icon: Contact, testID: 'nav-verzeichnis', match: (p) => p.startsWith('/verzeichnis') };
 const PROFILE: NavItem = { href: '/profil', label: 'Profil', icon: User, testID: 'nav-profil', match: (p) => p.startsWith('/profil') };

@@ -28,7 +28,7 @@ interface Setup {
 }
 /** Reihenfolge in „Zu erledigen“ und wohin es führt; Mail richtet ein, wer den Server betreibt */
 const SETUP: { key: keyof Setup; icon: IconType; href?: string }[] = [
-  { key: 'second_admin', icon: Users, href: '/admin/mitglieder' },
+  { key: 'second_admin', icon: Users, href: '/admin/roles/club-admin' },
   { key: 'legal', icon: Shield, href: '/admin/datenschutz' },
   { key: 'logo', icon: ImageIcon, href: '/admin/verein' },
   { key: 'mail', icon: Mail },

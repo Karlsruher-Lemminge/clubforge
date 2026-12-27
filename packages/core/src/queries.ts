@@ -3,6 +3,7 @@
  * nie eigenes SQL (SPEC-v2 § 13.2 Punkt 5).
  */
 import { BELL_DECISIONS } from './bell';
+import { CLUB_ADMIN } from './contacts';
 import { PLUGINS_OFF } from './extensions';
 
 /**
@@ -296,7 +297,7 @@ export const Q_CAPABILITY_GRANTS = `
   WHERE g.rudel_id = ?1`;
 
 export const Q_DEPARTMENTS = `SELECT id, name, sort FROM department ORDER BY sort, name`;
-export const Q_CLUB_ROLES = `SELECT id, name FROM club_role ORDER BY name`;
+export const Q_CLUB_ROLES = `SELECT id, name FROM club_role ORDER BY sort, name`;
 export const Q_AM_CLUB_ADMIN = `SELECT is_club_admin FROM member WHERE id = ?1`;
 
 /** Mitglieder, die noch nicht im Rudel sind (zum Hinzufügen); ?2 ist der Suchtext. */
@@ -579,14 +580,16 @@ export const Q_CAN_CREATE_EVENT = `
 // ---------------------------------------------------------------- Verzeichnis und Profil (F-MEM)
 
 const NAMES_OF = (column: string, table: string) =>
-  `(SELECT group_concat(x.name, ', ') FROM ${table} x WHERE x.id IN (SELECT value FROM json_each(p.${column})))`;
+  `(SELECT group_concat(name, ', ') FROM (SELECT x.name FROM ${table} x WHERE x.id IN (SELECT value FROM json_each(p.${column})) ORDER BY x.sort, x.name))`;
 
 /**
- * Verzeichnis aller aktiven Mitglieder (F-MEM-01 AK1). ?1 = Suchtext (Name), ?2/?3/?4 = Rudel/Abteilung/Rolle oder ''.
+ * Verzeichnis aller aktiven Mitglieder (F-MEM-01 AK1). ?1 = Suchtext (Name), ?2/?3/?4 = Rudel/Abteilung/Rolle oder '';
+ * als Rolle gilt auch `CLUB_ADMIN`.
  * Zum Rudel zählen die offenen Rudel der Person (Projektion) und die Rudel, in denen ich ebenfalls bin.
  */
 export const Q_DIRECTORY = `
   SELECT p.id, p.display_name, p.first_name, p.last_name, p.avatar_color, p.joined_year, p.department_ids, p.role_ids,
+         EXISTS (SELECT 1 FROM member m WHERE m.id = p.id AND m.is_club_admin = 1) AS is_club_admin,
          ${NAMES_OF('department_ids', 'department')} AS departments, ${NAMES_OF('role_ids', 'club_role')} AS roles
   FROM sync_member_public p
   WHERE (?1 = '' OR p.display_name LIKE '%' || ?1 || '%' OR p.first_name LIKE '%' || ?1 || '%' OR p.last_name LIKE '%' || ?1 || '%'
@@ -594,18 +597,30 @@ export const Q_DIRECTORY = `
     AND (?2 = '' OR EXISTS (SELECT 1 FROM json_each(p.rudel_ids) j WHERE j.value = ?2)
          OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = ?2 AND rm.member_id = p.id))
     AND (?3 = '' OR EXISTS (SELECT 1 FROM json_each(p.department_ids) j WHERE j.value = ?3))
-    AND (?4 = '' OR EXISTS (SELECT 1 FROM json_each(p.role_ids) j WHERE j.value = ?4))
+    AND (?4 = '' OR EXISTS (SELECT 1 FROM json_each(p.role_ids) j WHERE j.value = ?4)
+         OR (?4 = '${CLUB_ADMIN}' AND EXISTS (SELECT 1 FROM member m WHERE m.id = p.id AND m.is_club_admin = 1)))
   ORDER BY p.last_name COLLATE NOCASE, p.first_name COLLATE NOCASE`;
 
 /** Rudel zum Filtern: alle, die ich kenne (offene und „auf Anfrage“ sowie meine), ohne „Alle Mitglieder“ und Archiviertes. */
 export const Q_DIRECTORY_RUDEL = `SELECT id, name FROM rudel WHERE kind <> 'all_members' AND archived_at IS NULL ORDER BY name`;
 
 /** Vereinsrollen, die im Profil erscheinen (show_in_profile), zum Filtern. */
-export const Q_PROFILE_ROLES = `SELECT id, name FROM club_role WHERE show_in_profile = 1 ORDER BY name`;
+export const Q_PROFILE_ROLES = `SELECT id, name FROM club_role WHERE show_in_profile = 1 ORDER BY sort, name`;
+
+/** Ansprechpersonen und Rollenblatt (F-MEM-06), ausgewertet in `contacts.ts`. */
+export const Q_CONTACT_ROLES = `SELECT id, name, description, show_as_contact FROM club_role WHERE show_in_profile = 1 ORDER BY sort, name`;
+
+/** Sichtbare Personen mit Rolle oder Admin-Recht; die Projektion enthält nur, wen andere sehen (`member.listed`). */
+export const Q_CONTACT_PEOPLE = `
+  SELECT p.id, p.display_name, p.first_name, p.last_name, p.avatar_color, p.role_ids, m.is_club_admin, m.app_help,
+         ${NAMES_OF('department_ids', 'department')} AS departments
+  FROM sync_member_public p LEFT JOIN member m ON m.id = p.id
+  WHERE json_array_length(coalesce(p.role_ids, '[]')) > 0 OR m.is_club_admin = 1`;
 
 /** Kopf eines Profils (F-MEM-02 AK1) samt Namen von Abteilungen und Rollen. */
 export const Q_PROFILE = `
-  SELECT p.id, p.display_name, p.first_name, p.last_name, p.avatar_color, p.joined_year, p.fields,
+  SELECT p.id, p.display_name, p.first_name, p.last_name, p.avatar_color, p.joined_year, p.fields, p.role_ids,
+         EXISTS (SELECT 1 FROM member m WHERE m.id = p.id AND m.is_club_admin = 1) AS is_club_admin,
          ${NAMES_OF('department_ids', 'department')} AS departments, ${NAMES_OF('role_ids', 'club_role')} AS roles
   FROM sync_member_public p WHERE p.id = ?1`;
 

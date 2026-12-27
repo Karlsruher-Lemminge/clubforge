@@ -34,10 +34,13 @@ export function letterOf(m: MemberName): string {
   return /[A-Z]/.test(c) ? c : '#';
 }
 
+/** Nach Nachnamen, dann Vornamen. */
+export const byName = <T extends MemberName>(rows: readonly T[]): T[] =>
+  [...rows].sort((a, b) => collator.compare(a.last_name || a.display_name, b.last_name || b.display_name) || collator.compare(a.first_name ?? '', b.first_name ?? '') || (a.id < b.id ? -1 : 1));
+
 export function memberSections<T extends MemberName>(rows: readonly T[]): LetterSection<T>[] {
   const by = new Map<string, T[]>();
-  const sorted = [...rows].sort((a, b) => collator.compare(a.last_name || a.display_name, b.last_name || b.display_name) || collator.compare(a.first_name ?? '', b.first_name ?? '') || (a.id < b.id ? -1 : 1));
-  for (const m of sorted) {
+  for (const m of byName(rows)) {
     const k = letterOf(m);
     const list = by.get(k);
     if (list) list.push(m);

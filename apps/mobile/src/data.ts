@@ -667,9 +667,11 @@ export interface DirectoryRow {
   joined_year: number | null;
   departments: string | null;
   roles: string | null;
+  is_club_admin: number;
 }
 
 export interface ProfileRow extends DirectoryRow {
+  role_ids: string | null;
   fields: string | null;
 }
 

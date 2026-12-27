@@ -10,6 +10,7 @@ export * from './caret';
 export * from './chat-list';
 export * from './admin-forms';
 export * from './club-config';
+export * from './contacts';
 export * from './clubs';
 export * from './color';
 export * from './commands';

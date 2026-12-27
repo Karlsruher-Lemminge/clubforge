@@ -29,5 +29,20 @@
     "address": "Adresse"
   },
   "noneHelp": "Prüfe die Schreibweise oder nimm einen Filter weg.",
-  "notFoundHelp": "Vielleicht ist die Person ausgetreten."
+  "notFoundHelp": "Vielleicht ist die Person ausgetreten.",
+  "contacts": {
+    "title": "Ansprechpersonen",
+    "words": "Vorstand, Trainer:innen und Hilfe zur App",
+    "help": "Hilfe zur App",
+    "helpText": "Anmeldung, Gruppen und Fehler in der App",
+    "clubAdmin": "Vereins-Admin",
+    "clubAdmins": "Vereins-Admins",
+    "clubAdminText": "Richtet die App für den Verein ein und hilft bei Fragen dazu.",
+    "people": {
+      "one": "{count} Person",
+      "other": "{count} Personen"
+    },
+    "showIn": "Unter „{members}“ ansehen",
+    "none": "Hier steht noch niemand"
+  }
 }

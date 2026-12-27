@@ -11,6 +11,8 @@ const member = new Table({
   avatar_color: column.text,
   status: column.text,
   is_club_admin: column.integer,
+  /** steht unter „Hilfe zur App“, zählt nur bei Vereins-Admins */
+  app_help: column.integer,
 });
 
 /** Eigene Profilfelder (F-MEM-03); `value` ist JSON. Fremde Felder stehen nur in den Projektionen unten. */
@@ -88,7 +90,7 @@ const department = new Table({ name: column.text, sort: column.integer });
 const place = new Table({ name: column.text, address: column.text, lat: column.real, lon: column.real, archived_at: column.text });
 
 /** may_send_important: Rolle darf Neuigkeiten als „Wichtig“ verschicken (F-NEWS-01 AK2) */
-const club_role = new Table({ name: column.text, description: column.text, show_in_profile: column.integer, may_send_important: column.integer });
+const club_role = new Table({ name: column.text, description: column.text, show_in_profile: column.integer, show_as_contact: column.integer, may_send_important: column.integer, sort: column.integer });
 
 const member_role = new Table({ member_id: column.text, club_role_id: column.text }, { indexes: { member: ['member_id'] } });
 

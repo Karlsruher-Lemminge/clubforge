@@ -29,5 +29,20 @@
     "address": "Address"
   },
   "noneHelp": "Check the spelling or remove a filter.",
-  "notFoundHelp": "The person may have left the club."
+  "notFoundHelp": "The person may have left the club.",
+  "contacts": {
+    "title": "Contacts",
+    "words": "Board, coaches, and help with the app",
+    "help": "Help with the app",
+    "helpText": "Signing in, groups, and problems with the app",
+    "clubAdmin": "Club admin",
+    "clubAdmins": "Club admins",
+    "clubAdminText": "Sets up the app for the club and helps with questions about it.",
+    "people": {
+      "one": "{count} person",
+      "other": "{count} people"
+    },
+    "showIn": "View under “{members}”",
+    "none": "Nobody is listed here yet"
+  }
 }
