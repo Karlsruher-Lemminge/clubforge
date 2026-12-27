@@ -460,12 +460,12 @@ test('Rezept Anfragen von außen: ohne Konto ausfüllen, der Empfang übernimmt'
   await expectLayout(tom.page, 'Einsendungen');
   await tom.page.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(tom.page.getByText('Übernommen', { exact: true })).toBeVisible();
-  await expect(tom.page.getByText('Gerade wartet nichts.')).toBeVisible();
+  await expect(tom.page.getByText('Gerade wartet nichts')).toBeVisible();
 
   // Wer nicht prüft, sieht nichts davon
   const mia = await openApp(browser, 'mia');
   await mia.page.goto(`/einsendungen/${slug}`);
-  await expect(mia.page.getByText('Hier gibt es für dich nichts zu prüfen.')).toBeVisible({ timeout: 60_000 });
+  await expect(mia.page.getByText('Hier gibt es für dich nichts zu prüfen')).toBeVisible({ timeout: 60_000 });
   for (const s of [ada, tom, mia]) await s.page.context().close();
 });
 

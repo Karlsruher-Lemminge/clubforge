@@ -64,7 +64,7 @@ export default function MyPlugins() {
 
   return (
     <DetailScreen testID="plugins-page" title={tr('plugins.title')} back="/profil">
-      <View style={{ maxWidth: 720, width: '100%', gap: 18 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 18 }}>
         <Text style={muted}>{tr('plugins.subtitle')}</Text>
         {error ? (
           <Text testID="plugins-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>

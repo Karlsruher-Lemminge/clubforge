@@ -73,7 +73,7 @@ export default function Identities() {
   const muted = { fontSize: FS.md - 1, color: t.muted, lineHeight: 21 };
   return (
     <DetailScreen testID="identities-page" title={tr('profile.identities.title')} back="/profil">
-      <View style={{ maxWidth: 720, width: '100%', gap: 18 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 18 }}>
         <Text style={muted}>{tr('profile.identities.subtitle')}</Text>
         {error ? (
           <Text testID="identities-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>

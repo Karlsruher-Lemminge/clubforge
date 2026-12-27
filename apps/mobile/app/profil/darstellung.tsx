@@ -94,7 +94,7 @@ export default function Display() {
   const start = tr(`profile.display.scheme.${brand.schemeDefault}`);
   return (
     <DetailScreen testID="display-page" title={tr('profile.display.title')} back="/profil">
-      <View style={{ maxWidth: 720, width: '100%', gap: 20 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 20 }}>
         <Preview />
 
         <View style={{ gap: 8 }}>

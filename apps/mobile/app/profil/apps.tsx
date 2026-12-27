@@ -53,7 +53,7 @@ export default function Apps() {
   const muted = { fontSize: FS.sm, color: t.muted, lineHeight: 20 };
   return (
     <DetailScreen testID="apps" title={tr('apps.title')} subtitle={tr('apps.subtitle')} back="/profil">
-      <View style={{ maxWidth: 720, width: '100%', gap: 16 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 16 }}>
         {error ? (
           <>
             <Text testID="apps-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>

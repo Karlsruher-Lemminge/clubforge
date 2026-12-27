@@ -31,7 +31,7 @@ export default function MyReports() {
   const dl = dateLocale(locale);
   return (
     <DetailScreen testID="my-reports" title={tr('profile.reportsOpen')} back="/profil">
-      <View style={{ maxWidth: 720, width: '100%', gap: 10 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 10 }}>
         <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21, marginBottom: 6 }}>{tr('profile.reports.intro')}</Text>
         {data.length === 0 ? (
           <EmptyState icon={Flag} title={tr('profile.reports.empty')} />

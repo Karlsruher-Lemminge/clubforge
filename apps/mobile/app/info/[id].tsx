@@ -29,7 +29,7 @@ export default function InfoPage() {
     <View testID="info-page" style={{ flex: 1, backgroundColor: t.bg }}>
       <NavyHeader onBack={() => (router.canGoBack() ? router.back() : router.replace('/profil'))} subtitle={tr('profile.clubSection')} />
       <Screen>
-        <View style={{ maxWidth: 720, gap: 14 }}>
+        <View style={{ maxWidth: 800, gap: 14 }}>
           {page ? (
             <>
               <Text accessibilityRole="header" style={[FONT.title, { fontSize: FS.xxxl, lineHeight: 40, color: t.text }]}>

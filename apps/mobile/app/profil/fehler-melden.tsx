@@ -11,7 +11,7 @@ export default function ReportProblem() {
   const { state, auth, club, signedIn } = useSession();
   return (
     <DetailScreen testID="report-page" title={tr('diag.report')} back="/profil/ueber">
-      <View style={{ maxWidth: 720, width: '100%' }}>
+      <View style={{ maxWidth: 800, width: '100%' }}>
         <ProblemReportForm session={state.status === 'ready' ? { auth, club, db: state.db, me: state.me, signedIn } : undefined} />
       </View>
     </DetailScreen>

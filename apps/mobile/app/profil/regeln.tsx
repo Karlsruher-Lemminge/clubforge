@@ -24,7 +24,7 @@ export default function Rules() {
   const subhead = { fontSize: FS.lg, fontWeight: '700', color: t.text } as const;
   return (
     <DetailScreen testID="rules-screen" title={tr('profile.help')} back="/profil">
-      <View style={{ maxWidth: 720, width: '100%', gap: 16 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 16 }}>
         {isLoading ? (
           <Loading />
         ) : !rules ? (

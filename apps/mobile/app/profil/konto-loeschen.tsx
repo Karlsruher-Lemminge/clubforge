@@ -77,7 +77,7 @@ export default function DeleteAccount() {
   const steps = [1, 2, 3, 4].map((n) => ({ n, title: tr(`profile.delete.step${n}`), text: fmtTerms(tr(`profile.delete.step${n}Text`), g) }));
   return (
     <DetailScreen testID="delete-account" title={tr('profile.deleteOpen')} back="/profil">
-      <View style={{ maxWidth: 720, width: '100%', gap: 16 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 16 }}>
         <OwnAccount />
         <StepHeading>{tr('appAccount.viaClub')}</StepHeading>
         <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{tr('profile.delete.intro')}</Text>

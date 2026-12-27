@@ -107,7 +107,7 @@ export default function Devices() {
   const { offer, install } = useInstallOffer();
   return (
     <DetailScreen testID="devices-page" title={tr('profile.devices.title')} back="/profil">
-      <View style={{ maxWidth: 720, width: '100%', gap: 18 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 18 }}>
         <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{panel ? tr('profile.devices.subtitle') : tr('profile.devices.app.listSubtitle')}</Text>
 
         {panel ? (

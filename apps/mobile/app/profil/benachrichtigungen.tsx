@@ -306,7 +306,7 @@ export default function NotificationSettings() {
   const Chevron = open ? ChevronUp : ChevronDown;
   return (
     <DetailScreen testID="notification-settings-page" title={tr('nav.notifications')} back="/profil">
-      <View style={{ maxWidth: 720, width: '100%', gap: 20 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 20 }}>
         <Levels me={me} matrix={matrix} all={all} prefs={prefs} ready={!isLoading} />
         <Section title={tr('notify.level.more')}>
           <Group>

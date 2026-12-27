@@ -63,7 +63,8 @@ export default function ScreensAdmin() {
     let url: string | undefined;
     if ((await wrap(async () => ((url = (await p())?.url), true), ok)) === null) return;
     setLink(url ? { at, url } : null);
-    show(false);
+    // Beim neuen Link bleibt die Zeile offen, er steht direkt darunter
+    if (at === 'form' || !url) show(false);
     setList(await auth.apiGet<ClubScreen[]>(BASE).catch(() => list));
   };
   const show = (v: boolean) => {

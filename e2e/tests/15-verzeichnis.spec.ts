@@ -126,7 +126,7 @@ test('Verzeichnis: Suche, Filter nach Rudel, Abteilung und Rolle, Mitglieder des
   await p.getByTestId('dir-search').fill('Trainer');
   await expect(p.locator('[data-testid^="dir-member-"]')).toHaveCount(1, { timeout: 20_000 });
   await p.getByTestId('dir-search').fill('Privat');
-  await expect(p.getByText('Niemand gefunden.')).toBeVisible();
+  await expect(p.getByText('Niemand gefunden')).toBeVisible();
   await p.getByTestId('dir-reset').click();
 
   // Abteilung: Tom und Mia stehen in „Triathlon“ (Abteilungs-Rudel)

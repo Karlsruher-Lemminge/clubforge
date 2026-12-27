@@ -55,7 +55,7 @@ export default function About() {
 
   return (
     <DetailScreen testID="about-page" title={tr('profile.aboutOpen')} back="/profil">
-      <View style={{ maxWidth: 720, width: '100%', gap: 20 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 8 }}>
           {club && brand.logo ? (
             <View style={{ width: 64, height: 64, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center' }}>

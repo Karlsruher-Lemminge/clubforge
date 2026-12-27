@@ -87,7 +87,7 @@ export default function MyData() {
 
   return (
     <DetailScreen testID="my-data" title={tr('profile.export.title')} back="/profil">
-      <View style={{ maxWidth: 720, width: '100%', gap: 18 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 18 }}>
         <StepHeading>{tr('profile.export.headline')}</StepHeading>
         <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{tr('profile.export.body')}</Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>

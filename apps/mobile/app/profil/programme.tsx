@@ -87,7 +87,7 @@ export default function Programs() {
   const muted = { fontSize: FS.md - 1, color: t.muted, lineHeight: 21 };
   return (
     <DetailScreen testID="programs-page" title={tr('personal.title')} back="/profil">
-      <View style={{ maxWidth: 720, width: '100%', gap: 18 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 18 }}>
         <Text style={muted}>{tr('personal.subtitle')}</Text>
         {error ? (
           <Text testID="programs-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>
