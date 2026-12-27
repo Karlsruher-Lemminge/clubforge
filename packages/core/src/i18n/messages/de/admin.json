@@ -1047,7 +1047,7 @@
     "dmHistoryHelp": "Gilt für Personen, die ab jetzt zu einer Gruppen-Direktnachricht hinzugefügt werden. Aus: Sie sehen nur Nachrichten ab ihrem Beitritt.",
     "dmHistoryOn": "Neue Personen sehen jetzt den bisherigen Verlauf.",
     "dmHistoryOff": "Neue Personen sehen jetzt nur Nachrichten ab ihrem Beitritt.",
-    "members": "Mitglieder ohne Anmeldung",
+    "members": "Namen und Sichtbarkeit",
     "membersHidden": "Mitglieder erst nach der ersten Anmeldung zeigen",
     "membersHiddenHelp": "Wer sich noch nie angemeldet hat, erscheint für andere nirgends: nicht im Verzeichnis, nicht in Gruppen, nicht als Chatpartner. Vereins-Admins sehen diese Personen unter Verwaltung › Mitglieder.",
     "membersHiddenOn": "Mitglieder erscheinen jetzt erst nach ihrer ersten Anmeldung.",
@@ -1091,6 +1091,7 @@
     "receiptsOn": "Die Lesebestätigung ist eingeschaltet und gilt ab jetzt.",
     "receiptsOff": "Die Lesebestätigung ist für alle ausgeschaltet.",
     "realNames": "Klarnamen verwenden",
+    "realNamesShort": "Klarnamen",
     "realNamesHelp": "Alle erscheinen mit Vor- und Nachname aus der Mitgliederverwaltung und können den Namen in der App nicht ändern. Vorhandene Spitznamen werden ersetzt.",
     "realNamesOn": "Klarnamen sind an. Die Namen kommen ab jetzt aus der Mitgliederverwaltung.",
     "realNamesOff": "Klarnamen sind aus. Die Namen bleiben stehen und lassen sich wieder ändern."

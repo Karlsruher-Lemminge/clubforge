@@ -87,8 +87,11 @@ test('Onboarding: beim ersten Login einmal, jeder Schritt überspringbar, im Pro
 
     // Benachrichtigungen: Knopf oder Hinweis, überspringbar
     await expect(page.getByTestId('onboarding-push')).toBeVisible();
-    const aside = page.getByTestId('onboarding-aside');
-    await (await aside.isVisible() ? aside : page.getByTestId('onboarding-next')).click();
+    // Der Testbrowser lehnt ab: Hinweis im Klartext, danach geht es nur weiter
+    if (await page.getByTestId('onboarding-aside').isVisible()) await page.getByTestId('onboarding-next').click();
+    await expect(page.getByTestId('onboarding-push-denied')).toContainText('nicht erlaubt');
+    await expect(page.getByTestId('onboarding-aside')).toHaveCount(0);
+    await page.getByTestId('onboarding-next').click();
 
     // Kalender öffnet das Abo gleich hier; Mail-Zusammenfassung wählen, fertig
     await expect(page.getByTestId('onboarding-mail')).toBeVisible();

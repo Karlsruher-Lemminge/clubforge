@@ -52,22 +52,6 @@ const CARD_MIN = 720;
 /** So viele weitere Gruppen stehen da, bevor jemand alle aufklappt. */
 const GROUPS_SHOWN = 4;
 
-/** Sätze, die `push` als `Error` wirft; der Katalog hält das Deutsche wortgleich. */
-const PUSH_ERROR: Record<string, string> = {
-  'Dieser Browser kann keine Push-Benachrichtigungen empfangen.': 'profile.devices.unsupported',
-  'Benachrichtigungen sind für diese Seite nicht erlaubt. Das lässt sich in den Browser-Einstellungen ändern.': 'profile.devices.notAllowed',
-  'Der Service Worker konnte nicht gestartet werden.': 'profile.devices.worker',
-  'Push ist in der App noch nicht verfügbar.': 'profile.devices.nativeUnavailable',
-};
-
-function shownFailure(tr: ReturnType<typeof useI18n>['t'], showError: (e: unknown) => string, e: unknown): string {
-  if (e instanceof Error && !('status' in e)) {
-    const key = PUSH_ERROR[e.message];
-    return key ? tr(key) : e.message;
-  }
-  return showError(e);
-}
-
 interface Action {
   label: string;
   onPress: () => void;
@@ -372,7 +356,9 @@ function PushStep({ next, frame }: PageProps) {
   const support = pushSupport();
   const [state, setState] = useState<'idle' | 'busy' | 'on'>(notificationPermission() === 'granted' ? 'on' : 'idle');
   const [error, setError] = useState<unknown>(null);
-  const ask = support === 'ok' && state !== 'on';
+  // Einmal abgelehnt fragt der Browser nicht noch einmal: dann geht es nur weiter
+  const denied = support === 'ok' && notificationPermission() === 'denied';
+  const ask = support === 'ok' && state !== 'on' && !denied;
   const allow = () => {
     setState('busy');
     setError(null);
@@ -413,7 +399,8 @@ function PushStep({ next, frame }: PageProps) {
       ) : state === 'on' ? (
         <Done testID="onboarding-push-on" label={tr('onboarding.push.on')} />
       ) : null}
-      {error != null ? <Text accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>{shownFailure(tr, showError, error)}</Text> : null}
+      {denied ? <Text testID="onboarding-push-denied" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{tr('profile.devices.notAllowed')}</Text> : null}
+      {error != null && !denied ? <Text accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>{showError(error)}</Text> : null}
     </View>,
     ask ? { label: tr('onboarding.push.allow'), onPress: allow, disabled: state === 'busy' } : { label: tr('common.next'), onPress: next },
     ask ? { label: tr('onboarding.push.notNow'), onPress: next } : undefined,

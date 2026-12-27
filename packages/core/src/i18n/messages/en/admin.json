@@ -1047,7 +1047,7 @@
     "dmHistoryHelp": "Applies to people added to a group direct message from now on. Off: they only see messages from when they joined.",
     "dmHistoryOn": "New people now see the earlier messages.",
     "dmHistoryOff": "New people now only see messages from when they joined.",
-    "members": "Members who never signed in",
+    "members": "Names and visibility",
     "membersHidden": "Show members only after their first sign-in",
     "membersHiddenHelp": "People who have never signed in appear nowhere for others: not in the directory, not in groups, not as chat partners. Club admins see them under Admin › Members.",
     "membersHiddenOn": "Members now appear only after their first sign-in.",
@@ -1091,6 +1091,7 @@
     "receiptsOn": "Read receipts are on and apply from now on.",
     "receiptsOff": "Read receipts are off for everyone.",
     "realNames": "Use real names",
+    "realNamesShort": "Real names",
     "realNamesHelp": "Everyone appears with first and last name from the member records and cannot change the name in the app. Existing nicknames are replaced.",
     "realNamesOn": "Real names are on. Names now come from the member records.",
     "realNamesOff": "Real names are off. Names stay as they are and can be changed again."

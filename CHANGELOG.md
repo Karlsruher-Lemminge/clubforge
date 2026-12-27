@@ -8,7 +8,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Neu
 
-- **Klarnamen:** Ein Verein kann unter Verwaltung › Standardwerte › Mitglieder „Klarnamen verwenden“ einschalten. Dann erscheinen alle mit Vor-
+- **Klarnamen:** Ein Verein kann unter Verwaltung › Standardwerte › Namen und Sichtbarkeit „Klarnamen verwenden“ einschalten. Dann erscheinen alle mit Vor-
   und Nachname aus der Mitgliederverwaltung und können den Namen in der App nicht ändern. Vorhandene Spitznamen werden dabei ersetzt. Standard ist aus.
 - **Profilbild zuschneiden:** Nach der Auswahl legst du den Ausschnitt selbst fest, vorgeschlagen ist der Bereich um dein Gesicht. Ist kein Gesicht
   zu sehen oder ist es sehr klein, weist die App darauf hin. Nehmen kannst du das Bild trotzdem. Geprüft wird auf dem Server des Vereins, gespeichert
@@ -21,6 +21,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Benachrichtigungen fehlen.
 - **Terminseite:** Ort, Zusagen mit Gesichtern und Mitfahrten stehen in einem Block, Chat, Erinnerung und Anhänge in einem zweiten. Gäste fügst du
   über „+ Gast“ neben der Antwort hinzu.
+- **Hinweis zum Profilbild:** Ist auf deinem Bild kaum ein Gesicht zu erkennen, steht das unter „Ich“, wenn möglich mit einem besseren Ausschnitt. Den
+  Hinweis siehst nur du, weggetippt bleibt er weg.
 - **Heute:** Alle Termine haben dieselbe Form, die Antwortknöpfe stehen immer an derselben Stelle.
 - **Termin anlegen:** Tag, Beginn und Ende wählst du direkt, Vorschläge kommen aus den üblichen Zeiten des Vereins, Seltenes steht unter „Mehr“.
 - **Mitfahrt anbieten** ist kürzer, bekannte Orte tippst du an.

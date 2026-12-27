@@ -138,7 +138,7 @@ export default function AdminDefaults() {
         <Topic
           {...topic('members')}
           title={tr('admin.defaults.members')}
-          sub={`${tr(hiddenUntilLogin(cfg) ? 'admin.defaults.membersShortHidden' : 'admin.defaults.membersShortShown')}, ${tr(noMailUntilLogin(cfg) ? 'admin.defaults.membersShortNoMail' : 'admin.defaults.membersShortMail')}`}
+          sub={`${realNamesOn(cfg) ? `${tr('admin.defaults.realNamesShort')}, ` : ''}${tr(hiddenUntilLogin(cfg) ? 'admin.defaults.membersShortHidden' : 'admin.defaults.membersShortShown')}, ${tr(noMailUntilLogin(cfg) ? 'admin.defaults.membersShortNoMail' : 'admin.defaults.membersShortMail')}`}
         >
           <View>
             <SwitchRow
