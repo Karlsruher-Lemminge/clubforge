@@ -6,9 +6,11 @@
 import {
   activeMute,
   type AllTerms,
+  appendShared,
   ATTACH_LIMITS,
   canDragReply,
   cap,
+  chatWriteBlock,
   dateLocale,
   deleteMessage,
   editMessage,
@@ -53,6 +55,7 @@ import { copyToClipboard } from '../clipboard';
 import { READABLE_SCALE } from '../display';
 import { useI18n } from '../i18n';
 import { useReceiptsAvailable } from '../receipts';
+import { dropHandover, takeHandover } from '../share';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { LettersIcon, ListChecks, MessageCircle, Paperclip, Plug, SendHorizontal, X } from './icons';
@@ -302,14 +305,19 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
     let live = true;
     void db.getOptional<{ body: string }>('SELECT body FROM draft WHERE id = ?', [conversationId]).then((r) => {
       if (!live) return;
+      // Aus einer anderen App geteilt (Seite /share): kommt an den Entwurf, Dateien werden vorbereitet
+      const shared = takeHandover(conversationId);
       // Hat die Person schon getippt, bevor der Entwurf geladen ist, gewinnt das Getippte
-      setDraft((cur) => (cur === '' ? (r?.body ?? '') : cur));
+      setDraft((cur) => appendShared(cur === '' ? (r?.body ?? '') : cur, shared?.text ?? ''));
       setLoadedDraft(true);
+      if (shared?.files.length) void uploads.add(shared.files, { slots: ATTACH_LIMITS.message });
     });
     return () => {
       live = false;
+      // „Originalgröße“ liest die abgelegten Dateien noch einmal, deshalb bleiben sie bis zum Senden oder Verlassen
+      dropHandover(conversationId);
     };
-  }, [db, conversationId]);
+  }, [db, conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!loadedDraft || editing) return;
     const id = setTimeout(() => void saveDraft(db, conversationId, draft), 400);
@@ -401,15 +409,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   // ------------------------------------------------------------ Schreibrechte als Hinweis (der Server entscheidet)
   const dl = dateLocale(locale);
   let blockedReason: string | null = null;
-  if (conv) {
-    if (conv.rudel_archived_at) blockedReason = fmtTerms(tr('chat.blocked.archived'), g, terms);
-    else if (conv.kind === 'channel' && !(isAdmin || conv.channel_post > 0)) blockedReason = fmtTerms(tr('chat.blocked.channel'), g, terms);
-    else if (conv.kind === 'topic' && conv.locked) blockedReason = fmtTerms(tr('chat.blocked.topicLocked'), g, terms);
-    else if (conv.kind === 'topic' && conv.admins_only_post && !isAdmin) blockedReason = fmtTerms(tr('chat.blocked.topicAdmins'), g, terms);
-    else if (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) blockedReason = tr('chat.blocked.left');
-    else if (conv.kind === 'ride' && !conv.in_ride) blockedReason = tr('chat.blocked.ride');
-    else if (conv.kind === 'news' && conv.news_comments === 0) blockedReason = tr('chat.blocked.news');
-  }
+  const block = conv && chatWriteBlock(conv, me);
+  if (block) blockedReason = fmtTerms(tr(block), g, terms);
   // Moderation (F-CHAT-08 AK6, AK10): Schreibsperre und Verhaltensregeln, wie conduct.check_can_write
   const mute = activeMute(sanctions, conv && (conv.kind === 'channel' || conv.kind === 'topic') ? conv.rudel_id : null);
   if (!blockedReason && mute?.until) {
@@ -435,6 +436,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
     setOlderFailed(false);
     setRefused(0);
     uploads.clear();
+    dropHandover(conversationId);
     void saveDraft(db, conversationId, '');
   };
 

@@ -16,43 +16,16 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, Search } from '../../src/ui/icons';
-import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, ScreenScroll, Tag, Text, TextInput, useTextScale } from '../../src/ui/kit';
+import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, ScreenScroll, Tag, Text, useTextScale } from '../../src/ui/kit';
 import { scrollMemory } from '../../src/ui/remember';
 import { ClubAdminTag, useDirectoryFilters } from '../../src/ui/roles';
+import { SearchField } from '../../src/ui/search-field';
 import { RestingPane, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
-import { CARD_RADIUS, choiceLook, focusRing, INPUT_RADIUS, markInk, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, choiceLook, focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Option {
   id: string;
   name: string;
-}
-
-/** Suchfeld mit Lupe; die Beschriftung liest nur der Screenreader (Entwurf: verstecktes Label). */
-function SearchField({ value, onChange, label, placeholder }: { value: string; onChange: (v: string) => void; label: string; placeholder: string }) {
-  const t = useTheme();
-  const [focused, setFocused] = useState(false);
-  return (
-    <View
-      style={[
-        { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: CARD_RADIUS, borderWidth: 1, backgroundColor: t.surface },
-        { borderColor: focused ? markInk(t) : t.border },
-        focused && focusRing(t),
-      ]}
-    >
-      <Search size={20} color={t.muted} strokeWidth={2} />
-      <TextInput
-        testID="dir-search"
-        accessibilityLabel={label}
-        value={value}
-        onChangeText={onChange}
-        placeholder={placeholder}
-        placeholderTextColor={t.faint}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        style={[{ flex: 1, minWidth: 0, minHeight: 46, fontSize: 17, color: t.text }, { outlineStyle: 'none' } as object]}
-      />
-    </View>
-  );
 }
 
 /** Filterknopf mit aktuellem Wert; gesetzt getönt, aufgeklappt mit Ring. */
@@ -187,7 +160,7 @@ export function Directory() {
       <ScreenScroll.Consumer>{(to) => ((scroll.current = to), null)}</ScreenScroll.Consumer>
       <ScreenHeader title={cap(terms.member.other)} />
       <View style={{ gap: 10 }}>
-        <SearchField value={search} onChange={setSearch} label={tr('directory.searchName')} placeholder={tr('directory.searchPlaceholder')} />
+        <SearchField testID="dir-search" value={search} onChange={setSearch} label={tr('directory.searchName')} placeholder={tr('directory.searchPlaceholder')} />
         <HScroll>
           {pickers.map((p) => (
             <FilterPicker

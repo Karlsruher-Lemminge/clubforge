@@ -603,6 +603,14 @@ Als Mitglied will ich bei einer Ausfahrt oder einem Lauf für begrenzte Zeit zei
 - AK6: Vor der Rückfrage des Systems erklärt die App, wofür. Ohne Erlaubnis steht da, wo man sie erteilt, und niemand gilt als „teilt“.
 - AK7: Ohne Kartenkacheln eine Liste mit Entfernung und einem Link zur Karten-App.
 
+**F-CHAT-12: Aus anderen Apps teilen**
+Als Mitglied will ich in Fotos, Browser oder Dateien auf „Teilen“ tippen und den Inhalt in einen Chat geben.
+- AK1: Die Seite `/share` zeigt, was geteilt wird, und in welchen Verein (den aktiven). Darunter stehen Suche und alle Chats, in die ich schreiben darf, in der Reihenfolge der Chat-Liste.
+- AK2: Ein Tipp öffnet den Chat. Text und Link stehen im Eingabefeld, an einen vorhandenen Entwurf angehängt, Dateien liegen als Anhang bereit. Gesendet wird nur durch die Person.
+- AK3: Arten, Größen und Anzahl der Dateien wie beim Anhängen (F-CHAT-03 AK7), mit denselben Meldungen. Ist das Modul „Anhänge“ aus, geht nur Text. Ohne Verbindung geht Text sofort, Dateien warten auf der Seite.
+- AK4: Bis zum Senden bleibt der Inhalt auf dem Gerät und kommt nicht ins Protokoll; hochgeladen werden Dateien erst im gewählten Chat, wie beim Anhängen. Abbrechen, Verlassen der Seite und Abmelden verwerfen ihn, sonst verfällt er nach einer Stunde. Wer nicht angemeldet ist, macht nach der Anmeldung weiter.
+- AK5: Web: `share_target` im Web-Manifest, das Formular nimmt der Service Worker an, nie der Server. Eine fremde Seite kann damit nur die Auswahl öffnen. Android: Activity für `SEND` und `SEND_MULTIPLE`, die keine eigenen Dateien der App annimmt. iOS: Share Extension mit App-Gruppe.
+
 ### 3.8 Umfragen und Terminfindung (`F-POLL`)
 
 **F-POLL-01: Abstimmung**

@@ -80,6 +80,22 @@ def test_manifest_defaults(env):
         assert i["type"] == "image/png" and i["src"].startswith("/api/v1/webapp/icon-") and "?v=" in i["src"]
 
 
+def test_share_target_follows_the_modules(env, monkeypatch):
+    """Teilen (F-CHAT-12): an die Adresse, die der Service Worker abfängt; Dateien nur, wo sie sich anhängen lassen."""
+    on = {"attachments": True, "videos": False}
+    monkeypatch.setattr(club_config, "modules", lambda cfg, club=None: on)
+    target = webapp.build_webmanifest({})["share_target"]
+    assert (target["action"], target["method"], target["enctype"]) == ("/share", "POST", "multipart/form-data")
+    assert all(target["params"][k] == k for k in ("title", "text", "url"))
+    [files] = target["params"]["files"]
+    assert files["name"] == "files" and {"image/jpeg", "application/pdf", ".gpx"} <= set(files["accept"])
+    assert "video/mp4" not in files["accept"]
+    on["videos"] = True
+    assert "video/mp4" in webapp.share_target({})["params"]["files"][0]["accept"]
+    on["attachments"] = False
+    assert "files" not in webapp.share_target({})["params"]
+
+
 def test_names_and_color_from_brand(env):
     """Admin-Bereich vor CLUB_*; ein dort gesetzter Name ersetzt auch den Kurznamen aus der Umgebung."""
     env["club"](CLUB_NAME="Startwert e. V.", CLUB_SHORT_NAME="Start", CLUB_DARK="#102030")

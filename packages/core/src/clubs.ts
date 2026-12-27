@@ -584,3 +584,14 @@ export function nativeAuthRoute(path: string, initial: boolean): string | null {
   if (!isNativeAuthCallback(path)) return path;
   return initial ? '/' : null;
 }
+
+/**
+ * Ziel für den Router bei einer Adresse vom System. `org.clubforge.app://share` meldet nur, dass etwas zum Teilen bereitliegt
+ * (ShareActivity, Share Extension): Die Seite öffnet erst die App selbst, wenn jemand angemeldet ist und wirklich etwas da ist.
+ */
+export function nativeRoute(path: string, initial: boolean): string | null {
+  if (isShareSignal(path)) return initial ? '/' : null;
+  return nativeAuthRoute(path, initial);
+}
+
+export const isShareSignal = (url: string): boolean => /^(org\.clubforge\.app:)?\/{0,3}share(?:[/?#]|$)/.test(url);

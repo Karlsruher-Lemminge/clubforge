@@ -1,0 +1,30 @@
+{
+  "title": "Share",
+  "into": "To {club}",
+  "preview": "You are sharing",
+  "where": "Where to?",
+  "search": "Search chats",
+  "hint": "Tap a chat. The content will be ready there and is only sent when you tap Send.",
+  "fileName": "File",
+  "tooMany": "A message can hold up to {count} files. The first {count} are used.",
+  "unreadable": "The file could not be imported.",
+  "empty": {
+    "title": "Nothing to share here",
+    "text": "Tap “Share” in another app and choose this app there."
+  },
+  "failed": {
+    "title": "That did not arrive",
+    "text": "Please share it again. If it still does not work, open the app briefly and then try once more."
+  },
+  "nothing": {
+    "title": "This cannot be shared",
+    "text": "The reason is shown above next to the content."
+  },
+  "noChats": {
+    "title": "No chat to write in yet",
+    "text": "Start a chat, then share the content again."
+  },
+  "noHits": "No chat found",
+  "toChats": "Go to chats",
+  "offline": "Files cannot be attached without a connection. The content stays here until you are back online."
+}

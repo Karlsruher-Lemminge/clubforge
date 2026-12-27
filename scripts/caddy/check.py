@@ -249,6 +249,11 @@ def check(base: str, proxy: bool) -> int:
     connect = next(d for d in dict(ask(base, "/")[1])["Content-Security-Policy"].split("; ") if d.startswith("connect-src")).split()
     expect("CSP connect-src", [any(c.startswith(f"{s}://") and "sync.example.org" in c for c in connect) for s in ("https", "wss")], [True, True])
 
+    # Teilen: Das Formular liest nur der Service Worker; ohne ihn geht es ungelesen weiter zur Seite
+    status, h = ask(base, "/share", "POST", {"Content-Type": "multipart/form-data; boundary=x"}, b"--x--")
+    expect("POST /share", (status, dict(h).get("Location"), seen(h)), (303, "/share?failed=1", {}))
+    expect("GET /share", ask(base, "/share?failed=1")[0], 200)
+
     # MCP: jede Methode erreicht die API, ohne Cookie; benachbarte Pfade bleiben bei der App
     for method in ("POST", "GET", "DELETE"):
         status, h = ask(base, "/mcp", method, {"Cookie": "cf_session=geheim", "Authorization": "Bearer cfk_x"}, b"{}")

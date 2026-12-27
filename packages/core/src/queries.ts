@@ -440,6 +440,25 @@ export const Q_APP_BADGE = `
         AND m.deleted_at IS NULL AND ${LIVE('m', '?2')} AND m.author_id IS NOT ?1
         AND m.created_at > coalesce(p.last_read_at, '') AND m.created_at <= n.created_at))) AS n`;
 
+/** Habe ich dieses Recht in der Gruppe der Unterhaltung `c`? `rm` ist meine Mitgliedschaft dort. */
+const granted = (capability: string, me: string) => `
+         (SELECT count(*) FROM rudel_capability_grant g WHERE g.rudel_id = c.rudel_id AND g.capability = '${capability}'
+            AND (g.subject_type = 'all_members' OR (g.subject_type = 'admins' AND rm.role = 'admin')
+                 OR (g.subject_type = 'member' AND g.subject_id = ${me})
+                 OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ${me}))))`;
+
+/** Darf ich in meine Unterhaltungen schreiben (`chatWriteBlock`)? Eigene Abfrage, damit die Chat-Liste nicht dafür rechnet. ?1 = ich. */
+export const Q_CHAT_WRITE = `
+  SELECT c.id, c.kind, c.rudel_id, c.participant_ids, c.locked, c.admins_only_post, r.archived_at AS rudel_archived_at, rm.role AS my_role,
+         coalesce((SELECT is_club_admin FROM member WHERE id = ?1), 0) AS club_admin,
+         (rd.driver_id = ?1 OR EXISTS (SELECT 1 FROM ride_passenger rp WHERE rp.ride_id = rd.id AND rp.member_id = ?1)) AS in_ride,
+         ${granted('CHANNEL_POST', '?1')} AS channel_post
+  FROM conversation c
+  LEFT JOIN rudel r ON r.id = c.rudel_id
+  LEFT JOIN rudel_membership rm ON rm.rudel_id = c.rudel_id AND rm.member_id = ?1
+  LEFT JOIN ride rd ON rd.id = c.ride_id
+  WHERE c.kind <> 'news'`;
+
 /** Kopf einer Unterhaltung samt Hinweisen, ob ich schreiben darf (verbindlich entscheidet der Server). */
 export const Q_CONVERSATION = `
   SELECT c.id, c.kind, c.rudel_id, c.occurrence_id, c.ride_id, c.subject, c.participant_ids, c.locked, c.admins_only_post, c.created_by, c.message_ttl,
@@ -465,14 +484,8 @@ export const Q_CONVERSATION = `
          -- Fahrt-Chat: schreiben nur Fahrer:in und aktuelle Mitfahrende (F-RIDE-04 AK2)
          (rd.driver_id = ?2 OR EXISTS (SELECT 1 FROM ride_passenger rp WHERE rp.ride_id = rd.id AND rp.member_id = ?2)) AS in_ride,
          rd.taken + 1 AS ride_people,
-         (SELECT count(*) FROM rudel_capability_grant g WHERE g.rudel_id = c.rudel_id AND g.capability = 'CHANNEL_POST'
-            AND (g.subject_type = 'all_members' OR (g.subject_type = 'admins' AND rm.role = 'admin')
-                 OR (g.subject_type = 'member' AND g.subject_id = ?2)
-                 OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?2)))) AS channel_post,
-         (SELECT count(*) FROM rudel_capability_grant g WHERE g.rudel_id = c.rudel_id AND g.capability = 'MENTION_ALL'
-            AND (g.subject_type = 'all_members' OR (g.subject_type = 'admins' AND rm.role = 'admin')
-                 OR (g.subject_type = 'member' AND g.subject_id = ?2)
-                 OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?2)))) AS mention_all,
+         ${granted('CHANNEL_POST', '?2')} AS channel_post,
+         ${granted('MENTION_ALL', '?2')} AS mention_all,
          (SELECT count(*) FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2 AND p.notify_level = 'muted') AS muted,
          (SELECT notify_level FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2) AS notify_level,
          (SELECT count(*) FROM conversation_participant p WHERE p.conversation_id = c.id AND p.member_id = ?2 AND p.archived = 1) AS archived,

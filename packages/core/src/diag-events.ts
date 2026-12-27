@@ -129,7 +129,7 @@ export const ROUTES: ReadonlySet<string> = new Set([
   '/join', '/kalender', '/meldungen/[id]', '/neuigkeiten', '/neuigkeiten/[id]', '/neuigkeiten/bearbeiten/[id]', '/neuigkeiten/neu', '/profil',
   '/profil/anmeldewege', '/profil/bearbeiten', '/profil/benachrichtigungen', '/profil/darstellung', '/profil/daten',
   '/profil/fehler-melden', '/profil/geraete', '/profil/konto-loeschen', '/profil/meldungen', '/profil/plugins', '/profil/apps', '/profil/programme', '/profil/regeln', '/profil/ueber', '/rudel',
-  '/rudel/[id]', '/rudel/neu', '/suche', '/termin/[id]', '/termin/bearbeiten/[id]', '/termin/neu', '/verein', '/verzeichnis', '/verzeichnis/[id]',
+  '/rudel/[id]', '/rudel/neu', '/share', '/suche', '/termin/[id]', '/termin/bearbeiten/[id]', '/termin/neu', '/verein', '/verzeichnis', '/verzeichnis/[id]',
   '/vorschau/[id]', '/willkommen',
 ]);
 

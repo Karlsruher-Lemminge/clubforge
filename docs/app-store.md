@@ -55,3 +55,14 @@ dafür nach Zugriff), Kontakte, Gesundheit, Käufe, Werbedaten.
 
 Apple nennt das Push-Token bei „Device ID“ nicht ausdrücklich. Es ist eine Kennung des Geräts und wird gespeichert, deshalb steht
 es hier. Kommt eine neue Art von Daten dazu, gehört sie in `COLLECTED_DATA`, in diese Tabelle und in die Datenschutzseite.
+
+## Teilen-Erweiterung
+
+„Teilen“ aus anderen Apps (F-CHAT-12) baut `apps/mobile/plugins/with-share.js`: Share Extension `<App>.share` und App-Gruppe `group.<App>`, die App und
+Extension brauchen. Mit automatischer Signatur legt Xcode beides an, auch mit kostenlosem Team (dort zählt die Extension als weitere App-ID).
+`CF_SHARE_EXTENSION=0` baut ohne.
+
+- **Angaben zu Daten:** keine zusätzlichen. Die Extension sendet nichts, sie legt den Inhalt nur in der App-Gruppe ab. Die App löscht ihn beim
+  Senden, beim Abbrechen oder Verlassen des Chats, Liegengebliebenes beim nächsten Öffnen nach einer Stunde.
+- **Risiko bei der Prüfung:** Die Extension öffnet danach die App über die Kette der Responder. Apple sieht dafür keine eigene Schnittstelle vor. Bemängelt
+  die Prüfung das, entfällt `openApp()` in `ShareViewController.swift`: Die Extension bittet dann, die App zu öffnen, und der Inhalt wartet dort.

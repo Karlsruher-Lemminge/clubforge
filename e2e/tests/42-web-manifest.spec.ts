@@ -29,6 +29,7 @@ test('Manifest: Link in index.html, gültig, Symbole in der richtigen Größe', 
   expect(m.name).toBe(club.club.name);
   expect(m.short_name).toBe(club.club.short_name);
   expect(m).toMatchObject({ id: '/', start_url: '/', scope: '/', display: 'standalone', theme_color: club.theme.light.navy });
+  expect(m.share_target).toMatchObject({ action: '/share', method: 'POST', enctype: 'multipart/form-data', params: { title: 'title', text: 'text', url: 'url' } });
   const purposes = m.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes}/${i.purpose}`).sort();
   expect(purposes).toEqual(['192x192/any', '192x192/maskable', '512x512/any', '512x512/maskable']);
   for (const icon of m.icons as { src: string; sizes: string; type: string }[]) {

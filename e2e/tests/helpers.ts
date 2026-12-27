@@ -21,10 +21,15 @@ export const authFile = (p: Persona) => path.join(REPORTS, 'auth', `${p}.json`);
  * ein Anmeldeweg neben dem Link per Mail (SPEC-anmeldung, Weg `zitadel`); den Mail-Weg prüft 50-login-mail. */
 export async function login(page: Page, persona: Persona) {
   await page.goto('/');
+  await signIn(page, persona, 'home');
+}
+
+/** Von der Anmeldeseite aus, bis die Seite `until` zu sehen ist. */
+export async function signIn(page: Page, persona: Persona, until: string) {
   await page.getByTestId('login-zitadel').click();
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
-    if (await page.getByTestId('home').isVisible().catch(() => false)) return;
+    if (await page.getByTestId(until).isVisible().catch(() => false)) return;
     // Darstellung beim ersten Start (F-DAR-04): „Standard“ bestätigen; die gespeicherte Sitzung enthält die Wahl
     if (await keepStandardDisplay(page)) continue;
     const name = page.getByRole('textbox', { name: 'Loginname' });

@@ -34,6 +34,7 @@ import deQuick from './messages/de/quick.json';
 import deRides from './messages/de/rides.json';
 import deRudel from './messages/de/rudel.json';
 import deSearch from './messages/de/search.json';
+import deShare from './messages/de/share.json';
 import enAdmin from './messages/en/admin.json';
 import enAppAccount from './messages/en/appAccount.json';
 import enAttachments from './messages/en/attachments.json';
@@ -66,6 +67,7 @@ import enQuick from './messages/en/quick.json';
 import enRides from './messages/en/rides.json';
 import enRudel from './messages/en/rudel.json';
 import enSearch from './messages/en/search.json';
+import enShare from './messages/en/share.json';
 
 import type { CatalogNode, Locale } from './index';
 
@@ -91,6 +93,7 @@ const de = {
   notify: deNotify,
   onboarding: deOnboarding,
   search: deSearch,
+  share: deShare,
   moderation: deModeration,
   attachments: deAttachments,
   maintenance: deMaintenance,
@@ -126,6 +129,7 @@ const en = {
   notify: enNotify,
   onboarding: enOnboarding,
   search: enSearch,
+  share: enShare,
   moderation: enModeration,
   attachments: enAttachments,
   maintenance: enMaintenance,

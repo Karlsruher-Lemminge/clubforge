@@ -201,6 +201,15 @@ https://:{$APP_PORT} {
 		}
 		file_server
 	}
+	# Geteiltes nimmt der Service Worker auf dem Gerät an (apps/mobile/public/sw.js). Läuft er noch nicht, kommt das Formular
+	# hier an: ungelesen weiter zur Seite, die um einen zweiten Versuch bittet
+	@share {
+		method POST
+		path /share
+	}
+	handle @share {
+		redir * /share?failed=1 303
+	}
 	handle {
 		request_body {
 			max_size 1MB

@@ -10,6 +10,7 @@ import {
   Q_ATTENDANCE_CANDIDATES,
   Q_CAPABILITY_GRANTS,
   Q_CAN_CREATE_EVENT,
+  Q_CHAT_WRITE,
   Q_CHATS,
   Q_CHATS_ARCHIVED,
   Q_CHATS_ARCHIVED_COUNT,
@@ -69,6 +70,7 @@ import {
   Q_SEARCH_RIDES,
   mergeFields,
   notYetOpen,
+  type ChatWrite,
   type PollAnswer,
   type PollKind,
   type PrefRow,
@@ -625,6 +627,12 @@ const useOldChatsCutoff = () => useMemo(() => new Date(Date.now() - 7 * 86_400_0
 export function useChats(archived = false) {
   const me = useMe();
   return useQuery<ChatRow>(archived ? Q_CHATS_ARCHIVED : Q_CHATS, [me, useOldChatsCutoff(), useNowIso()]);
+}
+
+/** Schreibrechte meiner Unterhaltungen als Hinweis, je ID. */
+export function useChatWrite() {
+  const { data, isLoading } = useQuery<ChatWrite & { id: string }>(Q_CHAT_WRITE, [useMe()]);
+  return { byId: useMemo(() => new Map(data.map((c) => [c.id, c])), [data]), isLoading };
 }
 
 export function useArchivedChatCount(): number {

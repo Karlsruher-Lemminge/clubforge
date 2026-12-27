@@ -1,6 +1,6 @@
 // Muss vor allem anderen stehen: ergänzt auf Geräten crypto.getRandomValues (UUIDv7 für Commands)
 import '../src/polyfills';
-import { diag, normalizeHost, routeTemplate } from '@clubforge/core';
+import { diag, normalizeHost, routeTemplate, SHARE_PATH } from '@clubforge/core';
 import { router, Slot, usePathname, useGlobalSearchParams, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
@@ -22,6 +22,8 @@ import { listenForOpen } from '../src/push';
 import { startShell } from '../src/pwa';
 import { LiveLocationProvider } from '../src/live-location';
 import { SessionProvider, useSession } from '../src/session';
+import { leftSharePage } from '../src/share';
+import { listenForShare } from '../src/share-inbox';
 import { leave } from '../src/ui/back';
 import { EdgeBack } from '../src/ui/edge-back';
 import { ConnectClubScreen } from '../src/ui/connect-club';
@@ -49,6 +51,14 @@ const SPLIT_LISTS = { '/chats': <ChatsList />, '/rudel': <RudelList />, '/verzei
 /** Tippen auf eine Push-Benachrichtigung bei geöffneter App: zur Ziel-Seite wechseln (Service Worker, public/sw.js). */
 function PushNavigation() {
   useEffect(() => listenForOpen((url) => leave(() => router.push(url as never))), []);
+  return null;
+}
+
+/** Aus einer anderen App geteilt (F-CHAT-12): zur Auswahl wechseln, sobald jemand angemeldet ist, und beim Verlassen aufräumen. */
+function ShareListener() {
+  const path = usePathname();
+  useEffect(() => listenForShare((id) => leave(() => router.navigate(`${SHARE_PATH}?id=${id}` as never))), []);
+  useEffect(() => leftSharePage(path), [path]);
   return null;
 }
 
@@ -88,6 +98,7 @@ function Gate() {
         <Shell>
           <DesktopSession />
           <PushNavigation />
+          <ShareListener />
           <SplitFrame lists={SPLIT_LISTS}>
             <EdgeBack>
               <Slot />

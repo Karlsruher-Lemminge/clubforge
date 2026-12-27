@@ -83,4 +83,5 @@ export * from './within';
 export * from './wipe';
 export * from './webkit';
 export * from './session-refresh';
+export * from './share';
 export * from './sync-transport';
