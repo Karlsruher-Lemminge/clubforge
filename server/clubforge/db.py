@@ -9,7 +9,8 @@ from sqlalchemy import Connection, create_engine, text
 
 from .config import settings
 
-engine = create_engine(settings.db_url, pool_size=10, max_overflow=10, pool_pre_ping=True)
+engine = create_engine(settings.db_url, pool_size=10, max_overflow=10, pool_pre_ping=True,
+                       hide_parameters=True)  # Fehlermeldungen im Log nennen keine Werte (Adressen, Texte)
 
 
 @contextmanager

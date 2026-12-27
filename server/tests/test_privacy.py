@@ -279,6 +279,9 @@ def leaver(owner):
                   {"id": stable("rudel_membership", SCHWIMMEN, mid), "r": SCHWIMMEN, "m": mid})
         c.execute(text("""INSERT INTO member_profile_field (id, member_id, field, value, visibility)
                           VALUES (:id, :m, 'phone', '"0123 456"', 'members')"""), {"id": uuid7(), "m": mid})
+        c.execute(text("""INSERT INTO member_profile_field (id, member_id, field, value, origin) VALUES (:id, :m,
+                            'address', '{"street": "Musterweg 1", "zip": "12345", "city": "Musterstadt"}',
+                            'source')"""), {"id": uuid7(), "m": mid})
         c.execute(text("INSERT INTO notification_pref (id, member_id, event_type, push) "
                        "VALUES (:id, :m, 'reaction', false)"), {"id": uuid7(), "m": mid})
         c.execute(text("""INSERT INTO ical_token (id, member_id, token_hash, token_enc) VALUES (:id, :m, :h, 'x')"""),
@@ -790,6 +793,17 @@ def test_export_lists_own_files_without_contents(owner):
     entry = files["dateien.json"][0]
     assert entry["name"].startswith("pytest-") and entry["size"] == 1234 and "key_base" not in entry
     assert "dateien.json" in readme and "ohne Inhalt" in readme
+
+
+def test_export_contains_the_address(owner):
+    mid, home = make_member(owner, "adresse"), {"street": "Musterweg 1", "zip": "12345", "city": "Musterstadt"}
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO member_profile_field (id, member_id, field, value, origin)
+                          VALUES (:id, :m, 'address', CAST(:v AS jsonb), 'source')"""),
+                  {"id": uuid7(), "m": mid, "v": json.dumps(home)})
+        got = lifecycle.build_export(c, mid)["profil.json"]["profilfelder"]
+    assert [(f["field"], f["value"], f["visibility"], f["origin"]) for f in got] == [
+        ("address", home, "nobody", "source")]
 
 
 def test_export_lists_own_login_identities(owner):

@@ -471,6 +471,45 @@ def sync_identities(conn: Connection, records: list[SourceRecord], providers: li
     return out
 
 
+def sync_addresses(conn: Connection, records: list[SourceRecord]) -> dict | None:
+    """Anschriften der Quelle ins Profilfeld `address` (F-MEM-05 AK4), None ohne eingeschaltete Übernahme. Neu immer mit
+    Freigabe „niemand“; eine vorhandene Freigabe und selbst Eingetragenes bleiben. Zurück gehen nur Zahlen: Adressen
+    stehen weder im Bericht noch in Ereignissen. Liefert die Quelle gar keine, fehlen ihr Spalten oder Rechte: Dann
+    bleibt alles, sonst gingen alle Freigaben verloren."""
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_address_import'))"))
+    if not conn.execute(text("SELECT cf_address_import()")).scalar():
+        return None
+    want = {r.external_id: r.address for r in records}
+    out = {"delivered": sum(a is not None for a in want.values()), "added": 0, "changed": 0, "removed": 0, "own": 0}
+    if not out["delivered"]:
+        return out
+    ids = conn.execute(text("""SELECT id, external_id FROM member WHERE external_id = ANY(:x) AND status = 'active'
+                                 AND anonymized_at IS NULL AND app_deletion_at IS NULL"""),
+                       {"x": list(want)}).all()
+    have = {r.member_id: r for r in conn.execute(
+        text("""SELECT member_id, value, origin FROM member_profile_field
+                WHERE field = 'address' AND member_id = ANY(:m)"""), {"m": [r.id for r in ids]})}
+    for mid, ext in ids:
+        new, row = want[ext], have.get(mid)
+        p = {"id": stable("profile_field", mid, "address"), "m": mid,
+             "v": json.dumps(new, ensure_ascii=False) if new else None}
+        if row is not None and row.origin == "self":
+            out["own"] += 1
+        elif row is None and new:
+            out["added"] += conn.execute(text("""
+                INSERT INTO member_profile_field (id, member_id, field, value, visibility, origin)
+                VALUES (:id, :m, 'address', CAST(:v AS jsonb), 'nobody', 'source') ON CONFLICT DO NOTHING"""),
+                p).rowcount
+        elif row is not None and not new:
+            out["removed"] += conn.execute(text("""DELETE FROM member_profile_field
+                                                   WHERE id = :id AND origin = 'source'"""), p).rowcount
+        elif row is not None and row.value != new:
+            out["changed"] += conn.execute(text("""UPDATE member_profile_field SET value = CAST(:v AS jsonb),
+                                                     updated_at = now() WHERE id = :id AND origin = 'source'"""),
+                                           p).rowcount
+    return out
+
+
 def record_conflicts(conn: Connection, conflicts: list[dict]) -> int:
     """Konflikte festhalten (einer je Ursache); was ein Lauf nicht mehr findet, gilt als behoben."""
     new = 0
@@ -546,7 +585,9 @@ def fetch_records(src, run, transport=None) -> tuple[list[SourceRecord], list[di
     cfg = SourceConfig.model_validate(src.config)
     client = easyverein_client(src, transport)
     today = datetime.now(ZoneInfo(settings.tz)).date()  # Austritt „heute“ nach Vereinszeit
-    raw = client.members(today)
+    with engine.connect() as conn:
+        address = conn.execute(text("SELECT cf_address_import()")).scalar()
+    raw = client.members(today, address)
     client.refresh_if_needed()
     records, warnings = [], []
     for m in raw:
@@ -610,6 +651,11 @@ def execute(run_id: UUID, transport=None) -> str:
         else:
             stats |= apply(conn, p, run.id)
             stats["identities"] = sync_identities(conn, records, [f.provider for f in cfg.identity_fields])
+            if (addresses := sync_addresses(conn, records)) is not None:
+                stats["addresses"] = addresses
+                if not addresses["delivered"]:
+                    rep["warnings"] = [{"warning": "Die Quelle liefert keine vollständigen Adressen: vorhandene "
+                                                   "bleiben unverändert"}, *rep["warnings"]]
             status, error = "ok", None
         # in derselben Transaktion: Ein übernommener Abgleich ohne Bericht sähe wie ein gescheiterter aus
         _finish(run, status, stats, rep, error, conn)

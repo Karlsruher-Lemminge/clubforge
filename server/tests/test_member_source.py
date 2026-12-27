@@ -132,6 +132,15 @@ def test_csv_recognizes_other_headers_and_choices():
     assert found == {"externe_id": "Nr", "vorname": "Vorname", "nachname": "Name", "email": "E-Mail"}
 
 
+def test_csv_address_columns_are_optional():
+    head = "Nr;Vorname;Name;E-Mail;Straße;Hausnr.;PLZ;Wohnort;Land\n"
+    a, b = parse_csv(head + "1;Erika;Beispiel;e@example.org;Musterweg;1;12345;Musterstadt;\n"
+                            "2;Max;Muster;m@example.org;;;;Musterstadt;\n").records
+    assert a.address == {"street": "Musterweg 1", "zip": "12345", "city": "Musterstadt"}
+    assert b.address is None  # nur der Ort ist keine Adresse
+    assert parse_csv("id;vorname;name;email\n1;Erika;Beispiel;e@example.org\n").records[0].address is None
+
+
 # ---------------------------------------------------------------- Fake-easyVerein (API v2.0)
 
 EV_BASE = "https://easyverein.example.org/api/v2.0"
@@ -201,6 +210,22 @@ def test_easyverein_fake_pages_and_mapping():
     assert recs["2"].active and recs["2"].emails == (("private", "max@example.org"),)
     assert recs["4"].emails == ()
     assert not easyverein_record(members[2], today).active
+
+
+def test_easyverein_address_only_on_request():
+    m = ev_member(1, "Erika", "Beispiel", primary="erika@example.org")
+    m["contactDetails"] |= {"street": "Musterweg 1", "zip": "12345", "city": "Musterstadt", "country": None}
+    fake = FakeEasyVerein([m])
+    ev = EasyVerein(EV_BASE, fake.token, lambda t: None, transport=httpx.MockTransport(fake))
+    today = date(2026, 10, 15)
+    ev.members(today)
+    assert not any("street" in c for c in fake.calls)
+    fake.calls.clear()
+    raw = ev.members(today, address=True)
+    assert all("privateEmail,street,zip,city,country" in httpx.QueryParams(c.split("?", 1)[1])["query"]
+               for c in fake.calls)
+    assert easyverein_record(raw[0], today).address == {"street": "Musterweg 1", "zip": "12345",
+                                                        "city": "Musterstadt"}
 
 
 def test_schedule_interval_is_configurable():
@@ -587,6 +612,79 @@ def test_e_aenderung_austritt_wiedereintritt(ms_db, ms):
     open_ = {r.kind for r in q(ms, "SELECT kind FROM sync_conflict WHERE resolved_at IS NULL")}
     assert open_ == {"admin_missing"}  # Familienadresse und fehlende Adresse sind behoben
     assert "MemberReactivated" in [r[0] for r in q(ms, "SELECT type FROM domain_event")]
+
+
+@needs_db
+def test_e2_adressen_folgen_der_quelle(ms_db, ms):
+    """F-MEM-05 AK4: Übernahme nur mit Schalter und Feld, neu immer „niemand“, die Freigabe bleibt, Abschalten löscht
+    nur Übernommenes; im Bericht stehen nur Zahlen."""
+    def content(*addresses: str) -> str:
+        people = (f"1001;Alt;Bestand;aktiv;2010;{mail('alt')};;Abt-A",
+                  f"1002;Nele;Neu-Name;aktiv;2024;{mail('nele2')};{mail('nele')};Abt-B",
+                  f"1004;Fe;Milie;aktiv;;{mail('familie')};;", f"1005;Ohne;Adresse;aktiv;;{mail('ohne')};;",
+                  f"1008;Weg;Bestand;aktiv;;{mail('weg')};;")
+        rows = "\n".join(f"{p};{a}" for p, a in zip(people, [*addresses, *[";;"] * 5], strict=False))
+        return "externe_id;vorname;nachname;status;eintrittsjahr;email;email_2;abteilungen;strasse;plz;ort\n" + rows
+
+    def stored() -> dict:
+        return {r.external_id: (r.value["street"], r.visibility, r.origin) for r in q(ms, """
+            SELECT m.external_id, f.value, f.visibility, f.origin FROM member_profile_field f
+            JOIN member m ON m.id = f.member_id WHERE f.field = 'address'""")}
+
+    def switch(on: bool) -> None:
+        with ms.begin() as c:
+            c.execute(text("""UPDATE member_source SET config = config || jsonb_build_object('import_address',
+                                CAST(:on AS boolean))"""), {"on": on})
+
+    def offer(on: bool) -> None:
+        with ms.begin() as c:
+            c.execute(text("""INSERT INTO club_setting (id, key, value) VALUES (:id, 'profile', CAST(:v AS jsonb))
+                              ON CONFLICT (key) DO UPDATE SET value = excluded.value"""),
+                      {"id": stable("club_setting", "profile"),
+                       "v": json.dumps({"disciplines": [], "fields": ["city", *(["address"] if on else [])]})})
+
+    def share(ext: str) -> None:
+        with ms.begin() as c:
+            c.execute(text("""UPDATE member_profile_field SET visibility = 'members' WHERE field = 'address'
+                                AND member_id = (SELECT id FROM member WHERE external_id = :e)"""), {"e": ext})
+
+    first = content("Musterweg 1;12345;Musterstadt", "Musterweg 2;12345;Musterstadt", "Musterweg 3;12345;Musterstadt")
+    fe = q(ms, "SELECT id FROM member WHERE external_id = '1004'")[0][0]
+    with ms.begin() as c:
+        c.execute(text("""INSERT INTO member_profile_field (id, member_id, field, value, visibility)
+                          VALUES (:id, :m, 'address', CAST(:v AS jsonb), 'members')"""),
+                  {"id": stable("profile_field", fe, "address"), "m": fe,
+                   "v": json.dumps({"street": "Selbstweg 9", "zip": "12345", "city": "Musterstadt"})})
+    own = {"1004": ("Selbstweg 9", "members", "self")}
+    _, stats, _ = run_csv(ms_db, ms, first, dry_run=False)
+    assert "addresses" not in stats and stored() == own  # Standard aus
+    switch(True)
+    _, stats, _ = run_csv(ms_db, ms, first, dry_run=False)
+    assert "addresses" not in stats and stored() == own  # Schalter an, der Verein bietet das Feld nicht an
+    offer(True)
+    status, stats, rep = run_csv(ms_db, ms, first, dry_run=False)
+    assert status == "ok" and stats["addresses"] == {"delivered": 3, "added": 2, "changed": 0, "removed": 0, "own": 1}
+    assert stored() == own | {"1001": ("Musterweg 1", "nobody", "source"), "1002": ("Musterweg 2", "nobody", "source")}
+    assert "Musterweg" not in json.dumps([stats, rep])
+    assert q(ms, "SELECT count(*) FROM domain_event e WHERE e::text LIKE '%Musterweg%'")[0][0] == 0
+
+    share("1001")
+    run_csv(ms_db, ms, content("Neuer Weg 5;12345;Musterstadt"), dry_run=False)
+    assert stored() == own | {"1001": ("Neuer Weg 5", "members", "source")}  # 1002 fehlt jetzt in der Quelle
+    alt = "SELECT p.fields FROM sync_member_public p JOIN member m ON m.id = p.id WHERE m.external_id = '1001'"
+    assert q(ms, alt)[0][0]["address"]["street"] == "Neuer Weg 5"
+    # liefert die Quelle gar keine Adresse, bleibt alles
+    _, stats, rep = run_csv(ms_db, ms, content(), dry_run=False)
+    assert stats["addresses"]["delivered"] == 0 and "keine vollständigen Adressen" in rep["warnings"][0]["warning"]
+    assert "1001" in stored()
+
+    switch(False)
+    assert stored() == own and q(ms, alt)[0][0] == {}
+    switch(True)
+    run_csv(ms_db, ms, first, dry_run=False)
+    assert stored()["1001"] == ("Musterweg 1", "nobody", "source")
+    offer(False)
+    assert stored() == own
 
 
 @needs_db
@@ -1031,7 +1129,14 @@ def test_rest_interval_change_keeps_sync_enabled(client, owner, restore_source):
     r = api(client, ADA, "PUT", "", {"kind": "csv", "config": {**cfg, "interval_hours": 6}})
     assert r.status_code == 200 and r.json()["enabled"] is True and r.json()["config"]["interval_hours"] == 6
     assert api(client, ADA, "PUT", "", {"kind": "csv", "config": {**cfg, "interval_hours": 2}}).status_code == 422
-    other = {**cfg, "workspace_field": "Anders", "interval_hours": 6}
+    cfg |= {"interval_hours": 6}
+    r = api(client, ADA, "PUT", "", {"kind": "csv", "config": {**cfg, "import_address": True}})
+    assert r.json()["enabled"] is True and r.json()["config"]["import_address"] is True
+    with owner.connect() as c:
+        seen = c.execute(text("""SELECT before, after FROM audit_log WHERE action = 'member_source.update'
+                                 ORDER BY at DESC, id DESC LIMIT 1""")).one()
+    assert seen == ({"import_address": False}, {"import_address": True})
+    other = {**cfg, "workspace_field": "Anders"}
     r = api(client, ADA, "PUT", "", {"kind": "csv", "config": other})
     assert r.json()["enabled"] is False
 

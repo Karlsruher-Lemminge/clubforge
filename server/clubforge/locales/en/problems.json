@@ -239,6 +239,8 @@
   "Disziplinen: Für diesen Verein sind keine Sportarten eingerichtet": "Disciplines: no sports are set up for this club",
   "Disziplinen: eine bis mehrere aus der Liste": "Disciplines: one or more from the list",
   "E-Mail: keine gültige Adresse": "Email: not a valid address",
+  "Adresse: Straße mit Hausnummer, Postleitzahl und Ort angeben": "Address: enter street with house number, postal code and city",
+  "Diese Angabe kommt aus der Mitgliederverwaltung und lässt sich hier nicht ändern. Wer sie sieht, bestimmst du.": "This comes from the member records and cannot be changed here. You decide who sees it.",
   "Ein Wartungsfenster dauert höchstens 7 Tage": "A maintenance window lasts at most 7 days",
   "Ende der Serie liegt vor dem Beginn": "The series ends before it starts",
   "Entweder department_id oder rudel_id": "Either department_id or rudel_id",

@@ -42,7 +42,7 @@ streams:
       # eigene Beitrittsanfragen (F-RUD-03); die Anfragen eines Rudels sehen dessen Admins (join_requests_admin)
       - SELECT id, rudel_id, member_id, status, decided_by, decided_at, created_at, updated_at FROM rudel_join_request WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       # eigene Profilfelder mit Freigabe und der Nachweis jeder Änderung der Freigabe (F-MEM-03); die Rohdaten sieht sonst niemand
-      - SELECT id, member_id, field, value, visibility, created_at, updated_at FROM member_profile_field WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT id, member_id, field, value, visibility, origin, created_at, updated_at FROM member_profile_field WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       - SELECT id, member_id, field, old_visibility, new_visibility, at FROM consent_log WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       # eigene Gäste (F-RSVP-04, Migration 0020): auch bei Teilnehmerliste nur für Verantwortliche
       - SELECT id, occurrence_id, commitment_id, host_member_id, pos, name, note, created_at, updated_at FROM commitment_guest WHERE host_member_id = auth.user_id() AND auth.user_id() IN me_ok

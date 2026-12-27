@@ -133,7 +133,9 @@ class Modules(_Strict):
 
 # ---------------------------------------------------------------- Profil, Seiten, Links
 
-PROFILE_FIELDS = ("phone", "contact_email", "birthday", "city", "strava", "instagram", "about", "disciplines")
+PROFILE_FIELDS = ("phone", "contact_email", "birthday", "city", "address", "strava", "instagram", "about",
+                  "disciplines")
+OPT_IN_FIELDS = ("address",)  # nur, wenn der Verein sie ausdrücklich nennt (F-MEM-03 AK5)
 
 
 class Discipline(_Strict):
@@ -143,8 +145,8 @@ class Discipline(_Strict):
 
 class Profile(_Strict):
     disciplines: list[Discipline] = Field(default_factory=list, max_length=40)
-    # angebotene Felder; ohne Angabe alle
-    fields: list[Literal["phone", "contact_email", "birthday", "city", "strava", "instagram", "about",
+    # angebotene Felder; ohne Angabe alle außer OPT_IN_FIELDS
+    fields: list[Literal["phone", "contact_email", "birthday", "city", "address", "strava", "instagram", "about",
                         "disciplines"]] | None = None
 
     @field_validator("disciplines")
@@ -593,7 +595,7 @@ def disciplines(cfg: dict[str, dict]) -> list[str]:
 
 def profile_fields(cfg: dict[str, dict]) -> tuple[str, ...]:
     fields = (cfg.get("profile") or {}).get("fields")
-    return PROFILE_FIELDS if fields is None else tuple(f for f in PROFILE_FIELDS if f in fields)
+    return tuple(f for f in PROFILE_FIELDS if (f not in OPT_IN_FIELDS if fields is None else f in fields))
 
 
 OWN = "own."  # Vorsilbe in member_profile_field; ein Verein kann so nie den Namen eines festen Felds belegen

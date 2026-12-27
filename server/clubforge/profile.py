@@ -7,6 +7,8 @@ Den Nachweis jeder Änderung einer Freigabe (`consent_log`) schreibt ein Trigger
 meldet nur das fachliche Ereignis (ohne den Wert: Telefonnummern gehören nicht in die Outbox).
 
 Name, Status, Abteilungen und Eintrittsjahr kommen aus easyVerein und haben hier keinen Command (F-MEM-05 AK1).
+Eine Adresse aus der Mitgliederquelle (`origin = source`, Migration 0101) ist ebenso nur lesbar; ihre Freigabe
+bestimmt allein die Person.
 Ein „aus Vereinsdaten übernehmen“ (F-MEM-03 AK3) fehlt, solange die Vereinsdaten kein Telefon enthalten.
 """
 
@@ -21,7 +23,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 
-from . import authz, club_config, conduct, wordfilter
+from . import address, authz, club_config, conduct, wordfilter
 from .auth import CurrentPrincipal
 from .db import tx
 from .errors import Problem, say
@@ -31,7 +33,8 @@ from .outbox import emit
 router = APIRouter(prefix="/api/v1")
 
 # feste Felder oder ein eigenes des Vereins (`own.<id>`, club_config.OwnField)
-FieldName = (Literal["phone", "contact_email", "birthday", "city", "strava", "instagram", "about", "disciplines"]
+FieldName = (Literal["phone", "contact_email", "birthday", "city", "address", "strava", "instagram", "about",
+                     "disciplines"]
              | Annotated[str, Field(pattern=r"^own\.[a-z0-9][a-z0-9_-]{0,39}$")])
 OWN_MAX = 200
 Visibility = Literal["nobody", "members", "my_rudel"]
@@ -66,6 +69,13 @@ def _email(v: Any) -> str:
     if not EMAIL.match(v):
         raise ValueError("E-Mail: keine gültige Adresse")
     return v
+
+
+def _address(v: Any) -> dict[str, str]:
+    out = address.clean(v) if isinstance(v, dict) else None
+    if out is None:
+        raise ValueError("Adresse: Straße mit Hausnummer, Postleitzahl und Ort angeben")
+    return out
 
 
 def _strava(v: Any) -> str:
@@ -126,6 +136,7 @@ NORMALIZE = {
     "contact_email": _email,
     "birthday": _birthday,
     "city": lambda v: _text(v, "Wohnort", 80),
+    "address": _address,
     "strava": _strava,
     "instagram": _instagram,
     "about": lambda v: _text(v, "Über mich", ABOUT_MAX),
@@ -186,6 +197,11 @@ def field_id(member_id: UUID, field: str) -> UUID:
     return stable("profile_field", member_id, field)
 
 
+def from_source() -> Problem:
+    return Problem(409, "from_source", "Diese Angabe kommt aus der Mitgliederverwaltung und lässt sich hier nicht "
+                                       "ändern. Wer sie sieht, bestimmst du.")
+
+
 def profile_set_field(conn: Connection, actor: UUID, cmd: SetField) -> dict:
     from . import club_config
 
@@ -200,9 +216,12 @@ def profile_set_field(conn: Connection, actor: UUID, cmd: SetField) -> dict:
         conduct.check_can_write(conn, actor, None)  # Freitext für andere: Schreibsperre, Verhaltensregeln
     if (free or cmd.field in FILTERED_FIELDS) and isinstance(cmd.value, str):
         wordfilter.check(conn, cmd.value)
+    if cmd.field == "address" and cmd.value is not None:
+        wordfilter.check(conn, *cmd.value.values())
     fid = field_id(actor, cmd.field)
     # Eigene Zeile, sichtbar unter RLS: ON CONFLICT ist hier unbedenklich (AGENTS.md, Falle bei fremd sichtbaren Zeilen)
-    prev = conn.execute(text("SELECT visibility FROM member_profile_field WHERE id = :id"), {"id": fid}).one_or_none()
+    prev = conn.execute(text("SELECT visibility, origin FROM member_profile_field WHERE id = :id"),
+                        {"id": fid}).one_or_none()
     if cmd.value is None:
         if prev is None:
             raise Problem(422, "value_missing", "Für dieses Feld ist noch kein Wert gespeichert")
@@ -211,20 +230,26 @@ def profile_set_field(conn: Connection, actor: UUID, cmd: SetField) -> dict:
         new = cmd.visibility
     else:
         new = cmd.visibility or (prev.visibility if prev else "nobody")
-        conn.execute(
+        # `WHERE origin`: Der Abgleich kann die Zeile gerade eben angelegt haben
+        saved = conn.execute(
             text("""INSERT INTO member_profile_field (id, member_id, field, value, visibility)
                     VALUES (:id, :m, :f, CAST(:val AS jsonb), :v)
                     ON CONFLICT (id) DO UPDATE SET value = excluded.value, visibility = excluded.visibility,
-                      updated_at = now()"""),
+                      updated_at = now() WHERE member_profile_field.origin = 'self'"""),
             {"id": fid, "m": actor, "f": cmd.field, "val": json.dumps(cmd.value, ensure_ascii=False), "v": new})
+        if not saved.rowcount:
+            raise from_source()
     emit(conn, "ProfileFieldChanged", "member", actor, actor,
          {"field": cmd.field, "old_visibility": prev.visibility if prev else None, "new_visibility": new})
     return {"field": cmd.field, "visibility": new}
 
 
 def profile_clear_field(conn: Connection, actor: UUID, cmd: ClearField) -> dict:
+    fid = field_id(actor, cmd.field)
+    if conn.execute(text("SELECT origin FROM member_profile_field WHERE id = :id"), {"id": fid}).scalar() == "source":
+        raise from_source()
     prev = conn.execute(text("DELETE FROM member_profile_field WHERE id = :id RETURNING visibility"),
-                        {"id": field_id(actor, cmd.field)}).one_or_none()
+                        {"id": fid}).one_or_none()
     if prev is not None:  # unbekanntes Feld löschen ist ein Nichts, auch bei Wiederholung
         emit(conn, "ProfileFieldChanged", "member", actor, actor,
              {"field": cmd.field, "old_visibility": prev.visibility, "new_visibility": None})

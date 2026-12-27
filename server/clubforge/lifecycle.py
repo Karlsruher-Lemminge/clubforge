@@ -544,7 +544,7 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         # verknüpfte Anmeldekonten (SPEC-anmeldung § 3): Anbieter, Kennung, Adresse, Herkunft, letzte Nutzung
         "anmeldewege": _rows(conn, """SELECT provider, subject, email, origin, created_at, last_used_at
                                      FROM member_identity WHERE member_id = :member_id ORDER BY created_at""", **m),
-        "profilfelder": _rows(conn, "SELECT field, value, visibility, updated_at FROM member_profile_field "
+        "profilfelder": _rows(conn, "SELECT field, value, visibility, origin, updated_at FROM member_profile_field "
                                     "WHERE member_id = :member_id", **m),
         "freigaben_verlauf": _rows(conn, "SELECT field, old_visibility, new_visibility, at FROM consent_log "
                                          "WHERE member_id = :member_id ORDER BY at", **m),

@@ -827,6 +827,8 @@ def profiles_fixture() -> None:
         "eva": [
             ("instagram", "eva.extern", rudel_vis),
             ("phone", "+49 170 5550106", members_vis),
+            # der Testverein bietet die Adresse nicht an: Der Contract-Test prüft, dass sie bei niemandem ankommt
+            ("address", {"street": "Musterweg 6", "zip": "12345", "city": "Musterstadt"}, members_vis),
         ],
     }
     sample_values = {

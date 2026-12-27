@@ -583,10 +583,17 @@ class Visibility:
             return {k: v for k, v in value.items() if k != "year"}
         return value
 
+    @cached_property
+    def address_offered(self) -> bool:
+        """Nur ein ausdrücklich angebotenes Feld `address` geht an andere (Migration 0101, `cf_address_offered`)."""
+        return any(x["key"] == "profile" and "address" in ((x["value"] or {}).get("fields") or [])
+                   for x in self.ds.rows["club_setting"].values())
+
     def _fields(self, m: UUID, level: str) -> dict:
         return {x["field"]: self.project_field(x["field"], x["value"])
                 for x in self.ds.rows["member_profile_field"].values()
-                if x["member_id"] == m and x["visibility"] == level}
+                if x["member_id"] == m and x["visibility"] == level
+                and (x["field"] != "address" or self.address_offered)}
 
     def public_projection(self, m: UUID) -> dict | None:
         """Erwarteter Inhalt von sync_member_public (F-MEM-02 AK1); None = keine Zeile (nicht aktiv, F-MEM-01 AK3, oder
@@ -625,8 +632,8 @@ class Visibility:
         if not self.is_listed(owner):
             return {}
         if viewer == owner:
-            return {**self._fields(owner, "members"), **self._fields(owner, "my_rudel"),
-                    **self._fields(owner, "nobody")}
+            return {x["field"]: self.project_field(x["field"], x["value"])
+                    for x in self.ds.rows["member_profile_field"].values() if x["member_id"] == owner}
         shared = bool(self.shared_rudel(viewer, owner))
         return {**self._fields(owner, "members"), **(self._fields(owner, "my_rudel") if shared else {})}
 

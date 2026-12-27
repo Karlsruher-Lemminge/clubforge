@@ -123,9 +123,13 @@ def _normal(config: dict | None) -> dict:
     return SourceConfig.model_validate(config or {}).model_dump(mode="json")
 
 
-def _without_interval(config: dict | None) -> dict:
+# ändern nicht, wen der Abgleich anlegt oder deaktiviert: weder neuer Probelauf noch Abschalten nötig
+_HARMLESS = ("interval_hours", "import_address")
+
+
+def _relevant(config: dict | None) -> dict:
     # über das Modell normalisiert: fehlt ein Schlüssel in der gespeicherten Konfiguration, gilt sein Standard
-    return {k: v for k, v in _normal(config).items() if k != "interval_hours"}
+    return {k: v for k, v in _normal(config).items() if k not in _HARMLESS}
 
 
 @router.put("")
@@ -137,9 +141,8 @@ def put_source(body: SourceIn, p: CurrentPrincipal) -> dict:
         # verglichen wird die ergänzte Fassung: Ein Schlüssel, den es beim Speichern noch nicht gab, ist keine Änderung
         old = _normal(src.config)
         changed = src.kind != body.kind or old != cfg or body.token is not None
-        # nur der Takt geändert: ändert kein Ergebnis, also weder Probelauf noch Abschalten nötig
-        only_interval = (src.kind == body.kind and body.token is None and old != cfg
-                         and _without_interval(src.config) == _without_interval(cfg))
+        harmless = (src.kind == body.kind and body.token is None and old != cfg
+                    and _relevant(src.config) == _relevant(cfg))
         # das Token gilt für genau diese easyVerein-Adresse: neue Adresse ohne neues Token heißt kein Token (M3)
         drop_token = body.token is None and old["easyverein_url"] != cfg["easyverein_url"]
         if body.kind == "service" and (body.config.service_account is None or not conn.execute(
@@ -147,13 +150,13 @@ def put_source(body: SourceIn, p: CurrentPrincipal) -> dict:
                           AND rudel_id IS NULL AND 'members:sync' = ANY (scopes)"""),
                 {"a": body.config.service_account}).first()):
             raise Problem(422, "service_missing", "Dieser Dienst darf keine Mitglieder liefern")
-        if only_interval:
+        if harmless:
             conn.execute(text("""UPDATE member_source SET config = CAST(:c AS jsonb), updated_by = :m,
                                    updated_at = now() WHERE id = 1"""),
                          {"c": body.config.model_dump_json(), "m": p.member_id})
             audit.write(conn, p.member_id, "member_source.update", "member_source", None,
-                        before={"interval_hours": (src.config or {}).get("interval_hours", 24)},
-                        after={"interval_hours": cfg["interval_hours"]})
+                        before={k: old[k] for k in _HARMLESS if old[k] != cfg[k]},
+                        after={k: cfg[k] for k in _HARMLESS if old[k] != cfg[k]})
         elif changed:
             # neue Konfiguration: der geplante Abgleich ruht bis zum nächsten erfolgreichen Probelauf
             conn.execute(text("""

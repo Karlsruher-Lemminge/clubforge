@@ -17,7 +17,7 @@ import time
 import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
@@ -25,6 +25,7 @@ from uuid import UUID
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
+from .address import clean
 from .errors import say
 
 # Adressarten in Priorität (SPEC.md § 8.2 Schritt 3); `other` = weitere Adresse aus dem CSV, `manual` = Admin/CLI
@@ -69,6 +70,8 @@ class SourceRecord:
     groups: tuple[str, ...] = ()
     # Kennungen für Anmeldewege (Weg, Kennung), z. B. die Google-Workspace-ID (SPEC-anmeldung § 3)
     identities: tuple[tuple[str, str], ...] = ()
+    # Postanschrift (address.clean); nie in repr, Bericht oder Log
+    address: dict[str, str] | None = field(default=None, repr=False)
 
 
 def email_list(pairs: Iterable[tuple[str, str | None]]) -> tuple[tuple[str, str], ...]:
@@ -120,6 +123,8 @@ class SourceConfig(BaseModel):
     invite_new: bool = False
     # Takt des geplanten Abgleichs mit easyVerein in Stunden; Austritte wirken spätestens nach dieser Zeit
     interval_hours: Literal[1, 6, 24] = 24
+    # Postanschrift ins Profilfeld „Adresse“ übernehmen (F-MEM-05 AK4); wirkt nur, wenn der Verein das Feld anbietet
+    import_address: bool = False
 
     @field_validator("csv_columns")
     @classmethod
@@ -144,7 +149,8 @@ class SourceConfig(BaseModel):
 
 # ---------------------------------------------------------------- CSV
 
-CSV_COLUMNS = ("externe_id", "vorname", "nachname", "status", "eintrittsjahr", "email", "email_2", "abteilungen")
+CSV_COLUMNS = ("externe_id", "vorname", "nachname", "status", "eintrittsjahr", "email", "email_2", "abteilungen",
+               "strasse", "hausnummer", "plz", "ort", "land")
 CSV_REQUIRED = ("externe_id", "vorname", "nachname", "email")
 # Überschriften anderer Programme, klein geschrieben; die eigene Bezeichnung gilt immer
 CSV_ALIASES: dict[str, tuple[str, ...]] = {
@@ -157,11 +163,17 @@ CSV_ALIASES: dict[str, tuple[str, ...]] = {
     "email": ("e-mail", "mail", "e-mail-adresse", "email-adresse", "mailadresse", "e-mail 1", "email 1"),
     "email_2": ("e-mail 2", "email 2", "zweite e-mail", "e-mail privat", "private e-mail", "weitere e-mail"),
     "abteilungen": ("abteilung", "gruppe", "gruppen", "sparte", "sparten", "department", "groups"),
+    "strasse": ("straße", "straße und hausnummer", "strasse und hausnummer", "straße & hausnummer",
+                "straße hausnummer", "street", "street address"),
+    "hausnummer": ("hausnr", "hausnr.", "hnr", "house number"),
+    "plz": ("postleitzahl", "zip", "zip code", "postal code", "postcode"),
+    "ort": ("wohnort", "stadt", "city", "town"),
+    "land": ("country",),
 }
 CSV_TEMPLATE = (
-    "externe_id;vorname;nachname;status;eintrittsjahr;email;email_2;abteilungen\n"
-    "1001;Erika;Beispiel;aktiv;2019;erika.beispiel@example.org;;Triathlon|Laufen\n"
-    "1002;Max;Muster;ausgetreten;2015;max.muster@example.org;max@example.net;Radsport\n"
+    "externe_id;vorname;nachname;status;eintrittsjahr;email;email_2;abteilungen;strasse;plz;ort;land\n"
+    "1001;Erika;Beispiel;aktiv;2019;erika.beispiel@example.org;;Triathlon|Laufen;Musterweg 1;12345;Musterstadt;\n"
+    "1002;Max;Muster;ausgetreten;2015;max.muster@example.org;max@example.net;Radsport;;;;\n"
 )
 CSV_MAX_ROWS = 20_000
 _ACTIVE = {"", "aktiv", "active", "ja", "1"}
@@ -263,7 +275,10 @@ def parse_csv(content: str, chosen: dict[str, str] | None = None) -> CsvResult:
                 warnings.append({"line": line, "warning": f"Adresse „{raw}“ ungültig, übersprungen"})
         groups = tuple(g.strip() for g in cell("abteilungen").split("|") if g.strip())
         records.append(SourceRecord(ext, first_name[:100], last_name[:100], status not in _INACTIVE,
-                                    int(year) if year else None, email_list(raw_mails), groups))
+                                    int(year) if year else None, email_list(raw_mails), groups,
+                                    address=clean({"street": f"{cell('strasse')} {cell('hausnummer')}",
+                                                   "zip": cell("plz"), "city": cell("ort"),
+                                                   "country": cell("land")})))
     return CsvResult(records, errors, warnings)
 
 
@@ -325,6 +340,9 @@ def parse_service(content: str) -> CsvResult:
 EV_QUERY = ("{id,joinDate,resignationDate,"
             "contactDetails{firstName,familyName,primaryEmail,companyEmail,companyEmailInvoice,privateEmail},"
             "memberGroups{memberGroup{id,name,short}},customFields{value,customField{name}}}")
+# nur bei eingeschalteter Übernahme abgefragt; Namen laut Referenz der API v2.0 (contact-details)
+EV_ADDRESS = {"street": "street", "zip": "zip", "city": "city", "country": "country"}
+EV_QUERY_ADDRESS = EV_QUERY.replace("privateEmail}", "privateEmail," + ",".join(EV_ADDRESS.values()) + "}")
 EV_PAGE = 100
 EV_MAX_RESPONSE = 20 * 1024 * 1024  # je Seite (100 Mitglieder); mehr ist kein easyVerein
 
@@ -387,9 +405,9 @@ class EasyVerein:
                 raise SourceError("easyVerein liefert kein JSON") from None
         raise SourceError("easyVerein: zu viele Anfragen (429)")
 
-    def _pages(self, params: dict) -> Iterable[dict]:
+    def _pages(self, params: dict, query: str = EV_QUERY) -> Iterable[dict]:
         url: str | None = f"{self.base}/member"
-        q: dict | None = {**params, "limit": EV_PAGE, "query": EV_QUERY}
+        q: dict | None = {**params, "limit": EV_PAGE, "query": query}
         pages = 0
         while url:
             # `next` muss auf denselben Dienst zeigen, sonst ginge das Token an einen fremden Host
@@ -405,13 +423,13 @@ class EasyVerein:
             if pages > 1000:
                 raise SourceError("easyVerein: zu viele Seiten")
 
-    def members(self, today: date) -> list[dict]:
+    def members(self, today: date, address: bool = False) -> list[dict]:
         """Aktive Mitglieder ohne Anträge. Zwei Abfragen, weil der Filter „kein Austritt oder Austritt ab heute“
         nicht in einer geht; Datum ohne Uhrzeit (die API lehnt Zeitpunkte ab)."""
         seen: dict[str, dict] = {}
         for params in ({"_isApplication": "false", "resignationDate__isnull": "true"},
                        {"_isApplication": "false", "resignationDate__gte": today.isoformat()}):
-            for m in self._pages(params):
+            for m in self._pages(params, EV_QUERY_ADDRESS if address else EV_QUERY):
                 seen.setdefault(str(m.get("id")), m)
         return list(seen.values())
 
@@ -526,4 +544,5 @@ def easyverein_record(m: dict, today: date, workspace_field: str | None = None,
                                      if custom.get(f.field)))
     groups = [n for names in _group_names(m) for n in names]
     return SourceRecord(str(m["id"]), first, last, active, _year(m.get("joinDate")), emails,
-                        tuple(dict.fromkeys(groups)), identities)
+                        tuple(dict.fromkeys(groups)), identities,
+                        clean({k: c.get(f) for k, f in EV_ADDRESS.items()}))
