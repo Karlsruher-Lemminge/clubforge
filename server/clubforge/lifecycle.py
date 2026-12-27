@@ -60,7 +60,7 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "command_log", "plugin_role", "plugin_consent", "plugin_session", "problem_report", "attendance_withdrawn",
             "access_grant", "personal_key", "personal_change", "oauth_code", "oauth_connection",
             "plugin_mute", "plugin_notice", "plugin_notice_to", "oidc_code", "oidc_login", "oidc_subject",
-            "poll_ballot", "meet_space", "email_owner"]
+            "poll_ballot", "meet_space", "email_owner", "late_decline"]
 
 
 # ---------------------------------------------------------------- Anonymisierung

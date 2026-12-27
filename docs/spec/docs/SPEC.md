@@ -796,6 +796,7 @@ Legende: **P** = Push, **M** = Mail sofort, **D** = im Digest, **G** = Glocke. D
 | Nachgerückt von der Warteliste | Betroffene:r | ✓ | ✓ | – | ✓ | hoch |
 | Erinnerung vor Termin | Zusage dabei | ✓ | – | – | – | normal |
 | Mindestteilnehmer nicht erreicht (24 h vorher) | Verantwortliche | ✓ | – | – | ✓ | normal |
+| Späte Absage: von „Dabei“ auf „Nicht dabei“ in den letzten 24 h vor Beginn (gemeldet nach 2 min ohne weiteren Wechsel, je Termin gebündelt; nicht bei abgesagten Terminen, nicht an die absagende oder eintragende Person) | Verantwortliche | ✓ | – | – | ✓ | normal |
 | Zusage entfernt (Mitglied ausgetreten, § 10.4) | Verantwortliche | ✓ | – | – | ✓ | normal |
 | Zusage für mich gesetzt (durch andere) | Betroffene:r | ✓ | – | – | ✓ | normal |
 | Zusage hat nicht geklappt (voll, Frist abgelaufen, Termin abgesagt oder weg, Gäste passen nicht oder Warteliste statt „Dabei“), auch offline gesendet | Person selbst (nur eigene Zusage) | ✓ nach 2 min, wenn auf dem Gerät nicht gesehen | ✓ wenn < 48 h (ebenso nach 2 min, wenn nicht gesehen) | – | ✓ | hoch wenn < 12 h |

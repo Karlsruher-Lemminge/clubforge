@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import text
 
+from clubforge import late_decline
 from clubforge.ids import stable, uuid7
 from clubforge.notify import create_reminders, notifications
 from clubforge.notify_model import (
@@ -74,7 +75,7 @@ def test_matrix_defaults_follow_the_spec():
         "event_created": (0, 0, 1, 1), "occurrence_changed": (1, 1, 1, 0), "occurrence_cancelled": (1, 1, 1, 0),
         "occurrence_uncancelled": (1, 0, 1, 0), "waitlist_promoted": (1, 1, 1, 0), "reminder": (1, 0, 0, 0),
         "min_participants": (1, 0, 1, 0), "commitment_set_for_me": (1, 0, 1, 0), "responsible_assigned": (1, 1, 1, 0),
-        "commitment_removed": (1, 0, 1, 0), "commitment_rejected": (1, 1, 1, 0),
+        "commitment_removed": (1, 0, 1, 0), "late_decline": (1, 0, 1, 0), "commitment_rejected": (1, 1, 1, 0),
         "chat_message": (1, 0, 0, 1), "direct_message": (1, 0, 0, 1), "mention": (1, 1, 1, 1), "reaction": (0, 0, 1, 0),
         "rudel_join_request": (1, 0, 1, 0), "rudel_join_decided": (1, 0, 1, 0),
         "carpool_changed": (1, 0, 1, 0), "news_important": (1, 1, 1, 0), "report_result": (0, 0, 1, 0),
@@ -786,6 +787,112 @@ def test_commitment_removed_by_anonymization_tells_responsibles(owner, occ):
     d = deliveries(owner, url)[(TOM, "push")]
     assert d.title == "Zusage entfernt" and "Mia" not in (d.body or "")
     clear(owner, url)
+
+
+def switch(owner, oid: UUID, member: UUID, status: str, previous: str | None, at: datetime = DAY,
+           by: UUID | None = None, **payload) -> None:
+    """Zusage ändern und das Ereignis dem Consumer der späten Absagen geben, wie es `commitment.set` auslöst."""
+    if status != "removed":
+        commit(owner, oid, member, status)
+    ev = SimpleNamespace(id=uuid7(), type="CommitmentChanged", aggregate_id=oid, actor_id=by or member, occurred_at=at,
+                         payload={"member_id": str(member), "status": status, "previous": previous,
+                                  "set_by": str(by or member), **payload})
+    with owner.begin() as c:
+        late_decline.collect(c, ev)
+
+
+def late(owner, oid: UUID, at: datetime) -> int:
+    with owner.begin() as c:
+        return late_decline.report(c, at, oid)
+
+
+MIN = timedelta(minutes=1)
+
+
+def test_late_decline_tells_the_responsibles(owner, rudel):
+    _, oid = make_event(owner, rudel, DAY + timedelta(hours=5), responsible=(TOM, ADA))
+    url = f"/termin/{oid}"
+    commit(owner, oid, OLE, "going")
+    switch(owner, oid, MIA, "declined", "going")
+    assert late(owner, oid, DAY + MIN) == 0 and not bells(owner, url), "erst nach zwei ruhigen Minuten"
+    assert late(owner, oid, DAY + 3 * MIN) == 1
+    assert bells(owner, url) == {TOM: ["late_decline"], ADA: ["late_decline"]}
+    d = deliveries(owner, url)
+    assert {ch for _, ch in d} == {"push"}
+    assert d[TOM, "push"].tag == f"late_decline/{oid}" and "noch 1 dabei" in d[TOM, "push"].body
+    assert d[TOM, "push"].title.endswith("hat kurzfristig abgesagt")
+    assert late(owner, oid, DAY + 4 * MIN) == 0, "nur einmal"
+
+
+def test_late_decline_ignores_undo_and_everything_else(owner, rudel):
+    _, oid = make_event(owner, rudel, DAY + timedelta(hours=5))
+    url = f"/termin/{oid}"
+    # Rückgängig binnen Sekunden, auch zweimal; der letzte Stand zählt
+    for i, (new, old) in enumerate([("declined", "going"), ("going", "declined"), ("declined", "going"),
+                                    ("going", "declined")]):
+        switch(owner, oid, MIA, new, old, DAY + timedelta(seconds=5 * i))
+    switch(owner, oid, PIA, "declined", "maybe")  # war nie fest dabei
+    switch(owner, oid, OLE, "declined", None)
+    switch(owner, oid, EVA, "maybe", "going")
+    assert late(owner, oid, DAY + 5 * MIN) == 0 and not bells(owner, url)
+    assert one(owner, "SELECT count(*) AS n FROM late_decline WHERE occurrence_id = :o", o=oid).n == 0
+    # umgekehrt: „Nicht dabei“, versehentlich „Dabei“, wieder zurück ist keine neue Absage
+    switch(owner, oid, PIA, "going", "declined", DAY + 6 * MIN)
+    switch(owner, oid, PIA, "declined", "going", DAY + 6 * MIN + timedelta(seconds=5))
+    assert late(owner, oid, DAY + 9 * MIN) == 0
+    # über „Vielleicht“ zu „Nicht dabei“ zählt als Absage
+    switch(owner, oid, MIA, "maybe", "going", DAY + 10 * MIN)
+    switch(owner, oid, MIA, "declined", "maybe", DAY + 11 * MIN)
+    assert late(owner, oid, DAY + 14 * MIN) == 1 and set(bells(owner, url)) == {TOM}
+
+
+def test_late_decline_only_within_24_hours_and_for_live_events(owner, rudel):
+    _, early = make_event(owner, rudel, DAY + timedelta(hours=25))
+    switch(owner, early, MIA, "declined", "going")
+    assert late(owner, early, DAY + timedelta(hours=2)) == 0
+    _, off = make_event(owner, rudel, DAY + timedelta(hours=5))
+    switch(owner, off, MIA, "declined", "going")
+    with owner.begin() as c:
+        c.execute(text("UPDATE occurrence SET cancelled_at = now() WHERE id = :o"), {"o": off})
+    assert late(owner, off, DAY + 3 * MIN) == 0
+    _, gone = make_event(owner, rudel, DAY + timedelta(hours=5))
+    switch(owner, gone, MIA, "declined", "going")
+    switch(owner, gone, MIA, "removed", "declined", source="anonymized")  # dafür gibt es commitment_removed
+    switch(owner, gone, OLE, "removed", "going", source="app_deletion")
+    assert late(owner, gone, DAY + 3 * MIN) == 0
+    _, over = make_event(owner, rudel, DAY + timedelta(hours=1))
+    switch(owner, over, MIA, "declined", "going")
+    assert late(owner, over, DAY + timedelta(hours=2)) == 0
+    assert not any(bells(owner, f"/termin/{o}") for o in (early, off, gone, over))
+
+
+def test_late_declines_are_bundled_and_skip_who_did_it(owner, rudel):
+    _, oid = make_event(owner, rudel, DAY + timedelta(hours=5), responsible=(TOM, ADA))
+    url = f"/termin/{oid}"
+    switch(owner, oid, ADA, "declined", "going")  # selbst verantwortlich: nur Tom erfährt es
+    assert late(owner, oid, DAY + 3 * MIN) == 1 and set(bells(owner, url)) == {TOM}
+    switch(owner, oid, MIA, "declined", "going", DAY + 4 * MIN, by=TOM)  # Tom hat es eingetragen: nur Ada
+    switch(owner, oid, PIA, "declined", "going", DAY + 5 * MIN)
+    assert late(owner, oid, DAY + 8 * MIN) == 0, "zehn Minuten Pause je Termin"
+    assert late(owner, oid, DAY + 14 * MIN) == 1
+    assert {m: len(t) for m, t in bells(owner, url).items()} == {TOM: 1, ADA: 1}, "ein Eintrag je Termin"
+    with owner.connect() as c:
+        title = dict(c.execute(text("SELECT member_id, title FROM notification WHERE target_url = :u"),
+                               {"u": url}).all())
+        names = dict(c.execute(text("SELECT id, display_name FROM member WHERE id = ANY(:m)"),
+                               {"m": [ADA, MIA, PIA]}).all())
+    assert title[TOM] == f"{names[PIA]} und {names[ADA]} haben kurzfristig abgesagt"
+    assert title[ADA] == f"{names[PIA]} und {names[MIA]} haben kurzfristig abgesagt"
+    # in der letzten Stunde ohne Pause; wer wieder zugesagt hat, steht nicht mehr da
+    switch(owner, oid, ADA, "going", "declined", DAY + timedelta(hours=4, minutes=10))
+    switch(owner, oid, OLE, "declined", "going", DAY + timedelta(hours=4, minutes=11))
+    assert late(owner, oid, DAY + timedelta(hours=4, minutes=14)) == 1
+    switch(owner, oid, EVA, "declined", "going", DAY + timedelta(hours=4, minutes=15))
+    assert late(owner, oid, DAY + timedelta(hours=4, minutes=18)) == 1
+    with owner.connect() as c:
+        got = c.execute(text("SELECT title FROM notification WHERE target_url = :u AND member_id = :m"),
+                        {"u": url, "m": TOM}).scalar_one()
+    assert got.endswith("und 2 weitere haben kurzfristig abgesagt") and names[ADA] not in got
 
 
 def test_waitlist_promoted_is_high_and_breaks_quiet_hours(owner, occ):

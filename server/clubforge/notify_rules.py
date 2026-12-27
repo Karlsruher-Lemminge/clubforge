@@ -48,6 +48,9 @@ RULES: list[Rule] = [
     Rule("reminder", "Erinnerung vor {event.the.dat}", "Zusagen", push=True),
     Rule("min_participants", "Mindestteilnehmer nicht erreicht (24 h vorher)", "Verantwortliche", push=True,
          bell=True),
+    # Meldet der periodische Job, sobald sich nichts mehr ändert (late_decline.py)
+    Rule("late_decline", "Absage in den letzten 24 Stunden vor Beginn", "Verantwortliche", push=True, bell=True,
+         hint="Mehrere Absagen zu {event.a.dat} werden gebündelt"),
     Rule("commitment_removed", "Zusage entfernt ({member.one} ausgetreten)", "Verantwortliche", ("CommitmentChanged",),
          push=True, bell=True, recipients=r.commitment_removed),
     # Strecken (F-EVT-11): Push nur, wenn der Termin in weniger als 24 Stunden beginnt
