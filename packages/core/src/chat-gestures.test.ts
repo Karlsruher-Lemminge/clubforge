@@ -1,19 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { canDragReply, isReplyDrag, isChatRowSwipe, muteToggle, REPLY_AT, replyCommits, replyShift, rowOffset, rowStaysOpen, undoMillis } from './chat-gestures';
+import { canDragReply, isReplyDrag, muteToggle, REPLY_AT, replyCommits, replyShift, rowOffset, rowStaysOpen, undoMillis } from './chat-gestures';
 
 describe('Chatzeile wischen', () => {
-  it('lässt Tippen und Scrollen in Ruhe', () => {
-    expect(isChatRowSwipe(-5, 0, false)).toBe(false);
-    expect(isChatRowSwipe(-12, 10, false)).toBe(false);
-    expect(isChatRowSwipe(-12, 3, false)).toBe(true);
-  });
-
-  it('geht nach rechts nur, wenn die Zeile offen ist', () => {
-    expect(isChatRowSwipe(20, 0, false)).toBe(false);
-    expect(isChatRowSwipe(20, 0, true)).toBe(true);
-  });
-
   it('bleibt zwischen geschlossen und ganz offen', () => {
     expect(rowOffset(0, -50, 176)).toBe(-50);
     expect(rowOffset(0, -500, 176)).toBe(-176);

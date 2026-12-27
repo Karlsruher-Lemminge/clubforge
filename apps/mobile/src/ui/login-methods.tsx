@@ -61,6 +61,8 @@ export function LoginMethods({
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const codeRef = useRef<TextInput>(null);
   const terms = useTermsConsent();
   const locked = busy || !terms.accepted;
   const tokenRef = useRef(onToken);
@@ -82,14 +84,15 @@ export function LoginMethods({
     [auth],
   );
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<void>, failed = onError) => {
     if (busy) return;
     onError(null);
+    setCodeError(null);
     setBusy(true);
     try {
       await fn();
     } catch (e) {
-      onError(String((e as Error)?.message ?? e));
+      failed(String((e as Error)?.message ?? e));
     } finally {
       setBusy(false);
     }
@@ -136,6 +139,7 @@ export function LoginMethods({
     <View key={props.testID} style={{ gap: 6 }}>
       <Text style={{ fontSize: FS.sm + 1, color: muted }}>{props.label}</Text>
       <TextInput
+        ref={props.code ? codeRef : undefined}
         testID={props.testID}
         accessibilityLabel={props.label}
         value={props.value}
@@ -191,6 +195,11 @@ export function LoginMethods({
     void run(async () => {
       const tok = await auth.verifyEmail(email.trim(), code.trim());
       if (tok) await onToken(tok);
+    }, (message) => {
+      // Am Feld statt oben auf der Seite, und gleich bereit für den nächsten Versuch
+      setCodeError(message);
+      setCode('');
+      codeRef.current?.focus();
     });
   return (
     <View style={styles.list}>
@@ -201,6 +210,7 @@ export function LoginMethods({
         </Text>
       </View>
       {input({ value: code, onChange: (v) => setCode(v.replace(/\D/g, '')), testID: 'login-code-input', label: tr('auth.login.codeLabel'), code: true, onSubmit: verify })}
+      {codeError ? <Text testID="login-code-error" accessibilityRole="alert" style={{ fontSize: FS.sm + 1, lineHeight: 20, color: onNavy ? fg : t.danger }}>{codeError}</Text> : null}
       <KeyboardAction>
         <Button testID="login-code-submit" label={tr('auth.login.codeSubmit')} color={accent} disabled={busy || code.length !== 6} style={{ minHeight: 52 }} onPress={verify} />
       </KeyboardAction>

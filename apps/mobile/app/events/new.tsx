@@ -10,11 +10,9 @@ import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline, useIntent } from '../../src/online';
 import { useSession } from '../../src/session';
 import { EventForm, type EventValues, toFields } from '../../src/ui/event-form';
-import { Card, DetailScreen, SwitchRow, Text } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { Card, DetailScreen, SwitchRow } from '../../src/ui/kit';
 
 export default function EventNew() {
-  const t = useTheme();
   const { t: tr } = useI18n();
   const errorText = useErrorText();
   const { auth } = useSession();
@@ -53,6 +51,7 @@ export default function EventNew() {
     rsvp_deadline_min: defaults.rsvp_deadline_min,
   };
   const create = (v: EventValues) => {
+    setError(null);
     const event = { id: eventId, ...toFields(v) };
     const run = poll
       ? runOnline<{ occurrence_id: string }>(auth, 'poll.create_event', { poll_id: poll, option_id: p.option, commit_yes: commitYes, event }, intent).then((r) =>
@@ -63,7 +62,6 @@ export default function EventNew() {
   };
   return (
     <DetailScreen testID="event-new" title={E.new} back="/calendar">
-      {error ? <Text testID="ev-error" style={{ color: t.danger, fontSize: 15 }}>{error}</Text> : null}
       {poll ? (
         <Card>
           <SwitchRow
@@ -79,6 +77,7 @@ export default function EventNew() {
         initial={initial}
         submitLabel={tr('calendar.createOne', { one: E.one })}
         onSubmit={create}
+        error={error}
         templates
         datePinned={!!p.date}
         intro={tr('calendar.form.defaultsNote')}

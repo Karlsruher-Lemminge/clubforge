@@ -409,6 +409,19 @@ export function KeyboardAction({ children }: { children: ReactNode }) {
   );
 }
 
+/** Ist die Tastatur offen und das Fenster niedrig (Telefon)? Dann machen Leisten über dem Chat Platz für die Nachrichten. */
+export function useTightForKeyboard(): boolean {
+  const { height } = useWindowDimensions();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const ios = Platform.OS === 'ios';
+    const subs = [Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setOpen(true)), Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setOpen(false))];
+    return () => subs.forEach((s) => s.remove());
+  }, []);
+  return open && height < 1000;
+}
+
 /** Seiten mit festem Bereich unten (Eingabe im Chat, Knopf „Chat öffnen“): bleibt unter iOS über der Tastatur. */
 export function KeyboardSafe({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
   const ref = useRef<View>(null);

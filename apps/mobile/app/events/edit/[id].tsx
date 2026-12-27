@@ -248,9 +248,9 @@ export default function EditOccurrence() {
           {scope === 'all' ? tr('calendar.form.seriesAllHelp', { other: E.other }) : tr('calendar.form.seriesFollowingHelp', { day, other: E.other })}
         </Text>
       )}
-      {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
       <EventForm
         initial={initial}
+        error={error}
         resume={edited ?? undefined}
         detailsOnly={once}
         submitLabel={tr(once ? 'common.save' : 'common.next')}

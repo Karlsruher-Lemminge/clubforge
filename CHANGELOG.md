@@ -18,6 +18,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Teilen auf gemeinsam genutzten Geräten:** Meldet sich eine andere Person an, ist zuvor Geteiltes gelöscht.
 - **Live-Standort:** Wer sein App-Konto löscht, ist sofort nicht mehr zu sehen.
 
+### Behoben
+
+- **Gruppenkanal auf dem iPhone:** Beim Schreiben machen Neuigkeiten und nächster Termin Platz, die Nachrichten bleiben zu sehen.
+- **Chatliste:** Nach rechts wischen öffnet den Chat nicht mehr.
+- **Kalender, Monat:** Die Vorschau zeigt auch Termine anderer Gruppen, wenn sie eingeschaltet sind.
+- **Termin anlegen:** Lehnt der Server ab, steht der Grund jetzt am Knopf.
+- **Anmelden mit Code:** Bei einem falschen Code steht die Meldung am Feld, und du kannst gleich neu tippen.
+
 ## [0.8.17] - 2026-12-27
 
 ### Neu

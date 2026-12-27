@@ -145,7 +145,8 @@ export function MonthView({
     const active = !wide && sel === key;
     const day = byDay.get(key);
     const items = (day?.items ?? []).filter((o) => !o.cancelled_at);
-    const count = items.length + (day?.previews.length ?? 0);
+    const others = (day?.previews ?? []).filter((p) => !p.cancelled_at);
+    const count = items.length + others.length;
     const holiday = holidayOn(key);
     let label = tr('calendar.home.dayA11y', { weekday: p.weekday, day: p.day, month: p.month });
     if (today) label = tr('calendar.home.dayA11yToday', { label });
@@ -184,22 +185,24 @@ export function MonthView({
             ) : null}
             {/* Die Titel sind kein eigenes Ziel (als 44 px hohe Knöpfe wäre der Monat höher als das Fenster): ein Klick in den
                 Tag öffnet die Woche, dort steht jeder Termin als Knopf */}
-            {items.slice(0, 3).map((o) => {
-              const mark = occurrenceColors(o, tone)[0] ?? t.muted;
+            {[...items, ...others].slice(0, 3).map((o) => {
+              const own = 'my_status' in o;
+              const mark = own ? (occurrenceColors(o, tone)[0] ?? t.muted) : t.muted;
               return (
-                <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: inMonth ? t.text : t.muted }}>
-                  <Text style={{ fontWeight: '700', color: mark }}>■ </Text>
+                <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: own && inMonth ? t.text : t.muted }}>
+                  <Text style={{ fontWeight: '700', color: mark }}>{own ? '■ ' : '□ '}</Text>
                   {`${fmtTime(o.start_at, fmtLocale)} ${o.title}`}
                 </Text>
               );
             })}
-            {count > 3 ? <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.xs, color: t.muted, paddingHorizontal: 3 }}>{tr('calendar.moreCount', { count: count - Math.min(3, items.length) })}</Text> : null}
+            {count > 3 ? <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.xs, color: t.muted, paddingHorizontal: 3 }}>{tr('calendar.moreCount', { count: count - 3 })}</Text> : null}
           </View>
         ) : (
           <View style={styles.dots}>
-            {dayColors(items, tone, t.muted, 4).map((c) => (
+            {dayColors(items, tone, t.muted, others.length ? 3 : 4).map((c) => (
               <View key={c} style={[styles.dot, { backgroundColor: c }]} />
             ))}
+            {others.length ? <View style={[styles.dot, { borderWidth: 1, borderColor: t.muted }]} /> : null}
           </View>
         )}
       </Pressable>

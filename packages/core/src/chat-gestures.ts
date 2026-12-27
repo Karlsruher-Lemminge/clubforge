@@ -7,9 +7,6 @@ import type { NotifyLevel } from './commands';
 
 export const SWIPE_ACTION_WIDTH = 88;
 
-/** Nach links legt frei; nach rechts nur, wenn die Zeile offen ist. */
-export const isChatRowSwipe = (dx: number, dy: number, open: boolean): boolean => isRowSwipe(dx, dy) && (dx < 0 || open);
-
 /** Lage der Zeile beim Ziehen: nie weiter als bis zum Ende der Knöpfe. */
 export const rowOffset = (from: number, dx: number, width: number): number => Math.min(0, Math.max(-width, from + dx));
 

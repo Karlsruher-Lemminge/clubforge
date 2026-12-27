@@ -577,12 +577,15 @@ export function EventForm({
   templates,
   datePinned,
   intro,
+  error,
 }: {
   initial: EventValues;
   /** Eingaben, mit denen es weitergeht; „geändert“ misst sich weiter an `initial` */
   resume?: EventValues;
   submitLabel: string;
   onSubmit: (v: EventValues) => void;
+  /** Ablehnung des Servers: steht am Knopf, oben im langen Formular sähe sie niemand */
+  error?: string | null;
   /** Einmaliger Termin: Titel, Zeit und Wiederholung stehen auf der Seite davor, hier nur alles andere */
   detailsOnly?: boolean;
   /** Beim Anlegen: frühere eigene Termine als Vorlage anbieten */
@@ -774,6 +777,7 @@ export function EventForm({
   vRef.current = v;
   const footer = (
     <>
+      {error ? <Text testID="ev-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
       {blockReason ? (
         <Text testID="ev-block" style={{ fontSize: FS.sm, color: endError || untilError || opensError ? t.danger : t.muted }}>
           {blockReason}
@@ -786,7 +790,7 @@ export function EventForm({
   useEffect(() => {
     if (setFooter) setFooter(footer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- der Fuß hängt nur an diesen Werten, Aufrufe gehen über Refs
-  }, [setFooter, blockReason, endError, untilError, opensError, valid, submitLabel, t]);
+  }, [setFooter, error, blockReason, endError, untilError, opensError, valid, submitLabel, t]);
   useEffect(() => (setFooter ? () => setFooter(null) : undefined), [setFooter]);
 
   const whenBlock = (
