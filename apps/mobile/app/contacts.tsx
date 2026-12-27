@@ -19,7 +19,7 @@ export default function Contacts() {
   const sections = contactSections(roles, people);
   const help = appHelpers(people);
   return (
-    <DetailScreen testID="contacts" title={tr('directory.contacts.title')} back="/verein">
+    <DetailScreen testID="contacts" title={tr('directory.contacts.title')} back="/club">
       {isLoading ? (
         <Skeleton />
       ) : !sections.length && !help.length ? (

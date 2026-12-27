@@ -12,7 +12,7 @@ const setModule = (on: boolean) =>
   ownerSql("UPDATE club_setting SET value = value || jsonb_build_object('attendance', $1::boolean), updated_at = now() WHERE key = 'modules'", [on]);
 
 const open = async (page: Page, id: string) => {
-  await page.goto(`/termin/${id}`);
+  await page.goto(`/events/${id}`);
   await expect(page.getByTestId('occurrence')).toBeVisible({ timeout: 60_000 });
 };
 

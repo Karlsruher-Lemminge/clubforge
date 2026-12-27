@@ -36,9 +36,9 @@ def _cleanup(owner):
     with owner.begin() as c:
         ids = list(c.execute(text("SELECT id FROM news_post WHERE title LIKE 'Pytest-%'")).scalars())
         c.execute(text("DELETE FROM notification_delivery WHERE target_url = ANY(:u)"),
-                  {"u": [f"/neuigkeiten/{i}" for i in ids]})
+                  {"u": [f"/news/{i}" for i in ids]})
         c.execute(text("DELETE FROM notification WHERE target_url = ANY(:u)"),
-                  {"u": [f"/neuigkeiten/{i}" for i in ids]})
+                  {"u": [f"/news/{i}" for i in ids]})
         c.execute(text("DELETE FROM news_post WHERE id = ANY(:i)"), {"i": ids})
         c.execute(text("DELETE FROM notification_pref WHERE event_type LIKE 'news_%' AND member_id = ANY(:m)"),
                   {"m": list(PERSONAS.values())})
@@ -259,7 +259,7 @@ def test_scheduled_publish_once_with_notification(client, owner, api_engine):
     wait_dispatched(owner, nid)
     with owner.connect() as c:
         got = dict(c.execute(text("SELECT member_id, type FROM notification WHERE target_url = :u"),
-                             {"u": f"/neuigkeiten/{nid}"}).all())
+                             {"u": f"/news/{nid}"}).all())
     assert got.get(MIA) == "news_new" and TOM not in got and PIA not in got
 
 
@@ -271,12 +271,12 @@ def test_news_new_goes_to_audience_without_author(owner):
     run(owner, nid, TOM)
     with owner.connect() as c:
         bells = dict(c.execute(text("SELECT member_id, type FROM notification WHERE target_url = :u"),
-                               {"u": f"/neuigkeiten/{nid}"}).all())
+                               {"u": f"/news/{nid}"}).all())
         audience = set(c.execute(text("""SELECT rm.member_id FROM rudel_membership rm JOIN member m
                                          ON m.id = rm.member_id WHERE rm.rudel_id = :r AND m.status = 'active'"""),
                                  {"r": SCHWIMMEN}).scalars())
         mails = c.execute(text("SELECT count(*) FROM notification_delivery WHERE target_url = :u AND channel = 'mail'"),
-                          {"u": f"/neuigkeiten/{nid}"}).scalar_one()
+                          {"u": f"/news/{nid}"}).scalar_one()
     assert set(bells) == audience - {TOM} and set(bells.values()) == {"news_new"}
     assert mails == 0  # „Neue Neuigkeit“: Push und Glocke, keine Mail
 
@@ -297,11 +297,11 @@ def test_blocked_author_is_silent_except_important(owner):
         with owner.connect() as c:
             def told(nid):
                 return c.execute(text("SELECT count(*) FROM notification WHERE member_id = :m AND target_url = :u"),
-                                 {"m": MIA, "u": f"/neuigkeiten/{nid}"}).scalar_one()
+                                 {"m": MIA, "u": f"/news/{nid}"}).scalar_one()
 
             assert (told(before), told(after), told(important)) == (1, 0, 1)
             d = c.execute(text("""SELECT * FROM notification_delivery WHERE member_id = :m AND target_url = :u
-                                    AND channel = 'push'"""), {"m": MIA, "u": f"/neuigkeiten/{before}"}).one()
+                                    AND channel = 'push'"""), {"m": MIA, "u": f"/news/{before}"}).one()
             assert _precheck(c, d, d.created_at) == "blocked"
     finally:
         with owner.begin() as c:
@@ -318,9 +318,9 @@ def test_important_mail_even_when_mail_switched_off(owner):
     run(owner, nid, ADA)
     with owner.connect() as c:
         rows = c.execute(text("""SELECT member_id, channel, status, body, rule_key FROM notification_delivery
-                                 WHERE target_url = :u"""), {"u": f"/neuigkeiten/{nid}"}).all()
+                                 WHERE target_url = :u"""), {"u": f"/news/{nid}"}).all()
         bells = c.execute(text("SELECT member_id, type FROM notification WHERE target_url = :u"),
-                          {"u": f"/neuigkeiten/{nid}"}).all()
+                          {"u": f"/news/{nid}"}).all()
     mail = {r.member_id: r for r in rows if r.channel == "mail"}
     assert MIA in mail and mail[MIA].status == "pending" and mail[MIA].rule_key == "news_important"
     assert mail[MIA].body.startswith("Bitte lesen: Link (https://example.org)")  # Klartext statt Markdown
@@ -510,14 +510,14 @@ def test_important_mail_has_the_full_text(owner):
     run(owner, nid, ADA)
     with owner.connect() as c:
         rows = c.execute(text("SELECT channel, body FROM notification_delivery WHERE target_url = :u"),
-                         {"u": f"/neuigkeiten/{nid}"}).all()
+                         {"u": f"/news/{nid}"}).all()
         bell = c.execute(text("SELECT body FROM notification WHERE target_url = :u LIMIT 1"),
-                         {"u": f"/neuigkeiten/{nid}"}).scalar_one()
+                         {"u": f"/news/{nid}"}).scalar_one()
     mails = [r.body for r in rows if r.channel == "mail"]
     assert mails and all(m == body.strip() for m in mails)
     assert len(bell) <= 140 and all(len(r.body) <= 140 for r in rows if r.channel == "push")
     msg = build_mail(to="x@example.org", member_id=PIA, rule_key="news_important", title="Wichtig: x", body=mails[0],
-                     target_url=f"/neuigkeiten/{nid}")
+                     target_url=f"/news/{nid}")
     txt = msg.get_body(("plain",)).get_content()
     assert "Viel Text. Viel Text." in txt and txt.count("Viel Text.") == 400 and "In der App ansehen" in txt
     # Andere Regeln kürzen, mit Hinweis
@@ -530,7 +530,7 @@ def test_deleted_news_drops_deliveries_and_bells(client, owner):
     nid, r = create(TOM, client, publish="now")
     ok(r)
     wait_dispatched(owner, nid)
-    url = f"/neuigkeiten/{nid}"
+    url = f"/news/{nid}"
     with owner.connect() as c:
         assert c.execute(text("SELECT count(*) FROM notification WHERE target_url = :u"), {"u": url}).scalar_one()
     d = SimpleNamespace(created_at=datetime.now(UTC), channel="push", member_id=MIA, rule_key="news_new",
@@ -567,7 +567,7 @@ def test_publish_due_rechecks_rights(client, owner):
     wait_dispatched(owner, nid)
     with owner.connect() as c:
         got = c.execute(text("SELECT member_id, type, title FROM notification WHERE target_url = :u"),
-                        {"u": f"/neuigkeiten/{nid}"}).all()
+                        {"u": f"/news/{nid}"}).all()
     assert [(g.member_id, g.type) for g in got] == [(MIA, "news_not_published")]
     assert got[0].title == "Neuigkeit nicht veröffentlicht: Berechtigung fehlt"
 

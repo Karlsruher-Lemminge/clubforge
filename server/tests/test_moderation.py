@@ -273,10 +273,10 @@ def test_new_report_notifies_the_responsible(client, owner, world):
     for rid in (rudel_report, club_report):
         wait_dispatched(owner, rid)
     tom, ada = bells(owner, TOM, "report_new"), bells(owner, ADA, "report_new")
-    assert f"/meldungen/{rudel_report}" in {b.target_url for b in tom}  # Ada ist hier auch Rudel-Admin
+    assert f"/reports/{rudel_report}" in {b.target_url for b in tom}  # Ada ist hier auch Rudel-Admin
     assert not bells(owner, MIA, "report_new")
-    assert f"/meldungen/{club_report}" in {b.target_url for b in ada}
-    assert f"/meldungen/{club_report}" not in {b.target_url for b in tom}  # nie an die gemeldete Person
+    assert f"/reports/{club_report}" in {b.target_url for b in ada}
+    assert f"/reports/{club_report}" not in {b.target_url for b in tom}  # nie an die gemeldete Person
     assert all("Pytest-Moderation" not in (b.body or "") for b in tom + ada)  # nur Grund und Bereich, nie der Inhalt
 
 
@@ -752,7 +752,7 @@ def test_escalation_exactly_once(client, owner, world):
     assert one(owner, "SELECT count(*) AS n FROM domain_event WHERE type = 'ReportEscalated' AND aggregate_id = :r",
                r=rid).n == 1
     wait_dispatched(owner, rid)
-    assert f"/meldungen/{rid}" in {b.target_url for b in bells(owner, ADA, "report_escalated")}
+    assert f"/reports/{rid}" in {b.target_url for b in bells(owner, ADA, "report_escalated")}
     # eskalierte Meldungen prüft weiter auch der Rudel-Admin
     assert ok(decide(client, TOM, rid, dismiss=True))["status"] == "dismissed"
 

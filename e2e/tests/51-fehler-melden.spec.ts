@@ -12,8 +12,8 @@ const NOTE = 'Der Kalender bleibt leer (E2E 51)';
 
 async function cleanup() {
   await ownerSql(`DELETE FROM problem_report WHERE member_id = ${MIA}`);
-  await ownerSql(`DELETE FROM notification WHERE target_url = '/admin/fehlerberichte'`);
-  await ownerSql(`DELETE FROM notification_delivery WHERE target_url = '/admin/fehlerberichte'`);
+  await ownerSql(`DELETE FROM notification WHERE target_url = '/admin/problem-reports'`);
+  await ownerSql(`DELETE FROM notification_delivery WHERE target_url = '/admin/problem-reports'`);
 }
 
 /** Alle Werte eines Berichts als Pfad → Text, wie die Seite sie zeigt (Wahrheitswerte übersetzt). */
@@ -47,13 +47,13 @@ test('Fehler melden: Anzeige gleich Nutzlast, offline teilen, Ada erledigt den B
   try {
     const mia = await openApp(browser, 'mia', { width: 1280, height: 900 });
     await synced(mia.page);
-    await mia.page.goto('/profil/ueber');
+    await mia.page.goto('/profile/about');
     // ausführliches Protokoll: geöffnete Ansichten erscheinen als Vorlage
     await mia.page.getByTestId('about-verbose').click();
     await expect(mia.page.getByTestId('about-diagnosis')).toContainText('Läuft bis');
     await mia.page.getByTestId('about-report').click();
     await expectFrom(mia.page, 'Mia');
-    await expect(mia.page.getByTestId('report-contents')).toContainText('nav.open route=/profil/fehler-melden');
+    await expect(mia.page.getByTestId('report-contents')).toContainText('nav.open route=/profile/report-problem');
     await mia.page.getByTestId('report-note').fill(NOTE);
 
     // Ohne Netz: nichts geht verloren, Kopieren steht bereit
@@ -77,7 +77,7 @@ test('Fehler melden: Anzeige gleich Nutzlast, offline teilen, Ada erledigt den B
     expect(ref).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}$/);
 
     // Ohne Protokoll fehlen die Zeilen in der Anzeige
-    await mia.page.goto('/profil/fehler-melden');
+    await mia.page.goto('/profile/report-problem');
     await showContents(mia.page);
     await expect(mia.page.getByTestId('report-row-log.0')).toBeVisible();
     await mia.page.getByTestId('report-with-log').click();
@@ -113,7 +113,7 @@ test('Protokoll: Personenwechsel und beendete Sitzung löschen es vom Gerät', a
   // Beim Personenwechsel lädt die App neu; trifft die Frage genau dann ein, fragt `poll` noch einmal
   const stored = () => page.evaluate(() => ['verbose', 'crash'].map((k) => localStorage.getItem(`cf-diag-${k}`))).catch(() => [null]);
   const leaveTraces = async () => {
-    await page.goto('/profil/ueber');
+    await page.goto('/profile/about');
     await page.getByTestId('about-verbose').click();
     await expect(page.getByTestId('about-diagnosis')).toContainText('Läuft bis');
     await page.evaluate(() => void setTimeout(() => { throw new RangeError('E2E 51'); }));
@@ -122,7 +122,7 @@ test('Protokoll: Personenwechsel und beendete Sitzung löschen es vom Gerät', a
   try {
     await leaveTraces();
     // Dieselbe Person nach dem Neuladen: alles noch da
-    await page.goto('/profil/fehler-melden');
+    await page.goto('/profile/report-problem');
     await showContents(page);
     await expect(page.getByTestId('report-row-crash.type')).toHaveText('RangeError');
     await expect(page.getByTestId('report-contents')).toContainText('verbose.on');
@@ -131,7 +131,7 @@ test('Protokoll: Personenwechsel und beendete Sitzung löschen es vom Gerät', a
     await ctx.clearCookies();
     await ctx.addCookies((JSON.parse(fs.readFileSync(authFile('tom'), 'utf8')) as { cookies: Parameters<typeof ctx.addCookies>[0] }).cookies);
     // Mias lokale Daten öffnen zuerst, dann stellt sich Tom heraus: Auch ein schon offener Bericht beginnt neu
-    await page.goto('/profil/fehler-melden');
+    await page.goto('/profile/report-problem');
     await expect.poll(stored).toEqual([null, null]);
     await expectFrom(page, 'Tom');
     await expect(page.getByTestId('report-row-sync.db_error')).toHaveCount(0);
@@ -164,7 +164,7 @@ for (const senden of [true, false])
         await ((await maybe.getAttribute('aria-pressed')) === 'true' ? page.getByTestId('rsvp-going') : maybe).click();
         await expect(page.getByTestId('pending')).toBeVisible();
       }
-      await page.goto('/profil/fehler-melden');
+      await page.goto('/profile/report-problem');
       await expectFrom(page, 'Mia');
       await page.getByTestId('report-note').fill(NOTE);
       // Sonst lädt der Tab manchmal schon vor dem Klick neu, und der Klick schickt Toms leeren Bericht ab
@@ -193,13 +193,13 @@ test('Lädt der Tab nach dem Personenwechsel langsam neu, erscheint die neue Per
   const ctx = await browser.newContext({ storageState: authFile('mia'), serviceWorkers: 'block', ignoreHTTPSErrors: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', baseURL: process.env.CF_BASE_URL, viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   try {
-    await page.goto('/profil/fehler-melden');
+    await page.goto('/profile/report-problem');
     await expectFrom(page, 'Mia');
     await page.getByTestId('report-note').fill(NOTE);
     let release = () => {};
     const held = new Promise<void>((r) => (release = r));
     let reloads = 0;
-    await page.route('**/profil/fehler-melden', async (route) => {
+    await page.route('**/profile/report-problem', async (route) => {
       reloads++;
       await held;
       await route.continue();
@@ -239,7 +239,7 @@ test('Fehlerseite: ein Absturz beim Zeichnen lässt sich melden, die Seite neu l
   try {
     // Antwort in falscher Form: Verwaltung und Profil prüfen sie nicht, der Zugriff wirft beim Zeichnen
     await mia.page.route('**/api/v1/version', (r) => r.fulfill({ json: { version: { kaputt: true }, build: null, min_app_version: '0.0.0' } }));
-    await mia.page.goto('/profil/ueber');
+    await mia.page.goto('/profile/about');
     await expect(mia.page.getByTestId('crash-screen')).toBeVisible();
     await mia.page.getByTestId('crash-report').click();
     await showContents(mia.page);
@@ -252,7 +252,7 @@ test('Fehlerseite: ein Absturz beim Zeichnen lässt sich melden, die Seite neu l
     await mia.page.getByTestId('crash-reload').click();
     await expect(mia.page.getByTestId('home')).toBeVisible();
     await expect(mia.page.getByTestId('crash-screen')).toHaveCount(0);
-    await mia.page.goto('/profil/ueber');
+    await mia.page.goto('/profile/about');
     await expect(mia.page.getByTestId('about-page')).toBeVisible();
   } finally {
     await mia.ctx.close();
@@ -264,7 +264,7 @@ test('Fehlerseite: Vom verworfenen Bericht erfährt nach zwei Personenwechseln n
   const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 900 });
   try {
     await page.route('**/api/v1/version', (r) => r.fulfill({ json: { version: { kaputt: true }, build: null, min_app_version: '0.0.0' } }));
-    await page.goto('/profil/ueber');
+    await page.goto('/profile/about');
     await page.getByTestId('crash-report').click();
     await expectFrom(page, 'Mia');
     await page.getByTestId('report-note').fill(NOTE);
@@ -281,7 +281,7 @@ test('Fehlerseite: Vom verworfenen Bericht erfährt nach zwei Personenwechseln n
     await page.goto('/');
     // Lädt der Tab nach dem Personenwechsel gerade selbst neu, bricht das den Aufruf ab
     await expect(async () => expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).toContain(ole!.id)).toPass({ timeout: 90_000 });
-    await expect(() => page.goto('/profil/fehler-melden')).toPass({ timeout: 60_000 });
+    await expect(() => page.goto('/profile/report-problem')).toPass({ timeout: 60_000 });
     await expectFrom(page, 'Ole');
     await expect(page.getByTestId('report-restarted')).toHaveCount(0);
     expect(await ownerSql(`SELECT 1 FROM problem_report WHERE note = '${NOTE}'`)).toHaveLength(0);

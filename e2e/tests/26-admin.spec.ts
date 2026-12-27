@@ -10,7 +10,7 @@ test('Admin: Begriff „Team“ und Mitfahrten aus → Mitglied sieht den neuen 
   await expect(b.page.getByTestId('rides')).toBeVisible({ timeout: 60_000 });
   // Der Gruppenbegriff steht am Handy unter „Verein“: zweiter Tab neben dem offenen Termin
   const club = await b.ctx.newPage();
-  await club.goto('/verein');
+  await club.goto('/club');
   await expect(club.getByTestId('nav-rudel')).toContainText('Gruppen', { timeout: 60_000 });
 
   // Ada: Verein › Verwaltung › Verein: „Team“ statt des Standards „Gruppe“
@@ -200,7 +200,7 @@ test('Anmeldung: Mit aktivem Google lässt sich der Link per Mail nicht abschalt
   );
   const a = await openApp(browser, 'ada');
   try {
-    await a.page.goto('/admin/anmeldung');
+    await a.page.goto('/admin/sign-in');
     await expect(a.page.getByTestId('auth-email')).toContainText('Google oder Microsoft ist aktiv', { timeout: 60_000 });
     await expect(a.page.getByTestId('auth-email').getByRole('switch').first()).toBeDisabled();
     await expect(a.page.getByTestId('auth-email-social-no-smtp')).toHaveCount(0);
@@ -223,7 +223,7 @@ test('Speicher pro Person: Ada stellt ihn ein, Ungültiges lässt sich nicht spe
   const saved = () => ownerSql<{ value: unknown }>(`SELECT value FROM club_setting WHERE key = 'files'`).then((r) => r[0]?.value);
   await ownerSql(`DELETE FROM club_setting WHERE key = 'files'`);
   const { ctx, page } = await openApp(browser, 'ada');
-  await page.goto('/admin/standards');
+  await page.goto('/admin/defaults');
   await page.getByTestId('def-topic-files-toggle').click({ timeout: 60_000 });
   const field = page.getByTestId('def-person-gb');
   await expect(field).toHaveValue('2', { timeout: 60_000 });

@@ -367,7 +367,7 @@ test('Personenwechsel im offenen Tab: Suchtreffer und Suchwort von Mia verschwin
     await page.getByTestId('search-input').fill(f.title);
     const hits = page.locator('[data-testid^="search-hit"]').filter({ hasText: f.title });
     await expect(hits.first()).toBeVisible({ timeout: 30_000 });
-    await expect(page).toHaveURL(/\/suche\?q=/);
+    await expect(page).toHaveURL(/\/search\?q=/);
     const left = new URL(page.url());
     left.searchParams.delete('q');
     const address = left.href;
@@ -395,11 +395,11 @@ test('Personenwechsel im offenen Tab: getippter Text von Mia bleibt nicht im For
   const { ctx, page, take } = await miaAnswers(browser, f);
   try {
     await fromHeader(page, 'nav-suche');
-    await page.evaluate(() => { window.history.pushState(null, '', '/termin/neu'); window.dispatchEvent(new PopStateEvent('popstate', { state: null })); });
+    await page.evaluate(() => { window.history.pushState(null, '', '/events/new'); window.dispatchEvent(new PopStateEvent('popstate', { state: null })); });
     await page.getByTestId('ev-title').fill('Text von Mia');
     await take();
     await expect(page.getByTestId('ev-title')).not.toHaveValue('Text von Mia', { timeout: 60_000 });
-    await expect(page).toHaveURL(/\/termin\/neu$/);
+    await expect(page).toHaveURL(/\/events\/new$/);
     expect(await given(f)).toEqual({});
   } finally {
     await ctx.close();
@@ -536,7 +536,7 @@ test('Kalender: „Ohne Antwort“ zeigt nur offene Termine; die alte Adresse ö
   const f = await makeEvent();
   const { ctx, page } = await openApp(browser, 'mia');
   try {
-    await page.goto('/kalender?filter=offen');
+    await page.goto('/calendar?filter=offen');
     await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'true', { timeout: 60_000 });
     await expect(page.getByTestId(`occ-${f.occ}`)).toBeVisible({ timeout: 60_000 });
     // Offene tragen „Antworten“, eine gegebene Antwort hat keine Zeile hier
@@ -601,7 +601,7 @@ test('„Ohne Antwort“ über die Adresse, zweispaltig am Rechner', async ({ br
   const f = await makeEvent();
   const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
   try {
-    await page.goto('/kalender?filter=offen');
+    await page.goto('/calendar?filter=offen');
     await expect(page.getByTestId('calendar-split')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'true');
     await expect.poll(() => new URL(page.url()).search).toBe('');
@@ -610,7 +610,7 @@ test('„Ohne Antwort“ über die Adresse, zweispaltig am Rechner', async ({ br
     await page.getByTestId(`occ-${f.occ}`).click();
     await expect(page.getByTestId('split-detail').getByTestId('occurrence')).toBeVisible();
     await page.goBack();
-    await expect(page).toHaveURL(/\/kalender$/);
+    await expect(page).toHaveURL(/\/calendar$/);
     await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'false');
   } finally {
     await ctx.close();

@@ -6,6 +6,6 @@ export interface PluginFrameProps {
   /** Anzeigename in der Sprache der Person */
   name: string;
   title: string;
-  /** Rohwert aus `?ziel=` */
+  /** Rohwert aus `?target=` */
   target?: unknown;
 }

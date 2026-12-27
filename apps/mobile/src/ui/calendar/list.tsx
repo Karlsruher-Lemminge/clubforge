@@ -249,7 +249,7 @@ export function OccurrenceRow({ o: row, now, prefix = 'occ', opened }: { o: Upco
     <Line
       testID={`${prefix}-${o.id}`}
       opened={opened}
-      onPress={() => router.push(`/termin/${o.id}`)}
+      onPress={() => router.push(`/events/${o.id}`)}
       time={<Time at={o.start_at} quiet={cancelled} />}
       title={o.title}
       quiet={cancelled}
@@ -286,7 +286,7 @@ function PreviewLine({ p, opened }: { p: PreviewRow; opened?: boolean }) {
       testID={`preview-${p.id}`}
       label={tr(cancelled ? 'calendar.previewTitleTimeCancelled' : 'calendar.previewTitleTime', { title: p.title, time })}
       opened={opened}
-      onPress={() => router.push(`/vorschau/${p.id}`)}
+      onPress={() => router.push(`/preview/${p.id}`)}
       time={p.all_day ? <Text style={{ fontSize: FS.xs, fontWeight: '700', color: t.muted }}>{tr('calendar.allDay')}</Text> : <Time at={p.start_at} quiet />}
       title={p.title}
       quiet

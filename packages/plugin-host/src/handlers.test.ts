@@ -491,14 +491,14 @@ describe('Ein Nein gilt bis zum Neuladen', () => {
 });
 
 describe('Links auf die eigene Adresse', () => {
-  it.each(['https://verein.example.org/profil', 'https://VEREIN.example.org/x', 'https://verein.example.org./x', 'https://verein.example.org:8443/x', 'https://verein.example.org', 'https://[kaputt/x'])('%s: abgelehnt ohne Dialog', async (url) => {
+  it.each(['https://verein.example.org/profile', 'https://VEREIN.example.org/x', 'https://verein.example.org./x', 'https://verein.example.org:8443/x', 'https://verein.example.org', 'https://[kaputt/x'])('%s: abgelehnt ohne Dialog', async (url) => {
     const { h, ui, host } = setup();
     expect(await code(h['ui.openExternal']!({ url }, ui))).toBe('invalid_params');
     expect(host.openExternal).not.toHaveBeenCalled();
   });
   it('fremde gehen, auch mit der eigenen im Pfad', async () => {
     const { h, ui } = setup();
-    expect(await code(h['ui.openExternal']!({ url: 'https://example.org/verein.example.org' }, ui))).toBe('ok');
+    expect(await code(h['ui.openExternal']!({ url: 'https://example.org/club.example.org' }, ui))).toBe('ok');
   });
 });
 

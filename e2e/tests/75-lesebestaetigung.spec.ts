@@ -36,7 +36,7 @@ test('Namen erscheinen, der Schalter wirkt in beide Richtungen', async ({ browse
   await tom.page.getByTestId('readers-sheet-close').click();
 
   // Mia schaltet aus: weg bei Tom, auch über das Menü der Nachricht
-  await mia.page.goto('/profil');
+  await mia.page.goto('/profile');
   const sw = mia.page.getByTestId('profile-receipts');
   await expect(sw).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
   await sw.click();

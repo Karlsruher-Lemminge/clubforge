@@ -189,7 +189,7 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
           label={tr('calendar.seeAllGroups', { groups: g.other })}
           onPress={() => {
             onClose();
-            router.push('/rudel');
+            router.push('/groups');
           }}
         />
       </View>

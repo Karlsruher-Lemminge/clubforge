@@ -949,7 +949,7 @@ def test_sync_conflict_notifies_club_admins(owner):
         notices = list(sync_conflict(Ctx(c, ev, datetime.now(UTC))))
         admins = set(c.execute(text("SELECT id FROM member WHERE is_club_admin AND status = 'active'")).scalars())
     assert {n.member_id for n in notices} == admins and ADA in admins
-    assert notices[0].title == "Abgleich abgebrochen: Löschschutz" and notices[0].url == "/admin/mitgliederquelle"
+    assert notices[0].title == "Abgleich abgebrochen: Löschschutz" and notices[0].url == "/admin/member-source"
     ev.type, ev.payload = "MemberSyncConflict", {"new_conflicts": 2, "provisioning_errors": 0}
     with owner.connect() as c:
         assert next(iter(sync_conflict(Ctx(c, ev, datetime.now(UTC))))).title == "Abgleich der Mitglieder: 2 neue " \

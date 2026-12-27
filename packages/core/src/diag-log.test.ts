@@ -11,7 +11,7 @@ const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 /** Was nie im Protokoll stehen darf: Name, Adresse, Telefon, Token, Suchbegriff, Nachricht, Host, ID. */
 const SECRETS = [
   'Mia Beispiel', 'mia@example.org', '+49 721 1234567', '0721 1234567', 'eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln', 'Bearer abc.def',
-  'Treffen um 18 Uhr bei mir', 'verein.example.org', '018f2c3a-7b1e-7c00-8000-1234567890ab', '/termin/018f2c3a-7b1e-7c00-8000-1234567890ab?q=Knie',
+  'Treffen um 18 Uhr bei mir', 'verein.example.org', '018f2c3a-7b1e-7c00-8000-1234567890ab', '/events/018f2c3a-7b1e-7c00-8000-1234567890ab?q=Knie',
 ];
 
 class Memory implements DiagStore {
@@ -175,12 +175,12 @@ describe('ausführliches Protokoll', () => {
   it('liegt auf dem Gerät, übersteht einen Neustart und endet nach 7 Tagen', () => {
     log.log('app.start', { platform: 'web' });
     log.setVerbose(true);
-    log.log('nav.open', { route: '/termin/[id]' });
+    log.log('nav.open', { route: '/events/[id]' });
     vi.runAllTimers();
     const next = new DiagLog(clock);
     next.attach(store);
     next.log('nav.open', { route: '/chats' });
-    expect(next.lines().map((l) => l.slice(25))).toEqual(['app.start platform=web', 'verbose.on', 'nav.open route=/termin/[id]', 'nav.open route=/chats']);
+    expect(next.lines().map((l) => l.slice(25))).toEqual(['app.start platform=web', 'verbose.on', 'nav.open route=/events/[id]', 'nav.open route=/chats']);
     now += VERBOSE_MS;
     next.log('nav.open', { route: '/chats' });
     expect(next.verboseUntil()).toBeNull();
@@ -207,9 +207,9 @@ describe('ausführliches Protokoll', () => {
     now += 10;
     other.log('nav.open', { route: '/chats' });
     now += 10;
-    log.log('nav.open', { route: '/rudel' });
+    log.log('nav.open', { route: '/groups' });
     vi.runAllTimers();
-    expect(other.lines().map((l) => l.split(' ')[2]).slice(1)).toEqual(['route=/chats', 'route=/rudel']);
+    expect(other.lines().map((l) => l.split(' ')[2]).slice(1)).toEqual(['route=/chats', 'route=/groups']);
     log.setVerbose(false);
     other.log('nav.open', { route: '/chats' });
     vi.runAllTimers();
@@ -289,7 +289,7 @@ describe('Besitzer: ein Gerät, mehrere Personen und Vereine', () => {
   it('dieselbe Person nach einem Neustart behält alles', () => {
     used(MIA);
     const later = restart();
-    later.log('nav.open', { route: '/rudel' });
+    later.log('nav.open', { route: '/groups' });
     later.setOwner(MIA);
     later.setOwner(MIA);
     expect(events(later)).toEqual(['verbose.on', 'nav.open', 'app.crash', 'nav.open']);
@@ -370,7 +370,7 @@ describe('Hilfen', () => {
     log.log('api.failed', { method: 'GET', area: apiArea('/api/v1/messages/018f2c3a-7b1e-7c00-8000-1234567890ab/link-preview/url'), status: 404 });
     expect(log.lines()[0]!.slice(25)).toBe('api.failed method=GET area=messages status=404');
     expect(apiArea('/healthz')).toBe('other');
-    expect(routeTemplate(['termin', '[id]'])).toBe('/termin/[id]');
+    expect(routeTemplate(['events', '[id]'])).toBe('/events/[id]');
     expect(routeTemplate([])).toBe('/');
   });
 });

@@ -2,13 +2,13 @@ import { expect, test } from '@playwright/test';
 
 import { openApp } from './helpers';
 
-/** Fehler beim Web-Login zeigen eine verständliche Seite statt rohem JSON (Callback leitet auf /anmelden?fehler=<code>). */
+/** Fehler beim Web-Login zeigen eine verständliche Seite statt rohem JSON (Callback leitet auf /login?error=<code>). */
 
 test('Callback mit falschem state: verständliche Seite mit „Erneut anmelden“', async ({ browser }) => {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE', baseURL: process.env.CF_BASE_URL });
   const page = await ctx.newPage();
   await page.goto('/api/v1/auth/callback?code=x&state=y');
-  await expect(page).toHaveURL(/\/anmelden\?fehler=invalid_state$/);
+  await expect(page).toHaveURL(/\/login\?error=invalid_state$/);
   await expect(page.getByTestId('login-error')).toContainText('abgelaufen');
   await expect(page.getByTestId('login-error')).toContainText('neu');
   // darunter wieder die Anmeldewege
@@ -22,12 +22,12 @@ test('Abbruch in Zitadel und unbekannter Code: nur der Code in der URL, passende
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE', baseURL: process.env.CF_BASE_URL });
   const page = await ctx.newPage();
   await page.goto('/api/v1/auth/callback?error=access_denied&error_description=Freitext');
-  await expect(page).toHaveURL(/\/anmelden\?fehler=oidc_error$/);
+  await expect(page).toHaveURL(/\/login\?error=oidc_error$/);
   await expect(page.getByTestId('login-error')).toContainText('abgebrochen');
 
-  await page.goto('/anmelden?fehler=not_member');
+  await page.goto('/login?error=not_member');
   await expect(page.getByTestId('login-error')).toContainText('Mitgliederverwaltung');
-  await page.goto('/anmelden?fehler=irgendwas');
+  await page.goto('/login?error=irgendwas');
   await expect(page.getByTestId('login-error')).toContainText('nicht geklappt');
   await ctx.close();
 });

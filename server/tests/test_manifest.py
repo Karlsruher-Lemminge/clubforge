@@ -234,17 +234,17 @@ def test_legal_links_default_to_own_pages_or_club_urls():
     cfg = dataclasses.replace(settings, public_url="https://app.example.org", legal_privacy_url="",
                               legal_imprint_url="", legal_account_deletion_url="")
     legal = manifest.build_manifest(cfg, OIDC)["legal"]
-    assert legal == {"privacy": {"de": "https://app.example.org/datenschutz"}, "imprint": None,
-                     "account_deletion": "https://app.example.org/konto-loeschen"}
-    own = dataclasses.replace(cfg, legal_privacy_url="https://verein.example.org/datenschutz",
+    assert legal == {"privacy": {"de": "https://app.example.org/privacy"}, "imprint": None,
+                     "account_deletion": "https://app.example.org/delete-account"}
+    own = dataclasses.replace(cfg, legal_privacy_url="https://verein.example.org/privacy",
                               legal_imprint_url="https://verein.example.org/impressum")
     legal = manifest.build_manifest(own, OIDC)["legal"]
-    assert legal["privacy"]["de"] == "https://verein.example.org/datenschutz"
+    assert legal["privacy"]["de"] == "https://verein.example.org/privacy"
     assert legal["imprint"] == "https://verein.example.org/impressum"
     # Verwaltung (`legal`) vor den Startwerten, je Feld: was dort fehlt, bleibt beim Startwert
-    db = {"legal": {"privacy_url": "https://db.example.org/datenschutz",
+    db = {"legal": {"privacy_url": "https://db.example.org/privacy",
                     "account_deletion_url": "https://db.example.org/loeschen"}}
     legal = manifest.build_manifest(own, OIDC, db)["legal"]
-    assert legal == {"privacy": {"de": "https://db.example.org/datenschutz"},
+    assert legal == {"privacy": {"de": "https://db.example.org/privacy"},
                      "imprint": "https://verein.example.org/impressum",
                      "account_deletion": "https://db.example.org/loeschen"}

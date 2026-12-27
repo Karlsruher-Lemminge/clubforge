@@ -27,11 +27,11 @@ describe('Seiten eines Plugins', () => {
   it('Hin- und Rückweg', () => {
     expect(parsePluginPagePath(pluginPagePath('auslagen', 'neu', 'beleg_7'))).toEqual({ slug: 'auslagen', page: 'neu', target: 'beleg_7' });
     expect(parsePluginPagePath(pluginPagePath('auslagen', 'neu'))).toEqual({ slug: 'auslagen', page: 'neu' });
-    expect(pluginAppUrl('auslagen', 'neu')).toBe('org.clubforge.app:///erweiterung/auslagen/neu');
+    expect(pluginAppUrl('auslagen', 'neu')).toBe('org.clubforge.app:///plugin/auslagen/neu');
   });
 
   it('andere Adressen sind keine', () => {
-    for (const path of ['/profil', '/erweiterung/auslagen', '/erweiterung/auslagen/neu/mehr', '/erweiterung/auslagen/neu?x=1', '//erweiterung/a/b']) expect(parsePluginPagePath(path)).toBeNull();
+    for (const path of ['/profile', '/plugin/auslagen', '/plugin/auslagen/neu/mehr', '/plugin/auslagen/neu?x=1', '//plugin/a/b']) expect(parsePluginPagePath(path)).toBeNull();
   });
 });
 

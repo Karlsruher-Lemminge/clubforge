@@ -44,7 +44,7 @@ test('Gemeldetes Bild: für alle anderen sofort ein Platzhalter, nach „kein Ve
 
   const [{ id }] = await ownerSql<{ id: string }>(
     `SELECT r.id FROM report r JOIN attachment a ON a.id = r.target_id JOIN message m ON m.id = a.owner_id WHERE m.body = $1`, [text]);
-  await tom.page.goto(`/meldungen/${id}`);
+  await tom.page.goto(`/reports/${id}`);
   await expect(tom.page.getByTestId('review-image')).toBeVisible({ timeout: 30_000 });
   await tom.page.getByTestId('review-submit').click(); // vorausgewählt: kein Verstoß
   await expect(tom.page.getByTestId('review-result')).toBeVisible({ timeout: 30_000 });
@@ -93,7 +93,7 @@ test('Gemeldetes Bild am Termin: Tom merkt nichts, eine andere verantwortliche P
      SELECT id AS occ FROM o`,
     [`E2E Bild ${run}`, tomId, schwimmen, PERSONAS.tom, PERSONAS.ole]);
   const [tom, mia, ole] = [await openApp(browser, 'tom'), await openApp(browser, 'mia'), await openApp(browser, 'ole')];
-  for (const s of [tom, mia, ole]) await s.page.goto(`/termin/${occ}`);
+  for (const s of [tom, mia, ole]) await s.page.goto(`/events/${occ}`);
   const chooser = tom.page.waitForEvent('filechooser');
   await tom.page.getByTestId('occurrence-attach').click({ timeout: 60_000 });
   await (await chooser).setFiles({ name: `Geheim-${run}.png`, mimeType: 'image/png', buffer: PNG });
@@ -161,7 +161,7 @@ test('Bilder erst nach Freigabe: Text sofort, Bild nach „Freigeben“', async 
   const [ole, mia] = [await openApp(browser, 'ole'), await openApp(browser, 'mia')];
   const text = `E2E Freigabe ${Date.now()}`;
   try {
-    await ada.page.goto('/admin/meldungen');
+    await ada.page.goto('/admin/reports');
     await ada.page.getByTestId('reports-tab-rules').click();
     await ada.page.getByTestId('image-approval').click();
     await expect(ada.page.getByText('Neue Bilder und Videos warten jetzt auf Freigabe.')).toBeVisible({ timeout: 30_000 });
@@ -183,7 +183,7 @@ test('Wortfilter: offline geschrieben, danach Hinweis und Text zurück im Eingab
   const ada = await openApp(browser, 'ada');
   const ole = await openApp(browser, 'ole', undefined, true);
   try {
-    await ada.page.goto('/admin/meldungen');
+    await ada.page.goto('/admin/reports');
     await ada.page.getByTestId('reports-tab-rules').click();
     await ada.page.getByTestId('word-filter-toggle').click();
     await ada.page.getByTestId('filter-extra').fill('Quaxel');
@@ -217,7 +217,7 @@ test('Blockieren im Profil mit Meldung; Neuigkeiten der Person sind zugeklappt',
   const mia = await openApp(browser, 'mia');
   try {
     await resetReportLimit('mia');
-    await mia.page.goto(`/verzeichnis/${tom}`);
+    await mia.page.goto(`/members/${tom}`);
     await mia.page.getByTestId('profile-block').click();
     await mia.page.getByTestId('block-report').click(); // Melden ist eine eigene Wahl, nicht voreingestellt
     await mia.page.getByTestId('block-submit').click();
@@ -226,7 +226,7 @@ test('Blockieren im Profil mit Meldung; Neuigkeiten der Person sind zugeklappt',
     await expect(mia.page.getByTestId('report-thanks')).toBeVisible({ timeout: 30_000 });
     await mia.page.getByTestId('report-done').click();
     await expect(mia.page.getByTestId('profile-block')).toContainText('Blockade aufheben');
-    await mia.page.goto(`/neuigkeiten/${news}`);
+    await mia.page.goto(`/news/${news}`);
     await expect(mia.page.getByTestId('news-blocked-show')).toBeVisible({ timeout: 60_000 });
     await expect(mia.page.getByTestId('news-body-view')).toHaveCount(0);
     await mia.page.getByTestId('news-blocked-show').click();
@@ -245,14 +245,14 @@ test('Meldung gegen die einzige Vereins-Admin: ehrliche Auskunft mit Kontakt, au
   const mia = await openApp(browser, 'mia');
   try {
     await resetReportLimit('mia');
-    await mia.page.goto(`/verzeichnis/${ada}`);
+    await mia.page.goto(`/members/${ada}`);
     await mia.page.getByTestId('profile-report').click();
     await mia.page.getByTestId('report-reason-other').click();
     await mia.page.getByTestId('report-submit').click();
     await expect(mia.page.getByTestId('report-no-reviewer')).toContainText('niemand außer der gemeldeten Person', { timeout: 30_000 });
     await expect(mia.page.getByTestId('report-contact')).toContainText(contact ?? 'keinen Kontakt hinterlegt');
     await mia.page.getByTestId('report-done').click();
-    await mia.page.goto('/profil/meldungen');
+    await mia.page.goto('/profile/reports');
     await expect(mia.page.getByTestId(`my-report-${ada}`)).toContainText('Noch niemand zuständig', { timeout: 60_000 });
   } finally {
     await ownerSql(`DELETE FROM report WHERE target_type = 'member_profile' AND target_id = $1`, [ada]);

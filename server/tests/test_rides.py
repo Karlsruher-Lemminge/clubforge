@@ -52,7 +52,7 @@ def _cleanup(owner):
         occs = [r[0] for r in c.execute(text("SELECT id FROM occurrence WHERE event_id = ANY(:e)"), {"e": EVENTS})]
         rides = [r[0] for r in c.execute(text("SELECT id FROM ride WHERE occurrence_id = ANY(:o)"), {"o": occs})]
         convs = [r[0] for r in c.execute(text("SELECT id FROM conversation WHERE ride_id = ANY(:r)"), {"r": rides})]
-        urls = [f"/termin/{o}" for o in occs] + [f"/chats/{x}" for x in convs]
+        urls = [f"/events/{o}" for o in occs] + [f"/chats/{x}" for x in convs]
         p = {"e": EVENTS, "o": occs, "r": rides, "c": convs, "u": urls}
         for sql in ("DELETE FROM notification WHERE target_url = ANY(:u)",
                     "DELETE FROM notification_delivery WHERE target_url = ANY(:u)",
@@ -139,7 +139,7 @@ def bells(owner, oid: UUID, rule: str) -> dict[UUID, list[str]]:
     out: dict[UUID, list[str]] = {}
     with owner.connect() as c:
         for r in c.execute(text("SELECT member_id, body FROM notification WHERE target_url = :u AND type = :t"),
-                           {"u": f"/termin/{oid}", "t": rule}):
+                           {"u": f"/events/{oid}", "t": rule}):
             out.setdefault(r.member_id, []).append(r.body)
     return out
 
@@ -358,7 +358,7 @@ def test_ride_notifications(client, owner):
     with owner.connect() as c:  # Abfahrt in 71 h: nicht dringend
         prio = {r[0] for r in c.execute(text("""SELECT priority FROM notification_delivery
                                                 WHERE target_url = :u AND rule_key = 'carpool_cancelled'"""),
-                                        {"u": f"/termin/{oid}"})}
+                                        {"u": f"/events/{oid}"})}
     assert prio == {"normal"}
 
 
@@ -375,7 +375,7 @@ def test_cancel_soon_is_high_priority(client, owner):
     with owner.connect() as c:
         rows = c.execute(text("""SELECT member_id, priority FROM notification_delivery
                                  WHERE target_url = :u AND rule_key = 'carpool_cancelled'"""),
-                         {"u": f"/termin/{oid}"}).all()
+                         {"u": f"/events/{oid}"}).all()
     assert {m for m, _ in rows} == {MIA, OLE} and {p for _, p in rows} == {"high"}
 
 

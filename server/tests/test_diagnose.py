@@ -45,7 +45,7 @@ def report(who: UUID, **over) -> dict:
                                                            "at": "2026-12-22T10:00:00.000Z"}]},
             "crash": {"at": "2026-12-22T10:00:00.000Z", "kind": "render", "type": "TypeError",
                       "stack": ["renderRow entry-0a1b2c3d.js:1:2345"]},
-            "log": ["2026-12-22T10:00:00.000Z nav.open route=/termin/[id]"], **over}
+            "log": ["2026-12-22T10:00:00.000Z nav.open route=/events/[id]"], **over}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -55,7 +55,7 @@ def _cleanup(owner):
             c.execute(text("DELETE FROM problem_report WHERE id = ANY(:i) OR member_id = ANY(:m)"),
                       {"i": REPORTS, "m": [MIA, TOM, EVA, PIA]})
             for t in ("notification", "notification_delivery"):
-                c.execute(text(f"DELETE FROM {t} WHERE target_url = '/admin/fehlerberichte'"))
+                c.execute(text(f"DELETE FROM {t} WHERE target_url = '/admin/problem-reports'"))
             c.execute(text("DELETE FROM session WHERE id = ANY(:s)"), {"s": SESSIONS})
     clean()
     yield
@@ -227,12 +227,12 @@ def test_report_reaches_the_admins(client, owner, api_engine):
     assert q(owner, "SELECT count(*) FROM problem_report WHERE member_id = :m", m=MIA)[0][0] == 1
     wait_dispatched(owner, UUID(body["id"]))
     bells = q(owner, """SELECT member_id, body FROM notification WHERE type = 'problem_report'
-                        AND target_url = '/admin/fehlerberichte'""")
+                        AND target_url = '/admin/problem-reports'""")
     assert ADA in {b.member_id for b in bells} and MIA not in {b.member_id for b in bells}
     assert all(ref in b.body and body["note"] not in b.body for b in bells)
     # Ohne Namen: Glocke und Zustellung liegen bei anderen und überleben die Anonymisierung
     name = q(owner, "SELECT display_name FROM member WHERE id = :m", m=MIA)[0][0]
-    sent = q(owner, "SELECT title, body FROM notification_delivery WHERE target_url = '/admin/fehlerberichte'")
+    sent = q(owner, "SELECT title, body FROM notification_delivery WHERE target_url = '/admin/problem-reports'")
     assert not [b for b in [*bells, *sent] if name.split()[0] in f"{b.body}"]
     # Verwaltung: gespeichert ist genau, was die App gesendet hat
     assert client.get("/api/v1/admin/problem-reports", headers=auth(TOM)).status_code == 403
@@ -305,7 +305,7 @@ def test_report_limit_and_foreign_id(client):
 
 @pytest.mark.parametrize("over", [
     {"log": ["2026-12-22T10:00:00.000Z x mia@example.org"]},
-    {"log": ["2026-12-22T10:00:00.000Z x https://verein.example.org/termin"]},
+    {"log": ["2026-12-22T10:00:00.000Z x https://verein.example.org/events"]},
     {"log": ["Zeile\nzwei"]},
     {"log": ["x"] * 601},
     {"crash": {"at": "x", "kind": "render", "type": "Müller", "stack": []}},

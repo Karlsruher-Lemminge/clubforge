@@ -148,9 +148,9 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
                 role and not conn.execute(text("SELECT :r = ANY (cf_plugin_member_roles(:p, :m))"),
                                           {"r": role, "p": d.plugin_id, "m": d.member_id}).scalar()):
             return "plugin_access"
-    if d.rule_key in NEWS_RULES and d.target_url and d.target_url.startswith("/neuigkeiten/"):
+    if d.rule_key in NEWS_RULES and d.target_url and d.target_url.startswith("/news/"):
         # gelöscht (oder nicht mehr veröffentlicht): nichts mehr zu melden; der Schlüssel steht nur im Ziel-Link
-        nid = d.target_url.removeprefix("/neuigkeiten/")
+        nid = d.target_url.removeprefix("/news/")
         if not conn.execute(text("SELECT published FROM news_post WHERE id::text = :n"), {"n": nid}).scalar():
             return "news_deleted"
         if d.rule_key == "news_new" and conn.execute(

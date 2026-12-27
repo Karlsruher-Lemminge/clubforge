@@ -343,7 +343,7 @@ def test_integration_api(rec, club, owner, client, service):
     run("DELETE /ext/{namespace}/{type}/{key}", f"/ext/{NS}/belegung/{oid}")
 
     note = {"title": "Halle 1 gesperrt", "body": "Wasserschaden, Training in Halle 2", "audience": "rudel",
-            "rudel_ids": [str(club.open)], "url": "/rudel"}
+            "rudel_ids": [str(club.open)], "url": "/groups"}
     run("POST /notify", "/notify", status=202, body=note)
     run("POST /notify", "/notify", "Dieselbe Nachricht noch einmal binnen einer Stunde", tag="dublette", body=note)
 

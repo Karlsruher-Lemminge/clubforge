@@ -168,7 +168,7 @@ Für Plugins gilt außerdem:
 {
   "title": "Halle 1 gesperrt",
   "body": "Das Training heute ist in Halle 2.",
-  "url": "/erweiterung/beispiel/start?ziel=heute",
+  "url": "/plugin/beispiel/start?target=heute",
   "audience": "rudel",
   "rudel_ids": ["01990000-0000-7000-8000-00000000000b"]
 }
@@ -191,11 +191,11 @@ Nur Personen, die das Plugin nutzen dürfen, bekommen sie. Die Beschränkung auf
 Statt `audience` nennst du `to`, mit genau einer der beiden Angaben:
 
 ```json
-{ "title": "Beleg erstattet", "url": "/erweiterung/beispiel/start?ziel=b-17", "to": { "persons": ["01990000-0000-7000-8000-00000000000c"] } }
+{ "title": "Beleg erstattet", "url": "/plugin/beispiel/start?target=b-17", "to": { "persons": ["01990000-0000-7000-8000-00000000000c"] } }
 ```
 
 ```json
-{ "title": "Drei Belege warten", "url": "/erweiterung/beispiel/pruefen", "to": { "role": "kasse" } }
+{ "title": "Drei Belege warten", "url": "/plugin/beispiel/pruefen", "to": { "role": "kasse" } }
 ```
 
 | `to` | Recht | Wer |

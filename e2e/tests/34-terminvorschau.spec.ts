@@ -79,7 +79,7 @@ test('Vorschau: gekennzeichnet, Detail ohne Ort, Schalter blendet aus und bleibt
     await expect(page.getByTestId('preview-note')).toContainText('Ort und Details');
     await expect(page.getByTestId(`preview-join-${g.rudel}`)).toHaveText('Beitreten');
     await expect(page.getByText(PLACE)).toHaveCount(0);
-    await page.goto('/kalender');
+    await page.goto('/calendar');
 
     // Schalter im Kalender: aus, bleibt nach dem Neuladen aus, wieder an
     await expect(page.getByTestId('calendar-previews-toggle')).toBeVisible({ timeout: 60_000 });
@@ -110,7 +110,7 @@ test('Vorschau: Beitreten aus der Vorschau, danach der echte Termin ohne Dublett
     // Sobald der echte Termin da ist, wechselt die Seite dorthin, jetzt mit Ort
     await expect(page.getByTestId('occurrence')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(PLACE).first()).toBeVisible({ timeout: 30_000 });
-    await page.goto('/kalender');
+    await page.goto('/calendar');
     await expect(page.getByTestId(`occ-${g.occ}`)).toBeVisible({ timeout: 60_000 });
     await expect(card(page, g.occ)).toHaveCount(0);
     await mia.ctx.close();
@@ -125,7 +125,7 @@ test('Vorschau: Gruppen-Admin schaltet sie aus, sie verschwindet beim anderen Mi
     const eva = await openApp(browser, 'eva');
     await expect(card(eva.page, g.occ)).toBeVisible({ timeout: 60_000 });
     const tom = await openApp(browser, 'tom');
-    await tom.page.goto(`/rudel/${g.rudel}`);
+    await tom.page.goto(`/groups/${g.rudel}`);
     await tom.page.getByTestId('tab-info').click();
     await expect(tom.page.getByTestId('preview-setting')).toContainText('nicht Ort und Details');
     await tom.page.getByTestId('preview-setting-toggle').click();

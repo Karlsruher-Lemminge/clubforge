@@ -91,7 +91,7 @@ export default function ClubAdmins() {
           ) : null}
           <View style={{ alignItems: 'flex-start', gap: 4 }}>
             <Hint>{tr('admin.roles.revoke', { members: terms.member.other })}</Hint>
-            <Button kind="ghost" label={tr('admin.nav.allMembers', { members: terms.member.other })} onPress={() => router.push('/admin/mitglieder')} />
+            <Button kind="ghost" label={tr('admin.nav.allMembers', { members: terms.member.other })} onPress={() => router.push('/admin/members')} />
           </View>
         </View>
       </Section>

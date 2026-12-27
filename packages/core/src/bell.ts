@@ -63,9 +63,9 @@ export const BELL_BUNDLES: Record<string, 'type' | 'target'> = {
 
 /** Gemeinsame Übersicht für Einträge mit je eigenem Ziel; nur Vereins-Admins dürfen sie öffnen. */
 const ADMIN_OVERVIEW: Record<string, string> = {
-  report_new: '/admin/meldungen',
-  report_escalated: '/admin/meldungen',
-  image_pending: '/admin/meldungen',
+  report_new: '/admin/reports',
+  report_escalated: '/admin/reports',
+  image_pending: '/admin/reports',
 };
 
 export interface BellBundle<T extends BellItem = BellItem> {

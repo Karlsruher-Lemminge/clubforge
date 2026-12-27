@@ -37,7 +37,7 @@ async function open(person, page = 'start', { width = 390, height = 640, dark = 
   p.on('console', (m) => { if (/Content.Security|Refused|violat/i.test(m.text())) problems.push(m.text()); });
   p.on('request', (r) => { if (!r.url().startsWith(base) && !/^(blob|data|about):/.test(r.url())) problems.push(r.url()); });
   await p.addInitScript((who) => { if (window.top === window) sessionStorage.person = who; }, person);
-  await p.goto(`${base}/erweiterung/materialausleihe/${page}`);
+  await p.goto(`${base}/plugin/materialausleihe/${page}`);
   if (dark) await p.locator('#dark').check();
   if (en) await p.locator('#en').check();
   await p.addStyleTag({ content: `#frame iframe { position: fixed !important; inset: 0 auto auto 0 !important; width: ${width}px !important; height: ${height}px !important; max-width: none !important; border: 0 !important; z-index: 5 }` });

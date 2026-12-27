@@ -92,7 +92,7 @@ export function apiArea(url: string): string {
   return /\/api\/v1\/([a-z-]+)/.exec(url)?.[1] ?? 'other';
 }
 
-/** Vorlage der Route aus den Segmenten von expo-router (`['termin', '[id]']` → `/termin/[id]`). */
+/** Vorlage der Route aus den Segmenten von expo-router (`['events', '[id]']` → `/events/[id]`). */
 export function routeTemplate(segments: readonly string[]): string {
   return `/${segments.filter((s) => s !== 'index' && !/^\(.*\)$/.test(s)).join('/')}`;
 }

@@ -802,7 +802,7 @@ def email_of(owner, member) -> str:
 def test_build_mail_headers_and_escaping(member):
     m = build_mail(to="x@example.org", member_id=member, rule_key="occurrence_cancelled",
                    title="Termin abgesagt\r\nBcc: boese@example.org",
-                   body='<script>alert(1)</script> & "Zeilen"\nzwei', target_url="/termin/abc")
+                   body='<script>alert(1)</script> & "Zeilen"\nzwei', target_url="/events/abc")
     assert "Bcc" not in m and "\n" not in m["Subject"] and "\r" not in m["Subject"]
     assert m["From"] == settings.mail_from and m["Reply-To"] is None
     assert m["Auto-Submitted"] == "auto-generated" and m["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
@@ -810,7 +810,7 @@ def test_build_mail_headers_and_escaping(member):
     assert link.startswith(settings.public_url + "/api/v1/notifications/unsubscribe?t=")
     html = m.get_body(("html",)).get_content()
     assert "<script>" not in html and "&lt;script&gt;" in html
-    assert 'href="' + settings.public_url + '/termin/abc"' in html
+    assert 'href="' + settings.public_url + '/events/abc"' in html
     assert "Einstellungen ändern" in html and "Einstellungen ändern" in m.get_body(("plain",)).get_content()
     # ein fremder Zielpfad (kein Schrägstrich am Anfang) landet nie als Link auf eine andere Seite
     evil = build_mail(to="x@example.org", member_id=member, rule_key="mention", title="t", body=None,
@@ -887,7 +887,7 @@ def test_mail_arrives_with_working_one_click_unsubscribe(owner, client, member, 
         link = h["list-unsubscribe"][0].strip("<>")
         full = mailpit(f"/api/v1/message/{found['ID']}").json()
         assert "Einstellungen ändern" in full["HTML"]
-        assert settings.public_url + "/profil/benachrichtigungen" in full["HTML"]
+        assert settings.public_url + "/profile/notifications" in full["HTML"]
         assert "In der App öffnen" in full["Text"] and subject in full["Text"]
         # Ein-Klick-Abmeldung ohne Anmeldung: POST an die Adresse aus dem Kopf (hier gegen die API im Testnetz)
         u = urlsplit(link)

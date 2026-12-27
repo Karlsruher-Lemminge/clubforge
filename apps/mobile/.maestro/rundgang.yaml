@@ -6,7 +6,7 @@ appId: ${APP_ID || "org.clubforge.app"}
 - extendedWaitUntil:
     visible: {id: nav-heute}
     timeout: 60000
-- evalScript: ${output.seiten = ['', 'kalender', 'chats', 'verein', 'profil', 'neuigkeiten', 'suche', 'glocke', 'termin/neu', 'profil/darstellung']}
+- evalScript: ${output.seiten = ['', 'calendar', 'chats', 'club', 'profile', 'news', 'search', 'notifications', 'events/new', 'profile/appearance']}
 - evalScript: ${output.lage = 'hoch'}
 - evalScript: ${output.i = 0}
 - repeat:

@@ -110,7 +110,7 @@ export function Resting() {
 
 /** Was in der Liste als gewählt gilt: die Unterhaltung aus der Adresse, sonst die ruhende rechts. */
 function useOpenChat(): { id: string | null; reading: string | null; selected: string | null } {
-  const selected = useSelectedId('/chats', ['neu', 'umfrage', 'umfragen', 'archiv']);
+  const selected = useSelectedId('/chats', ['new', 'poll', 'polls', 'archive']);
   const [resting] = useStored<RestingChat | null>(CHAT_RESTING);
   const shown = useInListPane() ? (resting ?? null) : null;
   return { id: selected ?? shown?.id ?? null, reading: selected ?? (shown?.touched ? shown.id : null), selected };
@@ -269,17 +269,17 @@ function ChatList({ archived }: { archived: boolean }) {
   const { joinable, loading: counting } = useGroupCounts();
   const [, setGroupsTab] = useStored<GroupsTab>(groupsTab(me));
   const [starting, setStarting] = useState(false);
-  const direct = () => router.push('/chats/neu');
+  const direct = () => router.push('/chats/new');
   const discover = () => {
     setGroupsTab('discover');
-    router.push('/rudel');
+    router.push('/groups');
   };
   const create = () => leave(direct);
   const topics = useTopicGroups();
   const mayTopic = topics.ids.size > 0;
   const options: NewOption[] = [
     ...(dm ? [{ testID: 'chat-new-direct', icon: MessageCircle, title: tr('chat.kind.dm'), help: tr('chat.start.direct'), go: direct }] : []),
-    ...(mayTopic ? [{ testID: 'chat-new-topic', icon: Hash, title: fmtTerms(tr('chat.new.startTopic'), g, terms), help: fmtTerms(tr('chat.start.topic'), g), go: () => router.push('/chats/neu?thema=1') }] : []),
+    ...(mayTopic ? [{ testID: 'chat-new-topic', icon: Hash, title: fmtTerms(tr('chat.new.startTopic'), g, terms), help: fmtTerms(tr('chat.start.topic'), g), go: () => router.push('/chats/new?thema=1') }] : []),
     ...(joinable ? [{ testID: 'chat-new-join', icon: Users, title: fmtTerms(tr('chat.start.join'), g), help: fmtTerms(tr('chat.start.more', { count: joinable }), g), go: discover }] : []),
   ];
   // Nur eine Möglichkeit: gleich dorthin, ohne Blatt. Erst wenn alles geladen ist, sonst führte ein schneller Tipp woanders

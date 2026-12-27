@@ -231,7 +231,7 @@ class LegalText(_Strict):
 
 
 class Legal(_Strict):
-    """Angaben der öffentlichen Seiten /datenschutz und /konto-loeschen und der Links im Manifest (SPEC-plattform
+    """Angaben der öffentlichen Seiten /privacy und /delete-account und der Links im Manifest (SPEC-plattform
     § 4.2 „Identität“). Was fehlt, kommt aus den Startwerten (`CF_CLUB_ADDRESS`, `CF_PRIVACY_CONTACT`, `CF_LEGAL_*`).
     `privacy_text` ergänzt den Standardtext je Sprache (Markdown-light, `markdown.to_html`); wer einen ganz eigenen
     Text will, verweist mit `privacy_url` auf die eigene Seite."""

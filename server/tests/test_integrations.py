@@ -480,7 +480,7 @@ def test_notify_sends_bell_with_fixed_sender(client, owner):
     aid, token = account(client, ["notify:send"], name=f"Hallenwart {TAG}")
     r = api(client, token, "POST", "/notify", json={"title": "Halle 1 gesperrt", "body": "Wasserschaden (fiktiv)",
                                                     "audience": "rudel", "rudel_ids": [str(schwimmen)],
-                                                    "url": "/rudel"})
+                                                    "url": "/groups"})
     assert r.status_code == 202, r.text
     wait_dispatched(owner, aid)
     with owner.connect() as c:
@@ -1111,7 +1111,7 @@ def test_notify_club_audience_twice_a_day(client, owner):
 
 def test_notify_url_only_inside_the_app(client):
     _, token = account(client, ["notify:send"])
-    good = ("/", "/rudel", "/termin/a-1?ziel=b")
+    good = ("/", "/groups", "/events/a-1?target=b")
     for url in (*good, "//evil.example/x", "/.//evil.example", "/api/v1/me", "/Plugins/x", "/join?host=boese.example"):
         r = api(client, token, "POST", "/notify", json={"title": f"Pytest-Ziel {url}", "audience": "rudel",
                                                         "rudel_ids": [str(SCHWIMMEN)], "url": url})

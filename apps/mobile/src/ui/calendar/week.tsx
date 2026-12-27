@@ -186,7 +186,7 @@ function DayColumn({ day, todayKey, now, items, previews, focused, roomy }: { da
           </View>
         <View style={{ flexGrow: 1 }} />
         {canCreate && !past ? (
-          <IconButton testID={`week-new-${day}`} icon={Plus} size={18} label={tr('calendar.createOnDate', { date: fmtDateValue(day, fmtLocale) })} onPress={() => router.push(`/termin/neu?date=${day}` as never)} />
+          <IconButton testID={`week-new-${day}`} icon={Plus} size={18} label={tr('calendar.createOnDate', { date: fmtDateValue(day, fmtLocale) })} onPress={() => router.push(`/events/new?date=${day}` as never)} />
         ) : null}
       </View>
       {holiday ? (
@@ -212,7 +212,7 @@ function Tile({ o: row, now, roomy }: { o: UpcomingRow; now: string; roomy: bool
       testID={`week-item-${o.id}`}
       accessibilityRole="button"
       {...press}
-      onPress={() => router.push(`/termin/${o.id}`)}
+      onPress={() => router.push(`/events/${o.id}`)}
       style={(s) => [styles.weekItem, { backgroundColor: t.surface2, borderLeftColor: occurrenceColors(o, tone)[0] ?? t.muted }, ...pressed(t)(s as never)]}
     >
       <Text style={{ fontFamily: FAMILY.display, fontSize: FS.md, lineHeight: 20, color: cancelled ? t.muted : t.text }}>{fmtTime(o.start_at, dateLocale(locale))}</Text>
@@ -237,7 +237,7 @@ function PreviewTile({ p }: { p: PreviewRow }) {
       testID={`week-preview-${p.id}`}
       accessibilityRole="button"
       accessibilityLabel={tr('calendar.previewTitle', { title: p.title })}
-      onPress={() => router.push(`/vorschau/${p.id}`)}
+      onPress={() => router.push(`/preview/${p.id}`)}
       style={(s) => [styles.weekItem, styles.weekPreview, { borderColor: t.border }, ...pressed(t)(s as never)]}
     >
       <Text numberOfLines={4} style={{ color: t.muted, fontSize: FS.xs + 1, lineHeight: 17, fontWeight: '700' }}>

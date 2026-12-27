@@ -16,10 +16,10 @@ import { Button, KeyboardFormScroll, Text } from './kit';
 import { LoginMethods, useLoginMethods } from './login-methods';
 import { accentText, CARD_RADIUS, FONT, headerBg, useTheme } from './theme';
 
-/** Web: Der Server leitet bei Login-Fehlern auf /anmelden?fehler=<code> (server/clubforge/auth.py); nur der Code steht in der URL. */
+/** Web: Der Server leitet bei Login-Fehlern auf /login?error=<code> (server/clubforge/auth.py); nur der Code steht in der URL. */
 function errorCodeFromUrl(): string | null {
-  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location.pathname.startsWith('/anmelden')) return null;
-  return new URLSearchParams(window.location.search).get('fehler') ?? (serverNext() ? null : 'login_failed'); // wartet eine Seite des Servers, ist nichts gescheitert
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location.pathname.startsWith('/login')) return null;
+  return new URLSearchParams(window.location.search).get('error') ?? (serverNext() ? null : 'login_failed'); // wartet eine Seite des Servers, ist nichts gescheitert
 }
 
 /**
@@ -35,7 +35,7 @@ export function LoginScreen({ reason, lost }: { reason?: Msg; lost?: boolean }) 
   const { t: tr } = useI18n();
   const { multi, active } = useClubs();
   // Im Web liefert dieselbe Herkunft die Seite immer, auch bevor ein Verein gespeichert ist (erster Besuch)
-  const privacyUrl = active?.manifest?.legal?.privacy ?? (Platform.OS === 'web' ? '/datenschutz' : null);
+  const privacyUrl = active?.manifest?.legal?.privacy ?? (Platform.OS === 'web' ? '/privacy' : null);
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [urlCode] = useState(errorCodeFromUrl);

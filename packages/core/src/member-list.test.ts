@@ -67,8 +67,8 @@ describe('Seite „Verein“', () => {
     put('sync_member_public', { id: 'a' });
     put('news_post', { id: 'n1', published: 1, published_at: '2026-06-01T10:00:00.000Z' });
     put('news_post', { id: 'n2', published: 1, published_at: '2026-06-02T10:00:00.000Z' });
-    put('notification', { id: 'b1', target_url: '/neuigkeiten/n1', read_at: null });
-    put('notification', { id: 'b2', target_url: '/neuigkeiten/n2', read_at: '2026-06-02T11:00:00.000Z' });
+    put('notification', { id: 'b1', target_url: '/news/n1', read_at: null });
+    put('notification', { id: 'b2', target_url: '/news/n2', read_at: '2026-06-02T11:00:00.000Z' });
     expect({ ...sql.prepare(Q_CLUB_COUNTS).get() }).toEqual({ members: 1, unread_news: 1, last_news: '2026-06-02T10:00:00.000Z' });
   });
 });

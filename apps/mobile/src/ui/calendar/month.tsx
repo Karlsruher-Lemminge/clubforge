@@ -313,7 +313,7 @@ function DaySheet({ day, actions, onClose, onWeek }: { day: string; actions: ('c
     <Sheet testID="day-sheet" title={fmtDayLong(`${day}T12:00:00.000Z`, dateLocale(locale), 'other')} onClose={onClose} background={t.bg}>
       <Group>
         {actions.includes('create') ? (
-          <ListRow testID="day-create" icon={Plus} title={tr('calendar.gesture.newOnDay', { new: E.new })} onPress={then(() => leaveFromSheet(() => router.push(`/termin/neu?date=${day}` as never)))} />
+          <ListRow testID="day-create" icon={Plus} title={tr('calendar.gesture.newOnDay', { new: E.new })} onPress={then(() => leaveFromSheet(() => router.push(`/events/new?date=${day}` as never)))} />
         ) : null}
         {actions.includes('week') ? <ListRow testID="day-week" icon={CalendarDays} title={tr('calendar.gesture.week')} onPress={then(onWeek)} /> : null}
       </Group>

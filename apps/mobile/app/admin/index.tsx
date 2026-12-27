@@ -29,8 +29,8 @@ interface Setup {
 /** Reihenfolge in „Zu erledigen“ und wohin es führt; Mail richtet ein, wer den Server betreibt */
 const SETUP: { key: keyof Setup; icon: IconType; href?: string }[] = [
   { key: 'second_admin', icon: Users, href: '/admin/roles/club-admin' },
-  { key: 'legal', icon: Shield, href: '/admin/datenschutz' },
-  { key: 'logo', icon: ImageIcon, href: '/admin/verein' },
+  { key: 'legal', icon: Shield, href: '/admin/privacy' },
+  { key: 'logo', icon: ImageIcon, href: '/admin/club' },
   { key: 'mail', icon: Mail },
 ];
 
@@ -83,9 +83,9 @@ export default function AdminHome() {
   );
 
   const waiting = [
-    { key: 'reports', icon: Flag, n: open.reports, href: '/admin/meldungen' },
-    { key: 'conflicts', icon: RefreshCw, n: open.conflicts, href: '/admin/mitgliederquelle' },
-    { key: 'deletions', icon: UserX, n: open.deletions, href: '/admin/loeschanfragen' },
+    { key: 'reports', icon: Flag, n: open.reports, href: '/admin/reports' },
+    { key: 'conflicts', icon: RefreshCw, n: open.conflicts, href: '/admin/member-source' },
+    { key: 'deletions', icon: UserX, n: open.deletions, href: '/admin/deletion-requests' },
     { key: 'plugins', icon: Plug, n: integrations ? incomplete : 0, href: '/admin/plugins' },
   ].flatMap((s) => (s.n ? [{ ...s, n: s.n }] : []));
   const missing = setup ? SETUP.filter((x) => !setup[x.key]) : [];
@@ -160,7 +160,7 @@ export default function AdminHome() {
         <Section
           title={tr('admin.home.recent')}
           testID="admin-recent"
-          action={<Button kind="ghost" label={tr('admin.home.recentAll')} onPress={go('/admin/protokoll')} />}
+          action={<Button kind="ghost" label={tr('admin.home.recentAll')} onPress={go('/admin/audit-log')} />}
         >
           <Group>
             {log.map((e) => (

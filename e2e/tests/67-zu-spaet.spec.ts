@@ -99,7 +99,7 @@ const expectBell = (c: Case, occ: string) =>
         ownerSql(
           `SELECT n.read_at IS NOT NULL AS read FROM notification n JOIN member_email m ON m.member_id = n.member_id
            WHERE n.target_url = $1 AND m.email_normalized = $2 AND n.type = 'commitment_rejected'`,
-          [`/termin/${occ}`, PERSONAS.mia],
+          [`/events/${occ}`, PERSONAS.mia],
         ),
       { message: c, timeout: 60_000 },
     )
@@ -192,7 +192,7 @@ for (const mode of MODES.slice(0, 3))
           await synced(page);
           await page.getByTestId('toast-open').click();
           await expect(toast).toHaveCount(0);
-          await expect(page).toHaveURL(c === 'weg' ? /\/glocke$/ : new RegExp(`/termin/${occ}$`));
+          await expect(page).toHaveURL(c === 'weg' ? /\/notifications$/ : new RegExp(`/events/${occ}$`));
         }
         // Die vorläufige Zusage ist zurückgenommen, der eigene Platz beim Gast bleibt
         if (c === 'weg') {

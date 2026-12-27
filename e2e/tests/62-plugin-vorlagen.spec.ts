@@ -113,7 +113,7 @@ async function update(page: Page, slug: string, version: string, files: Files) {
 
 async function open(browser: Browser, who: Persona, path: string): Promise<{ page: Page; frame: FrameLocator; close: () => Promise<void> }> {
   const s = await openApp(browser, who);
-  await s.page.goto(`/erweiterung/${path}`);
+  await s.page.goto(`/plugin/${path}`);
   return { page: s.page, frame: s.page.getByTestId('plugin-frame').frameLocator('iframe'), close: () => s.page.context().close() };
 }
 
@@ -180,7 +180,7 @@ test('Vorlage formular: ausfüllen, ändern, auswerten', async ({ browser }) => 
   await mia.frame.getByLabel('Wie viele seid ihr?').fill('4');
   await mia.frame.getByRole('button', { name: 'Antwort speichern' }).click();
   await expect(mia.page.getByText('Sommerfest: Gespeichert')).toBeVisible();
-  await mia.page.goto(`/erweiterung/${slug}/auswertung`);
+  await mia.page.goto(`/plugin/${slug}/auswertung`);
   await expect(mia.page.getByText(MISSING)).toBeVisible({ timeout: 60_000 });
 
   const tom = await open(browser, 'tom', `${slug}/auswertung`);
@@ -189,7 +189,7 @@ test('Vorlage formular: ausfüllen, ändern, auswerten', async ({ browser }) => 
   await expect(tom.frame.getByRole('cell', { name: '4', exact: true })).toBeVisible();
   await tom.page.screenshot({ path: 'reports/vorlage-auswertung.png' });
   // Auch Vereins-Admins sehen die Antworten nur mit der Rolle
-  await ada.page.goto(`/erweiterung/${slug}/auswertung`);
+  await ada.page.goto(`/plugin/${slug}/auswertung`);
   await expect(ada.page.getByText(MISSING)).toBeVisible({ timeout: 60_000 });
   for (const s of [mia, tom]) await s.close();
   await ada.page.context().close();
@@ -236,19 +236,19 @@ test('Vorlage web-app: eintragen, eigene Einträge löschen; Menüpunkt als Link
   await expect(mia.frame.getByText('Noch kein Eintrag.')).toBeVisible();
 
   // Mitgliedern den Weg zeigen: Verwaltung › Info-Seiten und Links
-  await ada.page.goto('/admin/inhalte');
+  await ada.page.goto('/admin/content');
   await ada.page.getByRole('button', { name: 'Link hinzufügen' }).click({ timeout: 60_000 });
   const row = ada.page.locator('[data-testid^="menu-link-"]').last();
   await row.locator('[data-testid^="link-title-"]').fill('Brett im Test');
-  await row.locator('[data-testid^="link-url-"]').fill(new URL(`/erweiterung/${slug}/start`, ada.page.url()).href);
+  await row.locator('[data-testid^="link-url-"]').fill(new URL(`/plugin/${slug}/start`, ada.page.url()).href);
   await ada.page.getByTestId('info-save').click();
   await expect(ada.page.getByText('Links gespeichert.')).toBeVisible();
-  await ole.page.goto('/profil');
+  await ole.page.goto('/profile');
   await expect(ole.page.getByText('Brett im Test')).toBeVisible({ timeout: 60_000 });
   const popup = ole.page.waitForEvent('popup', { timeout: 10_000 }).catch(() => null);
   await ole.page.getByText('Brett im Test').click();
   const target = (await popup) ?? ole.page;
-  await expect(target).toHaveURL(new RegExp(`/erweiterung/${slug}/start`));
+  await expect(target).toHaveURL(new RegExp(`/plugin/${slug}/start`));
   await ada.page.getByRole('button', { name: 'Brett im Test entfernen' }).click();
   await ada.page.getByTestId('info-save').click();
   await expect(ada.page.getByText('Links gespeichert.')).toBeVisible();
@@ -258,7 +258,7 @@ test('Vorlage web-app: eintragen, eigene Einträge löschen; Menüpunkt als Link
 
 test('Vorlage dienst: Seite spricht mit dem Dienst; Token, Einstellungen', async ({ browser }) => {
   const ada = await openApp(browser, 'ada');
-  await ada.page.goto('/admin/module');
+  await ada.page.goto('/admin/modules');
   await expect(ada.page.getByTestId('module-integrations')).toBeVisible({ timeout: 60_000 });
   await ada.page.screenshot({ path: 'reports/vorlage-module.png' });
   const { slug, card } = await install(ada.page, template('dienst/paket'));
@@ -294,7 +294,7 @@ test('Vorlage dienst: Seite spricht mit dem Dienst; Token, Einstellungen', async
   const s = await openApp(browser, 'mia');
   try {
     await s.page.route(`${real}/**`, async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace(real, 'http://127.0.0.1:18080') }) }));
-    await s.page.goto(`/erweiterung/${slug}/start`);
+    await s.page.goto(`/plugin/${slug}/start`);
     const frame = s.page.getByTestId('plugin-frame').frameLocator('iframe');
     await frame.getByRole('button', { name: 'Meinen Merkzettel öffnen' }).click({ timeout: 60_000 });
     await agree(s.page);
@@ -305,7 +305,7 @@ test('Vorlage dienst: Seite spricht mit dem Dienst; Token, Einstellungen', async
     await frame.getByRole('button', { name: 'Meinen Merkzettel öffnen' }).click({ timeout: 60_000 });
     await expect(frame.getByLabel('Mein Merkzettel')).toHaveValue('Badekappe einpacken');
     // „Heute“ zeigt nur drei Karten, und der Testverein hat schon welche; unter „Verein“ stehen alle
-    await s.page.goto('/verein');
+    await s.page.goto('/club');
     const shown = s.page.locator('[data-testid^="ext-card-"]', { hasText: 'Nächste Termine' }).first();
     await unfoldCard(shown);
     await expect(shown).toContainText('Mein Merkzettel');
@@ -328,20 +328,20 @@ test('Rezepte mit Formular: Umfrage und Schadensmelder', async ({ browser }) => 
   await mia.frame.getByLabel('Ab wann?').fill('2030-09-01');
   await mia.frame.getByRole('button', { name: 'Antwort speichern' }).click();
   await expect(mia.page.getByText('Trainingszeiten: Gespeichert')).toBeVisible();
-  await mia.page.goto(`/erweiterung/${damage.slug}/start`);
+  await mia.page.goto(`/plugin/${damage.slug}/start`);
   await mia.frame.getByRole('button', { name: 'Weiter zum Formular' }).click({ timeout: 60_000 });
   await agree(mia.page);
   await mia.frame.getByLabel('Was ist kaputt?').fill('Die Tür klemmt');
   await mia.frame.getByRole('button', { name: 'Meldung speichern' }).click();
   await expect(mia.page.getByText('Schadensmelder: Gespeichert')).toBeVisible();
-  await mia.page.goto(`/erweiterung/${damage.slug}/meldungen`);
+  await mia.page.goto(`/plugin/${damage.slug}/reports`);
   await expect(mia.page.getByText(MISSING)).toBeVisible({ timeout: 60_000 });
 
   const tom = await open(browser, 'tom', `${survey.slug}/auswertung`);
   await expect(tom.frame.getByText('Montag: 0 · Mittwoch: 1 · Samstag: 0')).toBeVisible({ timeout: 60_000 });
   // Beim Schadensmelder reicht auch „Vereins-Admins“
   for (const p of [tom.page, ada.page]) {
-    await p.goto(`/erweiterung/${damage.slug}/meldungen`);
+    await p.goto(`/plugin/${damage.slug}/reports`);
     await expect(p.getByTestId('plugin-frame').frameLocator('iframe').getByText('Die Tür klemmt')).toBeVisible({ timeout: 60_000 });
   }
   for (const s of [mia, tom]) await s.close();
@@ -432,7 +432,7 @@ test('Rezept Anfragen von außen: ohne Konto ausfüllen, der Empfang übernimmt'
   await card.getByRole('switch', { name: /Probetraining anfragen/ }).click();
   await card.getByRole('button', { name: 'Formular öffnen' }).click();
   const link = (await card.getByText(/^Link zum Weitergeben: /).innerText()).replace(/^.*?: /, '');
-  expect(new URL(link).pathname).toBe(`/formular/${slug}/anfrage`);
+  expect(new URL(link).pathname).toBe(`/form/${slug}/anfrage`);
 
   // Jemand ohne Konto, dazu ohne JavaScript
   const outside = await browser.newContext({ ignoreHTTPSErrors: true, javaScriptEnabled: false, locale: 'de-DE' });
@@ -454,7 +454,7 @@ test('Rezept Anfragen von außen: ohne Konto ausfüllen, der Empfang übernimmt'
   await outside.close();
 
   const tom = await openApp(browser, 'tom');
-  await tom.page.goto(`/einsendungen/${slug}`);
+  await tom.page.goto(`/submissions/${slug}`);
   await expect(tom.page.getByText('kim@example.org')).toBeVisible({ timeout: 60_000 });
   await expect(tom.page.getByText('Rad', { exact: true })).toBeVisible();
   await expectLayout(tom.page, 'Einsendungen');
@@ -464,7 +464,7 @@ test('Rezept Anfragen von außen: ohne Konto ausfüllen, der Empfang übernimmt'
 
   // Wer nicht prüft, sieht nichts davon
   const mia = await openApp(browser, 'mia');
-  await mia.page.goto(`/einsendungen/${slug}`);
+  await mia.page.goto(`/submissions/${slug}`);
   await expect(mia.page.getByText('Hier gibt es für dich nichts zu prüfen')).toBeVisible({ timeout: 60_000 });
   for (const s of [ada, tom, mia]) await s.page.context().close();
 });
@@ -491,7 +491,7 @@ test('Rezept Abstimmung: eine Stimme je Person', async ({ browser }) => {
 
   // Wer widerruft, dessen Stimme zählt weiter, nur ohne Kennung
   const mia = await openApp(browser, 'mia');
-  await mia.page.goto('/profil');
+  await mia.page.goto('/profile');
   await mia.page.getByTestId('profile-plugins-open').click({ timeout: 60_000 });
   await mia.page.getByTestId(`my-plugin-${slug}-revoke-all`).click();
   await mia.page.getByTestId(`my-plugin-${slug}-revoke-all-confirm`).click();
@@ -561,7 +561,7 @@ test('Rezept Buchen mit Belegung: Namen nur für die Rolle, Abbruch und Gleichze
   await expect(ole.frame.getByRole('alert')).toHaveText('An diesem Tag ist nichts mehr frei.');
   await expect(ole.frame.getByRole('listitem')).toHaveCount(0);
   await ole.page.unrouteAll();
-  await ole.page.goto(`/erweiterung/${slug}/verwaltung`);
+  await ole.page.goto(`/plugin/${slug}/verwaltung`);
   await expect(ole.page.getByText(MISSING)).toBeVisible({ timeout: 60_000 });
 
   // Ole schreibt die `id` von Mias Buchung an der Seite vorbei in eigene Belegungen, an einem anderen und am selben Tag
@@ -616,7 +616,7 @@ test('Rezept Namen anzeigen: getippt, aus clubforge, nach dem Widerruf', async (
   await expect(mia.frame.getByText('Käsekuchen (Mia vom Kuchenteam)')).toHaveCount(1);
   await expect(mia.frame.getByRole('listitem')).toHaveCount(1);
 
-  await mia.page.goto(`/erweiterung/${known.slug}/start`);
+  await mia.page.goto(`/plugin/${known.slug}/start`);
   await start();
   await expect(name).toHaveValue('Mia');
   await expect(name).not.toBeEditable();
@@ -625,7 +625,7 @@ test('Rezept Namen anzeigen: getippt, aus clubforge, nach dem Widerruf', async (
   await mia.frame.getByRole('button', { name: 'Eintragen', exact: true }).click();
   await expect(mia.frame.getByText(`Apfelkuchen (${real})`)).toBeVisible();
   await expect(mia.frame.getByRole('button', { name: 'Löschen' })).toBeVisible();
-  await mia.page.goto('/profil');
+  await mia.page.goto('/profile');
   await mia.page.getByTestId('profile-plugins-open').click({ timeout: 60_000 });
   await mia.page.getByTestId(`my-plugin-${known.slug}-revoke-all`).click();
   await mia.page.getByTestId(`my-plugin-${known.slug}-revoke-all-confirm`).click();
@@ -634,7 +634,7 @@ test('Rezept Namen anzeigen: getippt, aus clubforge, nach dem Widerruf', async (
   // Ausgeblendet, aber noch gespeichert, wie im Rezept beschrieben
   const ole = await openApp(browser, 'ole');
   const answer = ole.page.waitForResponse((r) => r.url().includes(`/plugins/${known.slug}/records/kuchen`));
-  await ole.page.goto(`/erweiterung/${known.slug}/start`);
+  await ole.page.goto(`/plugin/${known.slug}/start`);
   await expect(ole.page.getByTestId('plugin-frame').frameLocator('iframe').getByText('Apfelkuchen (ohne Namen)')).toBeVisible({ timeout: 60_000 });
   expect((await (await answer).json()).records[0]).toMatchObject({ author: null, data: { name: real } });
   await mia.close();
@@ -670,9 +670,9 @@ test('Rezepte Termine anzeigen, Daten löschen, Kummerkasten', async ({ browser 
   const mia = await open(browser, 'mia', `${events.slug}/start`);
   await expect(mia.frame.getByText(/\d+ dabei/).first()).toBeVisible({ timeout: 60_000 });
   await mia.frame.getByRole('listitem').first().getByRole('button').click();
-  await expect(mia.page).toHaveURL(/\/termin\/[0-9a-f-]{36}/);
+  await expect(mia.page).toHaveURL(/\/events\/[0-9a-f-]{36}/);
 
-  await mia.page.goto(`/erweiterung/${size.slug}/start`);
+  await mia.page.goto(`/plugin/${size.slug}/start`);
   await mia.frame.getByRole('button', { name: 'Größe M eintragen' }).click({ timeout: 60_000 });
   await agree(mia.page);
   await expect(mia.frame.getByText('Eingetragen.')).toBeVisible();
@@ -687,7 +687,7 @@ test('Rezepte Termine anzeigen, Daten löschen, Kummerkasten', async ({ browser 
     got = { text: r.postDataJSON().text, token: r.headers().authorization };
     return route.fulfill({ status: 200, headers, json: {} });
   });
-  await mia.page.goto(`/erweiterung/${box.slug}/start`);
+  await mia.page.goto(`/plugin/${box.slug}/start`);
   await mia.frame.getByLabel('Deine Nachricht').fill('Die Dusche ist kalt.');
   await mia.frame.getByRole('button', { name: 'Abschicken' }).click();
   await expect(mia.frame.getByText('Danke, deine Nachricht ist angekommen.')).toBeVisible();
@@ -701,7 +701,7 @@ test('Rezepte Termine anzeigen, Daten löschen, Kummerkasten', async ({ browser 
   await expect(ada.page.getByText('Gespeichert.').first()).toBeVisible();
   const guest = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE' });
   const visitor = await guest.newPage();
-  await visitor.goto(new URL(`/erweiterung/${box.slug}/start`, ada.page.url()).href);
+  await visitor.goto(new URL(`/plugin/${box.slug}/start`, ada.page.url()).href);
   await expect(visitor.getByRole('button', { name: 'Mit Vereinskonto anmelden' })).toBeVisible({ timeout: 60_000 });
   await expect(visitor.getByTestId('plugin-frame')).toHaveCount(0);
   const link = /https:\S+/.exec((await box.card.getByTestId(`plugin-public-link-${box.slug}`).textContent())!)![0];
@@ -742,9 +742,9 @@ test('Feste Karte aus dem Manifest: auf einer Seite aus Bausteinen und unter „
     slots: [{ slot: 'home.card', block: 'karte' }],
   };
   const { slug } = await install(ada.page, { [MANIFEST]: JSON.stringify(doc) });
-  await ada.page.goto(`/erweiterung/${slug}/start`);
+  await ada.page.goto(`/plugin/${slug}/start`);
   await expect(ada.page.getByTestId('plugin-blocks')).toContainText('Hallo aus dem Manifest', { timeout: 60_000 });
-  await ada.page.goto('/verein');
+  await ada.page.goto('/club');
   await expect(ada.page.getByTestId(`ext-card-${slug}-karte`)).toContainText('Hallo aus dem Manifest', { timeout: 60_000 });
   await ada.page.context().close();
 });
@@ -797,7 +797,7 @@ test('Rezept „Formular ohne Programmieren“: eintragen, auch ohne Netz, ander
   await ole.page.context().close();
 
   // Vertrauliches Formular im eigenen Profil
-  await mia.page.goto('/profil');
+  await mia.page.goto('/profile');
   const size = mia.page.getByTestId('plugin-form-trikot');
   await size.getByLabel(/^Größe/).fill('M');
   await size.getByTestId('plugin-form-trikot-submit').click();

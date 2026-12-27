@@ -26,8 +26,8 @@ describe('Anmeldung über den Server', () => {
     );
     expect(oidcStartUrl('', 'google', { client: 'web', fresh: '1' })).toContain('fresh=1');
     expect(oidcStartUrl('', 'google', { client: 'web', fresh: undefined })).not.toContain('fresh');
-    expect(oidcStartUrl('', 'zitadel', { client: 'web', next: '/kalender?x=1' })).toBe(
-      '/api/v1/auth/oidc/zitadel/start?client=web&next=%2Fkalender%3Fx%3D1',
+    expect(oidcStartUrl('', 'zitadel', { client: 'web', next: '/calendar?x=1' })).toBe(
+      '/api/v1/auth/oidc/zitadel/start?client=web&next=%2Fcalendar%3Fx%3D1',
     );
   });
 });

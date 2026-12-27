@@ -15,11 +15,11 @@ test('Adresse: einschalten, eintragen, freigeben, übernommen nur lesbar, abscha
   const mia = await openApp(browser, 'mia');
   const tom = await openApp(browser, 'tom');
   try {
-    await mia.page.goto('/profil/bearbeiten');
+    await mia.page.goto('/profile/edit');
     await expect(mia.page.getByTestId('pf-city')).toBeVisible({ timeout: 60_000 });
     await expect(mia.page.getByTestId('pf-address-open')).toHaveCount(0);
 
-    await ada.page.goto('/admin/profil');
+    await ada.page.goto('/admin/profile');
     const toggle = ada.page.getByTestId('field-address');
     await expect(toggle).not.toBeChecked();
     await toggle.click();
@@ -41,7 +41,7 @@ test('Adresse: einschalten, eintragen, freigeben, übernommen nur lesbar, abscha
     await expect(card.getByTestId('pf-address-value')).toHaveText('Musterweg 1, 12345 Musterstadt');
     await expectLayout(mia.page, 'Adresse eintragen');
 
-    await tom.page.goto(`/verzeichnis/${id}`);
+    await tom.page.goto(`/members/${id}`);
     await expect(tom.page.getByTestId('profile-field-about')).toBeVisible({ timeout: 60_000 });
     await expect(tom.page.getByTestId('profile-field-address')).toHaveCount(0);
     await card.getByTestId('pf-address-vis-members').click();

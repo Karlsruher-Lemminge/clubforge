@@ -114,8 +114,8 @@ export interface EventDefaults {
 export type Channels = Partial<Record<'push' | 'mail' | 'bell', boolean>>;
 
 /**
- * Datenschutz und Impressum (Server: `club_config.Legal`): Angaben der öffentlichen Seiten /datenschutz und
- * /konto-loeschen und der Links im Manifest. Was fehlt, nimmt der Server aus den Startwerten (`CF_CLUB_ADDRESS`,
+ * Datenschutz und Impressum (Server: `club_config.Legal`): Angaben der öffentlichen Seiten /privacy und
+ * /delete-account und der Links im Manifest. Was fehlt, nimmt der Server aus den Startwerten (`CF_CLUB_ADDRESS`,
  * `CF_PRIVACY_CONTACT`, `CF_LEGAL_*`). `privacy_text` ergänzt den Standardtext je Sprache (Markdown-light).
  */
 export interface Legal {

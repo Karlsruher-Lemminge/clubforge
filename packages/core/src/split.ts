@@ -5,7 +5,7 @@
  */
 import { listPaneWidth, mainWidth, TABLET_MIN } from './layout';
 
-export const SPLIT_SECTIONS = ['/chats', '/rudel', '/verzeichnis', '/kalender'] as const;
+export const SPLIT_SECTIONS = ['/chats', '/groups', '/members', '/calendar'] as const;
 export type SplitSection = (typeof SPLIT_SECTIONS)[number];
 
 export type CalendarMode = 'list' | 'week' | 'month';
@@ -15,19 +15,19 @@ export const defaultCalendarMode = (width: number): CalendarMode => (width >= TA
 
 /** Geöffneter Termin bzw. geöffnete Vorschau (beide stehen in der Kalenderliste); Anlegen und Bearbeiten sind ganze Seiten. */
 export function calendarDetailId(path: string): string | null {
-  const id = /^\/(?:termin|vorschau)\/([^/]+)$/.exec(path)?.[1];
-  return id && id !== 'neu' ? id : null;
+  const id = /^\/(?:events|preview)\/([^/]+)$/.exec(path)?.[1];
+  return id && id !== 'new' ? id : null;
 }
 
 export function splitSection(path: string, mode: CalendarMode): SplitSection | null {
-  if (path === '/kalender' || calendarDetailId(path)) return mode === 'list' ? '/kalender' : null;
-  return SPLIT_SECTIONS.find((s) => s !== '/kalender' && (path === s || path.startsWith(`${s}/`))) ?? null;
+  if (path === '/calendar' || calendarDetailId(path)) return mode === 'list' ? '/calendar' : null;
+  return SPLIT_SECTIONS.find((s) => s !== '/calendar' && (path === s || path.startsWith(`${s}/`))) ?? null;
 }
 
 /** Im Kalender ist die Liste die Hauptsache und der Termin die schmale Spalte, bei den anderen Bereichen umgekehrt. */
 export function splitWidths(width: number, section: SplitSection): { list: number; detail: number } {
   const main = mainWidth(width);
-  if (section !== '/kalender') return { list: listPaneWidth(width), detail: main - listPaneWidth(width) };
+  if (section !== '/calendar') return { list: listPaneWidth(width), detail: main - listPaneWidth(width) };
   const detail = Math.min(520, Math.max(370, Math.round(main * 0.4)));
   return { list: main - detail, detail };
 }

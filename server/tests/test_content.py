@@ -249,7 +249,7 @@ def test_report_nobody_can_decide_hides_nothing(client, owner, rudel, crowd):
         wait_dispatched(owner, nid)  # Neuigkeit an alle: keine Einträge für andere Tests zurücklassen
         with owner.begin() as c:
             for table in ("notification", "notification_delivery"):
-                c.execute(text(f"DELETE FROM {table} WHERE target_url = :u"), {"u": f"/neuigkeiten/{nid}"})
+                c.execute(text(f"DELETE FROM {table} WHERE target_url = :u"), {"u": f"/news/{nid}"})
             c.execute(text("DELETE FROM domain_event WHERE aggregate_id = :n"), {"n": nid})
 
 
@@ -423,7 +423,7 @@ def test_images_wait_for_approval(client, owner, api_engine, rudel, approval):
     wait_dispatched(owner, in_chat)
     with owner.connect() as c:
         told = set(c.execute(text("""SELECT member_id FROM notification WHERE type = 'image_pending'
-                                       AND target_url = :u"""), {"u": f"/rudel/{rudel}"}).scalars())
+                                       AND target_url = :u"""), {"u": f"/groups/{rudel}"}).scalars())
     assert TOM in told and OLE not in told and MIA not in told
     ok(cmd(client, TOM, "image.approve", {"attachment_id": str(in_chat)}))
     assert state(owner, in_chat) == "ok" and sees(api_engine, MIA, in_chat)

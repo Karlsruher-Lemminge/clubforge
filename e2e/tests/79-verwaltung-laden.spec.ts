@@ -6,10 +6,10 @@ import { openApp } from './helpers';
 const NOTE = 'Diese Seite ist nur für Vereins-Admins.';
 const PAGES: [path: string, testID: string][] = [
   ['/admin', 'admin-home'],
-  ['/admin/mitglieder', 'admin-members'],
-  ['/admin/anmeldung', 'auth-admin'],
-  ['/admin/module', 'admin-modules'],
-  ['/admin/protokoll', 'admin-audit'],
+  ['/admin/members', 'admin-members'],
+  ['/admin/sign-in', 'auth-admin'],
+  ['/admin/modules', 'admin-modules'],
+  ['/admin/audit-log', 'admin-audit'],
   ['/admin/system', 'admin-system-page'],
 ];
 
@@ -41,7 +41,7 @@ test('Verwaltung laden: Einem Admin erscheint „nur für Vereins-Admins“ nie'
 
 test('Verwaltung laden: Ohne Admin-Rolle steht der Hinweis da', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
-  for (const path of ['/admin', '/admin/module']) {
+  for (const path of ['/admin', '/admin/modules']) {
     await page.goto(path);
     await expect(page.getByText(NOTE)).toBeVisible({ timeout: 60_000 });
   }

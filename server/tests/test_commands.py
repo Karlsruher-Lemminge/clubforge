@@ -128,7 +128,7 @@ def test_set_for_other_creates_notification(owner, client, swarm_members):
     for _ in range(50):
         with owner.connect() as c:
             n = c.execute(text("""SELECT count(*) FROM notification WHERE member_id = :m
-                                  AND target_url = :u"""), {"m": m, "u": f"/termin/{oid}"}).scalar_one()
+                                  AND target_url = :u"""), {"m": m, "u": f"/events/{oid}"}).scalar_one()
         if n:
             break
         time.sleep(0.2)

@@ -96,7 +96,7 @@ test('Abmelden und wieder anmelden: keine zweite Begrüßung', async ({ browser 
   await tab.locator('#login-confirm').click();
   await expectHome(tab);
   await tab.waitForTimeout(3000);
-  await expect(tab).not.toHaveURL(/willkommen/);
+  await expect(tab).not.toHaveURL(/welcome/);
   await page.context().close();
 });
 

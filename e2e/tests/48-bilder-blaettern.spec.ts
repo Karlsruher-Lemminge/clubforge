@@ -196,7 +196,7 @@ test('Neuigkeit: Zähler „1 von 3“, blättern am Computer mit den Pfeiltaste
   const tom = await openApp(browser, 'tom', { width: 1280, height: 800 });
   const page = tom.page;
   const [{ id: schwimmen }] = await ownerSql<{ id: string }>(`SELECT id FROM rudel WHERE slug = 'schwimmen'`);
-  await page.goto(`/rudel/${schwimmen}`);
+  await page.goto(`/groups/${schwimmen}`);
   await page.getByTestId('tab-info').click();
   await page.getByTestId('rudel-news-write').click();
   await page.getByTestId('news-title').fill(`E2E Blättern ${stamp}`);

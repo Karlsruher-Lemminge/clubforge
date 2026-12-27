@@ -115,8 +115,8 @@ describe('Monat und Reiter', () => {
   });
 
   it('Reiter: nur auf der Übersicht selbst nach oben', () => {
-    expect(tabPress('/kalender', '/kalender')).toBe('top');
-    expect(tabPress('/termin/x', '/kalender')).toBe('open');
+    expect(tabPress('/calendar', '/calendar')).toBe('top');
+    expect(tabPress('/events/x', '/calendar')).toBe('open');
     expect(tabPress('/chats/x', '/chats')).toBe('open');
   });
 });

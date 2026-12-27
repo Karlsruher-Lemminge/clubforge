@@ -44,7 +44,7 @@ def send(title: str, body: str, *names: str) -> bool:
     """An diese Gruppen, ohne Namen an den ganzen Verein. False: Das Kontingent ist erschöpft."""
     target = {"audience": "rudel", "rudel_ids": groups(*names)} if names else {"audience": "club"}
     try:
-        cf.api("POST", "/notify", {"title": title, "body": body, "url": "/kalender", **target})
+        cf.api("POST", "/notify", {"title": title, "body": body, "url": "/calendar", **target})
     except cf.ApiError as e:
         if e.code != "notify_limit":
             raise
@@ -63,8 +63,8 @@ python3 melden.py "Halle 2 gesperrt" "Das Training heute fällt aus." "Schwimmen
 
 ## Grenzen
 
-- `title` hat höchstens 80 Zeichen, `body` 300. `url` ist ein Pfad in clubforge, etwa `/termin/<id>`; das ist auch der Weg zu einer
-  Seite deines Plugins: `/erweiterung/<plugin>/<seite>`.
+- `title` hat höchstens 80 Zeichen, `body` 300. `url` ist ein Pfad in clubforge, etwa `/events/<id>`; das ist auch der Weg zu einer
+  Seite deines Plugins: `/plugin/<plugin>/<seite>`.
 - Höchstens 6 Mitteilungen je Stunde, davon an den ganzen Verein 2 am Tag. Danach kommt `429 notify_limit` mit der Kopfzeile `Retry-After`.
 - Derselbe Text binnen einer Stunde geht nur einmal hinaus. Die Antwort enthält dann `"duplicate": true`.
 - **Geht es um einen Termin?** Steht in `rudel_ids` etwas, sag es nur diesen Gruppen. An den ganzen Verein erfahren sonst Leute davon, die den Termin in

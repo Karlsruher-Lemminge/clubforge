@@ -162,12 +162,12 @@ function useQuickResults(typed: string): { sections: QuickSection[]; pending: bo
   if (!typed) return { sections: [{ kind: 'page', rows: entries.filter((e) => e.kind === 'page').slice(0, START_PAGES) }], pending: false, searching: false, failed: false, offline: !online };
   const groups = [...mine, ...discover]
     .filter((r, i, a) => a.findIndex((x) => x.id === r.id) === i && r.kind !== 'all_members' && !r.archived_at)
-    .map((r): Entry => ({ key: `rudel-${r.id}`, kind: 'group', title: r.name, href: `/rudel/${r.id}` }));
+    .map((r): Entry => ({ key: `rudel-${r.id}`, kind: 'group', title: r.name, href: `/groups/${r.id}` }));
   const fixed = (['page', 'app', 'club', 'admin'] as const).flatMap((kind) => matchEntries(typed, entries.filter((e) => e.kind === kind), QUICK_LIMIT[kind]));
   const rows: QuickRow[] = [
     ...fixed,
     ...matchEntries(typed, groups, QUICK_LIMIT.group),
-    ...(deep && ask ? [...people.data.map((p): QuickRow => ({ key: `person-${p.id}`, kind: 'person', title: p.display_name, sub: personSub(p), href: `/verzeichnis/${p.id}` })), ...rowsOf(device.shown)] : []),
+    ...(deep && ask ? [...people.data.map((p): QuickRow => ({ key: `person-${p.id}`, kind: 'person', title: p.display_name, sub: personSub(p), href: `/members/${p.id}` })), ...rowsOf(device.shown)] : []),
   ];
   return {
     sections: quickSections(rows, rowsOf(extra)),
@@ -190,7 +190,7 @@ export function QuickSearchDialog({ onClose }: { onClose: () => void }) {
   const typed = q.trim();
   const { sections, pending, searching, failed, offline } = useQuickResults(typed);
 
-  const all: QuickRow | null = typed.length >= 2 ? { key: ALL, kind: 'page', title: tr('quick.all', { q: typed }), href: `/suche?q=${encodeURIComponent(typed)}` } : null;
+  const all: QuickRow | null = typed.length >= 2 ? { key: ALL, kind: 'page', title: tr('quick.all', { q: typed }), href: `/search?q=${encodeURIComponent(typed)}` } : null;
   const found = sections.flatMap((s) => s.rows);
   const rows = all ? [...found, all] : found;
   const keys = rows.map((r) => r.key);

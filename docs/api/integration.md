@@ -1643,7 +1643,7 @@ Content-Type: application/json
   "rudel_ids": [
     "01a2b10e-2b52-73a4-9cdf-f7b8973d7d82"
   ],
-  "url": "/rudel"
+  "url": "/groups"
 }
 ```
 
@@ -1669,7 +1669,7 @@ Content-Type: application/json
   "rudel_ids": [
     "01a2b10e-2b52-73a4-9cdf-f7b8973d7d82"
   ],
-  "url": "/rudel"
+  "url": "/groups"
 }
 ```
 

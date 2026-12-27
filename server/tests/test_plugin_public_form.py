@@ -90,7 +90,7 @@ def token(pid: UUID, age: float = 60, form: str = "probe") -> str:
 
 def send(client, slug: str, pid: UUID, form: str = "probe", **more):  # noqa: F811
     data = {"token": token(pid), public_form.TRAP: "", **GOOD, **more}
-    return client.post(f"/formular/{slug}/{form}", content=urlencode(data),
+    return client.post(f"/form/{slug}/{form}", content=urlencode(data),
                        headers={"Content-Type": "application/x-www-form-urlencoded"})
 
 
@@ -104,10 +104,10 @@ def review(client, slug: str, who: UUID = TOM, method: str = "GET", path: str = 
 
 def test_zu_bis_der_admin_es_oeffnet(client, owner, slug, plugin):  # noqa: F811
     """Zu, unbekannt und abgeschaltet sehen von außen gleich aus"""
-    url = f"/formular/{slug}/probe"
+    url = f"/form/{slug}/probe"
     shut = client.get(url)
     assert shut.status_code == 404 and send(client, slug, plugin[0]).status_code == 404
-    assert client.get("/formular/gibt-es-nicht/probe").text == client.get(f"/formular/{slug}/anderes").text == shut.text
+    assert client.get("/form/gibt-es-nicht/probe").text == client.get(f"/form/{slug}/anderes").text == shut.text
     assert problem(patch(client, slug, {"public_forms": ["anderes"]})) == (422, "invalid_form")
     assert patch(client, slug, {"public_forms": ["probe"]}, MIA).status_code == 403
     opened(client, slug)
@@ -134,7 +134,7 @@ def test_geaendertes_formular_ist_wieder_zu(client, owner, slug, plugin):  # noq
             m = parse_manifest(json.dumps(doc).encode()).model_dump_json(by_alias=True, exclude_none=True)
             execute(owner, "UPDATE plugin_version SET manifest = CAST(:m AS jsonb) WHERE plugin_id = :p",
                     m=m, p=plugin[0])
-            assert client.get(f"/formular/{slug}/probe").status_code == status
+            assert client.get(f"/form/{slug}/probe").status_code == status
             assert (send(client, slug, plugin[0]).status_code == 200) == (status == 200)
 
 
@@ -221,7 +221,7 @@ def test_wartendes_bleibt_pruefbar_wenn_das_formular_zugeht(client, owner, slug,
         m = parse_manifest(json.dumps(doc_for(slug, {**FORM, "keep_days": 90})).encode())
         execute(owner, "UPDATE plugin_version SET manifest = CAST(:m AS jsonb) WHERE plugin_id = :p",
                 m=m.model_dump_json(by_alias=True, exclude_none=True), p=plugin[0])
-    assert client.get(f"/formular/{slug}/probe").status_code == 404
+    assert client.get(f"/form/{slug}/probe").status_code == 404
     form, = ok(review(client, slug))
     ok(review(client, slug, TOM, "POST", f"/{form['waiting'][0]['id']}/accept"))
     assert len(ok(call(client, TOM, "GET", slug, "anfragen"))["records"]) == 1
@@ -292,7 +292,7 @@ def test_grenzen(client, owner, slug, plugin):  # noqa: F811
                       SELECT gen_random_uuid(), :p, 'probe', '{}', now() + interval '1 day'
                       FROM generate_series(1, 140)""", p=pid)
     assert send(client, slug, pid).status_code == 503 and len(waiting(owner, pid)) == 200
-    big = client.post(f"/formular/{slug}/probe", content="f.text=" + "x" * 300_000)
+    big = client.post(f"/form/{slug}/probe", content="f.text=" + "x" * 300_000)
     assert big.status_code == 413
 
 
@@ -322,7 +322,7 @@ def test_glocke_meldet_nur_die_erste_ohne_inhalt(client, owner, slug, plugin):  
     with owner.connect() as c:
         got = c.execute(text("""SELECT member_id, title, body, target_url FROM notification
                                 WHERE type = 'plugin_submission' AND target_url = :u"""),
-                        {"u": f"/einsendungen/{slug}"}).all()
+                        {"u": f"/submissions/{slug}"}).all()
     assert [(r.member_id, r.title) for r in got] == [(TOM, "Neue Einsendung: Probetraining")]
     assert "Kim" not in got[0].body
 

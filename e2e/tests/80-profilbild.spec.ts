@@ -97,7 +97,7 @@ const photo = async () => (await ownerSql<{ id: string; width: number }>(`SELECT
 
 test('Zuschneiden beginnt auf dem Gesicht; klein und ohne Gesicht gibt es einen Hinweis, übernehmen geht immer', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'ole');
-  await page.goto('/profil/bearbeiten');
+  await page.goto('/profile/edit');
   await expect(page.getByTestId('profile-photo')).toBeVisible({ timeout: 60_000 });
 
   // Gesicht abseits der Mitte: Der Ausschnitt springt darauf, kein Hinweis
@@ -147,7 +147,7 @@ test('Zuschneiden beginnt auf dem Gesicht; klein und ohne Gesicht gibt es einen 
 
   // Trotz Hinweis genommen: unter „Ich“ kommt er für dieses Bild nicht noch einmal
   await expect.poll(hints, { timeout: 30_000 }).toEqual([`hint:photo:${(await photo())!.id}`]);
-  await page.goto('/profil');
+  await page.goto('/profile');
   await expect(page.getByTestId('profile-card')).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(4000);
   await expect(page.getByTestId('photo-hint')).toHaveCount(0);
@@ -156,7 +156,7 @@ test('Zuschneiden beginnt auf dem Gesicht; klein und ohne Gesicht gibt es einen 
 
 test('Ausfall und Verzögerung halten nicht auf: Mitte, kein Hinweis, eigenes Schieben bleibt', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'ole');
-  await page.goto('/profil/bearbeiten');
+  await page.goto('/profile/edit');
   await expect(page.getByTestId('profile-photo')).toBeVisible({ timeout: 60_000 });
   const face = await drawing(page, 1600, 1000, 1150, 400, 180);
   const advice = page.locator('[data-testid^="image-crop-face-"]');
@@ -202,14 +202,14 @@ test('Vorhandenes Bild: Hinweis unter „Ich“ mit besserem Ausschnitt, weggeti
   /** Bild wie aus einer älteren App: ohne Prüfung hochgeladen */
   const old = async (buffer: Buffer) => {
     await page.route(CHECK, (r) => r.abort());
-    await page.goto('/profil/bearbeiten');
+    await page.goto('/profile/edit');
     await expect(page.getByTestId('profile-photo')).toBeVisible({ timeout: 60_000 });
     const before = (await photo())?.id;
     await choose(page, buffer);
     await page.getByTestId('image-crop-done').click();
     await expect.poll(async () => (await photo())?.id ?? before, { timeout: 30_000 }).not.toBe(before);
     await page.unroute(CHECK);
-    await page.goto('/profil');
+    await page.goto('/profile');
   };
   const hint = page.getByTestId('photo-hint');
 
@@ -243,7 +243,7 @@ test('Vorhandenes Bild: Hinweis unter „Ich“ mit besserem Ausschnitt, weggeti
   await expect.poll(hints, { timeout: 30_000 }).toEqual([`hint:photo:${(await photo())!.id}`]);
   await ctx.close();
   const other = await openApp(browser, 'ole');
-  await other.page.goto('/profil');
+  await other.page.goto('/profile');
   await expect(other.page.getByTestId('profile-card')).toBeVisible({ timeout: 60_000 });
   await other.page.waitForTimeout(6000);
   await expect(other.page.getByTestId('photo-hint')).toHaveCount(0);

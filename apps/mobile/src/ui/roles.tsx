@@ -39,7 +39,7 @@ export function useDirectoryFilters() {
   const openRole = (id: string) => {
     reset(id);
     scrollMemory.delete(`directory.${me}`);
-    router.navigate('/verzeichnis');
+    router.navigate('/members');
   };
   return { search, setSearch, rudel, setRudel, department, setDepartment, role, setRole, reset, openRole };
 }
@@ -82,7 +82,7 @@ export function PersonRow({ person, subtitle, onOpen, testID }: { person: Contac
       leading={<Avatar id={person.id} name={full} color={person.avatar_color} size={40} />}
       title={full}
       subtitle={subtitle || undefined}
-      onPress={() => (onOpen?.(), router.push(`/verzeichnis/${person.id}`))}
+      onPress={() => (onOpen?.(), router.push(`/members/${person.id}`))}
     />
   );
 }

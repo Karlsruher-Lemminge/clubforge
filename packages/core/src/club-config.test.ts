@@ -224,13 +224,13 @@ describe('Konfiguration lesen', () => {
       ...form,
       address: ' Beispielverein e. V. \n\n Beispielweg 1 \r\n12345 Beispielstadt ',
       contact: ' datenschutz@example.org\n',
-      privacy_url: ' https://verein.example.org/datenschutz ',
+      privacy_url: ' https://verein.example.org/privacy ',
       privacy_text: { de: '  **Fotos** bei Terminen  ', en: ' ' },
     };
     expect(cleanLegal(filled)).toEqual({
       address: 'Beispielverein e. V.\nBeispielweg 1\n12345 Beispielstadt',
       contact: 'datenschutz@example.org',
-      privacy_url: 'https://verein.example.org/datenschutz',
+      privacy_url: 'https://verein.example.org/privacy',
       privacy_text: { de: '**Fotos** bei Terminen' },
     });
     expect(legalUrlsValid(cleanLegal(filled))).toBe(true);

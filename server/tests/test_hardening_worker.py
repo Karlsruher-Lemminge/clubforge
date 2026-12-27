@@ -189,7 +189,7 @@ def test_new_event_names_private_groups_only_to_their_members(owner, rudel):
     with owner.begin() as c:
         c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
                   {"i": uuid7(), "e": eid, "r": secret})
-    url = f"/termin/{oid}"
+    url = f"/events/{oid}"
     try:
         run(owner, "EventCreated", eid, {"occurrences": 1}, TOM)
         with owner.connect() as c:

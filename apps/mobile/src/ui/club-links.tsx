@@ -32,7 +32,7 @@ export function ClubLinks({ variant }: { variant: 'sidebar' | 'profile' }) {
     ...(contacts.length || help
       ? [{ key: 'open-contacts', title: tr('directory.contacts.title'), sub: [...contacts.slice(0, 2), help ? tr('directory.contacts.help') : ''].filter(Boolean).join(', '), icon: Users, onPress: () => leave(() => router.navigate('/contacts')) }]
       : []),
-    ...(apps ? [{ key: 'open-apps', title: tr('apps.title'), icon: AppWindow, onPress: () => leave(() => router.navigate('/profil/apps' as never)) }] : []),
+    ...(apps ? [{ key: 'open-apps', title: tr('apps.title'), icon: AppWindow, onPress: () => leave(() => router.navigate('/profile/apps' as never)) }] : []),
     ...pages.map((p) => ({ key: `info-${p.id}`, title: p.title, icon: FileText, onPress: () => leave(() => router.navigate(`/info/${p.id}` as never)) })),
     ...links.map((l, i) => ({ key: `link-${i}`, title: l.title, icon: ExternalLink, onPress: () => openLink(l.url) })),
   ];

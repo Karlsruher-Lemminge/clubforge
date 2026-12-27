@@ -18,7 +18,7 @@ test('Anmeldewege: Ein Konto verknüpfen geht erst nach einer neuen Anmeldung', 
     // Die Anmeldung veraltet, während die Seite offen ist: Der Satz des Servers bleibt stehen, darunter geht es weiter
     await age('now()');
     await expect(async () => {
-      await p.goto('/profil/anmeldewege');
+      await p.goto('/profile/sign-in');
       await expect(p.getByTestId(`identity-link-${id}`)).toBeVisible({ timeout: 10_000 });
     }).toPass({ timeout: 60_000 });
     await age("now() - interval '1 hour'");
@@ -27,14 +27,14 @@ test('Anmeldewege: Ein Konto verknüpfen geht erst nach einer neuen Anmeldung', 
     await expect(p.getByTestId('identities-error')).toHaveText('Melde dich dafür neu an. Klappt es danach nicht, melde dich mit dem Link per Mail an oder aktualisiere die App.');
 
     // so kommt ein gescheitertes Verknüpfen im Web zurück
-    await p.goto('/profil/anmeldewege?fehler=login_required');
+    await p.goto('/profile/sign-in?error=login_required');
     await expect(p.getByTestId('identities-sign-in')).toBeVisible();
     await expect(p.getByTestId('identities-error')).toContainText('Deine Anmeldung ist dafür zu alt.');
     await expect(p.getByTestId(`identity-link-${id}`)).toHaveCount(0);
     await expectLayout(p, 'Ich › Anmeldewege');
 
     await signInAgain(p, 'identities-sign-in', 'identities-linkable');
-    await expect(p).toHaveURL(/\/profil\/anmeldewege/);
+    await expect(p).toHaveURL(/\/profile\/sign-in/);
     await expect(p.getByTestId(`identity-link-${id}`)).toBeVisible();
     await expect(p.getByTestId('identities-sign-in')).toHaveCount(0);
     await expect(p.getByTestId('identities-error')).toHaveCount(0); // die alte Meldung ist erledigt

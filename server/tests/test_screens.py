@@ -62,7 +62,7 @@ def make(client, **kw) -> dict:
 
 
 def page(client, url: str) -> str:
-    r = client.get("/anzeige/" + url.rsplit("/", 1)[1])
+    r = client.get("/screen/" + url.rsplit("/", 1)[1])
     assert r.status_code == 200, r.text
     return r.text
 
@@ -169,25 +169,25 @@ def test_link_steht_nur_einmal_da_und_ist_widerrufbar(client, owner):
                          {"i": UUID(s["id"])}).scalars().all()
     assert len(rows) >= 2 and not any(raw in r for r in rows)
 
-    unknown = client.get("/anzeige/gibtesnicht")
+    unknown = client.get("/screen/gibtesnicht")
     new = admin(client, "POST", f"/{s['id']}/link").json()
-    old = client.get(f"/anzeige/{raw}")
+    old = client.get(f"/screen/{raw}")
     assert (old.status_code, old.text) == (unknown.status_code, unknown.text) and old.status_code == 404
     page(client, new["url"])
     assert admin(client, "DELETE", f"/{s['id']}").status_code == 204
-    gone = client.get("/anzeige/" + new["url"].rsplit("/", 1)[1])
+    gone = client.get("/screen/" + new["url"].rsplit("/", 1)[1])
     assert (gone.status_code, gone.text) == (404, unknown.text)
 
 
 def test_kopfzeilen_und_protokoll(client):
-    r = client.get("/anzeige/" + make(client)["url"].rsplit("/", 1)[1])
+    r = client.get("/screen/" + make(client)["url"].rsplit("/", 1)[1])
     assert r.headers["cache-control"] == "no-store" and r.headers["referrer-policy"] == "no-referrer"
     assert r.headers["x-robots-tag"] == "noindex" and "set-cookie" not in r.headers
     assert f"'sha256-{screens.HASH}'" in r.headers["content-security-policy"]
     assert f"<script>{screens.SCRIPT}</script>" in r.text  # sonst stimmt die Prüfsumme nicht, und nichts lädt nach
     flt = next(f for f in logging.getLogger("uvicorn.access").filters if isinstance(f, main.RedactTokens))
     rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
-                            ("10.0.0.1:1", "GET", "/anzeige/geheim", "1.1", 200), None)
+                            ("10.0.0.1:1", "GET", "/screen/geheim", "1.1", 200), None)
     assert flt.filter(rec) and "geheim" not in rec.getMessage()
 
 

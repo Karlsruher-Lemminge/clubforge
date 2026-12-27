@@ -73,9 +73,9 @@ export function quietGroups(rows: readonly QuietRow[], now: Date): Set<string> {
 }
 
 /** Adresse der archivierten Unterhaltungen. */
-export const CHATS_ARCHIVE = '/chats/archiv';
+export const CHATS_ARCHIVE = '/chats/archive';
 /** Übersicht aller Umfragen (F-POLL-04) */
-export const CHATS_POLLS = '/chats/umfragen';
+export const CHATS_POLLS = '/chats/polls';
 
 /**
  * Zeigt die Liste neben der Unterhaltung die Archivierten? Eine offene Unterhaltung (`/chats/<id>`) sagt es nicht, dann bleibt

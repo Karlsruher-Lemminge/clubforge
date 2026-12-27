@@ -179,7 +179,7 @@ def test_content_is_only_what_the_member_sees(owner, client, member):
     shown = titles(sec, "new_events") + titles(sec, "upcoming")
     assert {"Pytest-Digest Kasse", "Pytest-Digest Privat"}.isdisjoint(shown)
     up = next(x for x in sec["upcoming"] if x["title"] == "Pytest-Digest Training")
-    assert (up["status"], up["open"], up["url"]) == ("Noch keine Antwort", True, f"/termin/{mine}")
+    assert (up["status"], up["open"], up["url"]) == ("Noch keine Antwort", True, f"/events/{mine}")
     assert "Pytest-Digest Verein" in titles(sec, "news") and "Pytest-Digest Kassenbericht" not in titles(sec, "news")
     verein = next(x for x in sec["news"] if x["title"] == "Pytest-Digest Verein")
     assert verein["text"] == "Wichtig: Hallenschuhe (fiktiv)"
@@ -523,7 +523,7 @@ def test_switched_off_modules_left_out(owner, client, member):
         assert ("Pytest-Digest Modul-Neuigkeit" in titles(sec, "news")) is on
         assert ("Pytest-Digest Modul-Umfrage?" in titles(sec, "polls")) is on
         assert (f"/chats/{dm}" in urls) is on and (f"/chats/{rc}" in urls) is on
-        assert (f"/neuigkeiten/{nid}" in urls) is on
+        assert (f"/news/{nid}" in urls) is on
         # Event-Chat bleibt; die Umfrage zählt dort nur mit eingeschaltetem Modul mit
         assert urls[f"/chats/{ev}"] == (2 if on else 1)
         assert "Pytest-Digest Modul-Termin" in titles(sec, "new_events")

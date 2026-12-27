@@ -64,7 +64,7 @@ empty_db = test_content.empty_db
 ADA, MIA, TOM = PERSONAS["ada"], PERSONAS["mia"], PERSONAS["tom"]
 ADMIN = "/api/v1/admin/apps"
 ORIGIN = settings.public_url
-BACK = "https://kasse.example.org/anmelden/zurueck"
+BACK = "https://kasse.example.org/login/zurueck"
 BYE = "https://kasse.example.org/tschuess"
 BACKCHANNEL = "https://kasse.example.org/abmelden"
 VERIFIER = "v" * 43
@@ -220,7 +220,7 @@ def stays(r, status: int, word: str) -> None:
 
 
 def to_login(r) -> dict[str, str]:
-    assert r.status_code == 303 and r.headers["location"].startswith("/anmelden?"), r.headers
+    assert r.status_code == 303 and r.headers["location"].startswith("/login?"), r.headers
     return dict(parse_qsl(urlsplit(r.headers["location"]).query))
 
 
@@ -379,7 +379,7 @@ def test_post_request_continues_as_page(new_app, paula):
     BACK + "/", BACK + "?x=1", BACK + "#x", BACK.upper(), BACK.replace("https", "http"),
     BACK.replace(".org", ".org:443"), BACK.replace(".org", ".org:8443"), "https://kasse.example.org",
     "https://kasse.example.org@boese.example.net/anmelden/zurueck", "https://kasse.example.org\\@boese.example.net/",
-    BACK.replace("anmelden", "x/../anmelden"), BACK + " ", "//kasse.example.org/anmelden/zurueck", ""])
+    BACK.replace("anmelden", "x/../anmelden"), BACK + " ", "//kasse.example.org/login/zurueck", ""])
 def test_other_redirect_never_leaves(new_app, paula, uri):
     a, b = new_app(), Browser(paula)
     stays(b.ask(a, redirect_uri=uri), 400, "nicht eingetragen")
@@ -634,7 +634,7 @@ def pending(b: Browser) -> dict:
 def test_prompt_login_needs_a_login_after_the_request(new_app, paula):
     a, b = new_app(), Browser(paula)
     b.login(a)
-    assert to_login(b.ask(a, prompt="login")) == {"next": provider.AUTHORIZE, "neu": "1"}
+    assert to_login(b.ask(a, prompt="login")) == {"next": provider.AUTHORIZE, "again": "1"}
     assert pending(b) == {"fresh": False, "provider_stale": False}
     to_login(b.send("GET", provider.AUTHORIZE))  # ohne neue Anmeldung geht es im Kreis, nicht weiter
     time.sleep(0.05)
@@ -699,7 +699,7 @@ def test_leaving_ends_codes_tokens_and_logins(client, new_app, paula, owner, cha
     assert error(b.redeem(a, code)) == (400, "invalid_grant") and b.info(t.access_token).status_code == 401
     assert ended(owner, UUID(t.claims["sid"])) in ("not_allowed", "session")
     r = b.ask(a)
-    assert "location" not in r.headers or r.headers["location"].startswith("/anmelden"), r.headers
+    assert "location" not in r.headers or r.headers["location"].startswith("/login"), r.headers
 
 
 def test_tokens_are_worthless_elsewhere(client, new_app, paula):

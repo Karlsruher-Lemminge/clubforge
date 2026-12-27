@@ -18,6 +18,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Profil und Sportarten, Standard ist aus. Adressen lassen sich aus easyVerein oder einer CSV übernehmen. Sehen kann sie zuerst nur die Person
   selbst, und nur sie kann sie freigeben.
 
+### Geändert
+
+- **Adressen auf Englisch:** Alle Seiten der App haben jetzt einheitliche englische Adressen, zum Beispiel `/calendar`, `/events/…` und `/groups/…`.
+  Weiterleitungen von den alten gibt es nicht: Lesezeichen und Links in älteren Mails und Nachrichten führen auf „nicht gefunden“. Mitteilungen in der
+  Glocke werden umgestellt, `/datenschutz` und `/konto-loeschen` gehen weiter. Native Apps brauchen dieselbe Fassung wie der Server.
+
 ## [0.8.16] - 2026-12-27
 
 ### Neu

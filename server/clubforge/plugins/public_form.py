@@ -1,4 +1,4 @@
-"""Formulare für Leute ohne Konto (docs/plugins/referenz/oeffentlich.md): `GET|POST /formular/<plugin>/<formular>`.
+"""Formulare für Leute ohne Konto (docs/plugins/referenz/oeffentlich.md): `GET|POST /form/<plugin>/<formular>`.
 
 Der einzige Weg, auf dem jemand ohne Anmeldung etwas in den Verein schreibt. Deshalb:
 
@@ -143,7 +143,7 @@ def _text(t, loc: str) -> str:
 def _page(request: Request, kind: str, status: int = 200, **ctx: object) -> Response:
     legal = club_config.legal(club_config.cached(), settings)
     r = login_email.page(request, kind, status, template="plugin_form",
-                         privacy_url=legal["privacy_url"] or "/datenschutz", **ctx)
+                         privacy_url=legal["privacy_url"] or "/privacy", **ctx)
     r.headers["X-Robots-Tag"] = "noindex"
     return r
 
@@ -180,14 +180,14 @@ def _form(request: Request, p: Plugin, form: PublicForm, status: int = 200, *, n
                  keep=tr(loc, "plugin_form.label.keep", count=form.keep_days))
 
 
-@page_router.get("/formular/{slug}/{form}")
+@page_router.get("/form/{slug}/{form}")
 def show(slug: str, form: str, request: Request) -> Response:
     with tx() as conn:
         found = _load(conn, slug, form)
     return _form(request, *found) if found else _missing(request)
 
 
-@page_router.post("/formular/{slug}/{form}")
+@page_router.post("/form/{slug}/{form}")
 async def submit(slug: str, form: str, request: Request) -> Response:
     body = b""
     async for chunk in request.stream():

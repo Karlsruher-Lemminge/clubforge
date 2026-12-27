@@ -267,7 +267,7 @@ def make_event(owner, rudel_id: UUID | None, start: datetime, title: str = "Pyte
                visibility: str = "rudel", responsible: tuple[UUID, ...] = (TOM,)) -> tuple[UUID, UUID]:
     eid, oid = uuid7(), uuid7()
     EVENTS.append(eid)
-    URLS.append(f"/termin/{oid}")
+    URLS.append(f"/events/{oid}")
     local = start.astimezone(UTC).replace(tzinfo=None)
     with owner.begin() as c:
         c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, min_participants,
@@ -582,7 +582,7 @@ def test_left_members_get_nothing(owner, rudel):
     out = one(owner, "SELECT id FROM member WHERE status = 'active' AND NOT (id = ANY(:p)) ORDER BY id DESC LIMIT 1",
               p=PERSONA_IDS).id
     _, oid = make_event(owner, None, DAY + timedelta(days=2), visibility="club")
-    url = f"/termin/{oid}"
+    url = f"/events/{oid}"
     commit(owner, oid, out, "waitlist")
     commit(owner, oid, MIA, "waitlist")
     with owner.begin() as c:
@@ -647,7 +647,7 @@ def occ(owner, rudel):
 
 
 def test_occurrence_changed(owner, occ):
-    url = f"/termin/{occ}"
+    url = f"/events/{occ}"
     run(owner, "OccurrenceChanged", occ, {"fields": ["title", "capacity"]}, TOM)
     run(owner, "OccurrenceChanged", occ, {"fields": ["responsibles"]}, TOM)
     assert bells(owner, url) == {}  # nur Zeit oder Ort zählen
@@ -667,7 +667,7 @@ def test_occurrence_changed_mail_when_soon(owner, rudel):
     _, oid = make_event(owner, rudel, DAY + timedelta(hours=30))
     commit(owner, oid, MIA, "going")
     run(owner, "OccurrenceChanged", oid, {"fields": ["time"]}, TOM)
-    assert {k[1] for k in deliveries(owner, f"/termin/{oid}")} == {"push", "mail"}
+    assert {k[1] for k in deliveries(owner, f"/events/{oid}")} == {"push", "mail"}
 
 
 def add_occurrence(owner, eid: UUID, start: datetime, **kw) -> UUID:
@@ -678,7 +678,7 @@ def add_occurrence(owner, eid: UUID, start: datetime, **kw) -> UUID:
                           VALUES (:o, :e, :d, :s, :end, :x, :loc)"""),
                   {"o": oid, "e": eid, "d": start.date(), "s": start, "end": start + timedelta(hours=1),
                    "x": kw.get("cancelled_at"), "loc": kw.get("location_override")})
-    URLS.append(f"/termin/{oid}")
+    URLS.append(f"/events/{oid}")
     return oid
 
 
@@ -700,18 +700,18 @@ def test_series_location_change_is_one_notice_per_person(owner, rudel):
     commit(owner, past, EVA, "going")  # vergangener Termin zählt nicht
     commit(owner, first, TOM, "going")  # Urheber:in selbst nie
     run(owner, "EventLocationChanged", eid, {"old": "Hallenbad Nord", "new": "Hallenbad Süd"}, TOM)
-    mia, ole = bells(owner, f"/termin/{first}"), bells(owner, f"/termin/{second}")
+    mia, ole = bells(owner, f"/events/{first}"), bells(owner, f"/events/{second}")
     assert set(mia) == {MIA} and set(ole) == {OLE}
-    assert not bells(owner, f"/termin/{own_place}") and not bells(owner, f"/termin/{cancelled}")
-    assert not bells(owner, f"/termin/{past}")
-    d = deliveries(owner, f"/termin/{first}")[(MIA, "push")]
+    assert not bells(owner, f"/events/{own_place}") and not bells(owner, f"/events/{cancelled}")
+    assert not bells(owner, f"/events/{past}")
+    d = deliveries(owner, f"/events/{first}")[(MIA, "push")]
     assert d.title == "Termin geändert" and "Ort: Hallenbad Süd" in d.body and "gilt für 2 Termine" in d.body
-    assert "gilt für" not in deliveries(owner, f"/termin/{second}")[(OLE, "push")].body
+    assert "gilt für" not in deliveries(owner, f"/events/{second}")[(OLE, "push")].body
     # dieselbe Wiedergabe der Outbox ergibt keine Dubletten
-    n = len(bells(owner, f"/termin/{first}")[MIA])
+    n = len(bells(owner, f"/events/{first}")[MIA])
     ev = run(owner, "EventLocationChanged", eid, {"old": None, "new": "Hallenbad Süd"}, TOM)
     run(owner, "EventLocationChanged", eid, {"old": None, "new": "Hallenbad Süd"}, TOM, ev_id=ev.id)
-    assert len(bells(owner, f"/termin/{first}")[MIA]) == n + 1
+    assert len(bells(owner, f"/events/{first}")[MIA]) == n + 1
 
 
 def test_event_update_emits_location_change_once(client, owner, rudel):
@@ -753,8 +753,8 @@ def test_occurrence_cancelled_priority_and_quiet_hours(owner, rudel):
         commit(owner, o, MIA, "going")
         commit(owner, o, OLE, "declined")
         run(owner, "OccurrenceCancelled", o, {"reason": "Hallenbad gesperrt"}, TOM, now=NIGHT)
-    n, f = deliveries(owner, f"/termin/{near}"), deliveries(owner, f"/termin/{far}")
-    assert set(bells(owner, f"/termin/{near}")) == {MIA}
+    n, f = deliveries(owner, f"/events/{near}"), deliveries(owner, f"/events/{far}")
+    assert set(bells(owner, f"/events/{near}")) == {MIA}
     assert (n[(MIA, "push")].priority, n[(MIA, "push")].status) == ("high", "pending")
     assert (f[(MIA, "push")].priority, f[(MIA, "push")].status, f[(MIA, "push")].reason) == \
         ("normal", "suppressed", "quiet_hours")
@@ -763,7 +763,7 @@ def test_occurrence_cancelled_priority_and_quiet_hours(owner, rudel):
 
 
 def test_uncancelled_and_commitment_set_for_me(owner, occ):
-    url = f"/termin/{occ}"
+    url = f"/events/{occ}"
     run(owner, "OccurrenceUncancelled", occ, {}, TOM)
     assert set(bells(owner, url)) == {MIA, OLE, PIA}
     assert {d.title for d in deliveries(owner, url).values()} == {"Absage zurückgenommen"}
@@ -778,7 +778,7 @@ def test_uncancelled_and_commitment_set_for_me(owner, occ):
 
 def test_commitment_removed_by_anonymization_tells_responsibles(owner, occ):
     """§ 10.4: Die Anonymisierung entfernt künftige Zusagen; die Verantwortlichen erfahren es (ohne Namen)."""
-    url = f"/termin/{occ}"
+    url = f"/events/{occ}"
     base = {"member_id": str(MIA), "status": "removed", "set_by": None, "source": "anonymized"}
     run(owner, "CommitmentChanged", occ, {**base, "previous": "declined"})
     assert bells(owner, url) == {}  # eine Absage ändert nichts an der Planung
@@ -811,7 +811,7 @@ MIN = timedelta(minutes=1)
 
 def test_late_decline_tells_the_responsibles(owner, rudel):
     _, oid = make_event(owner, rudel, DAY + timedelta(hours=5), responsible=(TOM, ADA))
-    url = f"/termin/{oid}"
+    url = f"/events/{oid}"
     commit(owner, oid, OLE, "going")
     switch(owner, oid, MIA, "declined", "going")
     assert late(owner, oid, DAY + MIN) == 0 and not bells(owner, url), "erst nach zwei ruhigen Minuten"
@@ -826,7 +826,7 @@ def test_late_decline_tells_the_responsibles(owner, rudel):
 
 def test_late_decline_ignores_undo_and_everything_else(owner, rudel):
     _, oid = make_event(owner, rudel, DAY + timedelta(hours=5))
-    url = f"/termin/{oid}"
+    url = f"/events/{oid}"
     # Rückgängig binnen Sekunden, auch zweimal; der letzte Stand zählt
     for i, (new, old) in enumerate([("declined", "going"), ("going", "declined"), ("declined", "going"),
                                     ("going", "declined")]):
@@ -863,12 +863,12 @@ def test_late_decline_only_within_24_hours_and_for_live_events(owner, rudel):
     _, over = make_event(owner, rudel, DAY + timedelta(hours=1))
     switch(owner, over, MIA, "declined", "going")
     assert late(owner, over, DAY + timedelta(hours=2)) == 0
-    assert not any(bells(owner, f"/termin/{o}") for o in (early, off, gone, over))
+    assert not any(bells(owner, f"/events/{o}") for o in (early, off, gone, over))
 
 
 def test_late_declines_are_bundled_and_skip_who_did_it(owner, rudel):
     _, oid = make_event(owner, rudel, DAY + timedelta(hours=5), responsible=(TOM, ADA))
-    url = f"/termin/{oid}"
+    url = f"/events/{oid}"
     switch(owner, oid, ADA, "declined", "going")  # selbst verantwortlich: nur Tom erfährt es
     assert late(owner, oid, DAY + 3 * MIN) == 1 and set(bells(owner, url)) == {TOM}
     switch(owner, oid, MIA, "declined", "going", DAY + 4 * MIN, by=TOM)  # Tom hat es eingetragen: nur Ada
@@ -896,7 +896,7 @@ def test_late_declines_are_bundled_and_skip_who_did_it(owner, rudel):
 
 
 def test_waitlist_promoted_is_high_and_breaks_quiet_hours(owner, occ):
-    url = f"/termin/{occ}"
+    url = f"/events/{occ}"
     run(owner, "WaitlistPromoted", occ, {"member_id": str(PIA)}, MIA, now=NIGHT)
     d = deliveries(owner, url)
     assert set(bells(owner, url)) == {PIA}
@@ -906,7 +906,7 @@ def test_waitlist_promoted_is_high_and_breaks_quiet_hours(owner, occ):
 
 
 def test_responsible_assigned(owner, occ):
-    url = f"/termin/{occ}"
+    url = f"/events/{occ}"
     eid = one(owner, "SELECT event_id FROM occurrence WHERE id = :o", o=occ).event_id
     payload = {"member_id": str(OLE), "event_id": str(eid), "occurrence_id": str(occ)}
     run(owner, "ResponsibleAssigned", eid, payload, TOM)
@@ -937,7 +937,7 @@ def test_commitment_rejected_goes_to_the_actor_with_delay(owner, rudel):
     from clubforge.notify_model import SEEN_GRACE
 
     _, far = make_event(owner, rudel, DAY + timedelta(days=5), title="Lauftreff")
-    url = f"/termin/{far}"
+    url = f"/events/{far}"
     key = rejected(owner, far, "capacity_full")
     assert bells(owner, url) == {MIA: ["commitment_rejected"]}  # an die handelnde Person selbst
     d = deliveries(owner, url)
@@ -960,7 +960,7 @@ def test_commitment_rejected_goes_to_the_actor_with_delay(owner, rudel):
         assert deliveries(owner, url)[(MIA, "push")].body.endswith(end), outcome
         clear(owner, url)
     _, near = make_event(owner, rudel, DAY + timedelta(hours=30), title="Lauftreff")
-    url = f"/termin/{near}"
+    url = f"/events/{near}"
     key = rejected(owner, near, "waitlist", pos=3)
     d = deliveries(owner, url)
     assert set(d) == {(MIA, "push"), (MIA, "mail")}
@@ -987,7 +987,7 @@ def test_commitment_rejected_event_gone_names_nothing(owner, rudel):
     """Gelöscht oder nicht mehr sichtbar: Die Glocke kommt trotzdem, verrät aber weder Titel noch Zeit, denn der Worker
     sieht den Termin womöglich noch, die Person nicht mehr. Ohne Beginn auch keine Mail."""
     _, near = make_event(owner, rudel, DAY + timedelta(hours=30), title="Lauftreff")
-    url = f"/termin/{near}"
+    url = f"/events/{near}"
     rejected(owner, near, "not_found")
     assert bells(owner, url) == {MIA: ["commitment_rejected"]}
     d = deliveries(owner, url)
@@ -1002,22 +1002,22 @@ def test_commitment_rejected_quiet_hours_like_cancellations(owner, rudel):
     _, far = make_event(owner, rudel, NIGHT + timedelta(hours=30))
     for o in (near, far):
         rejected(owner, o, "capacity_full", now=NIGHT)
-    n, f = deliveries(owner, f"/termin/{near}"), deliveries(owner, f"/termin/{far}")
+    n, f = deliveries(owner, f"/events/{near}"), deliveries(owner, f"/events/{far}")
     assert (n[(MIA, "push")].priority, n[(MIA, "push")].status) == ("high", "pending")
     assert (f[(MIA, "push")].status, f[(MIA, "push")].reason) == ("suppressed", "quiet_hours")
-    assert set(bells(owner, f"/termin/{far}")) == {MIA}  # die Glocke kennt keine Ruhezeit
+    assert set(bells(owner, f"/events/{far}")) == {MIA}  # die Glocke kennt keine Ruhezeit
     set_pref(owner, MIA, "commitment_rejected", push=False)  # abschaltbar wie jede Regel
-    clear(owner, f"/termin/{near}")
+    clear(owner, f"/events/{near}")
     rejected(owner, near, "capacity_full", now=NIGHT)
-    assert (MIA, "push") not in deliveries(owner, f"/termin/{near}")
-    clear(owner, f"/termin/{near}")
-    clear(owner, f"/termin/{far}")
+    assert (MIA, "push") not in deliveries(owner, f"/events/{near}")
+    clear(owner, f"/events/{near}")
+    clear(owner, f"/events/{far}")
 
 
 def test_commitment_rejected_already_seen_bell_is_read(owner, rudel):
     """Hat das Gerät das Ergebnis gemeldet, bevor der Worker das Ereignis verteilt, ist die Glocke gleich gelesen."""
     _, oid = make_event(owner, rudel, DAY + timedelta(days=2))
-    url = f"/termin/{oid}"
+    url = f"/events/{oid}"
     key = uuid7()
     with owner.begin() as c:
         c.execute(text("""INSERT INTO command_log (id, member_id, name, status_code, result, seen_at)
@@ -1034,7 +1034,7 @@ def test_commitment_rejected_already_seen_bell_is_read(owner, rudel):
 
 def test_event_created_goes_to_rudel_members(owner, rudel):
     eid, oid = make_event(owner, rudel, DAY + timedelta(days=4))
-    url = f"/termin/{oid}"
+    url = f"/events/{oid}"
     run(owner, "EventCreated", eid, {"occurrences": 1}, TOM)
     assert set(bells(owner, url)) == {ADA, MIA, OLE}  # Mitglieder des Rudels, nicht Tom (Urheber), Pia, Eva
     assert not deliveries(owner, url)  # Standard: nur Glocke
@@ -1049,17 +1049,17 @@ def test_event_created_goes_to_rudel_members(owner, rudel):
     # Vereinsweit: alle aktiven Mitglieder (ohne Urheber und ohne Mia, die die Glocke abgestellt hat); privat: niemand
     eid2, oid2 = make_event(owner, None, DAY + timedelta(days=4), visibility="club")
     run(owner, "EventCreated", eid2, {"occurrences": 1}, TOM)
-    got = set(bells(owner, f"/termin/{oid2}"))
+    got = set(bells(owner, f"/events/{oid2}"))
     assert {ADA, OLE, PIA, EVA} <= got and TOM not in got and MIA not in got and len(got) > 100
-    clear(owner, f"/termin/{oid2}")
+    clear(owner, f"/events/{oid2}")
     eid3, oid3 = make_event(owner, None, DAY + timedelta(days=4), visibility="private")
     run(owner, "EventCreated", eid3, {"occurrences": 1}, TOM)
-    assert bells(owner, f"/termin/{oid3}") == {}
+    assert bells(owner, f"/events/{oid3}") == {}
 
 
 def test_series_followers_get_new_occurrences(owner, rudel):
     eid, oid = make_event(owner, rudel, DAY + timedelta(days=9), rrule="FREQ=WEEKLY")
-    url = f"/termin/{oid}"
+    url = f"/events/{oid}"
     with owner.begin() as c:
         for m, notify in ((MIA, True), (OLE, False), (PIA, True)):  # Pia sieht das Event nicht
             c.execute(text("""INSERT INTO event_notification_pref (id, member_id, event_id, notify_new_occurrences)
@@ -1073,7 +1073,7 @@ def test_series_followers_get_new_occurrences(owner, rudel):
 
 
 def test_rudel_events(owner, rudel):
-    url = f"/rudel/{rudel}"
+    url = f"/groups/{rudel}"
     URLS.append(url)
     clear(owner, url)  # „ins Rudel geholt“ aus dem Aufbau der Fixture (echte Ereignisse, vom Worker verteilt)
     run(owner, "RudelJoinRequested", rudel, {"request_id": str(uuid7()), "member_id": str(PIA)}, PIA)
@@ -1095,7 +1095,7 @@ def test_rudel_events(owner, rudel):
 def test_reminders_before_events_with_commitment(owner, rudel):
     start = DAY + timedelta(days=2)  # 12:00 Berlin
     _, oid = make_event(owner, rudel, start)
-    url = f"/termin/{oid}"
+    url = f"/events/{oid}"
     for m, s in ((MIA, "going"), (OLE, "going"), (TOM, "going"), (PIA, "maybe"), (ADA, "declined")):
         commit(owner, oid, m, s)
     with owner.begin() as c:
@@ -1138,10 +1138,10 @@ def test_reminder_respects_quiet_hours_cancellation_and_late_commitments(owner, 
     now = start - timedelta(minutes=60)
     with owner.begin() as c:
         assert create_reminders(c, now, [oid]) == 1
-    d = deliveries(owner, f"/termin/{oid}")
+    d = deliveries(owner, f"/events/{oid}")
     assert set(d) == {(MIA, "push")}
     assert (d[(MIA, "push")].status, d[(MIA, "push")].reason) == ("suppressed", "quiet_hours")
-    clear(owner, f"/termin/{oid}")
+    clear(owner, f"/events/{oid}")
     with owner.begin() as c:  # abgesagt: keine Erinnerung
         c.execute(text("UPDATE occurrence SET cancelled_at = now() WHERE id = :o"), {"o": oid})
         assert create_reminders(c, now, [oid]) == 0
@@ -1150,7 +1150,7 @@ def test_reminder_respects_quiet_hours_cancellation_and_late_commitments(owner, 
 def test_min_participants_info_for_responsibles(owner, rudel):
     start = DAY + timedelta(hours=20)
     _, oid = make_event(owner, rudel, start, min_participants=3, responsible=(TOM, ADA))
-    url = f"/termin/{oid}"
+    url = f"/events/{oid}"
     commit(owner, oid, MIA, "going")
     commit(owner, oid, OLE, "maybe")  # zählt nicht
     with owner.begin() as c:
@@ -1374,7 +1374,7 @@ def test_commands_emit_events_for_notifications(client, owner, rudel):
     assert assigned == [str(MIA)]  # Tom ist der Urheber
     assert one(owner, "SELECT min_participants AS m FROM event WHERE id = :e", e=eid).m == 3
     oid = one(owner, "SELECT id FROM occurrence WHERE event_id = :e ORDER BY start_at LIMIT 1", e=eid).id
-    URLS.append(f"/termin/{oid}")
+    URLS.append(f"/events/{oid}")
     # Verantwortliche eines Termins setzen: nur neu Hinzugekommene werden benachrichtigt
     ok(cmd(client, TOM, "occurrence.set_responsibles", {"occurrence_id": str(oid), "member_ids": [str(OLE)]}))
     ok(cmd(client, TOM, "occurrence.set_responsibles", {"occurrence_id": str(oid), "member_ids": [str(OLE), str(ADA)]}))
@@ -1384,8 +1384,8 @@ def test_commands_emit_events_for_notifications(client, owner, rudel):
     assert got == [str(OLE), str(ADA)]
     wait_dispatched(owner, eid)
     # die ganze Kette: Ole bekommt die Glocke für „Verantwortliche:r“ aus der echten Outbox
-    assert any(t == "responsible_assigned" for t in bells(owner, f"/termin/{oid}").get(OLE, []))
-    clear(owner, f"/termin/{oid}")
+    assert any(t == "responsible_assigned" for t in bells(owner, f"/events/{oid}").get(OLE, []))
+    clear(owner, f"/events/{oid}")
 
 
 def test_new_topic_is_subscribed_by_rudel_preference(client, owner, rudel):
@@ -1418,7 +1418,7 @@ def test_cancel_command_reaches_attendees_through_the_worker(client, owner, rude
     commit(owner, oid, OLE, "waitlist")
     ok(cmd(client, TOM, "occurrence.cancel", {"occurrence_id": str(oid), "reason": "Test"}))
     wait_dispatched(owner, oid)
-    url = f"/termin/{oid}"
+    url = f"/events/{oid}"
     assert set(bells(owner, url)) == {MIA, OLE}
     d = deliveries(owner, url)
     assert {(m, ch) for (m, ch) in d} >= {(MIA, "push"), (MIA, "mail"), (OLE, "push")}
@@ -1480,7 +1480,7 @@ def test_rejected_commitment_emits_event_after_rollback(client, owner, rudel):
     assert [e.payload["outcome"] for e in rejections(owner, oid)] == [
         "capacity_full", "rsvp_closed", "occurrence_cancelled", "maybe_not_allowed", "guests_not_allowed", "not_found"]
     wait_dispatched(owner, oid)
-    clear(owner, f"/termin/{oid}")
+    clear(owner, f"/events/{oid}")
 
 
 def test_waitlist_instead_of_going_and_seen_on_device(client, owner, rudel):
@@ -1489,7 +1489,7 @@ def test_waitlist_instead_of_going_and_seen_on_device(client, owner, rudel):
     from clubforge.notify_model import SEEN_GRACE
 
     eid, oid = make_event(owner, rudel, datetime.now(UTC) + timedelta(days=4), title="Pytest-Warteliste")
-    url = f"/termin/{oid}"
+    url = f"/events/{oid}"
     with owner.begin() as c:
         c.execute(text("UPDATE event SET capacity = 1 WHERE id = :e"), {"e": eid})
     commit(owner, oid, OLE, "going")

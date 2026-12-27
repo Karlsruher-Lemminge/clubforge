@@ -32,9 +32,9 @@ test('Aus den Chats und aus dem Verein öffnet sich dieselbe Gruppenseite, Zurü
   await expect(page).toHaveURL(/\/chats$/);
 
   await openChannel(page, TITLE);
-  await expect(page).toHaveURL(/\/rudel\/[0-9a-f-]{36}/);
+  await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}/);
   await page.getByTestId('back').click();
-  await expect(page).toHaveURL(/\/rudel$/);
+  await expect(page).toHaveURL(/\/groups$/);
   await ctx.close();
 });
 

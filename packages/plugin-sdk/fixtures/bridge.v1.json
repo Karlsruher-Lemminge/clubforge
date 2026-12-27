@@ -373,14 +373,14 @@
   {
    "method": "ui.navigate",
    "params": {
-    "path": "/termin/0192f0c1-0000-7000-8000-000000000003"
+    "path": "/events/0192f0c1-0000-7000-8000-000000000003"
    },
    "result": {}
   },
   {
    "method": "ui.openExternal",
    "params": {
-    "url": "https://example.org/formular?x=1"
+    "url": "https://example.org/form?x=1"
    },
    "result": {}
   },
@@ -528,14 +528,14 @@
    "code": "invalid_params",
    "method": "ui.navigate",
    "params": {
-    "path": "/termin//x"
+    "path": "/events//x"
    }
   },
   {
    "code": "invalid_params",
    "method": "ui.navigate",
    "params": {
-    "path": "/termin/../plugins/a"
+    "path": "/events/../plugins/a"
    }
   },
   {
@@ -577,7 +577,7 @@
    "code": "invalid_params",
    "method": "ui.navigate",
    "params": {
-    "path": "/termin?next=//example.org"
+    "path": "/events?next=//example.org"
    }
   },
   {

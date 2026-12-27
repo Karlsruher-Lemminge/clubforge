@@ -73,7 +73,7 @@ export function ShareOccurrence({ o, onNavy }: { o: IcsOccurrence; onNavy?: bool
   const web = Platform.OS === 'web';
   const canShare = web && typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   const origin = SAME_ORIGIN && typeof window !== 'undefined' ? window.location.origin : `https://${host}`;
-  const link = `${origin}/termin/${o.id}`;
+  const link = `${origin}/events/${o.id}`;
   const dl = dateLocale(locale);
   const text = tr('calendar.detail.shareText', { title: o.title, day: fmtDayLong(o.start_at, dl, 'other'), time: fmtTime(o.start_at, dl) });
 

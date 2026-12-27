@@ -246,7 +246,7 @@ def build_mail(*, to: str, member_id: UUID, rule_key: str, title: str, body: str
         "club": settings.club_name, "title": _one_line(title, 200), "body": _mail_body(rule_key, body, locale),
         "open_label": t(locale, open_key, open_de),
         "preheader": _one_line(body or title, 120), "open_url": settings.public_url + path,
-        "settings_url": settings.public_url + "/profil/benachrichtigungen",
+        "settings_url": settings.public_url + "/profile/notifications",
         "unsubscribe_url": unsubscribe_url(member_id, rule_key),
         "rule_label": label, "lang": "en" if locale == "en" else "de",
         "because": t(locale, "mail.because",
@@ -375,7 +375,7 @@ def build_digest_mail(*, to: str, member_id: UUID, title: str, sections: dict[st
     ctx = {
         "club": settings.club_name, "title": _one_line(title, 200), "groups": groups,
         "preheader": " · ".join(g["heading"] for g in groups)[:120], "open_url": settings.public_url + "/",
-        "settings_url": settings.public_url + "/profil/benachrichtigungen",
+        "settings_url": settings.public_url + "/profile/notifications",
         "unsubscribe_url": unsubscribe_url(member_id, DIGEST_KEY),
         "lang": "en" if locale == "en" else "de",
         "open_label": t(locale, "common.open", "In der App öffnen"),

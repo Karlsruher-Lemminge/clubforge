@@ -190,7 +190,7 @@ describe('Plugins verwalten', () => {
   });
 
   it('öffentliche Formulare: Link und ob jemand prüft', () => {
-    expect(publicFormUrl('https://verein.example.org/', 'probe', 'anfrage')).toBe('https://verein.example.org/formular/probe/anfrage');
+    expect(publicFormUrl('https://verein.example.org/', 'probe', 'anfrage')).toBe('https://verein.example.org/form/probe/anfrage');
     expect(formHasReviewer(plugin, ['kasse'])).toBe(true);
     expect(formHasReviewer(plugin, ['fehlt'])).toBe(false);
     expect(formHasReviewer(plugin, ['fehlt', 'club_admin'])).toBe(true);

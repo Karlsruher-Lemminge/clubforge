@@ -1,6 +1,6 @@
 /**
  * Erster Start auf einem Gerät (F-AUTH-04): Bis die erste vollständige Synchronisation durch ist, fehlen alle Daten, auch
- * die eigene Einstellung. Bis dahin ein Ladezustand statt eines leeren Kalenders, danach einmal zur Seite /willkommen,
+ * die eigene Einstellung. Bis dahin ein Ladezustand statt eines leeren Kalenders, danach einmal zur Seite /welcome,
  * wenn das Onboarding noch offen ist.
  */
 import { Q_MY_SETTING } from '@clubforge/core';
@@ -32,7 +32,7 @@ export function OnboardingGate({ children, redirect = true }: { children: ReactN
     ]).then(([self, r]) => {
       if (!self || sent.current) return;
       sent.current = true;
-      if (!r?.onboarded_at) router.replace('/willkommen' as never);
+      if (!r?.onboarded_at) router.replace('/welcome' as never);
     });
   }, [redirect, status.hasSynced, status.lastSyncedAt, db, me]);
   // undefined: Der Stand wird noch aus der lokalen Datenbank gelesen; schon synchronisierte Geräte zeigen sofort ihre Daten

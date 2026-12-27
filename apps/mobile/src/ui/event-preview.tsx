@@ -71,7 +71,7 @@ export function PreviewToggle({ shown, onChange }: { shown: boolean; onChange: (
   );
 }
 
-const back = () => (router.canGoBack() ? router.back() : router.replace('/kalender'));
+const back = () => (router.canGoBack() ? router.back() : router.replace('/calendar'));
 
 /**
  * Seite einer Vorschau (Entwurf „Terminvorschau“): Titel und Zeit im Kopf wie beim Termin, der Hinweis auf Ort und
@@ -92,7 +92,7 @@ export function PreviewScreen({ id }: { id: string }) {
   const p = data[0];
   // Nach dem Beitritt kennt das Gerät den echten Termin: dorthin wechseln
   useEffect(() => {
-    if (p?.known) router.replace(`/termin/${id}`);
+    if (p?.known) router.replace(`/events/${id}`);
   }, [p?.known, id]);
 
   if (isLoading || !p)

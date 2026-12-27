@@ -182,7 +182,7 @@ const context = s.object(
     viewport: s.object({ width: s.integer(0, 100_000), height: s.integer(0, 100_000) }),
     /** Objekt, an dem die Stelle hängt (Termin, Gruppe) */
     subject: owner,
-    /** Was die Seite zeigen soll, aus `?ziel=` ihrer Adresse in der App (etwa der Beleg hinter einer Benachrichtigung).
+    /** Was die Seite zeigen soll, aus `?target=` ihrer Adresse in der App (etwa der Beleg hinter einer Benachrichtigung).
      * Kommt aus einem Link, also prüfen wie jede Eingabe. */
     target: s.string(100, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }),
     /** Einstellungen, die das Manifest mit `page: true` für das Web-Paket freigibt */
@@ -290,7 +290,7 @@ export const METHODS = {
     s.object({ members: s.array(someone, 50) }),
     { scope: 'members:read' },
   ),
-  // Verschickt eine Vorlage aus `notices` im Manifest, nie eigenen Text; `target` landet in `?ziel=` ihrer Seite. Braucht
+  // Verschickt eine Vorlage aus `notices` im Manifest, nie eigenen Text; `target` landet in `?target=` ihrer Seite. Braucht
   // `notify:member` (Vorlage an `self`) oder `notify:roles`. Wer etwas bekommt, erfährt die Seite nicht. Dieselbe Vorlage mit
   // demselben Ziel geht binnen einer Stunde nur einmal hinaus; `rejected` mit `empty_role`: Die Rolle hat gerade niemand
   'notify.send': method(s.object({ notice: slug }, { target: s.string(100, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }) }), none),

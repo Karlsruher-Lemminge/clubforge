@@ -281,7 +281,7 @@ function Finish({ children, onClose, success }: { children: ReactNode; onClose: 
           style={{ minHeight: 52 }}
           onPress={() => {
             onClose();
-            router.push('/profil/meldungen' as never);
+            router.push('/profile/reports' as never);
           }}
         />
       ) : null}
@@ -306,7 +306,7 @@ export function RulesPrompt() {
         </View>
       </View>
       <View style={{ alignSelf: 'flex-start' }}>
-        <Button testID="rules-prompt-open" label={tr('moderation.rulesOpen')} onPress={() => router.push('/profil/regeln' as never)} />
+        <Button testID="rules-prompt-open" label={tr('moderation.rulesOpen')} onPress={() => router.push('/profile/rules' as never)} />
       </View>
     </View>
   );

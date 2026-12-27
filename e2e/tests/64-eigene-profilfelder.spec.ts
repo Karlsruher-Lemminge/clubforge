@@ -5,7 +5,7 @@ import { expectLayout, openApp, openField, ownerSql, PERSONAS } from './helpers'
 
 test('Eigene Profilfelder: anlegen, ausfüllen, freigeben, streichen', async ({ browser }) => {
   const ada = await openApp(browser, 'ada');
-  await ada.page.goto('/admin/profil');
+  await ada.page.goto('/admin/profile');
   const own = ada.page.getByTestId('own-fields');
   const add = async (label: string, kind: string) => {
     await own.getByTestId('own-new').fill(label);
@@ -22,7 +22,7 @@ test('Eigene Profilfelder: anlegen, ausfüllen, freigeben, streichen', async ({ 
   await expect(own.getByText('Art: Auswahl')).toBeVisible();
 
   const mia = await openApp(browser, 'mia');
-  await mia.page.goto('/profil/bearbeiten');
+  await mia.page.goto('/profile/edit');
   const badge = mia.page.getByTestId('pf-own.schwimmabzeichen');
   await openField(mia.page, 'own.schwimmabzeichen');
   await badge.getByText('Silber', { exact: true }).click({ timeout: 60_000 });
@@ -38,7 +38,7 @@ test('Eigene Profilfelder: anlegen, ausfüllen, freigeben, streichen', async ({ 
 
   const [{ id }] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.mia]);
   const tom = await openApp(browser, 'tom');
-  await tom.page.goto(`/verzeichnis/${id}`);
+  await tom.page.goto(`/members/${id}`);
   await expect(tom.page.getByTestId('profile-field-own.schwimmabzeichen-value')).toHaveText('Silber', { timeout: 60_000 });
   await expect(tom.page.getByText('Am See entlang')).toHaveCount(0);
 

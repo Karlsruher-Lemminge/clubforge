@@ -361,7 +361,7 @@ def link_identity(body: LinkIn, p: CurrentPrincipal) -> dict:
     raw = create_link_ticket(p.member_id, body.provider, p.session_id)
     from urllib.parse import urlencode
 
-    q = {"client": body.client, "link": raw, "next": "/profil/anmeldewege", "challenge": body.challenge,
+    q = {"client": body.client, "link": raw, "next": "/profile/sign-in", "challenge": body.challenge,
          "state": body.state, "redirect_uri": body.redirect_uri}
     return {"url": f"{settings.public_url}/api/v1/auth/oidc/{body.provider}/start?"
                    f"{urlencode({k: v for k, v in q.items() if v is not None})}"}

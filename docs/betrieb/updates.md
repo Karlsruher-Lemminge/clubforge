@@ -85,7 +85,7 @@ Ein normales `update.sh`. Neu und optional:
 - **Eigene Schrift des Vereins** über `CLUB_CUSTOM_FONT_*` (siehe `deploy/gen-env.sh`): Dateien je Schnitt als `.woff2`
   und `.ttf` unter `deploy/branding/fonts` (von Git ignoriert: die Schrift gehört dem Verein, nicht ins gemeinsame Image), danach in der Verwaltung
   unter Verein › Marke wählbar. `update.sh` übernimmt `compose.yaml` (Variablen im Dienst `api`) und die Caddyfiles
-  (`font-src 'self'` für `/datenschutz` und `/konto-loeschen`). Für die Anmeldeseite `BRAND_FONT=fonts/<schnitt>.ttf`.
+  (`font-src 'self'` für `/privacy` und `/delete-account`). Für die Anmeldeseite `BRAND_FONT=fonts/<schnitt>.ttf`.
 
 ## Von 0.5.2 auf die nächste Version
 
@@ -243,7 +243,7 @@ selbst ist ein normales `update.sh --version 0.2.0`; vorher lesen:
   |---|---|---|
   | `CF_S3_ENDPOINT`, `CF_S3_REGION`, `CF_S3_BUCKET`, `CF_S3_ACCESS_KEY`, `CF_S3_SECRET_KEY`, `CF_S3_PREFIX`, `CF_S3_PRESIGN` | Object Storage für Anhänge, siehe [Anhänge](anhaenge.md) | leer: keine Anhänge |
   | `CF_MAPS_PMTILES`, `CF_MAPS_BUILD` | Kartenkacheln; trägt `maps.sh` selbst ein (nur Pfade wie `/maps/basemap-<Build>.pmtiles`, keine fremden Adressen), siehe [Karten](karten.md) | leer: Strecken ohne Hintergrundkarte |
-  | `CF_PRIVACY_CONTACT`, `CF_CLUB_ADDRESS` | Kontakt und Anschrift im Standardtext der Seite `/datenschutz`, siehe [Datenschutz](datenschutz.md) | leer |
+  | `CF_PRIVACY_CONTACT`, `CF_CLUB_ADDRESS` | Kontakt und Anschrift im Standardtext der Seite `/privacy`, siehe [Datenschutz](datenschutz.md) | leer |
   | `CF_LEGAL_PRIVACY_URL`, `CF_LEGAL_IMPRINT_URL`, `CF_LEGAL_ACCOUNT_DELETION_URL` | eigene Datenschutz-, Impressums- und Kontolöschungsseite des Vereins statt der des Servers | leer: Seiten des Servers |
   | `CF_MODULES` | nur noch **Startwert** der Module; danach schalten Vereins-Admins sie im Admin-Bereich | alle an |
 

@@ -138,7 +138,7 @@ def test_delete_takes_effect_at_once(owner, client):
     assert q(owner, "SELECT count(*) FROM commitment WHERE occurrence_id = :o", o=past)[0][0] == 1
     # Verantwortliche erfahren es wie bei der Anonymisierung
     eventually(lambda: q(owner, """SELECT count(*) FROM notification WHERE member_id = :t AND target_url = :u
-                                   AND type = 'commitment_removed'""", t=TOM, u=f"/termin/{occ}")[0][0] == 1)
+                                   AND type = 'commitment_removed'""", t=TOM, u=f"/events/{occ}")[0][0] == 1)
     assert q(owner, "SELECT count(*) FROM audit_log WHERE action = 'app_account.delete' AND target_id = :m",
              m=mid)[0][0] == 1
 
@@ -380,7 +380,7 @@ def test_link_card_and_problem_report_go_with_the_account(owner, erase):
 
 def test_nothing_of_the_person_remains_in_texts_of_others(owner, client):
     """Eindeutige Marker überall, wo die Person schreibt oder genannt wird, danach die ganze Datenbank durchsucht.
-    Was bleibt, steht in der App, auf /konto-loeschen und in docs/betrieb/datenschutz.md; wer hier etwas ergänzt,
+    Was bleibt, steht in der App, auf /delete-account und in docs/betrieb/datenschutz.md; wer hier etwas ergänzt,
     dort auch."""
     tag = str(uuid7())[-10:]
     name, words = f"Jürgen Marke{tag}", f"inhalt{tag}"
@@ -522,8 +522,8 @@ def test_single_word_name_is_replaced_only_where_the_app_inserts_it(owner):
                     expected=(f"Neue Nachricht von {gone}", f"{gone}, Mai"))
                 bundle, digest = uuid7(), uuid7()
                 sections = {"news": [{"title": name, "text": f"{name}: Hallo", "author": name,
-                                      "url": "/neuigkeiten/1"}],
-                            "rides": [{"title": name, "driver": name, "url": "/termin/1"}],
+                                      "url": "/news/1"}],
+                            "rides": [{"title": name, "driver": name, "url": "/events/1"}],
                             "unread": [{"title": f"Direktnachricht von {name}", "author": name, "text": name,
                                         "url": "/chats/1"},
                                        {"title": name, "author": "Ole", "text": name, "url": "/chats/2"}]}

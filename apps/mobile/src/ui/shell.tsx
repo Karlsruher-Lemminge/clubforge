@@ -41,7 +41,7 @@ import { CARD_RADIUS, focusRing, INPUT_RADIUS, navBg, RADIUS, type Theme, useThe
 import { useToastSpace } from './toast-space';
 
 interface NavItem {
-  href: '/' | '/kalender' | '/chats' | '/verein' | '/rudel' | '/verzeichnis' | '/profil' | '/admin';
+  href: '/' | '/calendar' | '/chats' | '/club' | '/groups' | '/members' | '/profile' | '/admin';
   label: string;
   icon: IconType;
   /** Fest, nicht aus dem Label abgeleitet: E2E-Tests und Lesezeichen hängen daran. */
@@ -50,16 +50,16 @@ interface NavItem {
 }
 
 const HOME: NavItem = { href: '/', label: 'Heute', icon: House, testID: 'nav-heute', match: (p) => p === '/' };
-const CALENDAR: NavItem = { href: '/kalender', label: 'Kalender', icon: CalendarDays, testID: 'nav-kalender', match: (p) => /^\/(kalender|termin|vorschau)(\/|$)/.test(p) };
+const CALENDAR: NavItem = { href: '/calendar', label: 'Kalender', icon: CalendarDays, testID: 'nav-kalender', match: (p) => /^\/(calendar|events|preview)(\/|$)/.test(p) };
 const CHATS: NavItem = { href: '/chats', label: 'Chats', icon: MessageCircle, testID: 'nav-chats', match: (p) => p.startsWith('/chats') };
 /** Handy und Tablet: ein Reiter für alles, was am Desktop einzeln in der Seitenleiste steht */
-const CLUB: NavItem = { href: '/verein', label: 'Verein', icon: Building, testID: 'nav-verein', match: (p) => /^\/(verein|contacts|rudel|verzeichnis|neuigkeiten|info|admin)(\/|$)/.test(p) };
-const GROUPS: NavItem = { href: '/rudel', label: 'Gruppen', icon: Users, testID: 'nav-rudel', match: (p) => p.startsWith('/rudel') };
-const MEMBERS: NavItem = { href: '/verzeichnis', label: 'Mitglieder', icon: Contact, testID: 'nav-verzeichnis', match: (p) => p.startsWith('/verzeichnis') };
-const PROFILE: NavItem = { href: '/profil', label: 'Profil', icon: User, testID: 'nav-profil', match: (p) => p.startsWith('/profil') };
+const CLUB: NavItem = { href: '/club', label: 'Verein', icon: Building, testID: 'nav-verein', match: (p) => /^\/(club|contacts|groups|members|news|info|admin)(\/|$)/.test(p) };
+const GROUPS: NavItem = { href: '/groups', label: 'Gruppen', icon: Users, testID: 'nav-rudel', match: (p) => p.startsWith('/groups') };
+const MEMBERS: NavItem = { href: '/members', label: 'Mitglieder', icon: Contact, testID: 'nav-verzeichnis', match: (p) => p.startsWith('/members') };
+const PROFILE: NavItem = { href: '/profile', label: 'Profil', icon: User, testID: 'nav-profil', match: (p) => p.startsWith('/profile') };
 
-const SEARCH = { href: '/suche' as const, label: 'Suche', icon: Search, testID: 'nav-suche', match: (p: string) => p.startsWith('/suche') };
-const BELL = { href: '/glocke' as const, label: 'Benachrichtigungen', icon: Bell, testID: 'nav-glocke', match: (p: string) => p.startsWith('/glocke') };
+const SEARCH = { href: '/search' as const, label: 'Suche', icon: Search, testID: 'nav-suche', match: (p: string) => p.startsWith('/search') };
+const BELL = { href: '/notifications' as const, label: 'Benachrichtigungen', icon: Bell, testID: 'nav-glocke', match: (p: string) => p.startsWith('/notifications') };
 /** Verwaltung (F-ADM): nur Vereins-Admins, in der Seitenleiste; am Handy über „Verein“ */
 const ADMIN: NavItem = { href: '/admin', label: 'Verwaltung', icon: Settings, testID: 'nav-admin', match: (p) => p.startsWith('/admin') };
 
@@ -70,7 +70,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const path = usePathname();
   // Die Einführung steht für sich, ohne Seitenleiste und untere Leiste
-  const bare = path === '/willkommen';
+  const bare = path === '/welcome';
   const wide = width >= DESKTOP_MIN && !bare;
   const { logout } = useSession();
   const unread = useUnreadTotal();
@@ -507,7 +507,7 @@ function ResultToasts() {
     if (!m.open) return;
     // Der Termin kann seit dem Hinweis vom Gerät verschwunden sein: Dann weiß nur noch die Glocke davon
     const there = m.open !== 'bell' && (await db.getOptional('SELECT id FROM occurrence WHERE id = ?', [m.open.occurrence]));
-    const href = m.open !== 'bell' && there ? `/termin/${m.open.occurrence}` : BELL.href;
+    const href = m.open !== 'bell' && there ? `/events/${m.open.occurrence}` : BELL.href;
     if (path !== href) leave(() => router.push(href as never));
   };
 

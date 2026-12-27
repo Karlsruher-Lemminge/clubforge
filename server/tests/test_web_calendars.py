@@ -182,7 +182,7 @@ def test_einbetten_nur_hier(client):
         assert "x-frame-options" not in r.headers and "set-cookie" not in r.headers
         assert "script-src" not in r.headers["content-security-policy"]  # also `default-src 'none'`
         assert (r.headers["x-content-type-options"], r.headers["x-robots-tag"]) == ("nosniff", "noindex")
-    assert client.get("/anzeige/gibtesnicht").headers["x-frame-options"] == "DENY"
+    assert client.get("/screen/gibtesnicht").headers["x-frame-options"] == "DENY"
     for bad in ("example.org; script-src *", "*", "localhost", "https://", "10.0.0.1", "a b.example.org", "'self'"):
         r = admin(client, "POST", json={"name": "Web-Test", "domains": [bad]})
         assert r.status_code == 422, bad

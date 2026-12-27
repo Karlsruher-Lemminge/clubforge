@@ -50,7 +50,7 @@ export function HomeHints({ lead }: { lead: NewsRow | undefined }) {
           testID={`news-${lead.id}`}
           label={tr('news.important')}
           text={lead.title}
-          onPress={() => router.push(`/neuigkeiten/${lead.id}`)}
+          onPress={() => router.push(`/news/${lead.id}`)}
           dismiss={<IconButton testID="news-lead-dismiss" icon={X} size={18} label={tr('home.news.dismiss', { title: lead.title })} onPress={() => void dismissBanner(db, newsHintKey(lead.id))} />}
         />
       ) : null}
@@ -121,7 +121,7 @@ function ReceiptsHint() {
           label={tr('home.receipts.open')}
           onPress={() => {
             dismiss();
-            router.push('/profil');
+            router.push('/profile');
           }}
         />
         <Button testID="receipts-hint-dismiss" kind="ghost" label={tr('home.intro.dismiss')} onPress={dismiss} />

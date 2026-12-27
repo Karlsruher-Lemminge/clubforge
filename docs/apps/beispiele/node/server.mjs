@@ -13,7 +13,7 @@ import * as oidc from 'openid-client';
 
 const { ISSUER, CLIENT_ID, CLIENT_SECRET } = process.env;
 const APP_URL = process.env.APP_URL.replace(/\/$/, '');
-const BACK = `${APP_URL}/anmelden/zurueck`;
+const BACK = `${APP_URL}/login/zurueck`;
 const MAX_AGE = 12 * 3600 * 1000; // spätestens dann fragt die App clubforge neu
 const cookie = { httpOnly: true, secure: APP_URL.startsWith('https://'), sameSite: 'lax', path: '/' };
 
@@ -37,13 +37,13 @@ const page = (body) => `<!doctype html><html lang="de"><meta charset="utf-8"><ti
 
 app.get('/', (req, res) => {
   const me = current(req);
-  if (!me) return res.send(page('<h1>Kasse</h1><p id="out">Nicht angemeldet</p><a id="login" href="/anmelden">Anmelden</a>'));
+  if (!me) return res.send(page('<h1>Kasse</h1><p id="out">Nicht angemeldet</p><a id="login" href="/login">Anmelden</a>'));
   // Was jemand darf, entscheidet die App anhand der Rollen aus clubforge
   const may = me.roles.includes('kasse') ? 'darf auszahlen' : 'darf nur einreichen';
   res.send(page(`<h1>Kasse</h1><p id="me">${esc(me.name)} ${may}</p><form method="post" action="/abmelden"><button id="logout">Abmelden</button></form>`));
 });
 
-app.get('/anmelden', async (req, res) => {
+app.get('/login', async (req, res) => {
   const w = { verifier: oidc.randomPKCECodeVerifier(), state: oidc.randomState(), nonce: oidc.randomNonce(), until: Date.now() + 600_000 };
   for (const [k, v] of waiting) if (v.until < Date.now()) waiting.delete(k);
   const key = randomBytes(32).toString('base64url');
@@ -62,7 +62,7 @@ app.get('/anmelden', async (req, res) => {
   );
 });
 
-app.get('/anmelden/zurueck', async (req, res) => {
+app.get('/login/zurueck', async (req, res) => {
   const key = cookieOf(req, 'kasse_login');
   const w = waiting.get(key);
   waiting.delete(key);
@@ -82,7 +82,7 @@ app.get('/anmelden/zurueck', async (req, res) => {
     res.cookie('kasse', session, { ...cookie, maxAge: MAX_AGE }).redirect(303, '/');
   } catch (e) {
     // e.error z. B. access_denied: abgebrochen
-    res.status(400).send(page(`<p id="error">Anmeldung nicht möglich: ${esc(e.error ?? e.message)}</p><a href="/anmelden">Noch einmal</a>`));
+    res.status(400).send(page(`<p id="error">Anmeldung nicht möglich: ${esc(e.error ?? e.message)}</p><a href="/login">Noch einmal</a>`));
   }
 });
 

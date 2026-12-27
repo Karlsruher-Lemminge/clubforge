@@ -270,8 +270,8 @@ function AppForm({ stored, acts, busy, label, onSave }: { stored: AppInput; acts
           ))}
         </View>
       </View>
-      <TextField testID="app-start" label={tr('apps.admin.start')} help={tr('apps.admin.startHelp')} placeholder="https://kasse.example.org/anmelden" value={d.start_url} onChangeText={(start_url) => set({ start_url })} {...uri} />
-      <TextField testID="app-redirects" label={tr('apps.admin.redirects')} help={tr('apps.admin.redirectsHelp')} placeholder="https://kasse.example.org/anmelden/zurueck" value={back} onChangeText={setBack} {...lines} />
+      <TextField testID="app-start" label={tr('apps.admin.start')} help={tr('apps.admin.startHelp')} placeholder="https://kasse.example.org/login" value={d.start_url} onChangeText={(start_url) => set({ start_url })} {...uri} />
+      <TextField testID="app-redirects" label={tr('apps.admin.redirects')} help={tr('apps.admin.redirectsHelp')} placeholder="https://kasse.example.org/login/zurueck" value={back} onChangeText={setBack} {...lines} />
       <TextField testID="app-logouts" label={tr('apps.admin.logouts')} help={tr('apps.admin.logoutsHelp')} value={bye} onChangeText={setBye} {...lines} />
       <TextField testID="app-backchannel" label={tr('apps.admin.backchannel')} help={tr('apps.admin.backchannelHelp')} value={d.backchannel_logout_uri ?? ''} onChangeText={(v) => set({ backchannel_logout_uri: v })} {...uri} />
       <Section title={tr('apps.admin.claims')}>

@@ -115,7 +115,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Platzhalter (`{the.dat}`, `fmtTerms`). Der Server schreibt Texte über `settings.club.group` (`clubforge/terms.py`, gleiche
   Regeln). Das Geschlecht des Wortes steht im Manifest (`terms.de["group.gender"]`, Server `CLUB_GROUP_GENDER`: n/f/m).
   Testverein, Seed und Tests nutzen die neutralen Grundbegriffe; Umbenennungen prüfen Tests mit eigenem Begriff (z. B. „Team“).
-  Routen und Bezeichner (`/rudel`, `rudel_id`) bleiben.
+  Routen und Bezeichner (`/groups`, `rudel_id`) bleiben.
 - Dunkle Flächen und Textfarben leitet `buildTheme` (packages/core/src/theme.ts) aus dem Dunkel-Hintergrund des Vereins ab
   und bringt Text auf WCAG AA (`color.ts`); neue Farbpaarungen gehören in `themePairs` und damit in den Test.
 
@@ -136,7 +136,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Antworten ziehen `ui/reply-drag.tsx`. Je Liste ein `PanResponder` außen herum, die Zeile meldet sich mit `onTouchStart`; nie einer je Zeile (Kosten,
   und bei offener Tastatur fragt React Native die Zeilen nicht mehr). Jede Geste braucht einen Knopf und eine `accessibilityAction` mit derselben Wirkung.
   Was in einer Nachricht selbst waagrecht scrollt, hält das Ziehen mit `useKeepReplyDragOff` fern.
-- Archivierte Chats: `/chats/archiv` ist dieselbe Liste (`ChatsList`) mit `Q_CHATS_ARCHIVED`; Bedingungen dort, in `Q_CHATS` und in
+- Archivierte Chats: `/chats/archive` ist dieselbe Liste (`ChatsList`) mit `Q_CHATS_ARCHIVED`; Bedingungen dort, in `Q_CHATS` und in
   `Q_CHATS_ARCHIVED_COUNT` gemeinsam ändern. Neben der Unterhaltung entscheidet `showsArchive`, welche Liste links steht. Archivieren und
   Zurückholen nur über `useArchiveChat` (Command, Hinweis und „Rückgängig“ in `ui/undo-hint.tsx`).
 - Listen, zu denen man zurückkehrt: `<Screen remember=…>`, Filter dazu mit `useRemembered`. Hängen sie an IDs, gehört die Person in den Schlüssel.
@@ -549,7 +549,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Fristen ohne eigenen Job gehören in `lifecycle.retention`; das Verzeichnis steht in `docs/betrieb/datenschutz.md`.
 - `deletion_request` liest die Person selbst und Vereins-Admins, `export_job` nur die Person selbst; beides nicht im Sync.
   Der Download-Link ist mit `CF_SECRET_KEY` signiert, den Inhalt gibt `cf_export_file` (SECURITY DEFINER) heraus.
-- `/datenschutz` und `/konto-loeschen` rendert die API (Jinja, `templates/legal_*.html`); Caddy leitet sie in beiden
+- `/privacy` und `/delete-account` rendert die API (Jinja, `templates/legal_*.html`); Caddy leitet sie in beiden
   Caddyfiles an die API.
 - App-Konto selbst löschen (Migration `0050`, `app_account.py`): `member.app_deletion_at` ist die Bedenkzeit, nie
   `member.status`. Sie wirkt wie die App-Sperre: Wer eine Stelle ergänzt, die `app_blocked_at` prüft, prüft auch
@@ -737,10 +737,10 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
   auswählt (DM, Gruppe, Verantwortliche, Eingeladene, Zusage für andere), prüft `listed`, nicht `status`. Die
   Projektionen folgen `listed`; der Seed setzt `first_login_at` für alle.
 - Onboarding (Migration `0029`): `member_setting.onboarded_at` (einmalig, `onboarding.done` behält den ersten Zeitpunkt).
-  `OnboardingGate` auf der Startseite leitet erst nach dem ersten Sync nach `/willkommen`. Seed und Migration setzen es für
+  `OnboardingGate` auf der Startseite leitet erst nach dem ersten Sync nach `/welcome`. Seed und Migration setzen es für
   bestehende Personen; Tests und E2E mit neuen Mitgliedern landen sonst in der Einführung.
-- Startseite „Heute“ (`/`, `src/ui/home`) und „Verein“ (`/verein`, `src/ui/club-page.tsx`): Blöcke und Reihenfolge stehen im
-  Register `home-blocks.ts` (core), nicht im Bildschirm. Der Kalender liegt unter `/kalender`; interne Links, die ihn meinen,
+- Startseite „Heute“ (`/`, `src/ui/home`) und „Verein“ (`/club`, `src/ui/club-page.tsx`): Blöcke und Reihenfolge stehen im
+  Register `home-blocks.ts` (core), nicht im Bildschirm. Der Kalender liegt unter `/calendar`; interne Links, die ihn meinen,
   nennen diese Adresse. Wer eine Antwort schuldet, entscheidet `openAnswers` (core, Uhr als Parameter); der Kalenderfilter „Ohne
   Antwort“ nutzt nur `canAnswer`. Eine Antwort auf „Heute“ steht erst acht Sekunden in der lokalen Tabelle `pending_answer`
   (nie im Sync), dann macht `AnswerKeeper` daraus `commitment.set`: Der Server kennt keinen Weg zurück zu „keine Antwort“.
@@ -752,7 +752,7 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
   `/auth/token` prüft nicht), App und Desktop vergleichen selbst (`ownHeaders`). Wer aus lokalen Daten sendet, ruft `auth.headers(me)`, nie ohne Person.
 - Suche und Schnellsuche teilen `src/search.ts` und `foldedHit` (core): Texte blockierter Personen und selbst gemeldete
   Nachrichten bleiben dort wie im Chat zugeklappt; neue Trefferarten dort eintragen.
-- Bildschirm im Vereinsheim (Migration `0081`, `screens.py`): `/anzeige/<token>` ohne Anmeldung. Die Daten wählt allein `cf_screen`
+- Bildschirm im Vereinsheim (Migration `0081`, `screens.py`): `/screen/<token>` ohne Anmeldung. Die Daten wählt allein `cf_screen`
   (DEFINER, Prüfsumme des Links): Vereinstermine und die ausgesuchter, nicht privater Gruppen, nie Personen oder Texte. Ein neues
   Feld dort steht öffentlich an der Wand; `test_screens.py` hält die Liste fest. Verwaltet nur über REST, nie als Command.
 - Google-Kalender (`gcal.py`, Migration `0029`): Tabellen `gcal_*` nur für Vereins-Admins (RLS), nicht im Sync. Der Consumer

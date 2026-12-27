@@ -127,7 +127,7 @@ BRIDGE = {
     "slot": "Stelle; fehlt heute immer",
     "viewport": "Größe; fehlt heute immer",
     "subject": "Objekt der Stelle; fehlt heute immer",
-    "target": "Wert aus `?ziel=` in der Adresse der Seite",
+    "target": "Wert aus `?target=` in der Adresse der Seite",
     "settings": "Einstellungen mit `page: true`, Schlüssel → Wert",
     "identity.token=token": "Plugin-Token für deinen Dienst",
     "access.token=token": "Nachweis ohne Person für deinen Dienst",
@@ -210,7 +210,7 @@ BRIDGE = {
     "restricted": "Termine im Zeitraum, die fehlen, weil nur Verantwortliche ihre Teilnehmerliste sehen",
     "rows.name": "Vorgesehen; fehlt heute immer",
     "notify.send:notice": "`id` einer Vorlage aus `notices`",
-    "notify.send:target": "Landet als `?ziel=` in der Adresse der Seite; nur, wenn die Vorlage `page` hat",
+    "notify.send:target": "Landet als `?target=` in der Adresse der Seite; nur, wenn die Vorlage `page` hat",
     "occurrences": "Einzeltermine nach Beginn, höchstens 500 je Antwort",
     "event_id": "Termin oder Serie, zu der er gehört",
     "title": "Titel",
@@ -234,7 +234,7 @@ BRIDGE = {
     "ui.toast:text": "Text in einer Zeile",
     "ui.toast:kind": "Art; Vorgabe `info`",
     "ui.resize:height": "Höhe in Pixeln",
-    "path": "Pfad in der App, etwa `/kalender`; nicht unter `/plugins` und `/api`",
+    "path": "Pfad in der App, etwa `/calendar`; nicht unter `/plugins` und `/api`",
     "url": "Vollständige Adresse mit `https`",
 }
 

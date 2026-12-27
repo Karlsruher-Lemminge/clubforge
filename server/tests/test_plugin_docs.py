@@ -245,7 +245,7 @@ def test_dienst_schreibt_karte(client, owner, slug, service, monkeypatch):  # no
     assert service.dienst.day("2030-06-01T12:00:00Z") == service.dienst.day("2030-06-01T14:00:00+02:00") == "01.06."
     service.dienst.write_card()
     data = one(owner, "SELECT data FROM extension_record WHERE namespace = :s", s=slug).data
-    assert data["title"] == "Nächste Termine" and data["link"]["url"].endswith(f"/erweiterung/{slug}/start")
+    assert data["title"] == "Nächste Termine" and data["link"]["url"].endswith(f"/plugin/{slug}/start")
     assert data.get("items") or data.get("text")
     # die Einstellung wirkt
     ok(call(client, "PUT", f"/{slug}/settings", json={"values": {"tage": 365}}))

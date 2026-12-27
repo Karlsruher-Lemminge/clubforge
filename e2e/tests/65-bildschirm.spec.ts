@@ -6,14 +6,14 @@ import { expectLayout, openApp, ownerSql } from './helpers';
 test('Bildschirm: Link erstellen, ohne Konto öffnen, widerrufen', async ({ browser }) => {
   await ownerSql("DELETE FROM screen WHERE name = 'Vereinsheim E2E'");
   const ada = await openApp(browser, 'ada');
-  await ada.page.goto('/admin/bildschirme');
+  await ada.page.goto('/admin/screens');
   await ada.page.getByTestId('screen-add').click();
   await ada.page.getByTestId('screen-name').fill('Vereinsheim E2E');
   await ada.page.getByTestId('screen-days-14').click();
   await ada.page.getByTestId('screen-form').getByText('Schwimmen Frühgruppe', { exact: true }).click(); // Training jede Woche
   await ada.page.getByTestId('screen-save').click();
   const url = (await ada.page.getByTestId('token-value').innerText()).trim();
-  expect(url).toMatch(/\/anzeige\/[\w-]{40,}$/);
+  expect(url).toMatch(/\/screen\/[\w-]{40,}$/);
   await expectLayout(ada.page, 'Bildschirme');
 
   // Ein fremder Browser im Format eines Fernsehers. Das Skript muss trotz CSP laufen: Es tauscht den Inhalt aus.

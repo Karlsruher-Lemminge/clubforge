@@ -11,7 +11,7 @@ test('Neuigkeiten: Tom schreibt an sein Rudel, Mia sieht sie auf der Startseite 
 
   // Tom (Rudel-Admin) schreibt von der Rudel-Seite aus; das Rudel ist vorausgewählt
   const tom = await openApp(browser, 'tom');
-  await tom.page.goto(`/rudel/${schwimmen}`);
+  await tom.page.goto(`/groups/${schwimmen}`);
   await tom.page.getByTestId('tab-info').click();
   await tom.page.getByTestId('rudel-news-write').click();
   await expect(tom.page.getByTestId('news-form')).toBeVisible();
@@ -57,7 +57,7 @@ test('Neuigkeiten: Tom schreibt an sein Rudel, Mia sieht sie auf der Startseite 
 
   // Im Kanal der Gruppe steht sie als Karte über dem Chat (F-RUD-02 AK3); Angeheftete gehen vor, darum erst wegklicken
   const newsId = new URL(mia.page.url()).pathname.split('/').pop()!;
-  await mia.page.goto(`/rudel/${schwimmen}`);
+  await mia.page.goto(`/groups/${schwimmen}`);
   await expect(mia.page.getByTestId('composer')).toBeVisible({ timeout: 30_000 });
   const ours = mia.page.getByTestId(`channel-news-${newsId}`);
   for (let i = 0; i < 5; i++) {

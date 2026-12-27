@@ -60,19 +60,19 @@ test('Erster Start: Darstellung wählen, „Gut lesbar“ bleibt und lässt sich
     await page.getByTestId('nav-chats').click();
     await expect(page.getByTestId('chip-all')).toBeVisible();
     await expectLayout(page, 'Chats mit „Gut lesbar“');
-    await page.goto('/neuigkeiten');
+    await page.goto('/news');
     await expect(page.getByTestId('news-feed')).toBeVisible({ timeout: 60_000 });
     await expectLayout(page, 'Neuigkeiten mit „Gut lesbar“');
-    await page.goto('/glocke');
+    await page.goto('/notifications');
     await expect(page.getByTestId('bell')).toBeVisible({ timeout: 60_000 });
     await expectLayout(page, 'Glocke mit „Gut lesbar“');
-    await page.goto('/profil/benachrichtigungen');
+    await page.goto('/profile/notifications');
     await expect(page.getByTestId('notification-settings-page')).toBeVisible({ timeout: 60_000 });
     await expectLayout(page, 'Benachrichtigungen mit „Gut lesbar“');
     await openSingle(page);
     await expectLayout(page, 'Einzelne Benachrichtigungen mit „Gut lesbar“');
 
-    await page.goto('/profil/darstellung');
+    await page.goto('/profile/appearance');
     await expect(page.getByTestId('display-readable')).toHaveAttribute('aria-checked', 'true', { timeout: 60_000 });
     await expectReadableFont(page, 'display-readable');
     await page.getByTestId('display-standard').click();
@@ -90,7 +90,7 @@ test('Früher „Minimalistisch“: Standard ohne neue Frage, „Gut lesbar“ u
   await ctx.addInitScript(() => localStorage.setItem('cf-display', JSON.stringify({ scheme: 'dark', readable: true, view: 'calm' })));
   const page = await ctx.newPage();
   try {
-    await page.goto('/profil/darstellung');
+    await page.goto('/profile/appearance');
     await expect(page.getByTestId('display-readable')).toHaveAttribute('aria-checked', 'true', { timeout: 60_000 });
     await expect(page.getByTestId('display-scheme-dark')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-testid^="display-calm"]')).toHaveCount(0);

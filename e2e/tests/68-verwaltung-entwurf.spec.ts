@@ -9,7 +9,7 @@ test('Info-Seiten und Links: Ungespeichertes übersteht eine andere Einstellung 
   const title = `E2E Seite ${Date.now()}`;
   const { ctx, page } = await openApp(browser, 'ada');
   try {
-    await page.goto('/admin/inhalte');
+    await page.goto('/admin/content');
     // So früh wie möglich: Der Knopf steht erst da, wenn die gespeicherten Links gelesen sind
     await page.getByTestId('link-add').click();
     const row = page.locator('[data-testid^="menu-link-"]').last();

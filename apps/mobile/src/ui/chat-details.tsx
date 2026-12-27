@@ -116,7 +116,7 @@ export function ChatDetails({
       {view === 'main' ? (
         <>
           <Group>
-            {other ? <ListRow testID="chat-profile" icon={User} title={tr('chat.details.profile')} onPress={() => go(`/verzeichnis/${other}`)} /> : null}
+            {other ? <ListRow testID="chat-profile" icon={User} title={tr('chat.details.profile')} onPress={() => go(`/members/${other}`)} /> : null}
             {group && member ? <ListRow testID="chat-rename" icon={Pencil} title={tr('chat.details.name')} subtitle={c.subject || tr('chat.details.noName')} onPress={() => setView('name')} /> : null}
             {group ? <ListRow testID="chat-people" icon={Users} title={tr('chat.details.people')} subtitle={tr('chat.details.peopleCount', { count: people.length, max: MAX_PEOPLE })} onPress={() => setView('people')} /> : null}
             <ListRow testID="chat-notify" icon={Bell} title={tr('nav.notifications')} subtitle={tr(level === 'default' ? 'chat.notifyHelp.default' : `chat.notify.${level}`)} onPress={() => setView('notify')} />
@@ -195,7 +195,7 @@ export function ChatDetails({
           </Group>
         </View>
       ) : view === 'people' ? (
-        <People conversationId={c.id} people={people} me={me} canAdd={member} onOpen={(id) => go(`/verzeichnis/${id}`)} />
+        <People conversationId={c.id} people={people} me={me} canAdd={member} onOpen={(id) => go(`/members/${id}`)} />
       ) : (
         <Ttl conversationId={c.id} current={ttl} asked={typeof view === 'number' ? view : null} setView={setView} />
       )}

@@ -36,11 +36,11 @@ export const SERVER_MAX = 100;
 /** Wohin ein Treffer führt: Nachricht in ihrer Unterhaltung, sonst Termin vor Unterhaltung vor Neuigkeit; ohne Ziel
  * (z. B. Termin ohne sichtbaren Einzeltermin) keins. */
 export function hitTarget(h: Hit): string | null {
-  if (h.type === 'news') return `/neuigkeiten/${h.id}`;
+  if (h.type === 'news') return `/news/${h.id}`;
   if (h.type === 'message' && h.conversation_id) return `/chats/${h.conversation_id}?m=${h.id}`;
-  if (h.occurrence_id) return `/termin/${h.occurrence_id}`;
+  if (h.occurrence_id) return `/events/${h.occurrence_id}`;
   if (h.conversation_id) return `/chats/${h.conversation_id}`;
-  if (h.news_id) return `/neuigkeiten/${h.news_id}`;
+  if (h.news_id) return `/news/${h.news_id}`;
   return null;
 }
 

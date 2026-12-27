@@ -87,7 +87,7 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   Tablet hochkant ab 700 px, Desktop ab 976 px): links die Liste (gut ein Drittel, 320–380 px), rechts die gewählte Seite.
   Im Kalender ist die Liste breiter: Der Termin rechts nimmt 40 % ein (370–520 px); Woche und Monat bleiben ganzbreit,
   ebenso Anlegen und Bearbeiten.
-  Die Adressen bleiben (`/chats/<id>`, `/rudel/<id>`, `/verzeichnis/<id>`, `/termin/<id>`), die Liste bleibt beim Wechsel stehen und
+  Die Adressen bleiben (`/chats/<id>`, `/groups/<id>`, `/members/<id>`, `/events/<id>`), die Liste bleibt beim Wechsel stehen und
   markiert die gewählte Zeile. Der Kanal einer Gruppe zeigt unter `/chats/<id>` die Gruppenseite mit ihren Reitern, links bleiben die Chats. Ohne Auswahl steht rechts, was in dieser Sitzung zuletzt offen war, sonst ein Hinweis. Sync-Status, Suche und Glocke stehen am Tablet nur im
   Kopf der Liste.
 - **Schnellsuche** am Rechner (Web und Desktop-App): ⌘K am Mac, sonst Strg+K, öffnet sie über der Seite; ab 900 px steht dazu

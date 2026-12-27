@@ -11,7 +11,7 @@ export interface PageContext {
   locale: 'de' | 'en';
   dark: boolean;
   colors: Record<keyof Context['theme']['colors'], string>;
-  /** Rohwert von `?ziel=`; unbrauchbares fällt weg */
+  /** Rohwert von `?target=`; unbrauchbares fällt weg */
   target?: unknown;
   /** Nur, was der Server mit `page: true` herausgibt */
   settings: Record<string, unknown>;

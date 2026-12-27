@@ -77,7 +77,7 @@ Datei `formular.json`:
 ## So findet die Rolle ihre Seite
 
 Der Eintrag `nav.more` mit `visible_to` steht bei der Rolle unter **Apps**, bei allen anderen nicht. Ein Link unter **Info-Seiten und Links** stünde
-dagegen bei allen. Die Adresse `https://app.example.org/erweiterung/<plugin>/<seite>` ist nicht geheim: Wer die Rolle nicht hat, kommt auch mit ihr nicht hinein.
+dagegen bei allen. Die Adresse `https://app.example.org/plugin/<plugin>/<seite>` ist nicht geheim: Wer die Rolle nicht hat, kommt auch mit ihr nicht hinein.
 
 ## So erfährt eine Seite, welche Rolle jemand hat
 

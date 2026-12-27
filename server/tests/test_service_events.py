@@ -442,7 +442,7 @@ def test_responsible_notices_are_bundled(svc, owner):
                                  AND created_at > now() - interval '2 minutes' AND member_id = ANY(:m)"""),
                          {"m": [MIA, TOM]}).all()
     mine = [b for b in bell if b.member_id == MIA and "3 Terminen" in (b.body or "")]
-    assert len(mine) == 1 and mine[0].url == "/kalender"
+    assert len(mine) == 1 and mine[0].url == "/calendar"
     assert any(b.member_id == TOM and "Dienst einzeln" in (b.body or "") for b in bell)
 
 

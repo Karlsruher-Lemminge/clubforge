@@ -136,7 +136,7 @@ import /etc/caddy/dienste.caddy
 		reverse_proxy api:8000
 	}
 	# Öffentliche Seiten zu Datenschutz und Kontolöschung (ohne Anmeldung, Store-Vorgabe), vom Server gerendert
-	@legal path /datenschutz /konto-loeschen
+	@legal path /privacy /delete-account /datenschutz /konto-loeschen
 	handle @legal {
 		request_body {
 			max_size 1MB
@@ -146,7 +146,7 @@ import /etc/caddy/dienste.caddy
 	}
 	# Öffentliche Formulare der Plugins (plugins/public_form.py): vom Server gerendert, ohne Skript. Das Sitzungs-Cookie
 	# kommt nie so weit; die Seite soll nicht wissen, ob jemand angemeldet ist
-	handle /formular/* {
+	handle /form/* {
 		request_body {
 			max_size 1MB
 		}
@@ -155,7 +155,7 @@ import /etc/caddy/dienste.caddy
 		reverse_proxy api:8000
 	}
 	# Bildschirm im Vereinsheim (screens.py): vom Server gerendert, seine CSP lässt nur das eigene Skript zu
-	handle /anzeige/* {
+	handle /screen/* {
 		request_header -Cookie
 		header ?Content-Security-Policy "default-src 'none'; form-action 'none'; frame-ancestors 'none'"
 		reverse_proxy api:8000

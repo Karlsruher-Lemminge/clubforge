@@ -36,7 +36,7 @@ def purge(owner, ids: list[UUID]) -> None:
         ):
             c.execute(text(sql), p)
         c.execute(
-            text("DELETE FROM notification WHERE target_url = ANY(:urls)"), {"urls": [f"/rudel/{i}" for i in ids]}
+            text("DELETE FROM notification WHERE target_url = ANY(:urls)"), {"urls": [f"/groups/{i}" for i in ids]}
         )
 
 
@@ -270,13 +270,13 @@ def test_notifications_for_requests(client, owner):
     ok(cmd(client, ADA, "rudel.decide_join_request", {"request_id": req, "approve": True}))
     deadline = time.time() + 20
     while time.time() < deadline:
-        n = one(owner, "SELECT count(*) AS n FROM notification WHERE target_url = :u", u=f"/rudel/{rid}").n
+        n = one(owner, "SELECT count(*) AS n FROM notification WHERE target_url = :u", u=f"/groups/{rid}").n
         if n >= 2:
             break
         time.sleep(0.5)
     assert n == 2  # eine Anfrage an die Admin (Ada), eine Bestätigung an Mia
     assert one(owner, "SELECT count(*) AS n FROM notification WHERE target_url = :u AND member_id = :m",
-               u=f"/rudel/{rid}", m=MIA).n == 1
+               u=f"/groups/{rid}", m=MIA).n == 1
 
 
 # ---------------------------------------------------------------- Mitglieder und Rollen

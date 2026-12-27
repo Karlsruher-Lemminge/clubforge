@@ -64,7 +64,7 @@ try {
     for (const o of page.occurrences) {
       const day = new Date(o.start_at).toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', ...(o.all_day ? {} : { hour: '2-digit', minute: '2-digit' }) });
       const button = Object.assign(document.createElement('button'), { className: 'leise', textContent: o.title });
-      button.onclick = () => bridge.call('ui.navigate', { path: `/termin/${o.id}` });
+      button.onclick = () => bridge.call('ui.navigate', { path: `/events/${o.id}` });
       const li = document.createElement('li');
       li.append(button, `${day} · ${o.cancelled_at ? 'abgesagt' : `${o.going} dabei`}`);
       list.append(li);

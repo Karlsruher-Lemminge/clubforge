@@ -232,8 +232,8 @@ Paket. Sie sind nach dem Hochladen öffentlich: Tokens und Passwörter gehören 
 Nenne die Seite unter `slots`, dann hat sie einen Menüeintrag: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein › Apps** und im
 Profil. Ihn sieht nur, wer die Seite öffnen darf. Alle Stellen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md#stellen).
 
-Jede Seite hat außerdem eine feste Adresse, `https://verein.example.org/erweiterung/<id>/<seite>`, hier `/erweiterung/hallo/start`. Verlinke sie zum
-Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?ziel=…` öffnest du etwas Bestimmtes; die Seite liest
+Jede Seite hat außerdem eine feste Adresse, `https://verein.example.org/plugin/<id>/<seite>`, hier `/plugin/hallo/start`. Verlinke sie zum
+Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?target=…` öffnest du etwas Bestimmtes; die Seite liest
 den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`.
 
 ### Am Handy
@@ -429,7 +429,7 @@ Der Rahmen einer Plugin-Seite hat keinen eigenen Ursprung (`sandbox` ohne `allow
 | `alert()`, `confirm()`, `prompt()`: tun nichts, `confirm()` liefert immer `false` | Hinweis und Rückfrage auf der Seite selbst, etwa mit `<dialog>`; kurze Meldung mit [`ui.toast`](referenz/bruecke.md#uitoast) |
 | Links und Fenster nach außen | [`ui.openExternal`](referenz/bruecke.md#uiopenexternal), in die App [`ui.navigate`](referenz/bruecke.md#uinavigate) |
 | `focus()`, bevor jemand auf der Seite getippt oder geklickt hat: Chrome übergeht es mit einer Meldung in der Konsole | nur nach einer Bedienung, `if (navigator.userActivation?.hasBeenActive ?? true) …` |
-| zu einer anderen Seite des Pakets weiterleiten | `ui.navigate` auf `/erweiterung/<id>/<seite>`; ein zweites Dokument im Rahmen beendet die Brücke |
+| zu einer anderen Seite des Pakets weiterleiten | `ui.navigate` auf `/plugin/<id>/<seite>`; ein zweites Dokument im Rahmen beendet die Brücke |
 
 Genau gilt für den Rahmen `sandbox="allow-scripts allow-forms allow-downloads"` und für jede Datei diese Policy. `<paket>` ist die Adresse deines Pakets, `<hosts>` sind Dienst und bestätigte `connect_hosts`:
 
@@ -878,13 +878,13 @@ Lade clubforge neu. Unter **Apps** steht jetzt „Sommerfest“: am großen Bild
 
 4. Als Festteam: **Apps › Antworten**
 
-**Erwartet:** Oben die Zählung, etwa „Ja: 1 · Nein: 0 · Weiß ich noch nicht: 0“, darunter eine Tabelle. Beim zweiten Konto fehlt der Eintrag. Öffnet es die Adresse `/erweiterung/sommerfest/auswertung` trotzdem, liest es
+**Erwartet:** Oben die Zählung, etwa „Ja: 1 · Nein: 0 · Weiß ich noch nicht: 0“, darunter eine Tabelle. Beim zweiten Konto fehlt der Eintrag. Öffnet es die Adresse `/plugin/sommerfest/auswertung` trotzdem, liest es
 „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“
 
 ## 7. Mitgliedern den Weg zeigen
 
 Der Menüeintrag kommt aus `slots` im Manifest und ist bei allen da, die die Seite öffnen dürfen. Willst du zusätzlich in einer Neuigkeit darauf hinweisen, verlinke
-`https://app.example.org/erweiterung/sommerfest/start` (mit deiner Adresse).
+`https://app.example.org/plugin/sommerfest/start` (mit deiner Adresse).
 
 ## Wie weiter?
 
@@ -1639,7 +1639,7 @@ def send(title: str, body: str, *names: str) -> bool:
     """An diese Gruppen, ohne Namen an den ganzen Verein. False: Das Kontingent ist erschöpft."""
     target = {"audience": "rudel", "rudel_ids": groups(*names)} if names else {"audience": "club"}
     try:
-        cf.api("POST", "/notify", {"title": title, "body": body, "url": "/kalender", **target})
+        cf.api("POST", "/notify", {"title": title, "body": body, "url": "/calendar", **target})
     except cf.ApiError as e:
         if e.code != "notify_limit":
             raise
@@ -1658,8 +1658,8 @@ python3 melden.py "Halle 2 gesperrt" "Das Training heute fällt aus." "Schwimmen
 
 ## Grenzen
 
-- `title` hat höchstens 80 Zeichen, `body` 300. `url` ist ein Pfad in clubforge, etwa `/termin/<id>`; das ist auch der Weg zu einer
-  Seite deines Plugins: `/erweiterung/<plugin>/<seite>`.
+- `title` hat höchstens 80 Zeichen, `body` 300. `url` ist ein Pfad in clubforge, etwa `/events/<id>`; das ist auch der Weg zu einer
+  Seite deines Plugins: `/plugin/<plugin>/<seite>`.
 - Höchstens 6 Mitteilungen je Stunde, davon an den ganzen Verein 2 am Tag. Danach kommt `429 notify_limit` mit der Kopfzeile `Retry-After`.
 - Derselbe Text binnen einer Stunde geht nur einmal hinaus. Die Antwort enthält dann `"duplicate": true`.
 - **Geht es um einen Termin?** Steht in `rudel_ids` etwas, sag es nur diesen Gruppen. An den ganzen Verein erfahren sonst Leute davon, die den Termin in
@@ -3018,7 +3018,7 @@ Datei `formular.json`:
 ## So findet die Rolle ihre Seite
 
 Der Eintrag `nav.more` mit `visible_to` steht bei der Rolle unter **Apps**, bei allen anderen nicht. Ein Link unter **Info-Seiten und Links** stünde
-dagegen bei allen. Die Adresse `https://app.example.org/erweiterung/<plugin>/<seite>` ist nicht geheim: Wer die Rolle nicht hat, kommt auch mit ihr nicht hinein.
+dagegen bei allen. Die Adresse `https://app.example.org/plugin/<plugin>/<seite>` ist nicht geheim: Wer die Rolle nicht hat, kommt auch mit ihr nicht hinein.
 
 ## So erfährt eine Seite, welche Rolle jemand hat
 
@@ -3195,7 +3195,7 @@ try {
     for (const o of page.occurrences) {
       const day = new Date(o.start_at).toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', ...(o.all_day ? {} : { hour: '2-digit', minute: '2-digit' }) });
       const button = Object.assign(document.createElement('button'), { className: 'leise', textContent: o.title });
-      button.onclick = () => bridge.call('ui.navigate', { path: `/termin/${o.id}` });
+      button.onclick = () => bridge.call('ui.navigate', { path: `/events/${o.id}` });
       const li = document.createElement('li');
       li.append(button, `${day} · ${o.cancelled_at ? 'abgesagt' : `${o.going} dabei`}`);
       list.append(li);
@@ -3549,7 +3549,7 @@ Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
 | `slot` | nein | Text, höchstens 40 Zeichen | Stelle; fehlt heute immer |
 | `viewport` | nein | Objekt | Größe; fehlt heute immer |
 | `subject` | nein | Objekt | Objekt der Stelle; fehlt heute immer |
-| `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Wert aus `?ziel=` in der Adresse der Seite |
+| `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Wert aus `?target=` in der Adresse der Seite |
 | `settings` | nein | Objekt | Einstellungen mit `page: true`, Schlüssel → Wert |
 
 ```js
@@ -4149,7 +4149,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
 | `notice` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | `id` einer Vorlage aus `notices` |
-| `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Landet als `?ziel=` in der Adresse der Seite; nur, wenn die Vorlage `page` hat |
+| `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Landet als `?target=` in der Adresse der Seite; nur, wenn die Vorlage `page` hat |
 
 **Ergebnis**: `{}`.
 
@@ -4205,7 +4205,7 @@ Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
-| `path` | ja | Text, 1 bis 200 Zeichen, Pfad | Pfad in der App, etwa `/kalender`; nicht unter `/plugins` und `/api` |
+| `path` | ja | Text, 1 bis 200 Zeichen, Pfad | Pfad in der App, etwa `/calendar`; nicht unter `/plugins` und `/api` |
 
 **Ergebnis**: `{}`.
 
@@ -4214,20 +4214,20 @@ Diese Adressen gibt es:
 | Adresse | Seite |
 |---|---|
 | `/` | Startseite |
-| `/kalender`, `/termin/<id>` | Kalender; ein Einzeltermin, `id` aus `events.list` |
-| `/neuigkeiten`, `/neuigkeiten/<id>` | Neuigkeiten |
-| `/rudel`, `/rudel/<id>` | Gruppen, `id` aus `groups.list` |
+| `/calendar`, `/events/<id>` | Kalender; ein Einzeltermin, `id` aus `events.list` |
+| `/news`, `/news/<id>` | Neuigkeiten |
+| `/groups`, `/groups/<id>` | Gruppen, `id` aus `groups.list` |
 | `/chats`, `/chats/<id>` | Unterhaltungen |
-| `/verzeichnis`, `/verzeichnis/<id>` | Mitglieder. `id` ist die Mitglieds-ID, nicht die Kennung |
-| `/verein`, `/info/<id>` | Verein und seine Info-Seiten |
-| `/glocke`, `/suche` | Mitteilungen, Suche |
-| `/profil`, `/profil/plugins` | eigenes Profil; dort widerruft die Person ihre Zustimmung |
-| `/erweiterung/<plugin>/<seite>` | Seite eines Plugins, mit `?ziel=…` für etwas Bestimmtes |
+| `/members`, `/members/<id>` | Mitglieder. `id` ist die Mitglieds-ID, nicht die Kennung |
+| `/club`, `/info/<id>` | Verein und seine Info-Seiten |
+| `/notifications`, `/search` | Mitteilungen, Suche |
+| `/profile`, `/profile/plugins` | eigenes Profil; dort widerruft die Person ihre Zustimmung |
+| `/plugin/<plugin>/<seite>` | Seite eines Plugins, mit `?target=…` für etwas Bestimmtes |
 
 Ob die Person dort etwas sehen darf und das Modul eingeschaltet ist, erfährt deine Seite nicht.
 
 ```js
-await bridge.call('ui.navigate', { path: '/erweiterung/beispiel/auswertung?ziel=mai' });
+await bridge.call('ui.navigate', { path: '/plugin/beispiel/auswertung?target=mai' });
 ```
 
 ## `ui.openExternal`
@@ -4445,7 +4445,7 @@ Für Plugins gilt außerdem:
 {
   "title": "Halle 1 gesperrt",
   "body": "Das Training heute ist in Halle 2.",
-  "url": "/erweiterung/beispiel/start?ziel=heute",
+  "url": "/plugin/beispiel/start?target=heute",
   "audience": "rudel",
   "rudel_ids": ["01990000-0000-7000-8000-00000000000b"]
 }
@@ -4468,11 +4468,11 @@ Nur Personen, die das Plugin nutzen dürfen, bekommen sie. Die Beschränkung auf
 Statt `audience` nennst du `to`, mit genau einer der beiden Angaben:
 
 ```json
-{ "title": "Beleg erstattet", "url": "/erweiterung/beispiel/start?ziel=b-17", "to": { "persons": ["01990000-0000-7000-8000-00000000000c"] } }
+{ "title": "Beleg erstattet", "url": "/plugin/beispiel/start?target=b-17", "to": { "persons": ["01990000-0000-7000-8000-00000000000c"] } }
 ```
 
 ```json
-{ "title": "Drei Belege warten", "url": "/erweiterung/beispiel/pruefen", "to": { "role": "kasse" } }
+{ "title": "Drei Belege warten", "url": "/plugin/beispiel/pruefen", "to": { "role": "kasse" } }
 ```
 
 | `to` | Recht | Wer |
@@ -5142,7 +5142,7 @@ Schlüssel ist der Name der Sammlung, nach demselben Muster wie `id`. Mehr dazu 
 
 ## Seiten
 
-Eine Seite ist über `/erweiterung/<id des Plugins>/<id der Seite>` erreichbar.
+Eine Seite ist über `/plugin/<id des Plugins>/<id der Seite>` erreichbar.
 
 ### AppPage
 
@@ -5168,7 +5168,7 @@ Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App. Die Apps für iOS, Andro
 
 ### BlocksPage
 
-Formulare, Tabellen und feste Karten untereinander, in allen Apps und auch offline. Eine Tabelle zeigt hier alles, was die Person lesen darf. Ein Formular, dessen Sammlung an einer Gruppe oder einem Termin hängt, erscheint nur mit [`?ziel=<ID>`](referenz/bruecke.md).
+Formulare, Tabellen und feste Karten untereinander, in allen Apps und auch offline. Eine Tabelle zeigt hier alles, was die Person lesen darf. Ein Formular, dessen Sammlung an einer Gruppe oder einem Termin hängt, erscheint nur mit [`?target=<ID>`](referenz/bruecke.md).
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
@@ -5408,7 +5408,7 @@ Vollständiges Beispiel: [Anfragen von außen](rezepte/anfragen-von-aussen.md). 
 
 ## Der Weg einer Einsendung
 
-1. Ein Vereins-Admin öffnet das Formular am Plugin und bekommt den Link, `https://<verein>/formular/<plugin>/<formular>`.
+1. Ein Vereins-Admin öffnet das Formular am Plugin und bekommt den Link, `https://<verein>/form/<plugin>/<formular>`.
 2. Jemand füllt es aus. clubforge prüft die Angaben gegen das Schema der Sammlung.
 3. Die Einsendung **wartet**. Sie steht noch nicht in der Sammlung: Weder deine Seiten noch dein Dienst, Webhooks, Assistenten oder die Ausfuhr sehen sie.
 4. Wer eine Rolle aus `review` hat, bekommt eine Benachrichtigung ohne Inhalt und findet sie in der App im Menü unter **Einsendungen prüfen**, solange welche warten.
@@ -6341,7 +6341,7 @@ Plugins schreibt, sind davon nicht betroffen.
 
 Ohne Menüeintrag führst du über die Adresse zur Seite:
 
-`https://app.example.org/erweiterung/<plugin>/<seite>`
+`https://app.example.org/plugin/<plugin>/<seite>`
 
 `<plugin>` und `<seite>` nennt der Herausgeber; im Manifest sind es die `id` und die `id` unter `pages`. Trage sie unter **Verwaltung › Info-Seiten und Links** mit
 **Link hinzufügen** ein und wähle **Links speichern**. Der Link steht dann bei allen unter **Ich** und in der Seitenleiste, auch bei Personen, die das Plugin nicht
@@ -6766,7 +6766,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | Im Browser: „Dieser Link gilt nicht mehr. …“ | älter als zwei Minuten, ein zweites Mal geöffnet oder neu geladen | in der App noch einmal auf **Im Browser öffnen** tippen |
 | „Das Plugin hat seine Seite verlassen und wurde deshalb geschlossen.“ | Link oder Weiterleitung im Rahmen | `ui.navigate` oder `ui.openExternal` verwenden |
 | Kein Menüeintrag | Seite nicht unter `slots` oder nur an einer [Stelle ohne Anzeige](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken); `visible_to` nennt eine Rolle, die du nicht hast; **Einträge in der App zeigen** ist aus | der Reihe nach prüfen, danach die App neu laden |
-| Datei des Pakets im eigenen Tab geöffnet: 404 | Seiten gibt es nur im Rahmen | über `/erweiterung/<plugin>/<seite>` öffnen |
+| Datei des Pakets im eigenen Tab geöffnet: 404 | Seiten gibt es nur im Rahmen | über `/plugin/<plugin>/<seite>` öffnen |
 | Seite bleibt leer, Konsole nennt „Content Security Policy“ | Skript im HTML, `onclick="…"`, oder ein nicht genannter Host | Skript in eine Datei; Host unter `connect_hosts` und freigeben |
 | Konsole nennt `localStorage` und „SecurityError“ | der Rahmen hat keinen Speicher | Daten in einer Sammlung speichern |
 | `confirm()` fragt nicht, `alert()` erscheint nicht | der Rahmen erlaubt keine Browserdialoge | Rückfrage auf der Seite selbst, [Abschottung](konzepte.md#abschottung) |
@@ -6776,7 +6776,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 
 | Code | Ursache | Abhilfe |
 |---|---|---|
-| `timeout` bei `connect()` | Seite läuft nicht im Rahmen von clubforge | über `/erweiterung/…` öffnen |
+| `timeout` bei `connect()` | Seite läuft nicht im Rahmen von clubforge | über `/plugin/…` öffnen |
 | `consent_required` | ohne Kennung geht der Aufruf nicht, und niemand wurde gefragt | nach einem Klick der Person `identity.token` aufrufen, dann wiederholen |
 | `consent_denied` | die Person hat abgelehnt; bis zum Neuladen fragt clubforge nicht wieder | erklären, wofür du es brauchst; ohne auskommen |
 | `missing_scope` | Recht fehlt im Manifest oder ist nicht erteilt | unter `scopes` eintragen, neue Fassung freigeben lassen |

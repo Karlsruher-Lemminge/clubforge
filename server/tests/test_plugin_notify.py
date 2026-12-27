@@ -134,7 +134,7 @@ def test_vorlage_genuegt_ohne_dienst(slug):  # noqa: F811
 
 def test_dienst_an_eine_person_bis_zur_glocke(owner, plugin, service, person):
     title = f"Beleg {uuid7()} erstattet"
-    r = service("POST", "/notify", json={"title": title, "url": "/kalender",
+    r = service("POST", "/notify", json={"title": title, "url": "/calendar",
                                          "to": {"persons": [person(MIA)]}})
     assert r.status_code == 202, r.text
     for _ in range(40):
@@ -144,7 +144,7 @@ def test_dienst_an_eine_person_bis_zur_glocke(owner, plugin, service, person):
         if rows:
             break
         time.sleep(0.5)
-    assert [(r.member_id, r.title, r.target_url) for r in rows] == [(MIA, f"Auslagen: {title}", "/kalender")]
+    assert [(r.member_id, r.title, r.target_url) for r in rows] == [(MIA, f"Auslagen: {title}", "/calendar")]
     execute(owner, "DELETE FROM notification WHERE type = 'plugin_message' AND title LIKE '%' || :t", t=title)
     assert one(owner, "SELECT count(*) AS n FROM plugin_notice_to WHERE plugin_id = :p AND member_id = :m",
                p=plugin.id, m=MIA).n == 1
@@ -222,7 +222,7 @@ def test_seite_an_eine_rolle(owner, api, plugin, slug):  # noqa: F811
     ev = events(owner, plugin)[0]
     got = notes(owner, ev)
     assert set(got) == {OLE}
-    assert (got[OLE].title, got[OLE].url) == ("Auslagen: Neuer Beleg", f"/erweiterung/{slug}/pruefen?ziel=b-17")
+    assert (got[OLE].title, got[OLE].url) == ("Auslagen: Neuer Beleg", f"/plugin/{slug}/pruefen?target=b-17")
     assert api("POST", "/notify", json={"notice": "eingereicht", "target": "b-17"}).status_code == 200
     assert len(events(owner, plugin)) == 1  # Wiederholung
     assert api("POST", "/notify", json={"notice": "eingereicht", "target": "b-18"}).status_code == 200

@@ -5,7 +5,7 @@ import { Q_OCCURRENCE } from './queries';
 
 const row = { id: 'o', title: 'T', all_day: 1, location: null, description: null, cancelled_at: null };
 const times = (start_at: string, end_at: string, all_day = 1) =>
-  occurrenceIcs({ ...row, start_at, end_at, all_day }, 'https://example.org/termin/o').split('\r\n').filter((l) => /^DT(START|END)/.test(l));
+  occurrenceIcs({ ...row, start_at, end_at, all_day }, 'https://example.org/events/o').split('\r\n').filter((l) => /^DT(START|END)/.test(l));
 
 describe('occurrenceIcs', () => {
   // dieselben Fälle wie test_all_day_as_dates_like_google in server/tests/test_ical.py
@@ -30,7 +30,7 @@ describe('occurrenceIcs', () => {
 });
 
 describe('calendarEntry', () => {
-  const link = 'https://example.org/termin/o';
+  const link = 'https://example.org/events/o';
   const days = { start_at: '2027-07-09T22:00:00.000Z', end_at: '2027-07-12T22:00:00.000Z' }; // 10. bis 12. Juli
   it('mit Uhrzeit: Zeitzone, Ort und Link in der Beschreibung', () => {
     const o = { ...row, all_day: 0, location: 'Halle', description: 'Text', start_at: '2027-07-10T16:00:00.000Z', end_at: '2027-07-10T17:00:00.000Z' };

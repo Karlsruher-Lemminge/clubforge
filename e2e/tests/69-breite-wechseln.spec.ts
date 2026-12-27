@@ -8,7 +8,7 @@ const WIDE = { width: 1133, height: 744 };
 // iPad drehen oder Fenster ziehen: Reiterleiste und Seitenleiste wechseln, die Seite darf dabei nicht neu aufgebaut werden
 test('Angefangene Eingaben überstehen den Wechsel zwischen schmal und breit', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'tom', NARROW);
-  await page.goto('/termin/neu');
+  await page.goto('/events/new');
   const title = page.getByTestId('ev-title');
   await title.fill('Drehprobe');
 

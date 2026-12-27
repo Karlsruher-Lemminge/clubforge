@@ -1,7 +1,7 @@
 /**
  * Zweispaltige Ansicht ab Tablet-Breite (SPEC-darstellung § 1.1): Chats, Gruppen, Mitglieder und die Kalenderliste zeigen links
- * die Liste und rechts die gewählte Seite. Die Adressen bleiben dieselben (`/chats/<id>`, `/rudel/<id>`, `/verzeichnis/<id>`,
- * `/termin/<id>`); welche dazugehören, steht in core (`split.ts`). Der Rahmen im Wurzel-Layout (`SplitFrame`) stellt die Liste
+ * die Liste und rechts die gewählte Seite. Die Adressen bleiben dieselben (`/chats/<id>`, `/groups/<id>`, `/members/<id>`,
+ * `/events/<id>`); welche dazugehören, steht in core (`split.ts`). Der Rahmen im Wurzel-Layout (`SplitFrame`) stellt die Liste
  * daneben, die Seite selbst ändert sich nicht. Bewusst kein
  * `_layout.tsx` je Bereich: ein eigener Navigator je Bereich verlor beim Wechsel in einen anderen Bereich seinen
  * Verlauf („zurück“ aus einer Umfrage landete in der Gruppenliste statt in der Gruppe).
@@ -44,14 +44,14 @@ export function useDetailWidth(): number {
 /** Kalenderliste links und so schmal, dass sie wie am Handy aufgebaut sein muss. */
 export function useCompactPane(): boolean {
   const { width } = useWindowDimensions();
-  return useInListPane() && splitWidths(width, '/kalender').list < 560;
+  return useInListPane() && splitWidths(width, '/calendar').list < 560;
 }
 
 /**
  * Gewählte ID in der Liste: zweiter Teil des Pfads (`/chats/<id>`), nur zweispaltig. Feste Unterseiten wie `neu` zählen
  * nicht. In Gruppen und Mitgliedern gilt auf der Übersicht selbst die zuletzt geöffnete, die dann rechts steht (`RestingPane`).
  */
-export function useSelectedId(section: Exclude<SplitSection, '/kalender'>, fixed: readonly string[] = []): string | null {
+export function useSelectedId(section: Exclude<SplitSection, '/calendar'>, fixed: readonly string[] = []): string | null {
   const path = usePathname();
   const split = useInListPane();
   const [last] = useStored<string>(section === '/chats' ? '' : LAST_OPENED[section]);
@@ -72,9 +72,9 @@ export function useSelectedOccurrence(): string | null {
 
 const SPLIT_TEST_IDS: Record<SplitSection, string> = {
   '/chats': 'chats-split',
-  '/rudel': 'rudel-split',
-  '/verzeichnis': 'directory-split',
-  '/kalender': 'calendar-split',
+  '/groups': 'rudel-split',
+  '/members': 'directory-split',
+  '/calendar': 'calendar-split',
 };
 
 /** Rahmen um die Seite: in den Bereichen mit Liste ab Tablet-Breite die Liste links daneben, sonst nur die Seite. */

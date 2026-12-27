@@ -2,7 +2,7 @@
  * Verwaltung › Google-Kalender (SPEC.md F-CAL-02, optionales Modul `gcal`): Service-Account-Schlüssel hinterlegen,
  * einschalten, gemeinsamen Kalender und Kalender je Abteilung oder Rudel festlegen, neu abgleichen. Nur Vereins-Admins,
  * nur online über `/api/v1/admin/gcal`; den Schlüssel zeigt der Server nie wieder an. Der Inhalt steckt in
- * `GcalPanel`, damit ihn der Admin-Bereich (Module/Einstellungen) einhängen kann; `app/admin/google-kalender.tsx` ist
+ * `GcalPanel`, damit ihn der Admin-Bereich (Module/Einstellungen) einhängen kann; `app/admin/google-calendar.tsx` ist
  * die eigenständige Seite.
  */
 import { cap, dateLocale, fmtStamp, fmtWhen, type Locale } from '@clubforge/core';

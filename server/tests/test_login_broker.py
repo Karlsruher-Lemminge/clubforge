@@ -134,8 +134,8 @@ def test_a_fresh_login_asks_the_provider_to_prompt(http, idp, owner, own, start,
 
 
 def test_web_login_sets_session_and_links_identity(http, idp, owner):
-    r = flow(http, idp, client="web", next="/kalender")
-    assert r.status_code == 303 and r.headers["location"] == "/kalender"
+    r = flow(http, idp, client="web", next="/calendar")
+    assert r.status_code == 303 and r.headers["location"] == "/calendar"
     assert r.headers["set-cookie"].startswith("__Host-cf_session=")
     with owner.connect() as c:
         row = c.execute(text("SELECT member_id, origin FROM member_identity WHERE provider = :p AND subject = :s"),
@@ -192,7 +192,7 @@ def test_native_start_rejects_foreign_redirect(http, idp):
     r = http.get(f"/api/v1/auth/oidc/{PID}/start", follow_redirects=False,
                  params={"client": "native", "challenge": challenge, "state": "s",
                          "redirect_uri": "org.clubforge.app:/oauth/anderer-verein.example.org"})
-    assert r.status_code == 303 and r.headers["location"] == "/anmelden?fehler=login_failed"
+    assert r.status_code == 303 and r.headers["location"] == "/login?error=login_failed"
 
 
 def test_oidc_rules_domain_and_required_claims(http, idp, owner):
@@ -201,20 +201,20 @@ def test_oidc_rules_domain_and_required_claims(http, idp, owner):
                   {"p": PID})
     lb.invalidate_cache()
     idp.claims = {"hd": "anderer.example.org"}
-    assert flow(http, idp, client="web").headers["location"] == "/anmelden?fehler=claim_missing"
+    assert flow(http, idp, client="web").headers["location"] == "/login?error=claim_missing"
     idp.claims = {}  # fehlt ganz
-    assert flow(http, idp, client="web").headers["location"] == "/anmelden?fehler=claim_missing"
+    assert flow(http, idp, client="web").headers["location"] == "/login?error=claim_missing"
     idp.claims = {"hd": "example.org"}
     assert flow(http, idp, client="web").headers["location"] == "/"
     with owner.begin() as c:
         c.execute(text("UPDATE auth_provider SET allowed_domains = '{verein.example.net}' WHERE id = :p"), {"p": PID})
     lb.invalidate_cache()
-    assert flow(http, idp, client="web").headers["location"] == "/anmelden?fehler=domain_not_allowed"
+    assert flow(http, idp, client="web").headers["location"] == "/login?error=domain_not_allowed"
 
 
 def test_oidc_requires_verified_email(http, idp):
     idp.claims = {"email_verified": False}
-    assert flow(http, idp, client="web").headers["location"] == "/anmelden?fehler=email_not_verified"
+    assert flow(http, idp, client="web").headers["location"] == "/login?error=email_not_verified"
 
 
 def test_id_token_is_used_once_and_must_match_nonce(http, idp, monkeypatch):
@@ -223,7 +223,7 @@ def test_id_token_is_used_once_and_must_match_nonce(http, idp, monkeypatch):
     idp.nonce = "fremd"
     r = http.get(f"/api/v1/auth/oidc/{PID}/callback", params={"code": "c-1", "state": q["state"][0]},
                  follow_redirects=False)
-    assert r.headers["location"] == "/anmelden?fehler=invalid_id_token"
+    assert r.headers["location"] == "/login?error=invalid_id_token"
 
 
 # ---------------------------------------------------------------- Frische Anmeldung und Verknüpfen
@@ -348,7 +348,7 @@ def test_one_fresh_login_is_enough_without_auth_time(http, idp, owner, kind):
     sid, _ = sign_in(http, idp, owner, kind, fresh="1")
     if kind == "web":
         COOKIES[sid] = http.cookies[SESSION_COOKIE]
-        assert finish_link(http, idp, link(http, MIA, sid)).headers["location"] == "/profil/anmeldewege"
+        assert finish_link(http, idp, link(http, MIA, sid)).headers["location"] == "/profile/sign-in"
     else:
         assert link_native(http, idp, MIA, sid).json() == {"linked": PID}
 
@@ -373,7 +373,7 @@ def test_linking_needs_a_fresh_login_at_the_end(http, idp, owner, paula, change)
     _, challenge = pkce()
     native = {"client": "native", "challenge": challenge, "state": "s", "redirect_uri": settings.native_redirect_uri,
               "redeem": True}
-    for body, target in (({}, "/profil/anmeldewege?fehler=login_required"),
+    for body, target in (({}, "/profile/sign-in?error=login_required"),
                          (native, f"{settings.native_redirect_uri}?error=login_required&state=s")):
         sid = own_session(paula)
         started = link(http, paula, sid, **body)
@@ -406,7 +406,7 @@ def test_ending_all_sessions_also_unlinks_what_is_being_linked(http, idp, owner,
         time.sleep(0.5)
         waited = not ended.done()
         go_on.set()
-        assert linking.result().headers["location"] == "/profil/anmeldewege"
+        assert linking.result().headers["location"] == "/profile/sign-in"
         assert (ended.result()["ended"], ended.result()["unlinked"], waited) == (1, 1, True)
     assert linked(owner, paula) == []
 
@@ -472,7 +472,7 @@ def test_begun_logins_end_with_the_access(http, idp, owner, paula, kind, ending)
     assert alive(owner, paula) == (0, 0)
     r = done()
     assert r.status_code == BEGUN[kind][1]
-    assert kind != "link" or r.headers["location"] == "/profil/anmeldewege?fehler=link_expired"
+    assert kind != "link" or r.headers["location"] == "/profile/sign-in?error=link_expired"
     assert alive(owner, paula) == (0, 0) and linked(owner, paula) == []
 
 
@@ -549,10 +549,10 @@ def test_no_login_through_a_method_unlinked_meanwhile(http, idp, owner, paula, m
 def test_link_identity_from_profile(http, idp, owner, paula):
     sid = own_session(paula)
     started = link(http, paula, sid)
-    assert finish_link(http, idp, started).headers["location"] == "/profil/anmeldewege"
+    assert finish_link(http, idp, started).headers["location"] == "/profile/sign-in"
     assert linked(owner, paula) == [idp.sub]
     # dasselbe Ticket nicht zweimal, und die Kennung gehört schon Paula
-    back = "/profil/anmeldewege?fehler="
+    back = "/profile/sign-in?error="
     assert finish_link(http, idp, started).headers["location"] == f"{back}link_expired"
     other = make_member(owner, "zweite")
     taken = link(http, other, own_session(other))
@@ -565,9 +565,9 @@ def test_only_the_session_that_asked_gets_linked(http, idp, owner, paula):
     other = make_member(owner, "fremd")
     started = link(http, paula, own_session(paula))
     back = finish_link(http, idp, started, own_session(other))
-    assert back.headers["location"] == "/profil/anmeldewege?fehler=link_expired"
+    assert back.headers["location"] == "/profile/sign-in?error=link_expired"
     COOKIES.pop(started.sid)
-    assert finish_link(http, idp, started).headers["location"] == "/profil/anmeldewege?fehler=link_expired"
+    assert finish_link(http, idp, started).headers["location"] == "/profile/sign-in?error=link_expired"
     sid = create_session(paula, "native")[0]
     theirs = (other, create_session(other, "native")[0])
     for bad in ({"by": theirs}, {"wrong": True}):
@@ -589,10 +589,10 @@ def test_every_change_of_sign_in_methods_is_told(http, idp, owner, paula):
         wait_dispatched(owner, paula)
         msg = mail_to(addr, timeout=40)
         mailpit("/api/v1/messages", "DELETE", json={"IDs": [msg["ID"]]})
-        assert title in msg["Subject"] and "/profil/anmeldewege" in msg["Text"] and "„Testanbieter“" in msg["Text"]
+        assert title in msg["Subject"] and "/profile/sign-in" in msg["Text"] and "„Testanbieter“" in msg["Text"]
 
     for _ in range(2):  # noch einmal dasselbe Konto: nichts Neues
-        assert finish_link(http, idp, link(http, paula, sid)).headers["location"] == "/profil/anmeldewege"
+        assert finish_link(http, idp, link(http, paula, sid)).headers["location"] == "/profile/sign-in"
     told("Neuer Anmeldeweg verknüpft")
     mine = http.get("/api/v1/me/identities", headers=bearer(paula, sid)).json()["identities"]
     assert http.delete(f"/api/v1/me/identities/{mine[0]['id']}", headers=bearer(paula, sid)).status_code == 204

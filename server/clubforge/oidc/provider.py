@@ -169,8 +169,8 @@ def _to_login(query: str, started: float | None, *, again: bool, consent: bool =
     """Zur Anmeldung und danach zurück. Die Anfrage wartet im Cookie. `again`: Die App verlangt eine neue Anmeldung; das
     steht auch in der Adresse, damit die Seite den Anbieter gleich darum bittet. Entscheiden tut `_signed_in`.
     `consent`: clubforge selbst verlangt sie, weil die Person der App etwas erlauben soll (`auth.login_age`)."""
-    path = urlencode({"next": AUTHORIZE, **({"neu": "1"} if again else {})}, quote_via=quote, safe="/")
-    r = RedirectResponse(f"/anmelden?{path}", status_code=303, headers={"Cache-Control": "no-store"})
+    path = urlencode({"next": AUTHORIZE, **({"again": "1"} if again else {})}, quote_via=quote, safe="/")
+    r = RedirectResponse(f"/login?{path}", status_code=303, headers={"Cache-Control": "no-store"})
     waiting = json.dumps({"q": query, "at": started or time.time(), "again": again, "consent": consent})
     r.set_cookie(WAITING, _box("wait").encrypt(waiting.encode()).decode(), max_age=WAIT_TTL_S, httponly=True,
                  secure=True, samesite="lax", path="/")
@@ -336,7 +336,7 @@ class PendingOut(BaseModel):
 
 @router.get(f"{BASE}/pending")
 def pending(request: Request, p: auth.CurrentPrincipal) -> PendingOut:
-    """Für die Web-App unter `/anmelden`: Geht es mit dieser Anmeldung weiter, oder verlangt die wartende App eine neue?
+    """Für die Web-App unter `/login`: Geht es mit dieser Anmeldung weiter, oder verlangt die wartende App eine neue?
     Entscheiden tut danach `authorize`."""
     waiting = _open("wait", request.cookies.get(WAITING, ""), WAIT_TTL_S)
     if waiting is None or not waiting["again"]:

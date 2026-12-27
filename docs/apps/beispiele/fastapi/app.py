@@ -5,8 +5,8 @@
     APP_URL=http://localhost:8000 uvicorn app:app --port 8000
 
 In clubforge einzutragen (Verwaltung › Apps), hier mit APP_URL http://localhost:8000:
-    Startadresse                      http://localhost:8000/anmelden
-    Rückleitung                       http://localhost:8000/anmelden/zurueck
+    Startadresse                      http://localhost:8000/login
+    Rückleitung                       http://localhost:8000/login/zurueck
     Rückleitung nach dem Abmelden     http://localhost:8000/
     Abmeldeadresse                    https://…/abgemeldet   (nur im Internet erreichbar, siehe Anleitung)
 """
@@ -58,26 +58,26 @@ def page(body: str, status: int = 200) -> HTMLResponse:
 def home(request: Request) -> Response:
     me = current(request)
     if me is None:
-        return page('<h1>Kasse</h1><p id="out">Nicht angemeldet</p><a id="login" href="/anmelden">Anmelden</a>')
+        return page('<h1>Kasse</h1><p id="out">Nicht angemeldet</p><a id="login" href="/login">Anmelden</a>')
     # Was jemand darf, entscheidet die App anhand der Rollen aus clubforge
     may = "darf auszahlen" if "kasse" in me["roles"] else "darf nur einreichen"
     return page(f'<h1>Kasse</h1><p id="me">{escape(me["name"])} {may}</p>'
                 '<form method="post" action="/abmelden"><button id="logout">Abmelden</button></form>')
 
 
-@app.get("/anmelden")
+@app.get("/login")
 async def login(request: Request) -> Response:
-    return await clubforge.authorize_redirect(request, f"{APP_URL}/anmelden/zurueck")
+    return await clubforge.authorize_redirect(request, f"{APP_URL}/login/zurueck")
 
 
-@app.get("/anmelden/zurueck")
+@app.get("/login/zurueck")
 async def callback(request: Request) -> Response:
     try:
         token = await clubforge.authorize_access_token(request)  # prüft state, nonce, PKCE und das ID-Token
     except OAuthError as e:
         # z. B. access_denied: abgebrochen
         return page(f'<p id="error">Anmeldung nicht möglich: {escape(str(e.error))}</p>'
-                    '<a href="/anmelden">Noch einmal</a>', 400)
+                    '<a href="/login">Noch einmal</a>', 400)
     who = token["userinfo"]
     key = secrets.token_urlsafe(32)
     # Personen an `sub` erkennen, nie an Name oder E-Mail: Beides kann sich ändern oder fehlen

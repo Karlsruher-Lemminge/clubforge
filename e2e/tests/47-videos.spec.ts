@@ -48,17 +48,17 @@ test.afterAll(async () => {
 
 test('Verwaltung: Videos sind aus, Ada schaltet sie ein und stellt die Höchstdauer ein', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'ada');
-  await page.goto('/admin/standards');
+  await page.goto('/admin/defaults');
   await page.getByTestId('def-topic-files-toggle').click({ timeout: 60_000 });
   await expect(page.getByTestId('def-person-gb')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('def-topic-videos')).toHaveCount(0);
-  await page.goto('/admin/module');
+  await page.goto('/admin/modules');
   const toggle = page.getByTestId('module-videos');
   await expect(page.getByTestId('module-row-videos')).toContainText('Neue Videos sind nicht möglich', { timeout: 60_000 });
   await toggle.click();
   await expect.poll(async () => (await setting('modules'))?.videos).toBe(true);
 
-  await page.goto('/admin/standards');
+  await page.goto('/admin/defaults');
   await page.getByTestId('def-topic-videos-toggle').click({ timeout: 60_000 });
   const seconds = page.getByTestId('def-video-seconds');
   await expect(seconds).toHaveValue('30', { timeout: 60_000 });
@@ -105,7 +105,7 @@ test('Chat: Tom schickt ein Video, Mia spielt es ab und meldet es; ausgeblendet 
 
   // Die Suche findet es über den Dateinamen, nennt ihn aber nicht
   const hit = async () => {
-    await tom.page.goto('/suche');
+    await tom.page.goto('/search');
     await tom.page.getByTestId('search-input').fill(`E2E-${stamp}`);
     const row = tom.page.getByTestId('search-hit-file').first();
     await expect(row).toContainText('0:03', { timeout: 60_000 });
@@ -183,7 +183,7 @@ test('Erst nach Freigabe: Oles Video wartet, Ada sieht es an und gibt es frei', 
     await expect.poll(() => ownerSql<{ id: string }>(`SELECT id FROM attachment WHERE name = $1 AND video_status = 'ok' AND review_state = 'pending'`, [name]).then((r) => r.length), { timeout: 90_000 }).toBe(1);
     const [{ id }] = await ownerSql<{ id: string }>(`SELECT id FROM attachment WHERE name = $1`, [name]);
     const shown = videoPart(ada.page);
-    await ada.page.goto('/admin/meldungen');
+    await ada.page.goto('/admin/reports');
     const card = ada.page.getByTestId(`approval-${id}`);
     await expect(card.getByTestId('approval-video')).toBeVisible({ timeout: 60_000 });
     expect((await shown).headers()['content-type']).toBe('video/mp4');

@@ -179,7 +179,7 @@ test('Gruppenbild: Mia meldet es, der Verein entfernt es', async ({ browser }) =
   const [report] = await ownerSql<{ id: string; scope: string }>('SELECT id, scope FROM report WHERE target_id = $1', [image.id]);
   expect(report.scope).toBe('club');
   const ada = await openApp(browser, 'ada');
-  await ada.page.goto(`/meldungen/${report.id}`);
+  await ada.page.goto(`/reports/${report.id}`);
   await expect(ada.page.getByTestId('review-image')).toBeVisible({ timeout: 60_000 });
   await ada.page.getByTestId('review-measures').click();
   await ada.page.getByTestId('review-remove').click();

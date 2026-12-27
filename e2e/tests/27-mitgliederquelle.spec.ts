@@ -67,7 +67,7 @@ test('Mitgliederquelle: Ada richtet eine CSV mit eigenen Überschriften ein, Mia
   }
 
   const mia = await openApp(browser, 'mia');
-  await mia.page.goto('/admin/mitgliederquelle');
+  await mia.page.goto('/admin/member-source');
   await expect(mia.page.getByTestId('member-source-admin')).toContainText('nur für Vereins-Admins');
   await mia.ctx.close();
 });
@@ -80,7 +80,7 @@ test('Mitgliederquelle im Alltag: Zahlen, Aufgaben und Adresse prüfen', async (
   const ada = await openApp(browser, 'ada', { width: 390, height: 844 });
   const p = ada.page;
   try {
-    await p.goto('/admin/mitgliederquelle');
+    await p.goto('/admin/member-source');
     await expect(p.getByTestId('ms-state')).toContainText('CSV');
     await expect(p.getByTestId('ms-access')).toContainText('waren schon da');
     await p.getByTestId('ms-probe').fill('ada.admin@example.org');
@@ -115,7 +115,7 @@ test('Geteilte Adresse: Ada legt fest, wer sie benutzt, und hebt es wieder auf',
   const p = ada.page;
   try {
     // Der Weg dorthin über die Suche im Menü
-    await p.goto('/admin/module');
+    await p.goto('/admin/modules');
     await p.getByTestId('admin-nav-search').fill('mitgliederq');
     await p.getByTestId('admin-nav-mitgliederquelle').click();
     const row = p.getByTestId(`ms-conflict-${c.id}`);

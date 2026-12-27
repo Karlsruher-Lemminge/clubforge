@@ -71,7 +71,7 @@ test('App-Konto löschen, nur die Rückfrage sehen, wiederherstellen', async ({ 
   const page = await freshPage(browser);
   await signIn(page);
   await expectHome(page);
-  await page.goto('/profil/konto-loeschen');
+  await page.goto('/profile/delete-account');
   await page.getByTestId('app-account-start').click();
   await expect(page.getByTestId('app-account-erase')).toBeChecked(); // Nachrichten löschen ist vorausgewählt
   await page.getByTestId('app-account-confirm').click();
@@ -261,7 +261,7 @@ test('Der Tab zeigt noch Mia, das Cookie gehört Paula: „App-Konto löschen“
   const { ctx, page } = await openApp(browser, 'mia');
   const [mia] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.mia]);
   try {
-    await page.goto('/profil/konto-loeschen');
+    await page.goto('/profile/delete-account');
     await page.getByTestId('app-account-start').click();
     await expect(page.getByTestId('app-account-confirm')).toBeVisible();
     const release = await holdToken(page);
@@ -306,7 +306,7 @@ test('Paula löscht ihr App-Konto auf einem anderen Gerät, ihr Cookie steckt in
     await expectHome(tab);
     await tab.close();
 
-    await phone.goto('/profil/konto-loeschen');
+    await phone.goto('/profile/delete-account');
     await phone.getByTestId('app-account-start').click();
     await phone.getByTestId('app-account-confirm').click();
     await expect(phone.getByTestId('login-email')).toBeVisible({ timeout: 30_000 });
@@ -343,17 +343,17 @@ test('Jeder angemeldete Aufruf im Web nennt die Person, die der Tab zeigt', asyn
   await refuse('**/api/v1/admin/assets');
   const png = { name: 'bild.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') };
   try {
-    for (const path of ['/admin/mitglieder', '/admin/protokoll', '/admin/anmeldung', '/profil/geraete', '/profil/daten', '/profil/anmeldewege', '/profil/konto-loeschen']) {
+    for (const path of ['/admin/members', '/admin/audit-log', '/admin/sign-in', '/profile/devices', '/profile/data', '/profile/sign-in', '/profile/delete-account']) {
       await page.goto(path);
       await expect(page.locator('[data-testid="nav-heute"]:visible')).toBeVisible({ timeout: 60_000 });
       await page.waitForTimeout(1500); // Aufrufe der Seite; „networkidle“ gibt es wegen des Syncs nicht
     }
-    await page.goto('/admin/verein');
+    await page.goto('/admin/club');
     await page.getByTestId('club-tab-look').click({ timeout: 60_000 });
     await expect(page.getByTestId('brand-logos')).toBeVisible({ timeout: 60_000 });
     await page.getByTestId('brand-logos').locator('input[type=file]').first().setInputFiles(png);
     await expect.poll(() => named.has('POST /api/v1/admin/assets')).toBe(true);
-    await page.goto('/profil/bearbeiten');
+    await page.goto('/profile/edit');
     const chooser = page.waitForEvent('filechooser');
     await page.getByTestId('profile-photo-upload').click();
     await (await chooser).setFiles(png);
@@ -449,7 +449,7 @@ test('Mit App-Sperre nur der Hinweis, das App-Konto lässt sich trotzdem lösche
 
 test('Verwaltung zeigt die Zahl gelöschter App-Konten', async ({ browser }) => {
   const ada = await openApp(browser, 'ada', { width: 1280, height: 900 });
-  await ada.page.goto('/admin/loeschanfragen');
+  await ada.page.goto('/admin/deletion-requests');
   await expect(ada.page.getByTestId('app-accounts-count')).toContainText('gesperrt für den Abgleich');
   await ada.ctx.close();
 });

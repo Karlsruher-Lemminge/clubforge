@@ -25,7 +25,7 @@ import { Avatar, CHROME_TEXT_MAX, HeaderSync, IconButton, Text } from '../../src
 import { LiveArea, ShareLocationSheet } from '../../src/ui/live-location';
 import { CHAT_OPENED, useStored } from '../../src/ui/remember';
 import { focusRing, headerBg, PatchTheme, usePaperPatch, useTheme } from '../../src/ui/theme';
-import { RudelView } from '../rudel/[id]';
+import { RudelView } from '../groups/[id]';
 
 const ids = (raw: string | null): string[] => {
   try {
@@ -195,7 +195,7 @@ function Talk({ id, occ, ride, news, m, resting }: ConversationParams & { restin
           title={rudel.name}
           subtitle={fmtTerms(tr('chat.details.group'), g, terms)}
           // Der Kanal unter `/chats` ist die Gruppenseite: Man bleibt im Bereich und behält links die Chats
-          onPress={() => router.push(rudel.conversation_id ? `/chats/${rudel.conversation_id}` : `/rudel/${rudel.id}`)}
+          onPress={() => router.push(rudel.conversation_id ? `/chats/${rudel.conversation_id}` : `/groups/${rudel.id}`)}
         />
       ) : null}
       {details && c ? <ChatDetails c={c} title={title} people={people} group={group} other={other} view={details} setView={setDetails} onClose={() => setDetails(null)} onLeave={back} /> : null}

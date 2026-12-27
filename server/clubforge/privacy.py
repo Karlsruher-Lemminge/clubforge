@@ -7,8 +7,9 @@
   große melden sich mit der Glocke. Der Export liegt 48 Stunden bereit. Der Download-Link ist signiert, damit ihn auch
   die native App im Browser öffnen kann, und gilt 10 Minuten (die App holt beim Tippen einen neuen). Höchstens ein
   laufender und drei Exporte in 24 Stunden.
-- /datenschutz und /konto-loeschen: öffentliche Seiten ohne Anmeldung (Google Play verlangt eine Webseite zur
+- /privacy und /delete-account: öffentliche Seiten ohne Anmeldung (Google Play verlangt eine Webseite zur
   Kontolöschung), Inhalt aus der Vereinskonfiguration; hat der Verein eigene Seiten, leiten sie dorthin weiter.
+  /datenschutz und /konto-loeschen bleiben gültig: Sie sind außerhalb hinterlegt (Google-Anmeldung, Stores).
 """
 
 import asyncio
@@ -268,8 +269,8 @@ def legal_context(cfg: dict | None = None, locale: str = "de") -> dict:
             "contact": contact, "contact_is_mail": "@" in contact and " " not in contact,
             "link_previews": club_config.modules(cfg)["link_previews"],
             "hosting": v["hosting"], "imprint": v["imprint_url"] or None, "host": s.host,
-            "privacy_url": v["privacy_url"] or "/datenschutz",
-            "deletion_url": v["account_deletion_url"] or "/konto-loeschen",
+            "privacy_url": v["privacy_url"] or "/privacy",
+            "deletion_url": v["account_deletion_url"] or "/delete-account",
             "own_text": markdown.to_html(own, heading_offset=2) if own else None, "own_lang": own_lang,
             # Schrift der Instanz, wenn der Verein sie gewählt hat (Caddy erlaubt dafür font-src 'self')
             "font_css": club_font.font_face_css()
@@ -299,6 +300,7 @@ def _page(template: str, locale: str, cfg: dict | None = None) -> HTMLResponse:
                         headers={"Cache-Control": "public, max-age=300"})
 
 
+@router.get("/privacy", include_in_schema=False)
 @router.get("/datenschutz", include_in_schema=False)
 def privacy_page(request: Request) -> Response:
     if url := club_config.legal(club_config.cached())["privacy_url"]:
@@ -306,6 +308,7 @@ def privacy_page(request: Request) -> Response:
     return _page("datenschutz.html", _legal_locale(request))
 
 
+@router.get("/delete-account", include_in_schema=False)
 @router.get("/konto-loeschen", include_in_schema=False)
 def deletion_page(request: Request) -> Response:
     if url := club_config.legal(club_config.cached())["account_deletion_url"]:

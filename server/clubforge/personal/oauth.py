@@ -334,7 +334,7 @@ def _consent(request: Request, p: auth.Principal, asked: Asked, *, hint: str = "
 def _to_login(query: str) -> Response:
     """Zur Anmeldung und danach zurück. Die Anfrage wartet im Cookie und wird dann von vorn geprüft; die Adresse nennt
     sie nicht. Ob die Anmeldung frisch genug ist, fragt die App selbst nach (`server-page.tsx`)."""
-    r = RedirectResponse(f"/anmelden?{urlencode({'next': AUTHORIZE}, quote_via=quote, safe='/')}", status_code=303,
+    r = RedirectResponse(f"/login?{urlencode({'next': AUTHORIZE}, quote_via=quote, safe='/')}", status_code=303,
                          headers={"Cache-Control": "no-store"})
     r.set_cookie(PENDING, base64.urlsafe_b64encode(query.encode()).decode().rstrip("="), max_age=900, httponly=True,
                  secure=True, samesite="lax", path="/")

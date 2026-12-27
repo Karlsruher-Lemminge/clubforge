@@ -244,7 +244,7 @@ def payload(o: Any, links: bool = False) -> dict:
     desc = (o.description or "").strip()
     if len(desc) > DESCRIPTION_MAX:
         desc = desc[:DESCRIPTION_MAX].rstrip() + " …"
-    link = f"{settings.public_url}/termin/{o.id}"
+    link = f"{settings.public_url}/events/{o.id}"
     video, place = meeting.split(o.meeting, o.location)
     video_text = None if not video else "\n".join(meeting.lines(video)) if links else "Videotreffen, Link in der App"
     reason = f"Abgesagt: {o.cancel_reason}" if o.cancelled_at and o.cancel_reason else None

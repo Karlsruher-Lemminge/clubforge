@@ -300,7 +300,7 @@ Beschreibung und Bild der Seite. Dafür ruft der **Vereinsserver** die verlinkte
 | Entfernen | die Person, die geschrieben hat, über „Vorschau entfernen“; sie kommt beim Bearbeiten nicht wieder |
 | Abschalten | Modul aus: keine neuen Abrufe, vorhandene Vorschauen bleiben bis zum Löschen der Nachricht |
 
-Solange das Modul an ist, steht der Abruf von selbst in der mitgelieferten Datenschutzseite (`/datenschutz`). Vereine mit
+Solange das Modul an ist, steht der Abruf von selbst in der mitgelieferten Datenschutzseite (`/privacy`). Vereine mit
 **eigener Datenschutzerklärung** ergänzen sie, zum Beispiel: „Teilst du im Chat einen Link, auch in einer Direktnachricht,
 ruft unser Server die Seite ab, um Titel und Bild anzuzeigen. Der Anbieter der Seite erfährt dabei nicht, wer den Link
 geteilt hat.“ Titel und Bilder stammen von fremden Seiten; Urheberrecht und Verantwortung für geteilte Links bleiben
@@ -339,7 +339,7 @@ zurückgewinnen, wohl aber ungefähr sein Thema; sie sind deshalb so zu behandel
 
 ## 7. Datenschutzseite, Auskunft und Löschung
 
-**Datenschutzseite.** Der Server liefert unter `/datenschutz` einen neutralen Standardtext (Verantwortlicher, Zwecke,
+**Datenschutzseite.** Der Server liefert unter `/privacy` einen neutralen Standardtext (Verantwortlicher, Zwecke,
 Rechtsgrundlagen, Empfänger, Fristen, Rechte). Die App verlinkt ihn unter „Ich“ und auf der Anmeldeseite.
 
 Die Angaben pflegen Vereins-Admins im Web unter **Verwaltung › Datenschutz und Impressum** (Schlüssel `legal` der
@@ -348,9 +348,9 @@ noch eine Pflichtangabe, steht das dort oben und in der Übersicht der Verwaltun
 
 - **Anschrift des Vereins**, **Kontakt für Datenschutzfragen** (eine E-Mail-Adresse wird verlinkt) und **Hosting-Anbieter
   und Serverstandort** füllen die Platzhalter in eckigen Klammern im Standardtext; der Kontakt steht auch auf
-  `/konto-loeschen`.
+  `/delete-account`.
 - **Eigene Seiten** (nur `https://`): eigene Datenschutzerklärung, Impressum und Seite zum Löschen des Kontos. Mit
-  Adresse leiten `/datenschutz` bzw. `/konto-loeschen` dorthin weiter, und das Instanz-Manifest (`legal`) nennt sie.
+  Adresse leiten `/privacy` bzw. `/delete-account` dorthin weiter, und das Instanz-Manifest (`legal`) nennt sie.
 - **Ergänzung zum Standardtext**, je Sprache (Deutsch, Englisch) in Markdown-light (`*fett*`, `_kursiv_`,
   `[Text](Adresse)`, Listen mit `- `, Zitate mit `> `, Überschriften mit `## `; kein HTML, Links nur http(s) und mailto).
   Sie steht unter „Ergänzungen des Vereins“ vor den Rechten, z. B. für Fotos bei Terminen oder die Mitgliederverwaltung.
@@ -363,8 +363,8 @@ dorthin zurück):
 ```
 CF_PRIVACY_CONTACT=datenschutz@mein-verein.example     # Kontakt für Datenschutzfragen
 CF_CLUB_ADDRESS="Mein Verein e. V., Musterstraße 1, 12345 Musterstadt"
-# Eigene Seiten des Vereins; /datenschutz bzw. /konto-loeschen leiten dorthin weiter:
-CF_LEGAL_PRIVACY_URL=https://mein-verein.example/datenschutz
+# Eigene Seiten des Vereins; /privacy bzw. /delete-account leiten dorthin weiter:
+CF_LEGAL_PRIVACY_URL=https://mein-verein.example/privacy
 CF_LEGAL_IMPRINT_URL=https://mein-verein.example/impressum
 CF_LEGAL_ACCOUNT_DELETION_URL=
 ```
@@ -385,7 +385,7 @@ verweist die Seite auf die Einstellungen in der App.
 **Konto und Daten löschen** (Pflicht für die App-Stores). Konten entstehen mit der Mitgliedschaft; die App erklärt das
 unter Ich › Konto und Daten löschen und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail,
 Audit-Log), optional mit dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Für Google Play gibt es die
-öffentliche Seite `https://<app-adresse>/konto-loeschen` (ohne Anmeldung); sie gehört in die Store-Angaben.
+öffentliche Seite `https://<app-adresse>/delete-account` (ohne Anmeldung); sie gehört in die Store-Angaben.
 
 **Nur das App-Konto löschen.** Auf derselben Seite löscht ein Mitglied sein App-Konto selbst, ohne auszutreten und ohne
 die Admins. Es wirkt sofort; 30 Tage lang führt eine Anmeldung nur zu der Frage „Konto wiederherstellen?“. Die Daten der
@@ -399,7 +399,7 @@ Details: [Mitgliederquelle](mitgliederquelle.md#selbst-gelöschte-app-konten). Z
 Adressen, mit Zeitpunkt, letztem Tag und Weg zurück, falls jemand anders am Gerät war. Auch wer gesperrt ist, kann sich
 dafür anmelden: Diese Sitzung zeigt nur den Hinweis und „App-Konto löschen“, und die Sperre bleibt.
 
-**Was nach der Anonymisierung bleibt** (steht so in der App und auf `/konto-loeschen`; `test_app_account.py` durchsucht
+**Was nach der Anonymisierung bleibt** (steht so in der App und auf `/delete-account`; `test_app_account.py` durchsucht
 die Datenbank danach): Neuigkeiten und Termine samt Text und Bildern ohne Namen, auch bei „Inhalte löschen“; Nachrichten
 ohne Namen, wenn die Person sie behalten wollte; Zusagen vergangener Termine an der namenlosen Person (24 Monate, danach
 nur Zahlen); Texte anderer, auch wenn der Name darin steht; Meldungen mit Beleg bis zu ihrer Frist; Audit-Log (2 Jahre) mit

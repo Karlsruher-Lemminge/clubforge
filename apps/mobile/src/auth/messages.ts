@@ -1,6 +1,6 @@
 /**
  * Verständliche Meldungen zu Login-Fehlern. Die Codes kommen vom Server (`LOGIN_ERRORS` in server/clubforge/login_broker.py, dazu die Problem-Codes der Anmeldung per Mail):
- * im Web als `/anmelden?fehler=<code>`, in der App aus der Rückleitung (`error=`) oder der Problem-Antwort von /auth/native/redeem und /auth/native/email.
+ * im Web als `/login?error=<code>`, in der App aus der Rückleitung (`error=`) oder der Problem-Antwort von /auth/native/redeem und /auth/native/email.
  * Ohne Hook, weil auth.native.ts `loginErrorText` direkt ruft: die Sprache ist `activeLocale()`.
  */
 import { translate } from '@clubforge/core';

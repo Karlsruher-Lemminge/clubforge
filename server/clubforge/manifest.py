@@ -136,9 +136,9 @@ def build_manifest(s: Settings, methods: list[dict], cfg: dict | None = None,
         "semantic_search": s.embeddings.enabled,
         # Datenschutz und Impressum: Verwaltung (`legal`) vor den Startwerten CF_LEGAL_*
         "legal": {
-            "privacy": {"de": legal["privacy_url"] or _url(s.public_url, "/datenschutz")},
+            "privacy": {"de": legal["privacy_url"] or _url(s.public_url, "/privacy")},
             "imprint": legal["imprint_url"] or None,
-            "account_deletion": legal["account_deletion_url"] or _url(s.public_url, "/konto-loeschen"),
+            "account_deletion": legal["account_deletion_url"] or _url(s.public_url, "/delete-account"),
         },
     }
 

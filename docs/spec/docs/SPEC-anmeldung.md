@@ -113,7 +113,7 @@ Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
   nicht aber die Adresse, und legt `member_identity (origin = login)` für die angemeldete Person an; gehört die
   Kennung schon jemand anderem: `identity_taken`. Start und Rückweg verlangen eine frische Anmeldung derselben Sitzung
   (`auth.require_fresh_login`, sonst `login_required`). Verknüpfen und Lösen stehen im Audit-Log und kommen als Glocke und
-  Pflichtmail. Fehler führen im Web zurück auf die Seite (`?fehler=<code>`).
+  Pflichtmail. Fehler führen im Web zurück auf die Seite (`?error=<code>`).
   Die Start-Adresse lässt sich weitergeben, deshalb zählt nur die Sitzung, die sie angefordert hat: im Web das Cookie
   desselben Browsers; App und Desktop bekommen `link_code` (2 min) an ihre Rückleitung und lösen ihn mit
   `POST /api/v1/me/identities/link/redeem {code, code_verifier}` und ihrer Sitzung ein. Sonst `link_expired`.
@@ -153,7 +153,7 @@ Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
   `POST /api/v1/auth/native/email {email, code, platform, app_version, device_name}` (App, liefert `NativeSessionOut`).
   Der Code allein beweist den Zugang zur Mail und funktioniert deshalb auf jedem Gerät. Fehlversuche zählen je Adresse
   (5 in 15 min, 20 am Tag, danach `429`); bei 6 Ziffern sind das höchstens 20 von einer Million am Tag.
-- Seiten der API (`templates/login_*.html`) in Vereinsfarben und -schrift wie `/datenschutz`. Die API setzt die CSP
+- Seiten der API (`templates/login_*.html`) in Vereinsfarben und -schrift wie `/privacy`. Die API setzt die CSP
   selbst (`form-action 'self'`; Caddy ergänzt nur fehlende). Nach dem POST leitet sie nie auf `org.clubforge.app:`
   weiter (Browser prüfen `form-action` auch bei Weiterleitungen), sondern zeigt einen Link.
 - Ohne Mailversand (`CF_SMTP_HOST` leer) ist `email` nicht verfügbar (Grund `no_smtp`, § 2) und fehlt unter den Wegen;

@@ -120,7 +120,7 @@ def subscribe_new_topic(conn: Connection, ev) -> None:
 def remove_news_notices(conn: Connection, ev) -> None:
     """Gelöschte Neuigkeit: Glocken-Einträge zur Neuigkeit und zu ihren Kommentaren weg, offene Zustellungen verworfen
     (wie bei abgelaufenen Nachrichten). Bis der Worker hier ist, verwirft `delivery._precheck` sie ebenso."""
-    urls = [f"/neuigkeiten/{ev.aggregate_id}", f"/chats/{news_chat_id(ev.aggregate_id)}"]
+    urls = [f"/news/{ev.aggregate_id}", f"/chats/{news_chat_id(ev.aggregate_id)}"]
     conn.execute(text("DELETE FROM notification WHERE target_url = ANY(:u)"), {"u": urls})
     conn.execute(text("""UPDATE notification_delivery SET status = 'suppressed', reason = 'news_deleted', body = NULL,
                            updated_at = now()
@@ -176,7 +176,7 @@ def create_reminders(conn: Connection, now: datetime, only: list[UUID] | None = 
         place = meeting.label(r.meeting, r.location)
         body = fmt_when(r.start_at, loc) + (f" · {place}" if place else "")
         notice = Notice(r.member_id, t(loc, "notify.reminder", "Erinnerung: {title}", title=r.title), body,
-                        f"/termin/{r.occ}", starts_at=r.start_at)
+                        f"/events/{r.occ}", starts_at=r.start_at)
         n += deliver(conn, stable("reminder", r.occ, r.member_id, r.start_at.isoformat()), rule, [notice], now)
     rule = BY_KEY["min_participants"]
     rows = conn.execute(
@@ -204,7 +204,7 @@ def create_reminders(conn: Connection, now: datetime, only: list[UUID] | None = 
                      title=r.title, when=fmt_when(r.start_at, loc), going=r.going, need=r.need,
                      missing=r.need - r.going)
             notices.append(Notice(m, t(loc, "notify.min_title", "Mindestteilnehmerzahl nicht erreicht"), body,
-                                  f"/termin/{r.occ}", starts_at=r.start_at))
+                                  f"/events/{r.occ}", starts_at=r.start_at))
         n += deliver(conn, stable("min_participants", r.occ, r.start_at.isoformat()), rule, notices, now)
     return n
 

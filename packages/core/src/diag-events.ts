@@ -120,17 +120,17 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'sync_fixed', 'unknown_file', 'unknown_person', 'use_records', 'version_changed', 'version_conflict', 'version_exists',
 ]);
 
-/** Routen als Vorlage, nie mit IDs (`/termin/[id]`); diag-log.test.ts vergleicht sie mit den Dateien unter app/. */
+/** Routen als Vorlage, nie mit IDs (`/events/[id]`); diag-log.test.ts vergleicht sie mit den Dateien unter app/. */
 export const ROUTES: ReadonlySet<string> = new Set([
-  '/', '/admin', '/admin/anmeldung', '/admin/datenschutz', '/admin/fehlerberichte', '/admin/google-kalender', '/admin/inhalte',
-  '/admin/integrationen', '/admin/loeschanfragen', '/admin/meldungen', '/admin/mitglieder', '/admin/mitgliederquelle', '/admin/module',
-  '/admin/bildschirme', '/admin/orte', '/admin/plugins', '/admin/profil', '/admin/apps', '/admin/programme', '/admin/protokoll', '/admin/roles', '/admin/roles/[id]', '/admin/roles/club-admin', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system', '/admin/videotreffen',
-  '/admin/verein', '/admin/wartung', '/admin/web-calendar', '/anmelden', '/chats', '/chats/[id]', '/chats/archiv', '/chats/neu', '/chats/umfrage', '/chats/umfragen', '/contacts', '/einsendungen/[slug]', '/erweiterung/[slug]/[seite]', '/glocke', '/info/[id]',
-  '/join', '/kalender', '/meldungen/[id]', '/neuigkeiten', '/neuigkeiten/[id]', '/neuigkeiten/bearbeiten/[id]', '/neuigkeiten/neu', '/profil',
-  '/profil/anmeldewege', '/profil/bearbeiten', '/profil/benachrichtigungen', '/profil/darstellung', '/profil/daten',
-  '/profil/fehler-melden', '/profil/geraete', '/profil/konto-loeschen', '/profil/meldungen', '/profil/plugins', '/profil/apps', '/profil/programme', '/profil/regeln', '/profil/ueber', '/rudel',
-  '/rudel/[id]', '/rudel/neu', '/suche', '/termin/[id]', '/termin/bearbeiten/[id]', '/termin/neu', '/verein', '/verzeichnis', '/verzeichnis/[id]',
-  '/vorschau/[id]', '/willkommen',
+  '/', '/admin', '/admin/sign-in', '/admin/privacy', '/admin/problem-reports', '/admin/google-calendar', '/admin/content',
+  '/admin/integrations', '/admin/deletion-requests', '/admin/reports', '/admin/members', '/admin/member-source', '/admin/modules',
+  '/admin/screens', '/admin/places', '/admin/plugins', '/admin/profile', '/admin/apps', '/admin/programs', '/admin/audit-log', '/admin/roles', '/admin/roles/[id]', '/admin/roles/club-admin', '/admin/defaults', '/admin/structure', '/admin/search', '/admin/system', '/admin/video-meetings',
+  '/admin/club', '/admin/maintenance', '/admin/web-calendar', '/login', '/chats', '/chats/[id]', '/chats/archive', '/chats/new', '/chats/poll', '/chats/polls', '/contacts', '/submissions/[slug]', '/plugin/[slug]/[seite]', '/notifications', '/info/[id]',
+  '/join', '/calendar', '/reports/[id]', '/news', '/news/[id]', '/news/edit/[id]', '/news/new', '/profile',
+  '/profile/sign-in', '/profile/edit', '/profile/notifications', '/profile/appearance', '/profile/data',
+  '/profile/report-problem', '/profile/devices', '/profile/delete-account', '/profile/reports', '/profile/plugins', '/profile/apps', '/profile/programs', '/profile/rules', '/profile/about', '/groups',
+  '/groups/[id]', '/groups/new', '/search', '/events/[id]', '/events/edit/[id]', '/events/new', '/club', '/members', '/members/[id]',
+  '/preview/[id]', '/welcome',
 ]);
 
 /** Klassen von Fehlern; `error.message` kommt nie ins Protokoll. */

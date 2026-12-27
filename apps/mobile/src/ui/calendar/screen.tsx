@@ -174,7 +174,7 @@ export function CalendarScreen() {
     setPanel(false);
     setMode(m);
     // Woche und Monat brauchen die ganze Breite: der rechts geöffnete Termin stünde sonst allein da
-    if (opened && m !== 'list') router.navigate('/kalender');
+    if (opened && m !== 'list') router.navigate('/calendar');
   };
   // Am Handy: der Pfeil neben dem Titel öffnet den Monat der gezeigten Woche und führt zurück zur Liste
   const toggleMonth = () => {
@@ -190,7 +190,7 @@ export function CalendarScreen() {
     setWeekFocus(key);
     setMode('week');
   };
-  // „Alle offenen“ auf „Heute“: `/kalender?filter=offen` zeigt die Liste ab heute, einmalig und nicht bei jedem Zurück
+  // „Alle offenen“ auf „Heute“: `/calendar?filter=offen` zeigt die Liste ab heute, einmalig und nicht bei jedem Zurück
   // Global, weil die Liste zweispaltig neben der Route steht (SplitFrame) und deren eigene Parameter nicht sieht
   const { filter: wanted } = useGlobalSearchParams<{ filter?: string }>();
   useEffect(() => {
@@ -198,9 +198,9 @@ export function CalendarScreen() {
     setOpen(true);
     setMode('list');
     setOffset(0);
-    router.replace('/kalender');
+    router.replace('/calendar');
   }, [wanted, setOpen, setMode, setOffset]);
-  const create = () => router.push('/termin/neu');
+  const create = () => router.push('/events/new');
   const createLabel = tr('calendar.createOne', { one: E.one });
   const filter = (
     <View testID="calendar-filter" style={{ flexDirection: 'row', flexShrink: 1 }}>

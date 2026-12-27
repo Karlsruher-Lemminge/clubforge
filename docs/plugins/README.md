@@ -226,8 +226,8 @@ Paket. Sie sind nach dem Hochladen öffentlich: Tokens und Passwörter gehören 
 Nenne die Seite unter `slots`, dann hat sie einen Menüeintrag: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein › Apps** und im
 Profil. Ihn sieht nur, wer die Seite öffnen darf. Alle Stellen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md#stellen).
 
-Jede Seite hat außerdem eine feste Adresse, `https://verein.example.org/erweiterung/<id>/<seite>`, hier `/erweiterung/hallo/start`. Verlinke sie zum
-Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?ziel=…` öffnest du etwas Bestimmtes; die Seite liest
+Jede Seite hat außerdem eine feste Adresse, `https://verein.example.org/plugin/<id>/<seite>`, hier `/plugin/hallo/start`. Verlinke sie zum
+Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?target=…` öffnest du etwas Bestimmtes; die Seite liest
 den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`.
 
 ### Am Handy

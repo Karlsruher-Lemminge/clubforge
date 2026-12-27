@@ -51,9 +51,10 @@ def _cleanup(owner):
         with owner.begin() as c:
             c.execute(text("DELETE FROM export_job WHERE member_id = ANY(:m)"), {"m": [MIA, EVA]})
             c.execute(text("DELETE FROM deletion_request WHERE member_id = ANY(:m)"), {"m": [MIA, EVA]})
-            c.execute(text("DELETE FROM notification WHERE target_url IN ('/admin/loeschanfragen', '/profil/daten')"))
+            c.execute(text("""DELETE FROM notification
+                              WHERE target_url IN ('/admin/deletion-requests', '/profile/data')"""))
             c.execute(text("""DELETE FROM notification_delivery
-                              WHERE target_url IN ('/admin/loeschanfragen', '/profil/daten')"""))
+                              WHERE target_url IN ('/admin/deletion-requests', '/profile/data')"""))
     clean()
     yield
     clean()
@@ -68,7 +69,7 @@ def purge(owner) -> None:
     with owner.begin() as c:
         occs = [r[0] for r in c.execute(text("SELECT id FROM occurrence WHERE event_id = ANY(:e)"), {"e": EVENTS})]
         rides = [r[0] for r in c.execute(text("SELECT id FROM ride WHERE occurrence_id = ANY(:o)"), {"o": occs})]
-        urls = [f"/termin/{o}" for o in occs]
+        urls = [f"/events/{o}" for o in occs]
         p = {"e": EVENTS, "o": occs, "r": rides, "u": urls, "m": MEMBERS, "ms": [str(m) for m in MEMBERS]}
         for sql in ("DELETE FROM notification WHERE target_url = ANY(:u)",
                     "DELETE FROM notification_delivery WHERE target_url = ANY(:u)",
@@ -618,7 +619,7 @@ def test_retention_rules(owner):
     with owner.begin() as c:
         for nid, at in ((nid_old, old), (nid_new, recent)):
             c.execute(text("""INSERT INTO notification (id, member_id, type, title, target_url, created_at, in_window)
-                              VALUES (:id, :m, 'reaction', 'Pytest-Aufbewahrung', '/profil/daten', :at, false)"""),
+                              VALUES (:id, :m, 'reaction', 'Pytest-Aufbewahrung', '/profile/data', :at, false)"""),
                       {"id": nid, "m": EVA, "at": at})
         c.execute(text("""INSERT INTO session (id, member_id, kind, token_hash, expires_at, max_expires_at, created_at)
                           VALUES (:id, :m, 'native', :h, :e, :e, :e)"""),
@@ -844,7 +845,7 @@ def test_deletion_request_flow(client, owner, api_engine):
     # Glocke und Mail an Vereins-Admins (Regel deletion_request)
     wait_dispatched(owner, MIA)
     bells = q(owner, """SELECT member_id, body FROM notification WHERE type = 'deletion_request'
-                        AND target_url = '/admin/loeschanfragen'""")
+                        AND target_url = '/admin/deletion-requests'""")
     assert ADA in {b.member_id for b in bells} and MIA not in {b.member_id for b in bells}
     # Rechte: nur Admins sehen die Liste
     assert client.get("/api/v1/admin/deletion-requests", headers=auth(TOM)).status_code == 403
@@ -887,11 +888,11 @@ def test_api_cannot_insert_a_request_for_someone_else(api_engine):
 
 
 def test_public_pages_and_manifest(client):
-    for path, needle in (("/konto-loeschen", "Konto und Daten löschen"), ("/datenschutz", "Deine Rechte")):
+    for path, needle in (("/delete-account", "Konto und Daten löschen"), ("/privacy", "Deine Rechte")):
         r = client.get(path)
         assert r.status_code == 200 and needle in r.text and "text/html" in r.headers["content-type"]
     legal = client.get("/.well-known/clubforge.json").json()["legal"]
-    assert legal["account_deletion"].endswith("/konto-loeschen") and legal["privacy"]["de"].endswith("/datenschutz")
+    assert legal["account_deletion"].endswith("/delete-account") and legal["privacy"]["de"].endswith("/privacy")
 
 
 # ---------------------------------------------------------------- Datenschutzseite aus der Verwaltung (`legal`)
@@ -963,7 +964,7 @@ def test_legal_from_the_administration(client, legal_reset):
     r = cmd(client, MIA, "config.set", {"key": "legal", "value": LEGAL})
     assert r.status_code == 403 and code(r) == "forbidden"
     ok(cmd(client, ADA, "config.set", {"key": "legal", "value": LEGAL}))
-    r = client.get("/datenschutz")
+    r = client.get("/privacy")
     assert r.status_code == 200
     html = r.text
     assert "Beispielverein e. V.<br>" in html and "Beispielweg 1<br>" in html
@@ -972,30 +973,30 @@ def test_legal_from_the_administration(client, legal_reset):
     assert "<strong>fotografieren</strong>" in html and "&lt;script&gt;" in html and "<script>" not in html
     assert 'href="https://verein.example.org/satzung"' in html and "javascript:" not in html
     assert "[Name des Hosting-Anbieters" not in html
-    assert '<a href="mailto:datenschutz@example.org">' in client.get("/konto-loeschen").text
+    assert '<a href="mailto:datenschutz@example.org">' in client.get("/delete-account").text
     # Englisch ohne eigenen englischen Text: die deutsche Ergänzung, als Deutsch ausgezeichnet
-    en = client.get("/datenschutz?lang=en").text
+    en = client.get("/privacy?lang=en").text
     assert "Additional notes from the club" in en and '<div class="own" lang="de">' in en
     with_en = {**LEGAL, "privacy_text": {**LEGAL["privacy_text"], "en": "We take **photos** at events."}}
     ok(cmd(client, ADA, "config.set", {"key": "legal", "value": with_en}))
-    en = client.get("/datenschutz?lang=en").text
+    en = client.get("/privacy?lang=en").text
     assert "We take <strong>photos</strong>" in en and "fotografieren" not in en and 'lang="de"' not in en
 
 
 def test_legal_own_pages_redirect_and_reach_the_manifest(client, legal_reset):
-    own = {"privacy_url": "https://verein.example.org/datenschutz",
+    own = {"privacy_url": "https://verein.example.org/privacy",
            "imprint_url": "https://verein.example.org/impressum",
-           "account_deletion_url": "https://verein.example.org/konto-loeschen"}
+           "account_deletion_url": "https://verein.example.org/delete-account"}
     r = cmd(client, ADA, "config.set", {"key": "legal", "value": {**own, "privacy_url": "http://verein.example.org/x"}})
     assert r.status_code == 422 and code(r) == "invalid_config" and "privacy_url" in r.json()["detail"]
     ok(cmd(client, ADA, "config.set", {"key": "legal", "value": own}))
-    for path, target in (("/datenschutz", own["privacy_url"]), ("/konto-loeschen", own["account_deletion_url"])):
+    for path, target in (("/privacy", own["privacy_url"]), ("/delete-account", own["account_deletion_url"])):
         r = client.get(path, follow_redirects=False)
         assert r.status_code == 302 and r.headers["location"] == target
     legal = client.get("/.well-known/clubforge.json").json()["legal"]
     assert legal == {"privacy": {"de": own["privacy_url"]}, "imprint": own["imprint_url"],
                      "account_deletion": own["account_deletion_url"]}
     ok(cmd(client, ADA, "config.unset", {"key": "legal"}))
-    assert client.get("/datenschutz", follow_redirects=False).status_code == 200
+    assert client.get("/privacy", follow_redirects=False).status_code == 200
     legal = client.get("/.well-known/clubforge.json").json()["legal"]
-    assert legal["privacy"]["de"].endswith("/datenschutz") and legal["account_deletion"].endswith("/konto-loeschen")
+    assert legal["privacy"]["de"].endswith("/privacy") and legal["account_deletion"].endswith("/delete-account")

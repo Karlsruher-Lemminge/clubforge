@@ -717,7 +717,7 @@ def test_a_frame_gets_no_session(site, paula):
 def test_signing_in_first(site, paula):
     b = Browser(None)
     r = b.ask(site, state="mit leerzeichen & ü")
-    assert (r.status_code, r.headers["location"]) == (303, "/anmelden?next=/api/v1/oauth/authorize")
+    assert (r.status_code, r.headers["location"]) == (303, "/login?next=/api/v1/oauth/authorize")
     cookie = r.headers["set-cookie"]
     for part in ("__Host-cf_oauth=", "HttpOnly", "Secure", "SameSite=lax", "Path=/", "Max-Age=900"):
         assert part in cookie
@@ -1301,7 +1301,7 @@ def test_consent_needs_a_fresh_login(owner, site, paula, old):
     asked, decided = b.ask(site, state="s & ü"), b.decide(page)
     assert site.hits == [] and q(owner, "SELECT 1 FROM oauth_code WHERE member_id = :m", m=paula) == []
     for r in (asked, decided):  # beim Öffnen und beim Zustimmen
-        assert (r.status_code, r.headers["location"]) == (303, "/anmelden?next=/api/v1/oauth/authorize")
+        assert (r.status_code, r.headers["location"]) == (303, "/login?next=/api/v1/oauth/authorize")
         pending = r.headers["set-cookie"].split(";")[0]
         # neue Sitzung, dieselbe Anfrage, wieder ganz geprüft
         new = Browser(paula)
@@ -1575,11 +1575,11 @@ def test_mail_and_bell_for_every_connection(owner, site, paula):
     wait_dispatched(owner, connection(owner, paula)[0].id)
     msg = mail_to(addr, timeout=40)
     try:
-        assert "Testassistent" in msg["Subject"] and "/profil/programme" in msg["Text"]
+        assert "Testassistent" in msg["Subject"] and "/profile/programs" in msg["Text"]
     finally:
         mailpit("/api/v1/messages", "DELETE", json={"IDs": [msg["ID"]]})
     bell = q(owner, "SELECT title, target_url FROM notification WHERE member_id = :m", m=paula)
-    assert bell == [("„Testassistent“ ist mit deinem Konto verbunden", "/profil/programme")]
+    assert bell == [("„Testassistent“ ist mit deinem Konto verbunden", "/profile/programs")]
 
 
 def test_changes_carry_the_assistant_and_survive_a_refresh(client, owner, site):

@@ -148,7 +148,7 @@ export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
     <Pressable
       testID={testID ?? `news-${n.id}`}
       accessibilityRole="button"
-      onPress={() => router.push(`/neuigkeiten/${n.id}`)}
+      onPress={() => router.push(`/news/${n.id}`)}
       style={(s) => [
         styles.card,
         important ? { backgroundColor: t.surface2, borderColor: t.signal } : { backgroundColor: t.surface, borderColor: t.dark ? 'transparent' : t.divider },
@@ -188,7 +188,7 @@ export function NewsDraftRow({ n }: { n: NewsRow }) {
     <Pressable
       testID={`news-${n.id}`}
       accessibilityRole="button"
-      onPress={() => router.push(`/neuigkeiten/${n.id}`)}
+      onPress={() => router.push(`/news/${n.id}`)}
       style={(s) => [styles.draft, { borderColor: t.border }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
     >
       <Mark label={label} tone={n.publish_at && !moderated ? 'chip' : moderated ? 'muted' : 'outline'} />
@@ -214,7 +214,7 @@ export function NewsSection() {
     <Section
       title={tr('news.title')}
       testID="news-home"
-      action={<Button testID="news-all" kind="ghost" label={tr('news.all')} onPress={() => router.push('/neuigkeiten')} />}
+      action={<Button testID="news-all" kind="ghost" label={tr('news.all')} onPress={() => router.push('/news')} />}
     >
       {data.length ? (
         <NewsColorsProvider>
@@ -229,7 +229,7 @@ export function NewsSection() {
           testID="news-home-empty"
           icon={Newspaper}
           title={tr('news.empty')}
-          action={canWrite ? { label: tr('news.write'), onPress: () => router.push('/neuigkeiten/neu'), testID: 'news-home-write' } : undefined}
+          action={canWrite ? { label: tr('news.write'), onPress: () => router.push('/news/new'), testID: 'news-home-write' } : undefined}
         >
           {tr('news.homeEmpty')}
         </EmptyState>
@@ -266,7 +266,7 @@ export function ChannelNews({ rudelId }: { rudelId: string }) {
       <Pressable
         testID={`channel-news-${n.id}`}
         accessibilityRole="button"
-        onPress={() => router.push(`/neuigkeiten/${n.id}`)}
+        onPress={() => router.push(`/news/${n.id}`)}
         style={(s) => [{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 10 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
       >
         <Newspaper size={18} color={n.important_now ? t.signal : t.text} strokeWidth={2} />
@@ -288,7 +288,7 @@ export function ChannelNews({ rudelId }: { rudelId: string }) {
       <View style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <IconButton testID="channel-news-hide" icon={X} size={18} label={tr('news.channelHide')} onPress={hide} />
         {data.length > 1 ? (
-          <Pressable testID="channel-news-all" accessibilityRole="link" onPress={() => router.push(`/neuigkeiten?rudel=${rudelId}`)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' }}>
+          <Pressable testID="channel-news-all" accessibilityRole="link" onPress={() => router.push(`/news?group=${rudelId}`)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' }}>
             <Text style={{ fontSize: FS.sm, fontWeight: '700', color: accentText(t) }}>{tr('news.channelMore', { count: data.length })}</Text>
           </Pressable>
         ) : null}
@@ -308,7 +308,7 @@ export function RudelNews({ rudelId }: { rudelId: string }) {
     <Section
       title={tr('news.title')}
       testID="rudel-news"
-      action={canWrite ? <Button testID="rudel-news-write" kind="secondary" label={tr('news.write')} onPress={() => router.push(`/neuigkeiten/neu?rudel=${rudelId}`)} /> : undefined}
+      action={canWrite ? <Button testID="rudel-news-write" kind="secondary" label={tr('news.write')} onPress={() => router.push(`/news/new?group=${rudelId}`)} /> : undefined}
     >
       <NewsColorsProvider>
         <View style={{ gap: 10, maxWidth: 720 }}>
@@ -319,7 +319,7 @@ export function RudelNews({ rudelId }: { rudelId: string }) {
       </NewsColorsProvider>
       {data.length > 3 ? (
         <View style={{ alignSelf: 'flex-start' }}>
-          <Button kind="ghost" label={tr('news.all')} onPress={() => router.push(`/neuigkeiten?rudel=${rudelId}`)} />
+          <Button kind="ghost" label={tr('news.all')} onPress={() => router.push(`/news?group=${rudelId}`)} />
         </View>
       ) : null}
     </Section>

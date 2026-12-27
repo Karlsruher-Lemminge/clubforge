@@ -1,7 +1,7 @@
 /**
  * Schnellsuche am Rechner (Startseiten-Entwurf § 6): ⌘K bzw. Strg+K öffnet die Suche als Fenster über der Seite. Hier stehen
  * Kürzel, Zustand und der Knopf für den Kopf; der Inhalt (`quick-search-dialog.tsx`) entsteht erst beim Öffnen, damit ohne
- * offene Suche keine Abfrage läuft. Auf Geräten ohne Rechner-Tastatur (native Apps) gibt es sie nicht, dort bleibt `/suche`.
+ * offene Suche keine Abfrage läuft. Auf Geräten ohne Rechner-Tastatur (native Apps) gibt es sie nicht, dort bleibt `/search`.
  */
 import { DESKTOP_MIN, isApple, isQuickKey } from '@clubforge/core';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';

@@ -38,13 +38,13 @@ import { QuickSearchProvider } from '../src/ui/quick-search';
 import { Shell } from '../src/ui/shell';
 import { SplitFrame } from '../src/ui/split';
 import { ChatsList } from './chats/index';
-import { RudelList } from './rudel/index';
-import { Directory } from './verzeichnis/index';
+import { RudelList } from './groups/index';
+import { Directory } from './members/index';
 
 // Vor dem ersten Rendern, damit auch ein Fehler beim Start im Protokoll steht
 startDiagnostics();
 
-const SPLIT_LISTS = { '/chats': <ChatsList />, '/rudel': <RudelList />, '/verzeichnis': <Directory />, '/kalender': <CalendarScreen /> } as const;
+const SPLIT_LISTS = { '/chats': <ChatsList />, '/groups': <RudelList />, '/members': <Directory />, '/calendar': <CalendarScreen /> } as const;
 
 /** Tippen auf eine Push-Benachrichtigung bei geöffneter App: zur Ziel-Seite wechseln (Service Worker, public/sw.js). */
 function PushNavigation() {
@@ -52,7 +52,7 @@ function PushNavigation() {
   return null;
 }
 
-/** Geöffnete Ansicht für das ausführliche Protokoll, nur als Vorlage (`/termin/[id]`). */
+/** Geöffnete Ansicht für das ausführliche Protokoll, nur als Vorlage (`/events/[id]`). */
 function LogRoute() {
   const route = routeTemplate(useSegments());
   useEffect(() => diag.log('nav.open', { route }), [route]);

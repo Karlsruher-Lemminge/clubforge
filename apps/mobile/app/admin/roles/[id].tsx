@@ -150,7 +150,7 @@ function RolePage({ role }: { role: ClubRole }) {
                   leading={<Avatar id={p.id} name={memberName(p).full} color={p.avatar_color} size={40} />}
                   leads={p.listed}
                   open={false}
-                  onToggle={() => router.push(`/verzeichnis/${p.id}`)}
+                  onToggle={() => router.push(`/members/${p.id}`)}
                   trailing={<IconButton testID={`role-remove-${p.id}`} icon={X} label={tr('admin.roles.unassign', { name: memberName(p).full })} disabled={a.busy} onPress={() => assign({ id: p.id, display_name: memberName(p).full }, false)} />}
                 />
               ))}

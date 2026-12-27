@@ -75,7 +75,7 @@ export function HomeDays({ list, held, nowIso }: { list: DayList<UpcomingRow>; h
     return fmtDayLong(noon, dateLocale(locale), 'other', new Date(nowIso));
   };
   if (!list.sections.length) return null;
-  const all = list.open > HOME_ANSWERS ? <Button testID="answers-all" kind="ghost" label={tr('home.answers.all')} onPress={() => router.push('/kalender?filter=offen' as never)} /> : undefined;
+  const all = list.open > HOME_ANSWERS ? <Button testID="answers-all" kind="ghost" label={tr('home.answers.all')} onPress={() => router.push('/calendar?filter=offen' as never)} /> : undefined;
   return (
     <View testID="home-days" style={{ gap: 20 }}>
       {list.sections.map((s, i) => (
@@ -89,7 +89,7 @@ export function HomeDays({ list, held, nowIso }: { list: DayList<UpcomingRow>; h
       ))}
       {list.more ? (
         <View style={{ flexDirection: 'row' }}>
-          <Button testID="home-days-more" kind="secondary" label={tr('home.days.more', { count: list.more })} onPress={() => router.navigate('/kalender')} />
+          <Button testID="home-days-more" kind="secondary" label={tr('home.days.more', { count: list.more })} onPress={() => router.navigate('/calendar')} />
         </View>
       ) : null}
     </View>
@@ -169,7 +169,7 @@ function DayRowItem({ item, kind, held, nowIso }: { item: Item; kind: DaySection
           style={styles.box}
         >
           <View style={[styles.row, stack && styles.rowStacked]}>
-            <Pressable testID={asking ? `answer-${o.id}-open` : undefined} accessibilityRole="button" {...gestures.press} onPress={() => router.push(`/termin/${o.id}`)} style={(s) => [styles.main, stack && styles.mainStacked, ...pressed(t)(s as never)]}>
+            <Pressable testID={asking ? `answer-${o.id}-open` : undefined} accessibilityRole="button" {...gestures.press} onPress={() => router.push(`/events/${o.id}`)} style={(s) => [styles.main, stack && styles.mainStacked, ...pressed(t)(s as never)]}>
               <Text
                 maxFontSizeMultiplier={CHROME_TEXT_MAX}
                 style={[

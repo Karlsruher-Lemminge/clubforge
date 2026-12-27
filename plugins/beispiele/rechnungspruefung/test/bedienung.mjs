@@ -37,7 +37,7 @@ async function open(person = 'mia') {
   p.on('pageerror', (e) => problems.push(e.message));
   p.on('console', (m) => { if (/Content.Security|SecurityError|Refused|sandbox|violat/i.test(m.text())) problems.push(m.text()); });
   p.on('request', (r) => { if (!r.url().startsWith(base) && !/^(blob|data|about):/.test(r.url())) foreign.push(r.url()); });
-  await p.goto(`${base}/erweiterung/rechnungspruefung/start`);
+  await p.goto(`${base}/plugin/rechnungspruefung/start`);
   // Auch dieselbe Person noch einmal zu wählen lädt den Rahmen neu, mitten in die nächsten Schritte hinein
   if ((await p.locator('#person').inputValue()) !== person) await p.locator('#person').selectOption(person);
   const f = p.frameLocator('#frame iframe');

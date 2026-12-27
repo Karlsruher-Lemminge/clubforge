@@ -220,21 +220,21 @@ def check(base: str, proxy: bool) -> int:
     # Gegenprobe: Außerhalb der Pakete bleiben Cookie und Schutz der App
     status, h = ask(base, "/api/v1/me", headers={"Cookie": "cf_session=geheim"})
     expect("Cookie an der übrigen API", seen(h)["cookie"], "cf_session=geheim")
-    for path in ("/api/v1/me", "/", "/erweiterung/a/start", "/plugin", "/pluginsx/"):
+    for path in ("/api/v1/me", "/", "/plugin/a/start", "/plugin", "/pluginsx/"):
         h = dict(ask(base, path)[1])
         expect(f"X-Frame-Options {path}", h.get("X-Frame-Options"), "DENY")
         expect(f"Referrer-Policy {path}", h.get("Referrer-Policy"), "strict-origin")
 
     # Öffentliche Formulare: von der API, ohne Cookie
     for method in ("GET", "POST"):
-        status, h = ask(base, "/formular/a/b", method, {"Cookie": "cf_session=geheim"}, b"x=1")
-        expect(f"/formular {method}", (status, seen(h)), (200, {"path": "/formular/a/b", "cookie": None}))
-        expect("CSP /formular", "form-action 'none'" in dict(h)["Content-Security-Policy"], True)
+        status, h = ask(base, "/form/a/b", method, {"Cookie": "cf_session=geheim"}, b"x=1")
+        expect(f"/form {method}", (status, seen(h)), (200, {"path": "/form/a/b", "cookie": None}))
+        expect("CSP /form", "form-action 'none'" in dict(h)["Content-Security-Policy"], True)
 
     # Bildschirm im Vereinsheim: ebenso; benachbarte Pfade bleiben bei der App
-    status, h = ask(base, "/anzeige/abc", headers={"Cookie": "cf_session=geheim"})
-    expect("/anzeige", (status, seen(h)), (200, {"path": "/anzeige/abc", "cookie": None}))
-    expect("CSP /anzeige", "form-action 'none'" in dict(h)["Content-Security-Policy"], True)
+    status, h = ask(base, "/screen/abc", headers={"Cookie": "cf_session=geheim"})
+    expect("/screen", (status, seen(h)), (200, {"path": "/screen/abc", "cookie": None}))
+    expect("CSP /screen", "form-action 'none'" in dict(h)["Content-Security-Policy"], True)
 
     # Kalender für die Vereinswebsite: ebenso, dazu als Einziges ohne X-Frame-Options (die CSP der API regelt es).
     # Antwortet die API ohne CSP, bleibt es gesperrt

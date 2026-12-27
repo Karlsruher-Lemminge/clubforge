@@ -234,7 +234,7 @@ Als Mitglied will ich wissen, wer im Verein wofür da ist und wer bei der App hi
 
 **F-RUD-02: Rudel-Seite**
 - AK1: Kopf mit Name, Beschreibung, Abteilung, Sichtbarkeit, Mitgliederzahl und Beitreten- bzw. Verlassen-Knopf.
-- AK2: Tabs: **Kanal** (Standard), **Themen**, **Termine** (kommende, mit Zusage-Status), **Mitglieder**, **Infos** (Beschreibung, Admins, angepinnte Nachrichten). Der Kanal eines Rudels öffnet überall diese Seite: aus Chats, Suche, Mitteilungen und Links (`/chats/<Kanal>`) wie aus dem Verein (`/rudel/<id>`). Zurück und aktiver Menüpunkt richten sich nach der Herkunft. Ein Menü „…“ sammelt Benachrichtigungen, Archivieren, Ausblenden und Verlassen.
+- AK2: Tabs: **Kanal** (Standard), **Themen**, **Termine** (kommende, mit Zusage-Status), **Mitglieder**, **Infos** (Beschreibung, Admins, angepinnte Nachrichten). Der Kanal eines Rudels öffnet überall diese Seite: aus Chats, Suche, Mitteilungen und Links (`/chats/<Kanal>`) wie aus dem Verein (`/groups/<id>`). Zurück und aktiver Menüpunkt richten sich nach der Herkunft. Ein Menü „…“ sammelt Benachrichtigungen, Archivieren, Ausblenden und Verlassen.
 - AK3: Neuigkeiten, die an dieses Rudel gerichtet sind, erscheinen oben im Kanal als Karte. Darunter steht der nächste Termin in einer schmalen Zeile mit Ort und Zusagen; ohne anstehenden Termin und am Handy quer fehlt sie.
 
 **F-RUD-03: Sichtbarkeit und Beitritt**
@@ -622,7 +622,7 @@ Als Mitglied will ich bei einer Ausfahrt oder einem Lauf für begrenzte Zeit zei
 - AK1: Optional erhalten alle, die noch nicht abgestimmt haben, 24 h vor der Frist eine Erinnerung.
 
 **F-POLL-04: Übersicht und Auswertung**
-- AK1: Eine Seite „Umfragen“ (`/chats/umfragen`) zeigt alle Umfragen, die ich sehe und die auf dem Gerät liegen (90 Tage), offene zuerst, dann beendete. Sie ist über die Chats und den Kasten auf „Heute“ erreichbar; ein Tipp führt zur Umfrage in ihrer Unterhaltung.
+- AK1: Eine Seite „Umfragen“ (`/chats/polls`) zeigt alle Umfragen, die ich sehe und die auf dem Gerät liegen (90 Tage), offene zuerst, dann beendete. Sie ist über die Chats und den Kasten auf „Heute“ erreichbar; ein Tipp führt zur Umfrage in ihrer Unterhaltung.
 - AK2: Wer die Umfrage angelegt hat, sieht „Wer fehlt noch?“ mit Namen: Personen, die die Unterhaltung lesen können und im Verein sichtbar sind. Wer nur über eine Gruppe dazugehört, die die fragende Person nicht sieht, fehlt in Namen und Zahl.
 - AK3: Wer sie angelegt hat, speichert das Ergebnis als CSV: Personen × Optionen mit Summen. Der Export steht im Audit-Log.
 - AK4: Anonyme Umfragen und geheime Wahlen nennen weder in der App noch in der API noch im Export Namen, nur Summen. Bei „nach Ende“ und bei geheimen Wahlen gibt es beides erst nach dem Ende, bei „nach eigener Stimme“ den Export erst nach der eigenen Stimme.
@@ -1030,7 +1030,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | Auth | `GET /auth/login` (Weiterleitung zu Zitadel), `GET /auth/callback`, `POST /auth/logout`, `GET /me`, `GET/DELETE /me/sessions/{id}` |
 | Ich | `GET/PATCH /me/profile`, `PUT /me/profile/fields/{field}`, `POST /me/avatar`, `GET/PUT /me/notification-prefs`, `POST/DELETE /me/push-subscriptions`, `GET/POST /me/ical-token`, `GET /me/export` (DSGVO-Export) |
 | Mitglieder | `GET /members?query&rudel&department&role`, `GET /members/{id}`, `POST /members/{id}/block` |
-| Abteilungen/Rudel | `GET /departments`, `GET/POST /rudel`, `GET/PATCH /rudel/{id}`, `POST /rudel/{id}/join`, `POST /rudel/{id}/leave`, `GET/POST/DELETE /rudel/{id}/members[/{mid}]`, `GET/PUT /rudel/{id}/capabilities`, `GET/POST /rudel/{id}/join-requests[/{rid}/decide]` |
+| Abteilungen/Rudel | `GET /departments`, `GET/POST /groups`, `GET/PATCH /groups/{id}`, `POST /groups/{id}/join`, `POST /groups/{id}/leave`, `GET/POST/DELETE /groups/{id}/members[/{mid}]`, `GET/PUT /groups/{id}/capabilities`, `GET/POST /groups/{id}/join-requests[/{rid}/decide]` |
 | Events | `GET /occurrences?from&to&rudel&mine` (Kalender), `POST /events`, `GET/PATCH/DELETE /events/{id}` (mit `scope=all\|this_and_following` und `from_occurrence`), `POST /events/{id}/preview` (Vorschau der Folgen, F-EVT-05 AK4), `GET /occurrences/{id}`, `PATCH /occurrences/{id}` (nur dieser Termin), `POST /occurrences/{id}/cancel`, `POST /occurrences/{id}/uncancel`, `GET /occurrences/{id}/history` |
 | Zusagen | `PUT /occurrences/{id}/commitment` (eigene), `PUT /occurrences/{id}/commitments/{member_id}` (für andere), `GET /occurrences/{id}/commitments`, `POST /events/{id}/commitments:bulk`, `GET /occurrences/{id}/commitments.csv` |
 | Strecken | `GET /routes/{id}` (Kennzahlen, Linie, Profil), `GET /routes/{id}.gpx` (bereinigte Datei), `PATCH /routes/{id}` (Name, Start/Ziel ausblenden); angelegt wird eine Strecke automatisch, wenn eine GPX-Datei als Anhang gespeichert wird |
@@ -1039,7 +1039,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | Umfragen | `POST /polls` (mit Ziel-Unterhaltung), `GET /polls/{id}`, `PUT /polls/{id}/vote`, `POST /polls/{id}/options`, `POST /polls/{id}/close`, `POST /polls/{id}/reopen`, `POST /polls/{id}/create-event` |
 | Neuigkeiten | `GET/POST /news`, `GET/PATCH/DELETE /news/{id}`, `PUT/DELETE /news/{id}/reactions/{emoji}` |
 | Dateien | `POST /files` (liefert eine vorsignierte Upload-URL), `POST /files/{id}/complete`, `GET /files/{id}` (Weiterleitung auf eine vorsignierte Download-URL nach Rechteprüfung) |
-| Meldungen | `POST /reports` (`target_type`, `target_id`, `reason`, `comment`, `block`), `GET /me/reports` (eigene Meldungen mit Ergebnis), `GET /rudel/{id}/reports` (Rudel-Admins), `POST /reports/{id}/decide`, `GET/PUT /rules` (Verhaltensregeln), `POST /me/rules-acceptance` |
+| Meldungen | `POST /reports` (`target_type`, `target_id`, `reason`, `comment`, `block`), `GET /me/reports` (eigene Meldungen mit Ergebnis), `GET /groups/{id}/reports` (Rudel-Admins), `POST /reports/{id}/decide`, `GET/PUT /rules` (Verhaltensregeln), `POST /me/rules-acceptance` |
 | Suche | `GET /search?q&type&rudel&from&to&author` |
 | Benachrichtigungen | `GET /notifications`, `POST /notifications/read` |
 | Orte | `GET /places?query` (Vereinsorte und Geocoder) |

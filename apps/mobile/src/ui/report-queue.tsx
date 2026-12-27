@@ -234,7 +234,7 @@ export function ReportQueue({ rudelId, summary, onPending }: { rudelId?: string;
             const where = r.scope === 'club' ? tr('moderation.clubWide') : (r.rudel_name ?? tr('moderation.unassigned'));
             const when = open && r.waiting_since ? waitingText(r.waiting_since, Date.now(), locale) : null;
             return (
-              <Item key={r.id} testID={`report-item-${r.target_id}`} onPress={() => router.push(`/meldungen/${r.id}` as never)}>
+              <Item key={r.id} testID={`report-item-${r.target_id}`} onPress={() => router.push(`/reports/${r.id}` as never)}>
                 <View style={[styles.icon, { backgroundColor: t.divider }]}>
                   <Icon size={22} color={t.text} strokeWidth={2} />
                 </View>

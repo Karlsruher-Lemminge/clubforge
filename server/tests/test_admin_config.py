@@ -107,7 +107,7 @@ def test_rls_blocks_direct_writes(api_engine):
     ("terms", {"group": {"one": "Gruppe", "other": "Gruppen", "gender": "x"}}, "gender"),
     ("terms", {"group": {"one": "<b>", "other": "Gruppen", "gender": "f"}}, "one"),
     ("menu_links", {"links": [{"title": "Satzung", "url": "http://example.org"}]}, "url"),
-    ("legal", {"privacy_url": "http://verein.example.org/datenschutz"}, "privacy_url"),
+    ("legal", {"privacy_url": "http://verein.example.org/privacy"}, "privacy_url"),
     ("legal", {"imprint_url": "javascript:alert(1)"}, "imprint_url"),
     ("legal", {"contact": "datenschutz@example.org\nzweite Zeile"}, "contact"),
     ("legal", {"privacy_text": {"fr": "Texte"}}, "fr"),

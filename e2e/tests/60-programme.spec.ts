@@ -26,9 +26,9 @@ test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und 
 
     // Eine alte Anmeldung genügt nicht; nach der neuen geht es auf derselben Seite weiter
     await ownerSql("UPDATE session SET created_at = now() - interval '1 hour' WHERE member_id = (SELECT id FROM member WHERE email = $1)", [PERSONAS.ada]);
-    await a.page.goto('/profil/programme');
+    await a.page.goto('/profile/programs');
     await signInAgain(a.page, 'key-sign-in', 'key-new');
-    await expect(a.page).toHaveURL(/\/profil\/programme/);
+    await expect(a.page).toHaveURL(/\/profile\/programs/);
 
     await a.page.getByTestId('key-name').fill(name);
     await expect(a.page.getByTestId('key-create')).toBeDisabled(); // noch kein Recht gewählt
@@ -50,9 +50,9 @@ test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und 
     await ownerSql(`INSERT INTO access_grant (id, target, subject_type) VALUES (gen_random_uuid(), 'personal:write', 'club_admins')`);
     const draft = await a.page.request.post('/api/v1/personal/create_news_draft', { headers: { Authorization: `Bearer ${key}` }, data: { title: name } });
     expect(draft.status(), await draft.text()).toBe(200);
-    await a.page.goto('/admin/protokoll');
+    await a.page.goto('/admin/audit-log');
     await expect(a.page.getByText('Änderung über ein Programm').first()).toBeVisible();
-    await a.page.goto('/profil/programme');
+    await a.page.goto('/profile/programs');
 
     // Assistent über MCP, durch Caddy: nur eigene Rechte, und nur solange der Verein ihn zulässt
     const mcp = (headers: Record<string, string> = {}) =>
@@ -68,13 +68,13 @@ test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und 
     expect((await mcp({ Origin: 'https://boese.example.org' })).status()).toBe(403);
     // Der Service Worker gibt die Adresse nicht als Seite der App aus
     expect((await a.page.goto('/mcp'))?.status()).toBe(405);
-    await a.page.goto('/admin/programme');
+    await a.page.goto('/admin/programs');
     await a.page.getByTestId('programs-mcp').click();
     await expect(a.page.getByTestId('admin-done')).toHaveText('Assistenten können sich nicht mehr verbinden');
     await expectLayout(a.page, 'Verwaltung › Zugriff für Programme, Assistenten aus');
     expect((await mcp()).status()).toBe(403);
     expect((await call('/api/v1/personal/my_agenda')).status()).toBe(200);
-    await a.page.goto('/profil/programme');
+    await a.page.goto('/profile/programs');
 
     // Nach dem Neuladen ist der Key nirgends mehr zu sehen
     await a.page.reload();

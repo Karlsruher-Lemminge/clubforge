@@ -10,7 +10,7 @@ const DESKTOP = { width: 1280, height: 800 };
 const rows = (page: Page) => page.getByTestId('split-list').locator('[data-testid^="occ-"][role="button"]');
 
 async function openList(page: Page) {
-  await page.goto('/kalender');
+  await page.goto('/calendar');
   await page.getByTestId('mode-list').click();
   await expect(page.getByTestId('calendar-split')).toBeVisible();
   await expect(rows(page).first()).toBeVisible();
@@ -30,7 +30,7 @@ test('Liste: Termin öffnet rechts, Zeile markiert, Liste bleibt stehen', async 
   const id = (await row.getAttribute('data-testid'))!.slice('occ-'.length);
   await row.click();
 
-  await expect(page).toHaveURL(new RegExp(`/termin/${id}$`));
+  await expect(page).toHaveURL(new RegExp(`/events/${id}$`));
   await expect(page.getByTestId('split-detail').getByTestId('occurrence')).toBeVisible();
   await expect(row).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('[aria-current="true"]')).toHaveCount(1);
@@ -40,11 +40,11 @@ test('Liste: Termin öffnet rechts, Zeile markiert, Liste bleibt stehen', async 
   const other = rows(page).nth(6);
   const otherId = (await other.getAttribute('data-testid'))!.slice('occ-'.length);
   await other.click();
-  await expect(page).toHaveURL(new RegExp(`/termin/${otherId}$`));
+  await expect(page).toHaveURL(new RegExp(`/events/${otherId}$`));
   await page.goBack();
   await expect(row).toHaveAttribute('aria-current', 'true');
   await page.getByTestId('split-detail').getByTestId('back').click();
-  await expect(page).toHaveURL(/\/kalender$/);
+  await expect(page).toHaveURL(/\/calendar$/);
   await expect(page.getByTestId('split-empty')).toBeVisible();
   await ctx.close();
 });
@@ -66,7 +66,7 @@ for (const [width, height] of [
       };
       requestAnimationFrame(look);
     });
-    await page.goto('/kalender');
+    await page.goto('/calendar');
     if (width > 900) await page.getByTestId('mode-list').click();
     await expect(page.locator('[data-testid="calendar"] [data-testid^="occ-"][role="button"]').first()).toBeVisible();
     await expect(page.getByTestId('calendar-groups-hint')).toBeVisible();
@@ -80,12 +80,12 @@ test('Bearbeiten und Anlegen sind ganze Seiten', async ({ browser }) => {
   await openList(page);
   await rows(page).first().click();
   await page.getByTestId('occ-edit').click();
-  await expect(page).toHaveURL(/\/termin\/bearbeiten\//);
+  await expect(page).toHaveURL(/\/events\/edit\//);
   await expect(page.getByTestId('split-list')).toHaveCount(0);
   await page.goBack();
   await expect(page.getByTestId('split-list')).toBeVisible();
   await page.getByTestId('split-list').getByTestId('event-new-btn').click();
-  await expect(page).toHaveURL(/\/termin\/neu/);
+  await expect(page).toHaveURL(/\/events\/new/);
   await expect(page.getByTestId('split-list')).toHaveCount(0);
   await ctx.close();
 });
@@ -96,7 +96,7 @@ test('Woche: ganze Breite, auch mit offenem Termin gewechselt', async ({ browser
   await rows(page).first().click();
   await expect(page.getByTestId('occurrence')).toBeVisible();
   await page.getByTestId('mode-week').click();
-  await expect(page).toHaveURL(/\/kalender$/);
+  await expect(page).toHaveURL(/\/calendar$/);
   await expect(page.getByTestId('week-view')).toBeVisible();
   await expect(page.getByTestId('split-list')).toHaveCount(0);
   // Aus der Woche geöffnet: ganze Seite
@@ -117,14 +117,14 @@ test('Direkter Aufruf: ganze Seite, Zurück führt in den Kalender', async ({ br
   await expect(direct.getByTestId('occurrence')).toBeVisible();
   await expect(direct.getByTestId('split-list')).toHaveCount(0);
   await direct.getByTestId('back').click();
-  await expect(direct).toHaveURL(/\/kalender$/);
+  await expect(direct).toHaveURL(/\/calendar$/);
   await ctx.close();
 });
 
 for (const width of [390, 900])
   test(`${width} px: Termin als ganze Seite`, async ({ browser }) => {
     const { ctx, page } = await openApp(browser, 'mia', { width, height: 800 });
-    await page.goto('/kalender');
+    await page.goto('/calendar');
     // Am Handy ist die Liste die Startansicht
     if (width >= 600) await page.getByTestId('mode-list').click();
     await expect(page.getByTestId('split-list')).toHaveCount(0);
@@ -147,7 +147,7 @@ test('Gruppen und Mitglieder: zuletzt Geöffnetes steht wieder rechts, der Kanal
   await expect(page.getByTestId('profile-fullname')).toHaveText('Tom Trainer');
 
   await viaClub(page, 'nav-rudel');
-  await expect(page).toHaveURL(/\/rudel$/);
+  await expect(page).toHaveURL(/\/groups$/);
   await expect(page.getByTestId('split-resting').getByTestId('rudel-page')).toContainText('Triathlon allgemein');
   await expect(page.getByTestId('split-resting').getByTestId('back')).toHaveCount(0);
   await viaClub(page, 'nav-verzeichnis');

@@ -131,11 +131,11 @@ describe('parseManifest', () => {
   it('liest die Links unter legal und verwirft unsichere', () => {
     const r = raw() as Record<string, unknown>;
     expect(parseManifest(r, '0.1.0').legal).toEqual({ privacy: null, imprint: null, account_deletion: null });
-    r.legal = { privacy: { de: 'https://radtreff.example.org/datenschutz' }, imprint: 'http://radtreff.example.org/impressum', account_deletion: 'https://radtreff.example.org/konto-loeschen' };
+    r.legal = { privacy: { de: 'https://radtreff.example.org/privacy' }, imprint: 'http://radtreff.example.org/impressum', account_deletion: 'https://radtreff.example.org/delete-account' };
     expect(parseManifest(r, '0.1.0').legal).toEqual({
-      privacy: 'https://radtreff.example.org/datenschutz',
+      privacy: 'https://radtreff.example.org/privacy',
       imprint: null,
-      account_deletion: 'https://radtreff.example.org/konto-loeschen',
+      account_deletion: 'https://radtreff.example.org/delete-account',
     });
   });
 

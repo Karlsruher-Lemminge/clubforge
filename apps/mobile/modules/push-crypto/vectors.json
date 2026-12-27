@@ -108,28 +108,28 @@
   "messages": [
     {
       "name": "ein Verein",
-      "plain": "{\"title\": \"Training fällt aus\", \"body\": \"Halle gesperrt\", \"url\": \"/termin/1?m=2\", \"priority\": \"high\", \"tag\": \"t1\", \"count\": 2, \"badge\": 3}",
+      "plain": "{\"title\": \"Training fällt aus\", \"body\": \"Halle gesperrt\", \"url\": \"/events/1?m=2\", \"priority\": \"high\", \"tag\": \"t1\", \"count\": 2, \"badge\": 3}",
       "club": "Verein Nord",
       "host": "nord.example.org",
       "multi": false,
       "expect": {
         "title": "Training fällt aus",
         "body": "Halle gesperrt",
-        "url": "/termin/1?m=2",
+        "url": "/events/1?m=2",
         "tag": "t1",
         "badge": 3
       }
     },
     {
       "name": "mehrere Vereine",
-      "plain": "{\"title\": \"Training fällt aus\", \"body\": \"Halle gesperrt\", \"url\": \"/termin/1?m=2\", \"priority\": \"high\", \"tag\": \"t1\", \"count\": 2, \"badge\": 3}",
+      "plain": "{\"title\": \"Training fällt aus\", \"body\": \"Halle gesperrt\", \"url\": \"/events/1?m=2\", \"priority\": \"high\", \"tag\": \"t1\", \"count\": 2, \"badge\": 3}",
       "club": "Verein Nord",
       "host": "nord.example.org",
       "multi": true,
       "expect": {
         "title": "Verein Nord: Training fällt aus",
         "body": "Halle gesperrt",
-        "url": "/termin/1?m=2",
+        "url": "/events/1?m=2",
         "tag": "t1",
         "badge": 3
       }

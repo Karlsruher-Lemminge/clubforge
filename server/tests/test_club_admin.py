@@ -395,7 +395,7 @@ def test_setup_status(client, owner):
         s = client.get("/api/v1/admin/setup", headers=auth(ADA)).json()
         assert s["legal"] is False and s["legal_missing"] == ["hosting"]
         # eine eigene Seite ersetzt den Standardtext samt Platzhaltern
-        ok(cmd(client, ADA, "config.set", {"key": "legal", "value": {"privacy_url": "https://example.org/datenschutz"}}))
+        ok(cmd(client, ADA, "config.set", {"key": "legal", "value": {"privacy_url": "https://example.org/privacy"}}))
         assert client.get("/api/v1/admin/setup", headers=auth(ADA)).json()["legal"] is True
         assert {"second_admin", "logo", "mail"} <= set(s)
     finally:

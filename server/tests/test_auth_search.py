@@ -178,7 +178,7 @@ def _fehler(r):
     """Code aus der Weiterleitung auf die App-Seite; der Browser sieht nie das rohe JSON."""
     assert r.status_code == 303, r.text
     loc = r.headers["location"]
-    assert loc.startswith("/anmelden?fehler="), loc
+    assert loc.startswith("/login?error="), loc
     return loc.split("=", 1)[1]
 
 
@@ -210,9 +210,9 @@ def test_login_error_redirect_maps_codes():
 
     for code in LOGIN_ERRORS:
         r = login_error_redirect(code)
-        assert r.status_code == 303 and unquote(r.headers["location"]) == f"/anmelden?fehler={code}"
+        assert r.status_code == 303 and unquote(r.headers["location"]) == f"/login?error={code}"
     # unbekannte Codes (und damit jeder Freitext) werden zu einem festen Code
-    assert login_error_redirect("irgendwas; <b>").headers["location"] == "/anmelden?fehler=login_failed"
+    assert login_error_redirect("irgendwas; <b>").headers["location"] == "/login?error=login_failed"
     r = login_error_redirect("not_member")
     assert "cf_oidc" in r.headers["set-cookie"]  # Login-Vorgang ist beendet
 
@@ -228,12 +228,12 @@ def test_member_matching_errors_become_login_errors(owner):
         resolve_member(p, {"sub": "unbekannt-sub", "email": "niemand@example.org", "email_verified": False})
         raise AssertionError("erwartet email_not_verified")
     except Problem as e:
-        assert login_error_redirect(e.code).headers["location"] == "/anmelden?fehler=email_not_verified"
+        assert login_error_redirect(e.code).headers["location"] == "/login?error=email_not_verified"
     try:
         resolve_member(p, {"sub": "unbekannt-sub", "email": "niemand@example.org", "email_verified": True})
         raise AssertionError("erwartet not_member")
     except Problem as e:
-        assert login_error_redirect(e.code).headers["location"] == "/anmelden?fehler=not_member"
+        assert login_error_redirect(e.code).headers["location"] == "/login?error=not_member"
     finally:  # die Ablehnung steht für die Admins in sync_conflict (F-ADM-04)
         with owner.begin() as c:
             c.execute(text("DELETE FROM sync_conflict WHERE kind = 'login_rejected' AND key = 'unbekannt-sub'"))

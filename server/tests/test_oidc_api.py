@@ -119,7 +119,7 @@ def test_consent_needs_a_fresh_login(new_app, paula, owner):
     assert r.status_code == 403 and "location" not in r.headers and not q(
         owner, "SELECT 1 FROM oidc_subject WHERE app_id = :a", a=a.id)
     r = b.ask(a, scope=SCOPE)
-    assert r.status_code == 303 and r.headers["location"].startswith("/anmelden") and "neu=1" in r.headers["location"]
+    assert r.status_code == 303 and r.headers["location"].startswith("/login") and "again=1" in r.headers["location"]
     assert b.send("GET", f"{provider.BASE}/pending").json()["fresh"] is False
     b.sign_in(paula)
     assert b.send("GET", f"{provider.BASE}/pending").json()["fresh"] is True

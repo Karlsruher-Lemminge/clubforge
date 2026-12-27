@@ -81,7 +81,7 @@ def _cleanup_files(owner):
             reports = list(c.execute(text("DELETE FROM report WHERE target_id = ANY(:t) RETURNING id"),
                                      {"t": REPORTED}).scalars())
             c.execute(text("DELETE FROM notification WHERE type LIKE 'report_%' AND target_url = ANY(:u)"),
-                      {"u": [f"/meldungen/{r}" for r in reports]})
+                      {"u": [f"/reports/{r}" for r in reports]})
             c.execute(text("DELETE FROM domain_event WHERE aggregate_id = ANY(:a)"), {"a": [*REPORTED, *reports]})
         if NEWS:
             c.execute(text("DELETE FROM news_post WHERE id = ANY(:n)"), {"n": NEWS})
@@ -1119,7 +1119,7 @@ def test_news_removal_takes_its_attachments(client, owner, reporter):
     wait_dispatched(owner, nid)
     with owner.begin() as c:
         c.execute(text("DELETE FROM notification WHERE type = 'moderation_action' AND target_url = :u"),
-                  {"u": f"/neuigkeiten/{nid}"})
+                  {"u": f"/news/{nid}"})
 
 
 # ---------------------------------------------------------------- Strecken und Benachrichtigung (ohne S3)
@@ -1140,7 +1140,7 @@ def route_events(owner, aggregate_id: UUID, type_: str) -> int:
 def test_route_added_and_changed_notify_going(client, owner, rudel):
     eid, near = make_event(owner, rudel, DAY + timedelta(hours=10), "Pytest-Strecke nah")
     _, far = make_event(owner, rudel, DAY + timedelta(days=3), "Pytest-Strecke fern")
-    URLS.extend([f"/termin/{near}", f"/termin/{far}"])
+    URLS.extend([f"/events/{near}", f"/events/{far}"])
     a_near, a_far = uuid7(), uuid7()
     res = ok(add(client, TOM, fake_file(owner, TOM, "gpx", route=evaluated(300)), "occurrence", near, a_near))
     ok(add(client, TOM, fake_file(owner, TOM, "gpx", route=evaluated(300)), "occurrence", far, a_far))
@@ -1158,8 +1158,8 @@ def test_route_added_and_changed_notify_going(client, owner, rudel):
         commit(owner, o, OLE, "declined")
     for o, rid in ((near, r_near), (far, r_far)):
         route_event(owner, "RouteAdded", "occurrence", o, rid)
-    n, f = deliveries(owner, f"/termin/{near}"), deliveries(owner, f"/termin/{far}")
-    assert set(bells(owner, f"/termin/{near}")) == {MIA} and set(bells(owner, f"/termin/{far}")) == {MIA}
+    n, f = deliveries(owner, f"/events/{near}"), deliveries(owner, f"/events/{far}")
+    assert set(bells(owner, f"/events/{near}")) == {MIA} and set(bells(owner, f"/events/{far}")) == {MIA}
     assert n[(MIA, "push")].title == "Strecke hinzugefügt" and "Testrunde" in n[(MIA, "push")].body
     assert (MIA, "push") not in f  # Push nur, wenn der Termin in weniger als 24 Stunden beginnt
     # Umbenennen: RouteChanged, nur von Berechtigten
@@ -1174,13 +1174,13 @@ def test_route_added_and_changed_notify_going(client, owner, rudel):
     wait_dispatched(owner, eid)
     with owner.begin() as c:
         for t in ("notification", "notification_delivery"):
-            c.execute(text(f"DELETE FROM {t} WHERE target_url = :u"), {"u": f"/termin/{near}"})
+            c.execute(text(f"DELETE FROM {t} WHERE target_url = :u"), {"u": f"/events/{near}"})
     route_event(owner, "RouteChanged", "event", eid, stable("route", ae))
-    assert bells(owner, f"/termin/{near}") == {}  # der Termin hat eine eigene Strecke
+    assert bells(owner, f"/events/{near}") == {}  # der Termin hat eine eigene Strecke
     ok(cmd(client, TOM, "attachment.remove", {"attachment_id": str(a_near)}))
     route_event(owner, "RouteChanged", "event", eid, stable("route", ae))
-    assert set(bells(owner, f"/termin/{near}")) == {MIA}
-    assert deliveries(owner, f"/termin/{near}")[(MIA, "push")].title == "Strecke geändert"
+    assert set(bells(owner, f"/events/{near}")) == {MIA}
+    assert deliveries(owner, f"/events/{near}")[(MIA, "push")].title == "Strecke geändert"
 
 
 # ---------------------------------------------------------------- Mit S3: Upload, Download, Kürzen, Löschen
@@ -1752,7 +1752,7 @@ def test_profile_removal_takes_the_avatar(client, owner):
             c.execute(text("DELETE FROM report WHERE id = :r"), {"r": rid})
             c.execute(text("DELETE FROM notification WHERE (target_url = :u OR (member_id = :m AND type = "
                            "'moderation_action' AND body LIKE 'Dein Profiltext%')) AND created_at >= :s"),
-                      {"u": f"/meldungen/{rid}", "m": PIA, "s": start})
+                      {"u": f"/reports/{rid}", "m": PIA, "s": start})
             c.execute(text("DELETE FROM domain_event WHERE aggregate_id = ANY(:a) AND occurred_at >= :s"),
                       {"a": [PIA, rid], "s": start})
 

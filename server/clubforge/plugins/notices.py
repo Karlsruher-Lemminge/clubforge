@@ -130,7 +130,7 @@ def from_page(conn: Connection, u: PluginUser, notice: str, target: str | None) 
         if len(same) >= limit:
             raise Limited("Von hier gingen gerade schon viele Benachrichtigungen hinaus", _wait(same[-limit].at, span,
                                                                                                 now))
-    url = f"/erweiterung/{p.slug}/{n.page}" + (f"?ziel={target}" if target else "") if n.page else None
+    url = f"/plugin/{p.slug}/{n.page}" + (f"?target={target}" if target else "") if n.page else None
     _send(conn, p, digest, 1, u.member_id,
           {**({"role": role} if role else {"to": "self", "members": [u.member_id]}),
            "title": n.title.model_dump(exclude_none=True),

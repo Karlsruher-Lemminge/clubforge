@@ -271,11 +271,11 @@ CLUB_GROUP_COMPOUND=${CLUB_GROUP_COMPOUND:-}
 # CF_MODULES=rides,polls,news,attachments,guests,direct_messages,directory,ical,link_previews
 # Rückleitung der nativen App nach dem Login; Standard org.clubforge.app:/oauth/<PUBLIC_HOST ohne Port>
 # NATIVE_REDIRECT_URI=
-# Datenschutz (docs/betrieb/datenschutz.md): Kontakt und Anschrift füllen den Standardtext unter /datenschutz;
-# eigene Seiten des Vereins ersetzen /datenschutz bzw. /konto-loeschen (Weiterleitung, Manifest „legal“)
+# Datenschutz (docs/betrieb/datenschutz.md): Kontakt und Anschrift füllen den Standardtext unter /privacy;
+# eigene Seiten des Vereins ersetzen /privacy bzw. /delete-account (Weiterleitung, Manifest „legal“)
 CF_PRIVACY_CONTACT=${CF_PRIVACY_CONTACT:-}
 CF_CLUB_ADDRESS=${CF_CLUB_ADDRESS:-}
-# CF_LEGAL_PRIVACY_URL=https://mein-verein.example/datenschutz
+# CF_LEGAL_PRIVACY_URL=https://mein-verein.example/privacy
 # CF_LEGAL_IMPRINT_URL=https://mein-verein.example/impressum
 # CF_LEGAL_ACCOUNT_DELETION_URL=
 

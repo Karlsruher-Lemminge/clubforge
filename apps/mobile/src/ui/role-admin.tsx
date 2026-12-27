@@ -115,7 +115,7 @@ export function PersonSearch({ skip, onPick, disabled, testID }: { skip: string[
 }
 
 const CAP_ICON: Record<string, IconType> = { EVENT_CREATE: CalendarDays, NEWS_POST: Newspaper, POLL_CREATE: ListChecks, MENTION_ALL: AtSign };
-const PLACE = { app: '/admin/apps', plugin: '/admin/plugins', personal: '/admin/programme' } as const;
+const PLACE = { app: '/admin/apps', plugin: '/admin/plugins', personal: '/admin/programs' } as const;
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
@@ -152,8 +152,8 @@ export function RightRow({ right: r }: { right: RoleRight }) {
   }
   const names = groupNames(r, tr);
   const only = r.groups.length === 1 ? r.groups[0] : null;
-  if (only?.mine) return <Topic {...row} sub={names} leads open={false} onToggle={go(`/rudel/${only.id}`)} />;
-  const lines: ReactNode[] = r.groups.flatMap((g) => (g.mine ? [<ListRow key={g.id} testID={`right-group-${g.id}`} title={g.name} onPress={go(`/rudel/${g.id}`)} />] : []));
+  if (only?.mine) return <Topic {...row} sub={names} leads open={false} onToggle={go(`/groups/${only.id}`)} />;
+  const lines: ReactNode[] = r.groups.flatMap((g) => (g.mine ? [<ListRow key={g.id} testID={`right-group-${g.id}`} title={g.name} onPress={go(`/groups/${g.id}`)} />] : []));
   const foreign = groupNames({ ...r, groups: r.groups.filter((g) => !g.mine) }, tr);
   return (
     <Topic {...row} sub={names} open={open} onToggle={() => setOpen(!open)}>

@@ -47,7 +47,7 @@ SCOPE = "https://www.googleapis.com/auth/meetings.space.created"
 ACCOUNT = stable("meet_account", "google")
 COOKIE, COOKIE_PATH, FLOW_TTL_S = "cf_meet", "/api/v1/meet", 600
 PER_DAY = 20  # je Person: genug für jeden Verein, zu wenig, um das Konto bei Google zu sperren
-PAGE = "/admin/videotreffen"
+PAGE = "/admin/video-meetings"
 _tokens: dict[str, tuple[str, float]] = {}  # Hash des Refresh-Tokens → Zugriffstoken, gültig bis
 
 
@@ -154,13 +154,13 @@ def connect(body: ConnectIn, p: CurrentPrincipal) -> Response:
 def callback(request: Request, code: str = "", state: str = "", error: str = "") -> Response:
     """Rückweg von Google; ohne das Cookie aus `connect` geschieht nichts"""
     try:
-        target = f"{PAGE}?verbunden={'1' if _finish(request.cookies.get(COOKIE, ''), code, state, error) else ''}"
+        target = f"{PAGE}?connected={'1' if _finish(request.cookies.get(COOKIE, ''), code, state, error) else ''}"
     except Problem as e:
         log.info("Google Meet nicht verbunden: %s %s", e.code, e.detail)
-        target = f"{PAGE}?fehler={e.code}"
+        target = f"{PAGE}?error={e.code}"
     except (httpx.HTTPError, OSError, ValueError, KeyError):
         log.warning("Google Meet: Antwort von Google nicht lesbar", exc_info=True)
-        target = f"{PAGE}?fehler=meet_unreachable"
+        target = f"{PAGE}?error=meet_unreachable"
     resp = RedirectResponse(settings.public_url + target, status_code=303)
     resp.delete_cookie(COOKIE, path=COOKIE_PATH)
     return resp

@@ -104,7 +104,7 @@ test('Mail: Ole schaltet Mail für „Neuer Termin“ ein, die Mail kommt, „ab
     const link = headers['List-Unsubscribe'][0].replace(/^<|>$/g, '');
     const body = (await (await fetch(`${MAILPIT}/api/v1/message/${mail.ID}`)).json()) as { HTML: string };
     expect(body.HTML).toContain('Einstellungen ändern');
-    expect(body.HTML).toContain('/profil/benachrichtigungen');
+    expect(body.HTML).toContain('/profile/notifications');
 
     // Ein-Klick-Abmeldung ohne Anmeldung, wie ein Mailprogramm sie schickt
     const anon = await request.newContext({ ignoreHTTPSErrors: true });

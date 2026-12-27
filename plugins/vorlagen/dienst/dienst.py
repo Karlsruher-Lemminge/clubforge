@@ -53,7 +53,7 @@ def write_card() -> None:
     items = [{"label": o["title"][:80], "value": f"{day(o['start_at'])}, {o['going']} dabei"} for o in coming]
     cf.api("PUT", f"/ext/{SLUG}/ui.card/termine", {"owner_type": "club", "data": {
         "v": 1, "title": "Nächste Termine", "items": items, **({} if items else {"text": "Gerade steht nichts an."}),
-        "link": {"label": "Mein Merkzettel", "url": f"{cf.URL}/erweiterung/{SLUG}/start"}}})
+        "link": {"label": "Mein Merkzettel", "url": f"{cf.URL}/plugin/{SLUG}/start"}}})
 
 
 def keep_card_fresh() -> None:

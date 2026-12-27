@@ -69,9 +69,9 @@ async function endSession(member?: string): Promise<void> {
 /** Nach einem Fehler steht die Fehlerseite in der Adresse: dorthin soll der Login nicht zurückführen. */
 function nextPath(): string {
   const query = new URLSearchParams(window.location.search);
-  query.delete('fehler'); // die Meldung gilt dem Versuch davor
+  query.delete('error'); // die Meldung gilt dem Versuch davor
   const here = window.location.pathname + (query.size ? `?${query}` : '');
-  return window.location.pathname.startsWith('/anmelden') ? (serverNext() ?? '/') : here;
+  return window.location.pathname.startsWith('/login') ? (serverNext() ?? '/') : here;
 }
 
 async function send(path: string, body: unknown): Promise<void> {
@@ -151,7 +151,7 @@ export function createAuth(_target: AuthTarget, onSessionRevoked: () => void, sh
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-CF-CSRF': '1', ...own() },
-        body: JSON.stringify({ provider, client: 'web', next: '/profil/anmeldewege' }),
+        body: JSON.stringify({ provider, client: 'web', next: '/profile/sign-in' }),
       });
       window.location.assign(url);
       return false; // die Seite wird verlassen

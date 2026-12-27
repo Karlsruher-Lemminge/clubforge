@@ -145,7 +145,7 @@ test('Onboarding: nach „Später“ erinnert „Heute“ an das Bild, bis zum W
   await setHints(['hint:home-nav', 'hint:read-receipts']);
   const { ctx, page } = await openApp(browser, 'ole', { width: 1280, height: 800 });
   try {
-    await page.goto('/willkommen');
+    await page.goto('/welcome');
     await expect(page.getByTestId('onboarding-card')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('nav-chats')).toHaveCount(0);
     await page.getByTestId('onboarding-skip-all').click();
@@ -168,15 +168,15 @@ test('Klarnamen: der Name kommt aus der Mitgliederverwaltung und ist in Einführ
   const sw = admin.page.getByTestId('def-real-names');
   try {
     const [me] = await ownerSql<{ full: string }>(`SELECT first_name || ' ' || last_name AS full FROM member WHERE email = $1`, [PERSONAS.ole]);
-    await admin.page.goto('/admin/standards');
+    await admin.page.goto('/admin/defaults');
     await admin.page.getByTestId('def-topic-members').click();
     await sw.click();
     await expect.poll(shownName, { timeout: 30_000 }).toBe(me.full);
 
-    await ole.page.goto('/willkommen');
+    await ole.page.goto('/welcome');
     await expect(ole.page.getByTestId('onboarding-name-fixed')).toContainText(me.full, { timeout: 60_000 });
     await expect(ole.page.getByTestId('onboarding-name')).toHaveCount(0);
-    await ole.page.goto('/profil/bearbeiten');
+    await ole.page.goto('/profile/edit');
     await ole.page.getByTestId('pf-display-name').click();
     await expect(ole.page.getByTestId('pf-display-name-fixed')).toBeVisible();
   } finally {

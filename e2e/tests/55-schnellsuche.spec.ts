@@ -43,14 +43,14 @@ test('Öffnen, Pfeile, Enter und Escape', async ({ browser }) => {
   await openQuick(page);
   await page.keyboard.type('Tom Trainer');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/verzeichnis\//);
+  await expect(page).toHaveURL(/\/members\//);
   await expect(page.getByText('Tom Trainer').first()).toBeVisible();
 
   await openQuick(page);
   await page.keyboard.type('Schwimmtraining');
   await expect(page.getByTestId('quick-section-event')).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/termin\//);
+  await expect(page).toHaveURL(/\/events\//);
   await ctx.close();
 });
 
@@ -60,7 +60,7 @@ test('Alle Treffer öffnet die Seite „Suche“', async ({ browser }) => {
   await page.keyboard.type('zzqxgibtesnicht');
   await expect(page.getByTestId('quick-search-none')).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/suche\?q=zzqxgibtesnicht/);
+  await expect(page).toHaveURL(/\/search\?q=zzqxgibtesnicht/);
   await expect(page.getByTestId('search-input')).toHaveValue('zzqxgibtesnicht');
   await ctx.close();
 });
@@ -87,7 +87,7 @@ test('Chatfeld: Text bleibt, Fokus kommt zurück', async ({ browser }) => {
 
 test('Kalendertasten ruhen hinter dem Fenster und gehen danach wieder', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia', DESKTOP);
-  await page.goto('/kalender');
+  await page.goto('/calendar');
   await page.getByTestId('mode-week').click();
   const title = page.getByTestId('week-title');
   const before = await title.innerText();
@@ -111,7 +111,7 @@ test('Verwaltung nur für Vereins-Admins', async ({ browser }) => {
   await ada.page.keyboard.type('Protokoll');
   await expect(ada.page.getByTestId('quick-hit-admin-audit')).toBeVisible();
   await ada.page.getByTestId('quick-hit-admin-audit').click();
-  await expect(ada.page).toHaveURL(/\/admin\/protokoll/);
+  await expect(ada.page).toHaveURL(/\/admin\/audit-log/);
   await ada.ctx.close();
 
   const mia = await openApp(browser, 'mia', DESKTOP);
@@ -184,7 +184,7 @@ test('Texte blockierter Personen und selbst gemeldete Nachrichten zugeklappt, au
     await expect(list).not.toContainText('geheim');
     await page.keyboard.press('Escape');
 
-    await page.goto(`/suche?q=${word}`);
+    await page.goto(`/search?q=${word}`);
     await expect(page.locator('[data-testid="search-local"], [data-testid="search-server"]').getByTestId('search-hit-blocked')).toHaveCount(4, { timeout: 60_000 });
     await expect(page.locator('body')).not.toContainText('geheim');
   } finally {
@@ -217,7 +217,7 @@ test('Modul „Neuigkeiten“ aus: keine Neuigkeiten in Schnellsuche und Suche',
     await setModule(false);
     await expect(hit).toHaveCount(0, { timeout: 30_000 });
     await page.keyboard.press('Escape');
-    await page.goto(`/suche?q=${word}`);
+    await page.goto(`/search?q=${word}`);
     await expect(page.getByTestId('search-input')).toHaveValue(word);
     await page.waitForTimeout(3000);
     await expect(page.getByTestId('search-hit-news').or(page.getByTestId('search-hit'))).toHaveCount(0);
@@ -247,7 +247,7 @@ test('„Plugins“ im Profil: nur mit eingeschaltetem Modul zu finden', async (
     await expect(hit).toHaveCount(0, { timeout: 30_000 });
     await setModule(true);
     await hit.click({ timeout: 30_000 });
-    await expect(page).toHaveURL(/\/profil\/plugins/);
+    await expect(page).toHaveURL(/\/profile\/plugins/);
     await expect(page.getByTestId('plugins-page')).toBeVisible();
   } finally {
     if (before.length) await ownerSql(`UPDATE club_setting SET value = $1::jsonb, updated_at = now() WHERE key = 'modules'`, [JSON.stringify(before[0].value)]);

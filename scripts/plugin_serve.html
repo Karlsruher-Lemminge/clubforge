@@ -96,7 +96,7 @@ async function post(path, body) {
   return out;
 }
 const who = () => state.people.find((p) => p.id === $('person').value) ?? state.people[1];
-const route = () => /^\/erweiterung\/([^/]+)\/([^/]+)\/?$/.exec(location.pathname);
+const route = () => /^\/plugin\/([^/]+)\/([^/]+)\/?$/.exec(location.pathname);
 
 function el(tag, props = {}, ...children) {
   const e = Object.assign(document.createElement(tag), props);
@@ -160,7 +160,7 @@ async function change(body, reload = false) {
 // ---------------------------------------------------------------- Rahmen und Brücke
 
 function makeContext() {
-  const target = new URLSearchParams(location.search).get('ziel');
+  const target = new URLSearchParams(location.search).get('target');
   const dark = $('dark').checked;
   const all = { plugin: { id: state.plugin.id, version: state.plugin.version }, locale: $('en').checked ? 'en' : 'de', theme: { dark, colors: COLORS[dark ? 'dark' : 'light'] }, settings: Object.fromEntries(state.fields.filter((f) => f.page && f.key in state.settings).map((f) => [f.key, state.settings[f.key]])) };
   if (state.identity === 'none') return all;
@@ -316,7 +316,7 @@ function toast({ text, kind = 'info' }) {
 
 function navigate(path) {
   history.pushState(null, '', path);
-  if (!path.startsWith(`/erweiterung/${state.plugin.id}/`)) return close(`Hier öffnet clubforge ${path}. Diese Seite gibt es im Nachbau nicht.`);
+  if (!path.startsWith(`/plugin/${state.plugin.id}/`)) return close(`Hier öffnet clubforge ${path}. Diese Seite gibt es im Nachbau nicht.`);
   draw();
   show();
 }
@@ -328,14 +328,14 @@ async function start() {
   if (state.error) return close(`Fehler im Manifest: ${state.error}`);
   $('person').append(el('option', { value: sessionStorage.person ?? 'mia' }));
   $('person').value = sessionStorage.person ?? 'mia';
-  if (!route()) history.replaceState(null, '', `/erweiterung/${state.plugin.id}/${who().pages.find((p) => p.kind === 'app')?.id ?? 'start'}`);
+  if (!route()) history.replaceState(null, '', `/plugin/${state.plugin.id}/${who().pages.find((p) => p.kind === 'app')?.id ?? 'start'}`);
   fill($('method'), [['', 'jeder Methode'], ...state.methods.map((m) => [m, m])]);
   draw();
   drawSettings();
   show();
 }
 $('person').onchange = (e) => ((sessionStorage.person = e.target.value), draw(), show());
-$('page').onchange = (e) => navigate(`/erweiterung/${state.plugin.id}/${e.target.value}`);
+$('page').onchange = (e) => navigate(`/plugin/${state.plugin.id}/${e.target.value}`);
 $('dark').onchange = $('en').onchange = context;
 $('narrow').onchange = (e) => $('frame').classList.toggle('narrow', e.target.checked);
 $('consent').onchange = (e) => (refused.delete(`consent ${who().id}`), change({ person: who().id, consent: e.target.checked }, true));

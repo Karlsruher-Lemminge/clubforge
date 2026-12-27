@@ -454,19 +454,19 @@ def finish(conn: Connection, member_id: UUID, client: Client, request: Request, 
 
 
 def fail(code: str, client: Client | None, link: bool = False) -> Response:
-    """`link`: Beim Verknüpfen im Web zurück auf die Seite, von der es kam; /anmelden zeigt Angemeldeten nichts."""
+    """`link`: Beim Verknüpfen im Web zurück auf die Seite, von der es kam; /login zeigt Angemeldeten nichts."""
     code = code if code in LOGIN_ERRORS else "login_failed"
     if client is not None and client.kind == "native" and client.redirect_uri:
         resp: Response = RedirectResponse(_with_query(client.redirect_uri, {"error": code, "state": client.state}),
                                           status_code=303)
     elif client is not None and link:
-        resp = RedirectResponse(_with_query(client.next, {"fehler": code}), status_code=303)
+        resp = RedirectResponse(_with_query(client.next, {"error": code}), status_code=303)
     else:
         # die wartende Seite überlebt auch einen gescheiterten Versuch (Zustimmung für einen Assistenten,
         # Anmeldung an einer App des Vereins)
         waits = ("/api/v1/oauth/", "/api/v1/oidc/")
         back = {"next": client.next} if client is not None and client.next.startswith(waits) else {}
-        resp = RedirectResponse(f"/anmelden?{urlencode({'fehler': code, **back}, safe='/')}", status_code=303)
+        resp = RedirectResponse(f"/login?{urlencode({'error': code, **back}, safe='/')}", status_code=303)
     resp.delete_cookie(OIDC_COOKIE, path="/api/v1/auth")
     return resp
 
@@ -607,8 +607,8 @@ def login(next: str = "/") -> Response:
     ms = methods()
     if len(ms) == 1 and ms[0]["type"] == "oidc":
         return oidc_start(ms[0]["id"], "web", next)
-    return RedirectResponse(f"/anmelden?{urlencode({'next': next})}" if _local_path(next) and next != "/"
-                            else "/anmelden", status_code=303)
+    return RedirectResponse(f"/login?{urlencode({'next': next})}" if _local_path(next) and next != "/"
+                            else "/login", status_code=303)
 
 
 # ---------------------------------------------------------------- Verknüpfen (Profil › Anmeldewege)

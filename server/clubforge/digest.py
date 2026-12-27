@@ -146,7 +146,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
           AND o.id = ANY (ARRAY(SELECT cf_visible_occurrence_ids()))
         ORDER BY o.start_at LIMIT :n"""), p).all()
     out["upcoming"] = [{
-        "title": r.title, "when": fmt_when(r.start_at, locale), "url": f"/termin/{r.id}",
+        "title": r.title, "when": fmt_when(r.start_at, locale), "url": f"/events/{r.id}",
         "status": _commitment(r, locale),
         "open": r.status is None,
     } for r in upcoming]
@@ -162,7 +162,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
                       WHERE er.event_id = e.id AND rm.member_id = :m)
           AND e.id = ANY (ARRAY(SELECT cf_visible_event_ids()))
         ORDER BY nxt.start_at LIMIT :n"""), p).all()
-    out["new_events"] = [{"title": r.title, "when": fmt_when(r.start_at, locale), "url": f"/termin/{r.occ}"}
+    out["new_events"] = [{"title": r.title, "when": fmt_when(r.start_at, locale), "url": f"/events/{r.occ}"}
                          for r in events]
 
     news = [] if not on["news"] else conn.execute(text("""
@@ -175,7 +175,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
           AND (n.important OR NOT EXISTS (SELECT 1 FROM member_block b
                                           WHERE b.member_id = :m AND b.blocked_member_id = n.author_id))
         ORDER BY n.published_at DESC LIMIT :n"""), p).all()
-    out["news"] = [{"title": r.title, "text": _line(r.body), "author": r.author, "url": f"/neuigkeiten/{r.id}"}
+    out["news"] = [{"title": r.title, "text": _line(r.body), "author": r.author, "url": f"/news/{r.id}"}
                    for r in news]
 
     rides = [] if not on["rides"] else conn.execute(text("""
@@ -193,7 +193,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
           AND r.occurrence_id = ANY (ARRAY(SELECT cf_visible_occurrence_ids()))
         ORDER BY r.depart_at LIMIT :n"""), p).all()
     out["rides"] = [{"title": r.title, "when": fmt_when(r.depart_at, locale), "driver": r.driver,
-                     "free": max(r.free, 0), "url": f"/termin/{r.occurrence_id}"} for r in rides]
+                     "free": max(r.free, 0), "url": f"/events/{r.occurrence_id}"} for r in rides]
 
     polls = [] if not on["polls"] else conn.execute(text(f"""
         SELECT p.id, p.question, p.deadline, p.conversation_id, c.kind, c.news_post_id,
@@ -210,7 +210,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
     out["polls"] = [{
         "title": t(locale, "digest.poll", "Umfrage") if r.expiring else r.question,
         "until": fmt_when(r.deadline, locale) if r.deadline else None,
-        "url": f"/neuigkeiten/{r.news_post_id}" if r.kind == "news" else f"/chats/{r.conversation_id}",
+        "url": f"/news/{r.news_post_id}" if r.kind == "news" else f"/chats/{r.conversation_id}",
     } for r in polls]
 
     unread = conn.execute(text(f"""
@@ -255,7 +255,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
         "title": label(r), "count": r.n, "author": r.author,
         # selbstlöschend: kein Text in der Mail (wie no_preview bei Push)
         "text": None if r.ttl or r.expiring else _line(r.body, chat=True),
-        "url": f"/neuigkeiten/{r.news_post_id}" if r.kind == "news" else f"/chats/{r.id}",
+        "url": f"/news/{r.news_post_id}" if r.kind == "news" else f"/chats/{r.id}",
     } for r in unread]
 
 

@@ -49,10 +49,10 @@ export function ClubPage() {
   const blocks: Record<ClubBlock, ReactNode> = {
     groups: <MyGroups navId={nav('nav-rudel')} />,
     members: modules.directory ? (
-      <Tile testID={nav('nav-verzeichnis')} icon={Contact} title={cap(terms.member.other)} subtitle={counts ? tr('home.club.people', { count: counts.members }) : ' '} onPress={() => router.navigate('/verzeichnis')} />
+      <Tile testID={nav('nav-verzeichnis')} icon={Contact} title={cap(terms.member.other)} subtitle={counts ? tr('home.club.people', { count: counts.members }) : ' '} onPress={() => router.navigate('/members')} />
     ) : null,
     news: modules.news ? (
-      <Tile testID="club-news" icon={Newspaper} title={tr('home.club.news')} subtitle={counts ? news : ' '} onPress={() => router.navigate('/neuigkeiten')} />
+      <Tile testID="club-news" icon={Newspaper} title={tr('home.club.news')} subtitle={counts ? news : ' '} onPress={() => router.navigate('/news')} />
     ) : null,
     apps:
       modules.integrations && apps ? (
@@ -139,7 +139,7 @@ function MyGroups({ navId }: { navId: string | undefined }) {
     <Section
       testID="club-groups"
       title={tr('home.club.mine', { groups: g.other })}
-      action={<Button testID={navId} kind="ghost" label={tr('home.club.allGroups', { groups: g.other })} onPress={() => router.navigate('/rudel')} />}
+      action={<Button testID={navId} kind="ghost" label={tr('home.club.allGroups', { groups: g.other })} onPress={() => router.navigate('/groups')} />}
     >
       <Group>
         {rows.map((r) => (
@@ -149,10 +149,10 @@ function MyGroups({ navId }: { navId: string | undefined }) {
             leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={36} />}
             title={r.name}
             subtitle={next.has(r.id) ? tr('home.club.next', { when: fmtStart(next.get(r.id)!, loc) }) : `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}
-            onPress={() => router.push(`/rudel/${r.id}`)}
+            onPress={() => router.push(`/groups/${r.id}`)}
           />
         ))}
-        {!mine.isLoading && !rows.length ? <ListRow icon={Users} title={tr('home.club.none', { noneDat: g.none.dat })} onPress={() => router.navigate('/rudel')} /> : null}
+        {!mine.isLoading && !rows.length ? <ListRow icon={Users} title={tr('home.club.none', { noneDat: g.none.dat })} onPress={() => router.navigate('/groups')} /> : null}
       </Group>
     </Section>
   );

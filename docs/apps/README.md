@@ -18,8 +18,8 @@ Was der Verein einstellt, steht in [Apps verwalten](../betrieb/apps.md). Zwei vo
 
    | Feld | Beispiel |
    |---|---|
-   | Startadresse | `https://kasse.example.org/anmelden` |
-   | Rückleitung | `https://kasse.example.org/anmelden/zurueck` |
+   | Startadresse | `https://kasse.example.org/login` |
+   | Rückleitung | `https://kasse.example.org/login/zurueck` |
    | Rückleitung nach dem Abmelden | `https://kasse.example.org/` |
    | Abmeldeadresse der App | `https://kasse.example.org/abgemeldet` |
 
@@ -133,7 +133,7 @@ ohne angemeldete Person weiterlaufen, etwa einen Abgleich in der Nacht, nimm ein
 
 Nach der Anmeldung führt deine App ihre eigene Sitzung. Zwei Dinge sind wichtig:
 
-1. **Höchstens 12 Stunden.** Danach schickst du die Person wieder zu `/anmelden`. Ist sie bei clubforge noch angemeldet, merkt
+1. **Höchstens 12 Stunden.** Danach schickst du die Person wieder zu `/login`. Ist sie bei clubforge noch angemeldet, merkt
    sie davon nichts.
 2. **Abmeldeadresse einbauen** (Back-Channel Logout). clubforge meldet dort innerhalb von Sekunden, wenn eine Anmeldung nicht
    mehr gilt: Austritt, App-Sperre, gelöschtes Konto, Freigabe oder Rolle entzogen, bei clubforge abgemeldet. Ohne sie bleibt

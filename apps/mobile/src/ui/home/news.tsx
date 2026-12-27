@@ -37,7 +37,7 @@ export function HomeNews({ rows }: { rows: NewsRow[] }) {
     <Section
       testID="news-home"
       title={tr('home.news.title')}
-      action={<Button testID="news-all" kind="ghost" label={tr('home.news.all')} a11yLabel={tr('home.news.allA11y')} onPress={() => router.push('/neuigkeiten')} />}
+      action={<Button testID="news-all" kind="ghost" label={tr('home.news.all')} a11yLabel={tr('home.news.allA11y')} onPress={() => router.push('/news')} />}
     >
       <Group>
         {rows.map((n) => (
@@ -50,10 +50,10 @@ export function HomeNews({ rows }: { rows: NewsRow[] }) {
             trailing={
               n.blocked ? undefined : n.important_now ? <StatusPill testID="news-important" label={tr('news.important')} color={t.signal} /> : n.pinned ? <Tag testID="news-pinned" tone="muted" label={tr('news.pinned')} /> : undefined
             }
-            onPress={() => router.push(`/neuigkeiten/${n.id}`)}
+            onPress={() => router.push(`/news/${n.id}`)}
           />
         ))}
-        {rows.length ? null : <ListRow testID="news-home-write" icon={Newspaper} title={tr('news.write')} onPress={() => router.push('/neuigkeiten/neu')} />}
+        {rows.length ? null : <ListRow testID="news-home-write" icon={Newspaper} title={tr('news.write')} onPress={() => router.push('/news/new')} />}
       </Group>
     </Section>
   );

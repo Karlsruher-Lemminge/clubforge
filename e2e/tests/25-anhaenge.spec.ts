@@ -329,7 +329,7 @@ test('Originalgröße an der Neuigkeit: Schalter im Formular, Herunterladen lief
   const run = Date.now();
   const [{ id: schwimmen }] = await ownerSql<{ id: string }>(`SELECT id FROM rudel WHERE slug = 'schwimmen'`);
   const { ctx, page } = await openApp(browser, 'tom');
-  await page.goto(`/rudel/${schwimmen}`);
+  await page.goto(`/groups/${schwimmen}`);
   await page.getByTestId('tab-info').click();
   await page.getByTestId('rudel-news-write').click();
   await page.getByTestId('news-title').fill(`E2E Original ${run}`);

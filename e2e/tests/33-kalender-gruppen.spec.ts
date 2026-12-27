@@ -71,10 +71,10 @@ test('Kalender: Hinweis auf die eigenen Gruppen, Beitreten aus dem Kalender, Weg
     expect((await page.getByTestId('calendar-groups-hint').boundingBox())!.y).toBeGreaterThan(firstRow.y);
 
     // geteilter Link auf den Termin: Erklärung statt nur „gibt es nicht“, Beitreten wird angeboten
-    await page.goto(`/termin/${g.occ}`);
+    await page.goto(`/events/${g.occ}`);
     await expect(page.getByTestId('occurrence-missing')).toContainText('nach dem Beitritt', { timeout: 60_000 });
     await expect(page.getByTestId('occurrence-missing-discover')).toBeVisible();
-    await page.goto('/kalender');
+    await page.goto('/calendar');
     await expect(page.getByTestId('calendar-groups-hint')).toBeVisible({ timeout: 60_000 });
 
     // Beitreten aus dem Kalender, ohne Tab-Wechsel; die Zeile bleibt mit „beigetreten“

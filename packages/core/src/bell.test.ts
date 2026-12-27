@@ -47,8 +47,8 @@ describe('Glocke anordnen', () => {
   });
 
   it('nach Ziel gebündelt wird nur derselbe Termin; Antippen öffnet ihn', () => {
-    const bundles = all(view([item('occurrence_changed', { target_url: '/termin/a' }), item('occurrence_changed', { target_url: '/termin/b' }), item('occurrence_changed', { target_url: '/termin/a' })]));
-    expect(bundles.map((b) => [b.target, b.items.length])).toEqual([['/termin/a', 2], ['/termin/b', 1]]);
+    const bundles = all(view([item('occurrence_changed', { target_url: '/events/a' }), item('occurrence_changed', { target_url: '/events/b' }), item('occurrence_changed', { target_url: '/events/a' })]));
+    expect(bundles.map((b) => [b.target, b.items.length])).toEqual([['/events/a', 2], ['/events/b', 1]]);
   });
 
   it('Persönliches und Unbekanntes bleibt einzeln', () => {
@@ -63,12 +63,12 @@ describe('Glocke anordnen', () => {
   });
 
   it('eine Meldung steht wartend nur einmal da, auch wenn sie seit 24 Stunden offen ist', () => {
-    const [a, b] = [item('report_new', { target_url: '/meldungen/a' }), item('report_new', { target_url: '/meldungen/b' })];
-    const late = item('report_escalated', { target_url: '/meldungen/a' });
+    const [a, b] = [item('report_new', { target_url: '/reports/a' }), item('report_new', { target_url: '/reports/b' })];
+    const late = item('report_escalated', { target_url: '/reports/a' });
     const v = view([a, b, late], true);
     expect(v.waiting).toHaveLength(1);
-    expect(v.waiting[0]).toMatchObject({ type: 'report_new', count: 2, overdue: 1, unread: 3, target: '/admin/meldungen', title: { key: 'notify.task.report_new' } });
-    expect(view([a, late]).waiting[0]).toMatchObject({ count: 1, overdue: 1, target: '/meldungen/a' });
+    expect(v.waiting[0]).toMatchObject({ type: 'report_new', count: 2, overdue: 1, unread: 3, target: '/admin/reports', title: { key: 'notify.task.report_new' } });
+    expect(view([a, late]).waiting[0]).toMatchObject({ count: 1, overdue: 1, target: '/reports/a' });
     expect(view([late]).waiting[0]).toMatchObject({ type: 'report_new', count: 1, title: null });
   });
 
@@ -85,7 +85,7 @@ describe('Glocke anordnen', () => {
 
   it('mehrere Meldungen: Vereins-Admins zur Übersicht, Gruppen-Admins öffnen das Bündel', () => {
     const reports = [item('report_new'), item('report_new')];
-    expect(view(reports, true).waiting[0]!.target).toBe('/admin/meldungen');
+    expect(view(reports, true).waiting[0]!.target).toBe('/admin/reports');
     expect(view(reports, false).waiting[0]!.target).toBeNull();
     expect(view([reports[0]!], true).waiting[0]!.target).toBe(reports[0]!.target_url);
   });

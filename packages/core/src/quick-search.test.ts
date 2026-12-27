@@ -65,7 +65,7 @@ describe('feste Einträge', () => {
   });
 
   it('„Plugins“ hängt am Modul der Integrationen', () => {
-    expect(QUICK_PAGES.find((p) => p.href === '/profil/plugins')).toMatchObject({ label: 'plugins.title', module: 'integrations' });
+    expect(QUICK_PAGES.find((p) => p.href === '/profile/plugins')).toMatchObject({ label: 'plugins.title', module: 'integrations' });
   });
 });
 

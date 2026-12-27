@@ -12,7 +12,7 @@ import { useI18n } from '../../i18n';
 export function useShareActions() {
   const { t: tr, locale } = useI18n();
   const host = useClubs().active?.host ?? '';
-  const linkOf = (id: string) => `https://${host}/termin/${id}`;
+  const linkOf = (id: string) => `https://${host}/events/${id}`;
   return {
     /** Abbrechen ist kein Fehler */
     shareLink: async (o: Pick<IcsOccurrence, 'id' | 'title' | 'start_at'>): Promise<void> => {

@@ -1079,7 +1079,7 @@ def handler(club: Club, port: int):
             path = unquote(urlsplit(self.path).path)
             if path.startswith("/plugins/"):
                 return self.package(path)
-            if path == "/" or path.startswith("/erweiterung/"):
+            if path == "/" or path.startswith("/plugin/"):
                 return self.send(200, HOST_PAGE.read_bytes(), {
                     "Content-Type": MIME["html"], "Cache-Control": "no-store", "X-Frame-Options": "DENY"})
             if path == "/_nachbau/stand":

@@ -38,7 +38,7 @@ def _cleanup(owner):
     yield
     with owner.begin() as c:
         occs = [r[0] for r in c.execute(text("SELECT id FROM occurrence WHERE event_id = ANY(:e)"), {"e": EVENTS})]
-        p = {"e": EVENTS, "o": occs, "u": [f"/termin/{o}" for o in occs]}
+        p = {"e": EVENTS, "o": occs, "u": [f"/events/{o}" for o in occs]}
         for sql in ("DELETE FROM notification WHERE target_url = ANY(:u)",
                     "DELETE FROM notification_delivery WHERE target_url = ANY(:u)",
                     "DELETE FROM commitment_guest WHERE occurrence_id = ANY(:o)",

@@ -142,7 +142,7 @@ Schlüssel ist der Name der Sammlung, nach demselben Muster wie `id`. Mehr dazu 
 
 ## Seiten
 
-Eine Seite ist über `/erweiterung/<id des Plugins>/<id der Seite>` erreichbar.
+Eine Seite ist über `/plugin/<id des Plugins>/<id der Seite>` erreichbar.
 
 ### AppPage
 
@@ -172,7 +172,7 @@ Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App. Die Apps für iOS, Andro
 
 ### BlocksPage
 
-Formulare, Tabellen und feste Karten untereinander, in allen Apps und auch offline. Eine Tabelle zeigt hier alles, was die Person lesen darf. Ein Formular, dessen Sammlung an einer Gruppe oder einem Termin hängt, erscheint nur mit [`?ziel=<ID>`](bruecke.md).
+Formulare, Tabellen und feste Karten untereinander, in allen Apps und auch offline. Eine Tabelle zeigt hier alles, was die Person lesen darf. Ein Formular, dessen Sammlung an einer Gruppe oder einem Termin hängt, erscheint nur mit [`?target=<ID>`](bruecke.md).
 
 <!-- erzeugt: manifest BlocksPage -->
 | Feld | Pflicht | Wert | Bedeutung |

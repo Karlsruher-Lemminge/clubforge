@@ -66,7 +66,7 @@ test('Suche: Gerät und Server, Vorschlag „von …“, Zeitraum und Sortierung
 test('Suche am Desktop: Filter links, Vorschau rechts, ↑ ↓ und Enter', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
   try {
-    await page.goto('/suche');
+    await page.goto('/search');
     await page.getByTestId('search-input').fill('kontrollwort');
     await expect(page.getByTestId('search-aside')).toBeVisible();
     const preview = page.getByTestId('search-preview');
@@ -76,7 +76,7 @@ test('Suche am Desktop: Filter links, Vorschau rechts, ↑ ↓ und Enter', async
     // Erst wenn die Treffer vom Gerät da sind, stehen die Plätze fest; ein Klick davor hat unten seinen eigenen Test
     await expect(page.getByTestId('search-local').getByTestId('search-hit').nth(1)).toBeVisible({ timeout: 30_000 });
     await hits.nth(1).click();
-    await expect(page).toHaveURL(/\/suche/);
+    await expect(page).toHaveURL(/\/search/);
     await expect(hits.nth(1)).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('search-input').press('ArrowUp');
     await expect(hits.first()).toHaveAttribute('aria-selected', 'true');
@@ -105,7 +105,7 @@ test('Suche am Desktop: Die Auswahl bleibt, wenn der Treffer nachträglich aufs 
   const ids = rows.map((r) => r.id);
   const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
   try {
-    await page.goto('/suche');
+    await page.goto('/search');
     await page.getByTestId('search-input').fill(word);
     const second = page.getByTestId('search-server').getByTestId('search-hit').nth(1);
     await expect(second).toBeVisible({ timeout: 30_000 });

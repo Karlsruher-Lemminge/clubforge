@@ -37,7 +37,7 @@ def test_feed_mine_cancelled_etag_and_rotation(owner, client):
     r = client.get(_feed_path(tok["url"]))
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar")
     ev = _uids(r.content)[str(oid)]
-    assert str(ev["status"]) == "CONFIRMED" and "/termin/" in str(ev["description"])
+    assert str(ev["status"]) == "CONFIRMED" and "/events/" in str(ev["description"])
     assert client.get(_feed_path(tok["url"]), headers={"If-None-Match": r.headers["etag"]}).status_code == 304
 
     with owner.begin() as c:

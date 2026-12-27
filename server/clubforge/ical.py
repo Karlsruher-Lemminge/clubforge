@@ -168,7 +168,7 @@ def render(rows: list, scope: Scope, locale: str | None = None) -> bytes:
             ev.add("status", "CANCELLED")
         else:
             ev.add("status", "CONFIRMED")
-        link = f"{settings.public_url}/termin/{r.id}"
+        link = f"{settings.public_url}/events/{r.id}"
         desc = (r.description or "").strip()
         if len(desc) > 500:
             desc = desc[:500].rstrip() + " …"

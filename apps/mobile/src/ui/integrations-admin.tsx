@@ -2,7 +2,7 @@
  * Verwaltung › Integrationen (SPEC-plattform § 4.4): Dienstkonten mit Rechten und optionaler Rudel-Beschränkung, Tokens
  * (nur einmal sichtbar), Webhook-Abos (Geheimnis nur einmal sichtbar), Zustell-Log und Erweiterungsdaten je Namespace.
  * Nur Vereins-Admins, nur online über `/api/v1/admin/integrations`. Der Inhalt steckt in `IntegrationsPanel`, damit ihn
- * der Admin-Bereich ohne eigene Kopfzeile einhängen kann; `app/admin/integrationen.tsx` ist die eigenständige Seite.
+ * der Admin-Bereich ohne eigene Kopfzeile einhängen kann; `app/admin/integrations.tsx` ist die eigenständige Seite.
  */
 import { dateLocale, fmtWhen, type Locale } from '@clubforge/core';
 import { useQuery } from '@powersync/react';

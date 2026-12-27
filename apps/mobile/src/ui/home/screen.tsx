@@ -110,7 +110,7 @@ function Nothing() {
   const counts = useGroupCounts();
   const [join, setJoin] = useState(false);
   const discover = !counts.loading && counts.myGroups === 0 && counts.joinable > 0;
-  const calendar = { testID: 'home-calendar', label: tr('home.empty.calendar'), onPress: () => router.navigate('/kalender') };
+  const calendar = { testID: 'home-calendar', label: tr('home.empty.calendar'), onPress: () => router.navigate('/calendar') };
   const groups = { testID: 'home-discover', label: tr('calendar.discover', { groups: g.other }), onPress: () => setJoin(true) };
   return (
     <>

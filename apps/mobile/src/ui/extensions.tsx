@@ -42,7 +42,7 @@ export function usePluginEntries() {
   return useMemo(() => ({ ...readPluginEntries(data), isLoading }), [data, isLoading]);
 }
 
-const openEntry = (e: PluginEntry) => (e.url ? void Linking.openURL(e.url) : leave(() => router.push((e.submissions ? `/einsendungen/${e.slug}` : pluginPagePath(e.slug, e.page)) as never)));
+const openEntry = (e: PluginEntry) => (e.url ? void Linking.openURL(e.url) : leave(() => router.push((e.submissions ? `/submissions/${e.slug}` : pluginPagePath(e.slug, e.page)) as never)));
 
 /** `target`: Termin, an dem die Karte steht */
 function fixedCard(c: PluginCard, locale: Locale, target?: string): Shown {
@@ -176,7 +176,7 @@ export function ExtCards({ limit, title, now }: { limit?: number; title?: string
   const more =
     all.length > cards.length ? (
       <View style={{ flexDirection: 'row' }}>
-        <Button testID="ext-cards-more" kind="ghost" label={tr('home.apps.more', { count: all.length })} onPress={() => router.push('/verein')} />
+        <Button testID="ext-cards-more" kind="ghost" label={tr('home.apps.more', { count: all.length })} onPress={() => router.push('/club')} />
       </View>
     ) : null;
   if (!now)
@@ -280,7 +280,7 @@ function SlotBlocks({ slots, at }: { slots: string[]; at: Place }) {
   );
 }
 
-/** Seite aus Blöcken (`kind: blocks`), aus der gemerkten Antwort und deshalb auch offline; `target` wie `?ziel=` */
+/** Seite aus Blöcken (`kind: blocks`), aus der gemerkten Antwort und deshalb auch offline; `target` wie `?target=` */
 export function PluginBlocksPage({ p, page, target }: { p: PluginBlocks; page: PluginBlocks['pages'][number]; target?: string }) {
   const { locale } = useI18n();
   return (

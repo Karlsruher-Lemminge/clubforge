@@ -1,6 +1,6 @@
 /**
  * Was in der Einführung offen blieb: Bild oder Benachrichtigungen. Je Person bis zum Wegtippen, auf allen Geräten; wer die
- * Einführung zu Ende geht, sieht den Hinweis nicht (`app/willkommen.tsx`). Nie zugleich mit einem anderen Hinweis.
+ * Einführung zu Ende geht, sieht den Hinweis nicht (`app/welcome.tsx`). Nie zugleich mit einem anderen Hinweis.
  */
 import { dismissBanner, dismissHint, HOME_NAV_HINT, RECEIPTS_HINT, SETUP_HINT } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
@@ -38,7 +38,7 @@ export function SetupHint() {
         title={tr(what === 'both' ? 'home.setup.two' : 'home.setup.one')}
         subtitle={tr(`home.setup.${what}`)}
         chevron={false}
-        onPress={() => router.push('/willkommen' as never)}
+        onPress={() => router.push('/welcome' as never)}
         trailing={<IconButton testID="home-setup-dismiss" icon={X} size={18} label={tr('home.setup.dismiss')} onPress={() => void dismissBanner(db, SETUP_HINT).then(() => dismissHint(db, me, SETUP_HINT))} />}
       />
     </Group>

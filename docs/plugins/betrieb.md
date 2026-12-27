@@ -79,7 +79,7 @@ Plugins schreibt, sind davon nicht betroffen.
 
 Ohne Menüeintrag führst du über die Adresse zur Seite:
 
-`https://app.example.org/erweiterung/<plugin>/<seite>`
+`https://app.example.org/plugin/<plugin>/<seite>`
 
 `<plugin>` und `<seite>` nennt der Herausgeber; im Manifest sind es die `id` und die `id` unter `pages`. Trage sie unter **Verwaltung › Info-Seiten und Links** mit
 **Link hinzufügen** ein und wähle **Links speichern**. Der Link steht dann bei allen unter **Ich** und in der Seitenleiste, auch bei Personen, die das Plugin nicht

@@ -48,7 +48,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await admin.getByTestId('app-description').fill('Auslagen einreichen');
     await admin.getByTestId('app-icon-wallet').click();
     await admin.getByTestId('app-start').fill('http://kasse.example.net/');
-    await admin.getByTestId('app-redirects').fill(`${APP}/anmelden/zurueck`);
+    await admin.getByTestId('app-redirects').fill(`${APP}/login/zurueck`);
     await admin.getByTestId('app-logouts').fill(`${APP}/`);
     await admin.getByTestId('app-backchannel').fill(`${APP}/abgemeldet`);
     await admin.getByTestId('app-claim-name').click();
@@ -56,7 +56,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await expectLayout(admin, 'Verwaltung › Apps, neue App');
     await admin.getByTestId('app-save').click();
     await expect(admin.getByTestId('admin-error')).toContainText('https://');
-    await admin.getByTestId('app-start').fill(`${APP}/anmelden`);
+    await admin.getByTestId('app-start').fill(`${APP}/login`);
     await admin.getByTestId('app-save').click();
     await expect(admin.getByTestId('secret-value')).toContainText(/^cfs_/);
     await admin.getByTestId('secret-done').click();
@@ -68,7 +68,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await ownerSql('UPDATE oidc_app SET client_id = $1, secret_hash = $2 WHERE id = $3', ['app-e2e', createHash('sha256').update('cfs_e2e').digest('hex'), id]);
 
     // Noch ohne Freigabe: nicht im Menü
-    await m.page.goto('/profil/apps');
+    await m.page.goto('/profile/apps');
     await expect(m.page.getByTestId('apps-none')).toBeVisible();
     await admin.getByTestId(`admin-app-${id}-access-edit`).click();
     await admin.getByTestId(`admin-app-${id}-access-picker-everyone`).click();
@@ -78,7 +78,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await admin.screenshot({ path: 'reports/apps-verwaltung.png', fullPage: true });
 
     // Menü: Ich › Apps, öffnet in einem neuen Tab
-    await m.page.goto('/profil');
+    await m.page.goto('/profile');
     await m.page.getByTestId('profile-apps-open').click();
     await expect(m.page.getByTestId(`app-${id}`)).toContainText('Auslagen einreichen');
     await expect(m.page.getByTestId(`app-${id}-learns`)).toHaveText('Erfährt über dich: Name, Rollen in dieser App');
@@ -96,7 +96,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     // Von der App aus, abgemeldet: erst die Anmeldung, dann der Hinweis, dann zurück zur App
     await page.goto(APP);
     await page.locator('#login').click();
-    await expect(page).toHaveURL(/\/anmelden\?next=/);
+    await expect(page).toHaveURL(/\/login\?next=/);
     await expect(page.getByTestId('login-error')).toHaveCount(0);
     // Die App verlangt keine neue Anmeldung: Der Anbieter soll nicht neu fragen
     const start = page.waitForRequest((r) => r.url().includes('/api/v1/auth/oidc/'));
@@ -105,7 +105,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     const sent = new URL((await start).url()).searchParams;
     expect([sent.get('fresh'), sent.get('next')]).toEqual([null, '/api/v1/oidc/authorize']);
     await page.unroute('**/api/v1/auth/oidc/**');
-    await page.goto(`${APP}/anmelden`);
+    await page.goto(`${APP}/login`);
     await mailCode(page, PERSONAS.mia);
     await expect(page.locator('#oidc-facts')).toContainText('Mia', { timeout: 60_000 });
     await expect(page.locator('#oidc-facts')).not.toContainText('@');
@@ -123,7 +123,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await admin.getByTestId('app-role-kasse-access-save').click();
     await expect(admin.getByTestId('app-role-kasse-access-edit')).toBeVisible();
     await expectLayout(admin, 'Verwaltung › Apps, Rollen');
-    await page.goto(`${APP}/anmelden`);
+    await page.goto(`${APP}/login`);
     await expect(page.locator('#me')).toContainText('darf auszahlen');
 
     // Im Namen der Person: Die Verwaltung legt fest, was höchstens geht, die Person erlaubt es und beendet es wieder
@@ -132,7 +132,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await admin.getByTestId('app-save').click();
     await expect(admin.getByTestId('admin-done')).toHaveText('App gespeichert');
     const ask = new URLSearchParams({
-      client_id: 'app-e2e', redirect_uri: `${APP}/anmelden/zurueck`, response_type: 'code', scope: 'openid api:read api:write', state: 'e2e',
+      client_id: 'app-e2e', redirect_uri: `${APP}/login/zurueck`, response_type: 'code', scope: 'openid api:read api:write', state: 'e2e',
       nonce: 'e2e', code_challenge: createHash('sha256').update('v'.repeat(43)).digest('base64url'), code_challenge_method: 'S256',
     });
     await page.goto(`${ORIGIN}/api/v1/oidc/authorize?${ask}`);
@@ -142,10 +142,10 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await page.screenshot({ path: 'reports/apps-zustimmung.png', fullPage: true });
     await page.waitForTimeout(1500); // zu schnelle Klicks zählen nicht
     // Den Rücksprung zeigt nur die Anfrage: Die Beispiel-App kennt diesen `state` nicht
-    const returned = page.waitForRequest((r) => r.url().startsWith(`${APP}/anmelden/zurueck`));
+    const returned = page.waitForRequest((r) => r.url().startsWith(`${APP}/login/zurueck`));
     await page.locator('#oidc-allow').click();
     expect(new URL((await returned).url()).searchParams.get('code')).toBeTruthy();
-    await m.page.goto('/profil/apps');
+    await m.page.goto('/profile/apps');
     await expect(m.page.getByTestId(`app-${id}-may`)).toHaveText('Darf in deinem Namen: Lesen');
     await expectLayout(m.page, 'Ich › Apps mit Zugriff');
     await m.page.screenshot({ path: 'reports/apps-zugriff.png', fullPage: true });
@@ -171,7 +171,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await admin.getByTestId(`admin-app-${id}-access-picker-everyone`).click();
     await admin.getByTestId(`admin-app-${id}-access-save`).click();
     await expect(panel).not.toContainText('für niemanden freigegeben');
-    await page.goto(`${APP}/anmelden`);
+    await page.goto(`${APP}/login`);
     await expect(page.locator('#me')).toBeVisible();
     await page.locator('#logout').click();
     await expect(page.locator('#oidc-back')).toBeVisible();
@@ -179,7 +179,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await page.locator('#oidc-logout').click();
     await expect(page.locator('#out')).toBeVisible();
     await page.locator('#login').click();
-    await expect(page).toHaveURL(/\/anmelden\?next=/);
+    await expect(page).toHaveURL(/\/login\?next=/);
 
     // Löschen
     await admin.getByTestId(`admin-app-${id}-delete`).click();

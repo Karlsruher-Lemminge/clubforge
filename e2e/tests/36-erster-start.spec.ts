@@ -51,7 +51,7 @@ test('Erster Start: Ladezustand bis zum ersten Sync, ohne Gruppen „aktuell“,
       // ohne Gruppen: die Erklärung im Kalender statt der Begrüßung
       await expect(page.getByTestId('calendar-groups-hint')).toBeVisible();
       await page.waitForTimeout(3000);
-      expect(new URL(page.url()).pathname, `Durchlauf ${run + 1}`).toBe('/kalender');
+      expect(new URL(page.url()).pathname, `Durchlauf ${run + 1}`).toBe('/calendar');
       await expect(page.getByTestId('onboarding')).toHaveCount(0);
       await ctx.close();
     }

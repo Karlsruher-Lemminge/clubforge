@@ -142,7 +142,7 @@ export const manifestText = (text: ManifestText | undefined, locale: Locale): st
 export const publicPage = (m: PluginManifest): string | null => (m.identity === 'none' ? (m.pages.find((p) => p.kind === 'app')?.id ?? null) : null);
 
 /** Adresse eines öffentlichen Formulars */
-export const publicFormUrl = (origin: string, slug: string, form: string): string => `${origin.replace(/\/+$/, '')}/formular/${slug}/${form}`;
+export const publicFormUrl = (origin: string, slug: string, form: string): string => `${origin.replace(/\/+$/, '')}/form/${slug}/${form}`;
 
 /** Prüft jemand die Einsendungen? Vereins-Admins zählen nur, wenn das Formular sie nennt. */
 export const formHasReviewer = (p: Pick<AdminPlugin, 'roles'>, review: string[]): boolean =>

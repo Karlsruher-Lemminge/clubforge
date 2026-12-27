@@ -419,7 +419,7 @@ function SchedulingOption({
       duration: String(duration),
       ...(poll.rudel_id && poll.conv_kind !== 'dm' ? { rudel: poll.rudel_id } : {}),
     });
-    router.push(`/termin/neu?${q.toString()}` as never);
+    router.push(`/events/new?${q.toString()}` as never);
   };
   return (
     <View testID={`poll-date-${i}`} style={[styles.option, { borderColor: best ? ring(t) : t.border, borderWidth: best ? 2 : 1 }]}>

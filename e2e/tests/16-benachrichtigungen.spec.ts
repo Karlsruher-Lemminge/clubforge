@@ -140,7 +140,7 @@ test('Glocke: Entscheidungen stehen oben, Gleiches ist gebündelt und lässt sic
   const n = stamp();
   const add = (type: string, body: string) =>
     ownerSql(`INSERT INTO notification (id, member_id, type, title, body, target_url)
-              SELECT gen_random_uuid(), id, $2, 'Probe', $3, '/kalender?probe=' || $3 FROM member WHERE email = $1`, [EMAIL.ole, type, `${body} ${n}`]);
+              SELECT gen_random_uuid(), id, $2, 'Probe', $3, '/calendar?probe=' || $3 FROM member WHERE email = $1`, [EMAIL.ole, type, `${body} ${n}`]);
   try {
     await add('event_created', 'Erster');
     await add('event_created', 'Zweiter');

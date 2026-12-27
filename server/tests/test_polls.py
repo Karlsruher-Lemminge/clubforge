@@ -63,7 +63,7 @@ def _cleanup(owner):
         rides = [r.id for r in c.execute(text(f"SELECT id FROM ride WHERE occurrence_id IN ({occ})"), p)]
         urls = [f"/chats/{r.id}" for r in c.execute(text(conv), p)]
         occs = [r.id for r in c.execute(text("SELECT id FROM occurrence WHERE event_id = ANY(:e)"), p)]
-        urls += [f"/termin/{o}" for o in occs]
+        urls += [f"/events/{o}" for o in occs]
         c.execute(text("DELETE FROM notification WHERE target_url = ANY(:u)"), {"u": urls})
         c.execute(text("DELETE FROM notification_delivery WHERE target_url = ANY(:u)"), {"u": urls})
         for sql in (f"DELETE FROM message_reaction WHERE conversation_id IN ({conv})",

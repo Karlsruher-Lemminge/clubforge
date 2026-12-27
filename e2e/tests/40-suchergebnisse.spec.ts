@@ -70,7 +70,7 @@ test('Suche: Treffer im Chat springt zur Nachricht, auch zu einer älteren', asy
     await expect(page.getByTestId('msg-focused')).toBeInViewport();
 
     // älter als das Fenster: nur auf dem Server
-    await page.goto('/suche');
+    await page.goto('/search');
     await page.getByTestId('search-input').fill(word);
     // älter als das Sync-Fenster: nur im Abschnitt vom Server
     const oldHit = page.getByTestId('search-server-message').getByTestId('search-hit').first();

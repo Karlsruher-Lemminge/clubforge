@@ -7,7 +7,7 @@ Vollständiges Beispiel: [Anfragen von außen](../rezepte/anfragen-von-aussen.md
 
 ## Der Weg einer Einsendung
 
-1. Ein Vereins-Admin öffnet das Formular am Plugin und bekommt den Link, `https://<verein>/formular/<plugin>/<formular>`.
+1. Ein Vereins-Admin öffnet das Formular am Plugin und bekommt den Link, `https://<verein>/form/<plugin>/<formular>`.
 2. Jemand füllt es aus. clubforge prüft die Angaben gegen das Schema der Sammlung.
 3. Die Einsendung **wartet**. Sie steht noch nicht in der Sammlung: Weder deine Seiten noch dein Dienst, Webhooks, Assistenten oder die Ausfuhr sehen sie.
 4. Wer eine Rolle aus `review` hat, bekommt eine Benachrichtigung ohne Inhalt und findet sie in der App im Menü unter **Einsendungen prüfen**, solange welche warten.

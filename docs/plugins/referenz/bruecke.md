@@ -146,7 +146,7 @@ Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
 | `slot` | nein | Text, höchstens 40 Zeichen | Stelle; fehlt heute immer |
 | `viewport` | nein | Objekt | Größe; fehlt heute immer |
 | `subject` | nein | Objekt | Objekt der Stelle; fehlt heute immer |
-| `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Wert aus `?ziel=` in der Adresse der Seite |
+| `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Wert aus `?target=` in der Adresse der Seite |
 | `settings` | nein | Objekt | Einstellungen mit `page: true`, Schlüssel → Wert |
 <!-- Ende erzeugt -->
 
@@ -774,7 +774,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
 | `notice` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | `id` einer Vorlage aus `notices` |
-| `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Landet als `?ziel=` in der Adresse der Seite; nur, wenn die Vorlage `page` hat |
+| `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Landet als `?target=` in der Adresse der Seite; nur, wenn die Vorlage `page` hat |
 
 **Ergebnis**: `{}`.
 <!-- Ende erzeugt -->
@@ -834,7 +834,7 @@ Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
-| `path` | ja | Text, 1 bis 200 Zeichen, Pfad | Pfad in der App, etwa `/kalender`; nicht unter `/plugins` und `/api` |
+| `path` | ja | Text, 1 bis 200 Zeichen, Pfad | Pfad in der App, etwa `/calendar`; nicht unter `/plugins` und `/api` |
 
 **Ergebnis**: `{}`.
 <!-- Ende erzeugt -->
@@ -844,20 +844,20 @@ Diese Adressen gibt es:
 | Adresse | Seite |
 |---|---|
 | `/` | Startseite |
-| `/kalender`, `/termin/<id>` | Kalender; ein Einzeltermin, `id` aus `events.list` |
-| `/neuigkeiten`, `/neuigkeiten/<id>` | Neuigkeiten |
-| `/rudel`, `/rudel/<id>` | Gruppen, `id` aus `groups.list` |
+| `/calendar`, `/events/<id>` | Kalender; ein Einzeltermin, `id` aus `events.list` |
+| `/news`, `/news/<id>` | Neuigkeiten |
+| `/groups`, `/groups/<id>` | Gruppen, `id` aus `groups.list` |
 | `/chats`, `/chats/<id>` | Unterhaltungen |
-| `/verzeichnis`, `/verzeichnis/<id>` | Mitglieder. `id` ist die Mitglieds-ID, nicht die Kennung |
-| `/verein`, `/info/<id>` | Verein und seine Info-Seiten |
-| `/glocke`, `/suche` | Mitteilungen, Suche |
-| `/profil`, `/profil/plugins` | eigenes Profil; dort widerruft die Person ihre Zustimmung |
-| `/erweiterung/<plugin>/<seite>` | Seite eines Plugins, mit `?ziel=…` für etwas Bestimmtes |
+| `/members`, `/members/<id>` | Mitglieder. `id` ist die Mitglieds-ID, nicht die Kennung |
+| `/club`, `/info/<id>` | Verein und seine Info-Seiten |
+| `/notifications`, `/search` | Mitteilungen, Suche |
+| `/profile`, `/profile/plugins` | eigenes Profil; dort widerruft die Person ihre Zustimmung |
+| `/plugin/<plugin>/<seite>` | Seite eines Plugins, mit `?target=…` für etwas Bestimmtes |
 
 Ob die Person dort etwas sehen darf und das Modul eingeschaltet ist, erfährt deine Seite nicht.
 
 ```js
-await bridge.call('ui.navigate', { path: '/erweiterung/beispiel/auswertung?ziel=mai' });
+await bridge.call('ui.navigate', { path: '/plugin/beispiel/auswertung?target=mai' });
 ```
 
 ## `ui.openExternal`

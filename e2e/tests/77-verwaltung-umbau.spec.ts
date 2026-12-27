@@ -13,7 +13,7 @@ test('Mitglieder: „Ohne Gruppe“, zwei Personen in einem Schritt hinzufügen'
                   AND rudel_id IN (SELECT id FROM rudel WHERE kind <> 'all_members')`, [`${tag}%`]);
   const { ctx, page } = await openApp(browser, 'ada');
   try {
-    await page.goto('/admin/mitglieder');
+    await page.goto('/admin/members');
     await expect(page.getByTestId('member-ungrouped')).toHaveAttribute('aria-selected', 'true', { timeout: 60_000 });
     for (const n of names) await page.locator('[data-testid^="pick-"]').and(page.getByRole('checkbox', { name: new RegExp(n) })).click();
     await page.getByTestId('members-group').click();
@@ -46,7 +46,7 @@ test('Struktur: zwei Gruppen auf einmal zuordnen und wieder lösen', async ({ br
   await ownerSql('UPDATE rudel SET department_id = NULL WHERE id = ANY($1::uuid[])', [ids]);
   const { ctx, page } = await openApp(browser, 'ada');
   try {
-    await page.goto('/admin/struktur');
+    await page.goto('/admin/structure');
     await page.getByTestId('dept-tab-none').click({ timeout: 60_000 });
     for (const id of ids) await page.getByTestId(`dept-group-${id}`).click();
     await expectLayout(page, 'Struktur mit Auswahl');
@@ -68,7 +68,7 @@ test('Ausgeschaltetes Modul lässt sich auf seiner Seite einschalten; Dienstkont
                   ON CONFLICT (key) DO UPDATE SET value = club_setting.value || excluded.value, updated_at = now()`);
   const { ctx, page } = await openApp(browser, 'ada');
   try {
-    await page.goto('/admin/integrationen');
+    await page.goto('/admin/integrations');
     await page.getByTestId('module-on-integrations').click({ timeout: 60_000 });
     await page.getByTestId('integration-add').click({ timeout: 30_000 });
     await page.getByTestId('integration-name').fill('E2E Auswahl');
@@ -87,7 +87,7 @@ test('Anmeldung: Google steht in der Liste, ein Tipp auf die Zeile führt Schrit
   await ownerSql("DELETE FROM auth_provider WHERE id = 'google'");
   const { ctx, page } = await openApp(browser, 'ada');
   try {
-    await page.goto('/admin/anmeldung');
+    await page.goto('/admin/sign-in');
     await expect(page.getByTestId('auth-suggest-google')).toContainText('Noch nicht eingerichtet', { timeout: 60_000 });
     await page.getByTestId('auth-suggest-google-toggle').click();
     await expect(page.getByTestId('auth-google-redirect')).toContainText('/api/v1/auth/oidc/google/callback');
@@ -105,7 +105,7 @@ test('Anmeldung: Google steht in der Liste, ein Tipp auf die Zeile führt Schrit
 
 test('Info-Seiten: Knopf „Fett“ zeichnet die Auswahl aus, Verlassen fragt nach, Verwerfen nimmt sie zurück', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'ada');
-  await page.goto('/admin/inhalte');
+  await page.goto('/admin/content');
   const body = page.getByTestId('info-body-0');
   const before = await body.inputValue({ timeout: 60_000 });
   await body.fill('Halle offen');

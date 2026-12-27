@@ -80,7 +80,7 @@ test('Assistent: anmelden, zustimmen, benutzen und trennen', async ({ browser })
     // Nicht zugelassen: Seite statt Anmeldung. Danach trägt eine Vereins-Admin den Server ein
     await page.goto(authorizeUrl(CALLBACK));
     await expect(page.getByRole('heading', { name: 'Assistent nicht zugelassen' })).toBeVisible();
-    await a.page.goto('/admin/programme');
+    await a.page.goto('/admin/programs');
     await expect(a.page.getByTestId('host-claude.ai')).toBeVisible();
     await a.page.getByTestId('host-new').fill('https://assistent.example.org');
     await expect(a.page.getByTestId('host-add')).toBeDisabled();
@@ -94,7 +94,7 @@ test('Assistent: anmelden, zustimmen, benutzen und trennen', async ({ browser })
 
     // Abgemeldet: erst die Anmeldung (Code aus der Mail), dann von selbst zurück zur Zustimmung
     await page.goto(authorizeUrl(CALLBACK));
-    await expect(page).toHaveURL(/\/anmelden\?next=/);
+    await expect(page).toHaveURL(/\/login\?next=/);
     await expect(page.getByTestId('login-email')).toBeVisible();
     await expect(page.getByTestId('login-error')).toHaveCount(0); // es ist nichts gescheitert
     // Ein fremder Anbieter soll hier gleich neu fragen (prompt=login), sonst meldete man sich zweimal an
@@ -185,7 +185,7 @@ test('Assistent: anmelden, zustimmen, benutzen und trennen', async ({ browser })
     expect(asked).toBe(1);
 
     // Ich: beide Verbindungen stehen da, getrennt gilt sofort
-    await a.page.goto('/profil/programme');
+    await a.page.goto('/profile/programs');
     const rows = a.page.getByTestId('programs-connections').locator('[data-testid^="connection-"]', { hasText: 'Testassistent' });
     await expect(rows).toHaveCount(2);
     await expect(a.page.getByTestId('programs-mcp-url')).toContainText(`${ORIGIN}/mcp`);
@@ -195,7 +195,7 @@ test('Assistent: anmelden, zustimmen, benutzen und trennen', async ({ browser })
     await expect(rows).toHaveCount(1);
     expect((await list(page, t.access_token)).status()).toBe(401);
     // Verwaltung: die übrige beendet ein Admin
-    await a.page.goto('/admin/programme');
+    await a.page.goto('/admin/programs');
     const row = a.page.getByTestId('programs-admin-connections').locator('[data-testid^="admin-connection-"]', { hasText: 'Testassistent' }).first();
     await row.locator('[data-testid$="-disconnect"]').click();
     await row.locator('[data-testid$="-disconnect-confirm"]').click();
@@ -209,7 +209,7 @@ test('Assistent: anmelden, zustimmen, benutzen und trennen', async ({ browser })
       );
     }
     const reasons = async () => (await ownerSql<{ r: string }>("SELECT redirect_host || ' ' || coalesce(revoked_reason, 'offen') AS r FROM oauth_connection WHERE client_name = 'Testassistent' AND (revoked_at IS NULL OR revoked_reason = 'not_allowed') ORDER BY 1")).map((x) => x.r);
-    await a.page.goto('/admin/programme');
+    await a.page.goto('/admin/programs');
     await expect(a.page.getByTestId('programs-local')).toBeVisible();
     await a.page.getByTestId('programs-local').click();
     await expect(a.page.getByTestId('programs-local-ask')).toContainText('Damit endet 1 Verbindung.');

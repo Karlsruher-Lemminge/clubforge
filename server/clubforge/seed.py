@@ -1115,7 +1115,7 @@ def notifications_fixture() -> None:
 
 
 def onboarding_fixture() -> None:
-    """Onboarding (F-AUTH-04) gilt im Testverein für alle als erledigt, sonst landen alle Tests auf /willkommen (E2E 31
+    """Onboarding (F-AUTH-04) gilt im Testverein für alle als erledigt, sonst landen alle Tests auf /welcome (E2E 31
     setzt es für eine Person zurück). Mail-Zusammenfassung: Eva täglich, Pia aus, alle anderen der Standard
     (wöchentlich). Läuft am Ende von `notifications_fixture`, das die Einstellungen der Personas zurücksetzt.
     Idempotent."""

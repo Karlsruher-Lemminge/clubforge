@@ -9,7 +9,7 @@ const TARGET = '[A-Za-z0-9_-]{1,100}';
 
 const CODE = new RegExp(`^(${SLUG})\\.(${PAGE})\\.[A-Za-z0-9_-]{20,100}(?:\\.${TARGET})?$`);
 const ANONYMOUS = new RegExp(`^anonym/(${SLUG})/(${PAGE})(?:/([A-Za-z0-9_.-]{20,2000}))?$`);
-const OWN_PAGE = new RegExp(`^/erweiterung/(${SLUG})/(${PAGE})(?:\\?ziel=(${TARGET}))?$`);
+const OWN_PAGE = new RegExp(`^/plugin/(${SLUG})/(${PAGE})(?:\\?target=(${TARGET}))?$`);
 
 export type PluginHandoff =
   | { kind: 'code'; slug: string; page: string; code: string }
@@ -31,7 +31,7 @@ export const anonymousPluginUrl = (origin: string, slug: string, page: string, a
 
 /** Seite in der App; Eingang ist, was ein Plugin mit `ui.navigate` verlangt oder ein Menüeintrag öffnet */
 export const pluginPagePath = (slug: string, page: string, target?: string): string =>
-  `/erweiterung/${slug}/${page}${target ? `?ziel=${encodeURIComponent(target)}` : ''}`;
+  `/plugin/${slug}/${page}${target ? `?target=${encodeURIComponent(target)}` : ''}`;
 
 export function parsePluginPagePath(path: string): { slug: string; page: string; target?: string } | null {
   const m = OWN_PAGE.exec(path);

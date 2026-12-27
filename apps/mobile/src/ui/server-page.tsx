@@ -36,7 +36,7 @@ export function ServerPage({ url }: { url: ServerNext }) {
   const [age, setAge] = useState<Age | null>(null);
   const [error, setError] = useState<unknown>(null);
   const leaving = useRef(false);
-  const [failed] = useState(() => new URLSearchParams(window.location.search).get('fehler'));
+  const [failed] = useState(() => new URLSearchParams(window.location.search).get('error'));
 
   const check = useCallback(async () => {
     if (leaving.current) return;

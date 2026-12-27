@@ -160,7 +160,7 @@ test('Gruppe, Chat und Mitglied: ab Tablet mit der Liste daneben', async ({ brow
   await page.getByTestId('dir-search').fill('Trainer');
   await page.locator('[data-testid^="dir-member-"]').first().click();
   await expect(page.getByTestId('member-profile')).toBeVisible();
-  await expect(page).toHaveURL(/\/verzeichnis\/[0-9a-f-]{36}/);
+  await expect(page).toHaveURL(/\/members\/[0-9a-f-]{36}/);
   await expectSplit(page, width, 'directory');
   await check('Mitglied');
   await ctx.close();

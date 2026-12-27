@@ -18,7 +18,7 @@ type Config = {
 };
 // als Pfad, nicht als fester Import: core soll die Typen von Expo nicht mitprüfen
 const FILE = fileURLToPath(new URL('../../../apps/mobile/app.config.ts', import.meta.url));
-const LINKS = { EXPO_PUBLIC_PRIVACY_URL: 'https://example.org/datenschutz', EXPO_PUBLIC_SUPPORT_URL: 'https://example.org/hilfe', EXPO_PUBLIC_TERMS_URL: 'https://example.org/bedingungen' };
+const LINKS = { EXPO_PUBLIC_PRIVACY_URL: 'https://example.org/privacy', EXPO_PUBLIC_SUPPORT_URL: 'https://example.org/hilfe', EXPO_PUBLIC_TERMS_URL: 'https://example.org/bedingungen' };
 
 async function build(env: Record<string, string>): Promise<Config> {
   for (const k of ['CF_STORE_BUILD', 'EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_MULTI_CLUB', 'EXPO_PUBLIC_CLUB_NAME', ...Object.keys(LINKS)]) vi.stubEnv(k, '');

@@ -62,7 +62,7 @@ export function reopenAs(member: string): boolean {
   }
   if (cachedMember() !== member) return false;
   const url = new URL(window.location.href);
-  if (url.pathname === '/suche' && url.searchParams.has('q')) {
+  if (url.pathname === '/search' && url.searchParams.has('q')) {
     url.searchParams.delete('q');
     window.history.replaceState(window.history.state, '', url);
   }

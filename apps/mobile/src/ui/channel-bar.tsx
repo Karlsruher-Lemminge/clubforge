@@ -56,7 +56,7 @@ export function NextEventBar({ rudelId }: { rudelId: string }) {
       leading={<CalendarDays size={20} color={t.text} strokeWidth={2} />}
       title={`${fmtStart(o, dateLocale(locale))} ${o.title}`}
       subtitle={[placeLabel(o, tr('calendar.video.name')), seats(o, locale)?.text].filter(Boolean).join(', ')}
-      onPress={() => router.push(`/termin/${o.id}`)}
+      onPress={() => router.push(`/events/${o.id}`)}
     />
   );
 }

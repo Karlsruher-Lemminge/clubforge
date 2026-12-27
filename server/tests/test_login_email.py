@@ -73,7 +73,7 @@ def test_email_start_same_answer_for_unknown_and_known(client, person):
     assert mailpit("/api/v1/search", params={"query": f'to:"{unknown}"'}).json()["messages"] == []
 
 
-@pytest.mark.parametrize("target", ["/kalender", AUTHORIZE])
+@pytest.mark.parametrize("target", ["/calendar", AUTHORIZE])
 def test_link_get_does_not_consume_and_post_logs_in(client, person, target):
     _, addr = person
     assert start(client, addr, next=target).status_code == 202

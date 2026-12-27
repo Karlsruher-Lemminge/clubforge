@@ -112,7 +112,7 @@ def test_bell_and_log_for_every_consent(w, new_app, owner):
     """Der laufende Worker schreibt die Glocke; wer mehr erlaubt, bekommt eine neue"""
     a, b, _ = acting(w, new_app, ["read"])
     [(title, text, url)] = bells(owner, w.paula, 1)
-    assert title == "„Kasse“ ist mit deinem Konto verbunden" and "in deinem Namen" in text and url == "/profil/apps"
+    assert title == "„Kasse“ ist mit deinem Konto verbunden" and "in deinem Namen" in text and url == "/profile/apps"
     edit(w.client, a, api_rights=["read", "write"])
     tokens(b, a, scope=SCOPE)
     assert len(bells(owner, w.paula, 2)) == 2

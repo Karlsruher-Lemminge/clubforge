@@ -247,7 +247,7 @@ export const Q_RUDEL_NEXT_EVENT = `
 export const Q_CLUB_COUNTS = `
   SELECT (SELECT count(*) FROM sync_member_public) AS members,
          (SELECT count(*) FROM news_post n WHERE n.published = 1
-            AND EXISTS (SELECT 1 FROM notification b WHERE b.read_at IS NULL AND b.target_url = '/neuigkeiten/' || n.id)) AS unread_news,
+            AND EXISTS (SELECT 1 FROM notification b WHERE b.read_at IS NULL AND b.target_url = '/news/' || n.id)) AS unread_news,
          (SELECT max(published_at) FROM news_post WHERE published = 1) AS last_news`;
 
 /** „Entdecken“: offene und „auf Anfrage“-Rudel, in denen ich nicht bin (private stehen nicht in der Synchronisation). */

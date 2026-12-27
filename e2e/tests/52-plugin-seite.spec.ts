@@ -51,7 +51,7 @@ addEventListener('message', async (e) => {
 const on = (id, f) => document.getElementById(id).onclick = () => f().then((v) => show(id + '-out', v), (x) => show(id + '-out', 'Fehler ' + x.message));
 on('token', async () => { const t = await Promise.all([1, 2, 3].map(() => call('identity.token'))); return { gleich: new Set(t.map((x) => x.token)).size, claims: claims(t[0].token) }; });
 on('link', () => call('ui.openExternal', { url: 'https://example.org/seite?a=1' }));
-on('eigen', () => call('ui.openExternal', { url: new URL('/profil', location.href).href }));
+on('eigen', () => call('ui.openExternal', { url: new URL('/profile', location.href).href }));
 // Die ganze Fläche fragt schon beim Drücken; so legt ein Plugin seinen Dialog unter einen Doppelklick
 for (const [id, method, params] of [['falle-token', 'identity.token', {}], ['falle-link', 'ui.openExternal', { url: 'https://example.org/falle' }]])
   on(id, async () => (addEventListener('pointerdown', () => call(method, params).then(() => show('falle', 'ja'), (x) => show('falle', 'Fehler ' + x.message)), { once: true, capture: true }), 'bereit'));
@@ -64,7 +64,7 @@ on('anlegen', async () => { const r = await call('records.put', { collection: 'g
 on('eigene', async () => (await call('records.list', { collection: 'groesse', mine: true })).records.map((r) => [r.mine, r.data.wert]));
 on('toast', () => call('ui.toast', { text: 'Gespeichert' }));
 on('melden', () => call('notify.send', { notice: 'erinnerung', target: 'beleg_7' }));
-on('weiter', () => call('ui.navigate', { path: '/profil' }));
+on('weiter', () => call('ui.navigate', { path: '/profile' }));
 on('api', async () => (await fetch('/api/v1/auth/token', { credentials: 'include' })).text());
 parent.postMessage({ clubforge: 'plugin', type: 'hello', versions: [1], nonce: crypto.randomUUID() }, '*');
 `;
@@ -118,7 +118,7 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser, bro
   // Ein einfaches Mitglied öffnet die Seite
   const b = await openApp(browser, 'mia');
   const p = b.page;
-  await p.goto(`/erweiterung/${slug}/start?ziel=beleg_7`);
+  await p.goto(`/plugin/${slug}/start?target=beleg_7`);
   const frame = p.getByTestId('plugin-frame').frameLocator('iframe');
   await expect(frame.locator('#context')).toBeVisible({ timeout: 30_000 });
   const context = JSON.parse((await frame.locator('#context').textContent()) ?? '{}') as { target?: string; settings: object };
@@ -174,7 +174,7 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser, bro
   await expect(frame.locator('#melden-out')).toHaveText('{}');
   await p.screenshot({ path: 'reports/plugin-seite.png' });
   await frame.locator('#weiter').click();
-  await expect(p).toHaveURL(/\/profil$/);
+  await expect(p).toHaveURL(/\/profile$/);
 
   // Profil › Plugins: Zu- und Absagen waren nicht dabei, lassen sich hier freigeben und einzeln widerrufen
   // Playwright verliert in Firefox kurz nach dem Schließen der Plugin-Seite seine Mauseingaben, bis neu geladen wird.
@@ -185,8 +185,8 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser, bro
   await expect(mine.getByTestId(`my-plugin-${slug}-identity:name`)).toBeVisible();
   // Die Benachrichtigung der Seite steht unter der Glocke; stummschalten geht je Plugin und bleibt nach dem Neuladen
   await expect
-    .poll(() => ownerSql('SELECT title, target_url FROM notification WHERE target_url LIKE $1', [`/erweiterung/${slug}/%`]), { timeout: 30_000 })
-    .toEqual([{ title: 'Probe: Beleg fehlt', target_url: `/erweiterung/${slug}/start?ziel=beleg_7` }]);
+    .poll(() => ownerSql('SELECT title, target_url FROM notification WHERE target_url LIKE $1', [`/plugin/${slug}/%`]), { timeout: 30_000 })
+    .toEqual([{ title: 'Probe: Beleg fehlt', target_url: `/plugin/${slug}/start?target=beleg_7` }]);
   const bell = mine.getByTestId(`my-plugin-${slug}-notify`);
   await expect(bell).toBeChecked();
   await bell.click();
@@ -213,7 +213,7 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser, bro
   await mine.getByTestId(`my-plugin-${slug}-revoke-all`).click();
   await mine.getByTestId(`my-plugin-${slug}-revoke-all-confirm`).click();
   await expect(mine).toContainText('Du hast nichts freigegeben.');
-  await p.goto(`/erweiterung/${slug}/start`);
+  await p.goto(`/plugin/${slug}/start`);
   await expect(p.getByTestId('plugin-missing')).toBeVisible({ timeout: 60_000 });
 
   await card.getByTestId(`plugin-remove-${slug}`).click();
@@ -253,18 +253,18 @@ test('Plugin finden: Menü, Karte, Browser des Handys, offline, ausgeblendet', a
   // unter „Verein“ stehen alle.
   const mia = await openApp(browser, 'mia', undefined, true);
   const p = mia.page;
-  await p.goto('/verein');
+  await p.goto('/club');
   const home = p.getByTestId(`ext-card-${slug}-hinweis`);
   await unfoldCard(home);
   await expect(home).toContainText('Größe eintragen', { timeout: 60_000 });
   await expect(home).toContainText('**deine**');
   const entry = p.getByTestId(`ext-menu-${slug}-start`);
-  await p.goto('/profil');
+  await p.goto('/profile');
   await expect(entry).toHaveCount(1, { timeout: 60_000 });
   await expectLayout(p, 'Profil mit Plugin-Seite');
   await p.screenshot({ path: 'reports/plugin-menue.png', fullPage: true });
   await entry.click();
-  await expect(p).toHaveURL(new RegExp(`/erweiterung/${slug}/start$`));
+  await expect(p).toHaveURL(new RegExp(`/plugin/${slug}/start$`));
   await expect(p.getByTestId('plugin-frame').frameLocator('iframe').locator('#context')).toBeVisible({ timeout: 60_000 });
 
   // Am Termin reicht die Karte den Termin weiter
@@ -273,9 +273,9 @@ test('Plugin finden: Menü, Karte, Browser des Handys, offline, ausgeblendet', a
   await p.locator('[data-testid^="occ-"]').first().click();
   const section = p.getByTestId(`ext-section-${slug}-hinweis`);
   await expect(section).toBeVisible({ timeout: 60_000 });
-  const occurrence = /\/termin\/([0-9a-f-]{36})/.exec(p.url())![1];
+  const occurrence = /\/events\/([0-9a-f-]{36})/.exec(p.url())![1];
   await section.getByTestId(`ext-section-${slug}-hinweis-link`).click();
-  await expect(p).toHaveURL(new RegExp(`/erweiterung/${slug}/start\\?ziel=${occurrence}$`));
+  await expect(p).toHaveURL(new RegExp(`/plugin/${slug}/start\\?target=${occurrence}$`));
 
   // Breites Fenster: „Apps“ in der Seitenleiste
   await p.setViewportSize({ width: 1280, height: 900 });
@@ -318,7 +318,7 @@ test('Plugin finden: Menü, Karte, Browser des Handys, offline, ausgeblendet', a
   await phone.close();
 
   // Offline steht der Eintrag noch da, die Seite sagt es
-  await p.goto('/profil');
+  await p.goto('/profile');
   await expect(entry).toBeVisible({ timeout: 60_000 });
   await mia.setOffline!(true);
   await entry.click();
@@ -332,13 +332,13 @@ test('Plugin finden: Menü, Karte, Browser des Handys, offline, ausgeblendet', a
   const shown = card.getByTestId(`plugin-entries-${slug}`);
   await shown.click();
   await expect(shown).not.toBeChecked();
-  await p.goto('/profil');
+  await p.goto('/profile');
   await expect(p.getByTestId('profile-plugins-open')).toBeVisible({ timeout: 60_000 });
   await expect(entry).toHaveCount(0);
-  await p.goto('/verein');
+  await p.goto('/club');
   await expect(p.getByTestId('ext-cards')).toBeVisible({ timeout: 60_000 });
   await expect(home).toHaveCount(0);
-  await p.goto(`/erweiterung/${slug}/start`);
+  await p.goto(`/plugin/${slug}/start`);
   await expect(p.getByTestId('plugin-frame')).toBeVisible({ timeout: 60_000 });
 
   await card.getByTestId(`plugin-remove-${slug}`).click();
@@ -366,7 +366,7 @@ for (const { was, knopf, dialog, ja } of [
     const frame = p.getByTestId('plugin-frame').frameLocator('iframe');
     const box = p.getByTestId(dialog);
     const open = async () => {
-      await p.goto(`/erweiterung/${slug}/start`);
+      await p.goto(`/plugin/${slug}/start`);
       await expect(frame.locator('#context')).toBeVisible({ timeout: 60_000 });
     };
     /** Nach der Wartezeit steht der Dialog noch da, und das Plugin hat nichts bekommen */
@@ -535,7 +535,7 @@ for (const offen of [true, false])
     const card = await install(ada.page, slug);
     const { ctx, page: p } = await openApp(browser, 'mia');
     try {
-      await p.goto(`/erweiterung/${slug}/start`);
+      await p.goto(`/plugin/${slug}/start`);
       const frame = p.getByTestId('plugin-frame').frameLocator('iframe');
       await expect(frame.locator('#context')).toBeVisible({ timeout: 30_000 });
       if (offen) {
@@ -593,7 +593,7 @@ test('Abmelden und Anmelden ohne Neuladen: Das Nein der einen Person gilt nicht 
   try {
     await p.goto('/');
     await signIn('mia');
-    await p.goto(`/erweiterung/${slug}/start`);
+    await p.goto(`/plugin/${slug}/start`);
     await frame.locator('#token').click({ timeout: 60_000 });
     await expect(consent).toBeVisible();
     await p.getByTestId('plugin-consent-deny').click();
@@ -605,7 +605,7 @@ test('Abmelden und Anmelden ohne Neuladen: Das Nein der einen Person gilt nicht 
     await expect(p.getByTestId('login-email')).toBeVisible({ timeout: 30_000 });
     await signIn('ole');
     await p.goBack();
-    await expect(p).toHaveURL(new RegExp(`/erweiterung/${slug}/start`));
+    await expect(p).toHaveURL(new RegExp(`/plugin/${slug}/start`));
     await frame.locator('#token').click({ timeout: 60_000 });
     await expect(consent).toBeVisible({ timeout: 30_000 });
     // Sonst wäre die Seite neu geladen und das Nein ohnehin vergessen
@@ -660,7 +660,7 @@ test('Freigabe: Sportwart sieht das Plugin, ein anderes Mitglied nicht, auch nic
   await ada.page.emulateMedia({ colorScheme: 'light' });
 
   const tom = await openApp(browser, 'tom');
-  await tom.page.goto(`/erweiterung/${slug}/start`);
+  await tom.page.goto(`/plugin/${slug}/start`);
   const frame = tom.page.getByTestId('plugin-frame').frameLocator('iframe');
   await expect(frame.locator('#context')).toBeVisible({ timeout: 30_000 });
   const listed = (p: Page) => p.evaluate(async () => ((await (await fetch('/api/v1/plugins')).json()) as { slug: string }[]).map((x) => x.slug));
@@ -669,7 +669,7 @@ test('Freigabe: Sportwart sieht das Plugin, ein anderes Mitglied nicht, auch nic
   // Ohne die Rolle: weder in der Liste noch über den Link, auch nicht für die Vereins-Admin, die es verwaltet
   const mia = await openApp(browser, 'mia');
   for (const p of [mia.page, ada.page]) {
-    await p.goto(`/erweiterung/${slug}/start`);
+    await p.goto(`/plugin/${slug}/start`);
     await expect(p.getByTestId('plugin-missing')).toContainText('nicht für dich freigegeben');
     await expect(p.getByTestId('plugin-frame')).toHaveCount(0);
     expect(await listed(p)).not.toContain(slug);

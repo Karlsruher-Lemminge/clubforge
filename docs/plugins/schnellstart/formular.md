@@ -77,13 +77,13 @@ Lade clubforge neu. Unter **Apps** steht jetzt „Sommerfest“: am großen Bild
 
 4. Als Festteam: **Apps › Antworten**
 
-**Erwartet:** Oben die Zählung, etwa „Ja: 1 · Nein: 0 · Weiß ich noch nicht: 0“, darunter eine Tabelle. Beim zweiten Konto fehlt der Eintrag. Öffnet es die Adresse `/erweiterung/sommerfest/auswertung` trotzdem, liest es
+**Erwartet:** Oben die Zählung, etwa „Ja: 1 · Nein: 0 · Weiß ich noch nicht: 0“, darunter eine Tabelle. Beim zweiten Konto fehlt der Eintrag. Öffnet es die Adresse `/plugin/sommerfest/auswertung` trotzdem, liest es
 „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“
 
 ## 7. Mitgliedern den Weg zeigen
 
 Der Menüeintrag kommt aus `slots` im Manifest und ist bei allen da, die die Seite öffnen dürfen. Willst du zusätzlich in einer Neuigkeit darauf hinweisen, verlinke
-`https://app.example.org/erweiterung/sommerfest/start` (mit deiner Adresse).
+`https://app.example.org/plugin/sommerfest/start` (mit deiner Adresse).
 
 ## Wie weiter?
 

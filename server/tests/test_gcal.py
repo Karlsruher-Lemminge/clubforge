@@ -245,7 +245,7 @@ def test_payload_without_names(owner, open_rudel):
         names = [r[0] for r in c.execute(text("SELECT display_name FROM member WHERE id = ANY(:m)"), {"m": [MIA, TOM]})]
     body = gcal.payload(o)
     assert body["summary"] == "Pytest-Kalender Training" and body["location"] == "Hallenbad (fiktiv)"
-    assert body["start"]["timeZone"] == "Europe/Berlin" and f"/termin/{occ}" in body["description"]
+    assert body["start"]["timeZone"] == "Europe/Berlin" and f"/events/{occ}" in body["description"]
     assert gcal.NOTICE in body["description"]
     assert not any(n in json.dumps(body) for n in names)  # keine Teilnehmernamen (AK3)
     cancelled = gcal.payload(SimpleNamespace(**{**o._asdict(), "cancelled_at": datetime.now(UTC),

@@ -89,7 +89,7 @@ def report(conn: Connection, now: datetime, only: UUID | None = None) -> int:
             loc = member_locale(conn, m)
             body = t(loc, "notify.late_decline_body", "{title}, {when}: noch {going} dabei.",
                      title=o.title, when=fmt_when(o.start_at, loc), going=o.going)
-            notices.append(Notice(m, _title(loc, [r.display_name for r in others]), body, f"/termin/{o.id}",
+            notices.append(Notice(m, _title(loc, [r.display_name for r in others]), body, f"/events/{o.id}",
                                   starts_at=o.start_at, tag=f"late_decline/{o.id}", bundle=f"late_decline/{o.id}"))
         deliver(conn, stable("late_decline", o.id, now.isoformat()), BY_KEY["late_decline"], notices, now)
         conn.execute(text("""UPDATE late_decline SET reported_at = :now

@@ -1,4 +1,4 @@
-"""Bildschirm im Vereinsheim (docs/betrieb/bildschirm.md): `GET /anzeige/<token>` zeigt kommende Termine ohne Konto.
+"""Bildschirm im Vereinsheim (docs/betrieb/bildschirm.md): `GET /screen/<token>` zeigt kommende Termine ohne Konto.
 
 Der Link ist das einzige Geheimnis: Wer ihn hat, sieht die Seite. Deshalb zeigt sie nur, was an einer Wand hängen darf
 (`cf_screen`, Migration 0081): Titel, Zeit, Ort und Gruppe, keine Personen und keine Texte. Verwaltet wird über REST und
@@ -88,7 +88,7 @@ def days(loc: str, events: list[dict], now: datetime, *, rows: int = ROWS,
     return out
 
 
-@page_router.get("/anzeige/{token}")
+@page_router.get("/screen/{token}")
 def show(token: str, request: Request) -> Response:
     with tx() as conn:
         data = conn.execute(text("SELECT cf_screen(:h)"), {"h": link_hash(token)}).scalar_one()
@@ -158,7 +158,7 @@ def public_groups(conn: Connection, ids: list[UUID]) -> list[UUID]:
 
 def _link() -> tuple[str, str]:
     token = secrets.token_urlsafe(32)
-    return f"{settings.public_url}/anzeige/{token}", link_hash(token)
+    return f"{settings.public_url}/screen/{token}", link_hash(token)
 
 
 @router.get("")

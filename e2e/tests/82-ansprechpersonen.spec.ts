@@ -30,7 +30,7 @@ test('Mitglieder: Ansprechpersonen, Zeichen, Rollenblatt und Filter', async ({ b
   await p.getByTestId('role-sheet-close').click();
   await expect(sheet).toHaveCount(0);
 
-  await p.goto('/verzeichnis');
+  await p.goto('/members');
   await p.getByTestId('dir-filter-rolle').click();
   await p.getByTestId('dir-filter-rolle-club_admin').click();
   await expect(p.getByTestId(`dir-member-${ada}`).getByTestId('dir-club-admin')).toBeVisible({ timeout: 30_000 });
@@ -47,7 +47,7 @@ test('Verwaltung: Rolle anlegen, ordnen, zuweisen, verbergen, löschen', async (
   const mia = await openApp(browser, 'mia');
   const p = ada.page;
   try {
-    await p.goto('/admin/struktur');
+    await p.goto('/admin/structure');
     await expect(p.getByTestId('departments')).toBeVisible({ timeout: 60_000 });
     await expect(p.getByTestId('roles')).toHaveCount(0);
 
@@ -87,7 +87,7 @@ test('Verwaltung: Rolle anlegen, ordnen, zuweisen, verbergen, löschen', async (
     await p.getByTestId(`role-open-${id}`).click();
     await p.getByTestId('role-as-contact').click();
     await expect(m.getByTestId(`contact-role-${id}`)).toHaveCount(0, { timeout: 60_000 });
-    await m.goto(`/verzeichnis/${ole}`);
+    await m.goto(`/members/${ole}`);
     await expect(m.getByTestId('profile-role').filter({ hasText: name })).toBeVisible({ timeout: 60_000 });
     await expect(p.getByTestId('role-in-profile')).toBeEnabled();
     await p.getByTestId('role-in-profile').click();

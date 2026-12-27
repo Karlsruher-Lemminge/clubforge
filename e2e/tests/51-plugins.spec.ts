@@ -125,7 +125,7 @@ test('Plugins: Ada installiert, gibt frei, stellt ein, aktualisiert und entfernt
   await expect(card.getByTestId(`plugin-public-${slug}`)).toHaveCount(0);
 
   // Das Dienstkonto steht bei den Integrationen, verwaltet wird es hier
-  await page.goto('/admin/integrationen');
+  await page.goto('/admin/integrations');
   await expect(page.locator('[data-testid^="account-"]', { hasText: slug }).first()).toContainText('wird dort verwaltet');
   await page.goto('/admin/plugins');
   await card.getByTestId(`plugin-expand-${slug}`).click();

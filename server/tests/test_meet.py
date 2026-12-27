@@ -75,7 +75,7 @@ def finish(cookie, state, code="c", error=""):
 
 def connected():
     url, cookie, _ = begin()
-    assert finish(cookie, parse_qs(urlsplit(url).query)["state"][0]) == "verbunden=1"
+    assert finish(cookie, parse_qs(urlsplit(url).query)["state"][0]) == "connected=1"
 
 
 def refused(fn, *a):
@@ -90,10 +90,10 @@ def test_verbinden_verlangt_nur_eigene_treffen_und_speichert_verschluesselt(goog
     assert q["scope"] == [f"openid email {meet.SCOPE}"] and q["access_type"] == ["offline"]
     assert q["code_challenge_method"] == ["S256"] and q["redirect_uri"] == [meet.redirect_uri()]
     assert "HttpOnly" in raw and "Secure" in raw and "samesite=lax" in raw.lower() and "pytest-geheim" not in raw + url
-    assert finish(cookie, "falsch") == "fehler=invalid_state" and finish("", q["state"][0]) == "fehler=invalid_state"
-    assert finish(cookie, q["state"][0], "", "access_denied") == "fehler=meet_denied"
+    assert finish(cookie, "falsch") == "error=invalid_state" and finish("", q["state"][0]) == "error=invalid_state"
+    assert finish(cookie, q["state"][0], "", "access_denied") == "error=meet_denied"
     assert not google.calls
-    assert finish(cookie, q["state"][0]) == "verbunden=1"
+    assert finish(cookie, q["state"][0]) == "connected=1"
     with owner.connect() as c:
         row = str(c.execute(text("SELECT to_jsonb(a) FROM meet_account a")).scalar_one())
         log = str(c.execute(text("""SELECT after FROM audit_log WHERE action = 'meet.connect'
@@ -106,7 +106,7 @@ def test_verbinden_verlangt_nur_eigene_treffen_und_speichert_verschluesselt(goog
 def test_ohne_zustimmung_zum_anlegen_wird_nichts_gespeichert(google):
     google.scope = "openid email"
     url, cookie, _ = begin()
-    assert finish(cookie, parse_qs(urlsplit(url).query)["state"][0]) == "fehler=meet_scope_missing"
+    assert finish(cookie, parse_qs(urlsplit(url).query)["state"][0]) == "error=meet_scope_missing"
     assert not meet.status(who(ADA))["connected"]
 
 

@@ -49,7 +49,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | Im Browser: „Dieser Link gilt nicht mehr. …“ | älter als zwei Minuten, ein zweites Mal geöffnet oder neu geladen | in der App noch einmal auf **Im Browser öffnen** tippen |
 | „Das Plugin hat seine Seite verlassen und wurde deshalb geschlossen.“ | Link oder Weiterleitung im Rahmen | `ui.navigate` oder `ui.openExternal` verwenden |
 | Kein Menüeintrag | Seite nicht unter `slots` oder nur an einer [Stelle ohne Anzeige](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken); `visible_to` nennt eine Rolle, die du nicht hast; **Einträge in der App zeigen** ist aus | der Reihe nach prüfen, danach die App neu laden |
-| Datei des Pakets im eigenen Tab geöffnet: 404 | Seiten gibt es nur im Rahmen | über `/erweiterung/<plugin>/<seite>` öffnen |
+| Datei des Pakets im eigenen Tab geöffnet: 404 | Seiten gibt es nur im Rahmen | über `/plugin/<plugin>/<seite>` öffnen |
 | Seite bleibt leer, Konsole nennt „Content Security Policy“ | Skript im HTML, `onclick="…"`, oder ein nicht genannter Host | Skript in eine Datei; Host unter `connect_hosts` und freigeben |
 | Konsole nennt `localStorage` und „SecurityError“ | der Rahmen hat keinen Speicher | Daten in einer Sammlung speichern |
 | `confirm()` fragt nicht, `alert()` erscheint nicht | der Rahmen erlaubt keine Browserdialoge | Rückfrage auf der Seite selbst, [Abschottung](konzepte.md#abschottung) |
@@ -59,7 +59,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 
 | Code | Ursache | Abhilfe |
 |---|---|---|
-| `timeout` bei `connect()` | Seite läuft nicht im Rahmen von clubforge | über `/erweiterung/…` öffnen |
+| `timeout` bei `connect()` | Seite läuft nicht im Rahmen von clubforge | über `/plugin/…` öffnen |
 | `consent_required` | ohne Kennung geht der Aufruf nicht, und niemand wurde gefragt | nach einem Klick der Person `identity.token` aufrufen, dann wiederholen |
 | `consent_denied` | die Person hat abgelehnt; bis zum Neuladen fragt clubforge nicht wieder | erklären, wofür du es brauchst; ohne auskommen |
 | `missing_scope` | Recht fehlt im Manifest oder ist nicht erteilt | unter `scopes` eintragen, neue Fassung freigeben lassen |

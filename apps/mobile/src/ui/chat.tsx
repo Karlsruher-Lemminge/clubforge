@@ -869,7 +869,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
           <Muted testID="post-note" style={{ textAlign: 'center' }}>
             {blockedReason}
           </Muted>
-          {rulesBlocked ? <Button testID="rules-open" kind="secondary" label={tr('chat.rulesOpen')} onPress={() => router.push('/profil/regeln' as never)} /> : null}
+          {rulesBlocked ? <Button testID="rules-open" kind="secondary" label={tr('chat.rulesOpen')} onPress={() => router.push('/profile/rules' as never)} /> : null}
         </View>
       ) : (
         <View style={[styles.composerWrap, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
@@ -949,7 +949,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
                 testID="poll-new-btn"
                 accessibilityRole="button"
                 accessibilityLabel={tr('chat.composer.poll')}
-                onPress={() => router.push(`/chats/umfrage?conv=${conversationId}${!conv && occurrenceId ? `&occ=${occurrenceId}` : ''}${!conv && rideChat ? `&ride=${rideChat}` : ''}` as never)}
+                onPress={() => router.push(`/chats/poll?conv=${conversationId}${!conv && occurrenceId ? `&occ=${occurrenceId}` : ''}${!conv && rideChat ? `&ride=${rideChat}` : ''}` as never)}
                 style={({ pressed, ...st }) => [styles.squareBtn, styles.framed, { borderColor: t.border }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
               >
                 <ListChecks size={20} color={t.text} strokeWidth={2} />
