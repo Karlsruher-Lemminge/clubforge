@@ -18,10 +18,7 @@ export const fmtDay = (iso: string, locale = 'de-DE', now: Date = new Date()) =>
 /** Tag für sich allein: „Heute“, „Gestern“, „Morgen“, in dieser Woche „Di.“, sonst wie `fmtDay`. */
 export function fmtNear(iso: string, locale = 'de-DE', now: Date = new Date()): string {
   const days = daysAway(iso, now);
-  if (Math.abs(days) <= 1) {
-    const word = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day');
-    return word.charAt(0).toUpperCase() + word.slice(1);
-  }
+  if (Math.abs(days) <= 1) return translate(locale.startsWith('de') ? 'de' : 'en', days < 0 ? 'calendar.day.yesterday' : days > 0 ? 'calendar.day.tomorrow' : 'calendar.day.today');
   if (Math.abs(days) > 6) return fmtDay(iso, locale, now);
   const weekday = part(iso, locale, { weekday: 'short' });
   return locale.startsWith('de') && !weekday.endsWith('.') ? `${weekday}.` : weekday;

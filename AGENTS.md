@@ -774,6 +774,8 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
 - Termine speichern lokale Startzeit plus `tzid`; Anzeige in `Europe/Berlin` über `packages/core/src/format.ts`.
 - Eine vom Client gewählte ID darf nie eine berechnete sein (`chats._own_id`: UUIDv7), sonst belegt jemand vorab die ID
   einer fremden Einzelunterhaltung. Nur wo Gerät und Server dieselbe ID errechnen, prüft der Server genau diesen Wert.
+- Datum und Zahlen nur mit `Intl.DateTimeFormat`/`NumberFormat`: `RelativeTimeFormat`, `ListFormat` und andere kennt die
+  Laufzeit der Apps (Hermes) nicht, dort stürzt die Ansicht ab, während im Browser alles grün ist (`native-runtime.test.ts`).
 - PowerSync-Tabellen sind lokal Views: kein `INSERT OR REPLACE`, erst prüfen, dann `INSERT` oder `UPDATE`.
 
 ### Abhängigkeiten

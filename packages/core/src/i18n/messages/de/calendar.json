@@ -2,6 +2,11 @@
   "list": "Liste",
   "week": "Woche",
   "today": "Heute",
+  "day": {
+    "yesterday": "Gestern",
+    "today": "Heute",
+    "tomorrow": "Morgen"
+  },
   "todayWithWeekday": "Heute, {weekday}",
   "previousWeek": "Vorige Woche",
   "nextWeek": "Nächste Woche",
