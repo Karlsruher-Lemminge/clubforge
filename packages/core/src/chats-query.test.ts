@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 
 import { canArchiveChat, CHATS_ARCHIVE, showsArchive } from './chat-list';
-import { Q_CHATS, Q_CHATS_ARCHIVED, Q_CHATS_ARCHIVED_COUNT, Q_CONVERSATION, Q_UNREAD_TOTAL, Q_UNSENT } from './queries';
+import { Q_CHATS, Q_CHATS_ARCHIVED, Q_CHATS_ARCHIVED_COUNT, Q_CONVERSATION, Q_POLLS, Q_UNREAD_TOTAL, Q_UNSENT } from './queries';
 import { AppSchema } from './schema';
 
 const ME = 'ich';
@@ -50,6 +50,34 @@ describe('Q_CHATS: wer mich erwähnt', () => {
     add('member_block', { id: 'b', member_id: ME, blocked_member_id: 'tom' });
     say('m1', 'tom', 1, 'hallo', [ME]);
     expect(row().mention_blocked).toBe(1);
+  });
+});
+
+describe('Q_POLLS', () => {
+  it('offene nach Frist, dann beendete; ohne gelöschte und abgelaufene, mit eigener Stimme', () => {
+    const { add, say, db } = setup();
+    const poll = (id: string, more: Record<string, string | number | null> = {}, message = {}) => {
+      say(id, 'tom', 1, id, [], message);
+      add('poll', { id, conversation_id: 'c', question: id, kind: 'choice', created_by: 'tom', created_at: '2026-12-20T10:00:00.000Z', ...more });
+    };
+    poll('ohne-frist');
+    poll('spaet', { deadline: '2026-12-30T10:00:00.000Z' });
+    poll('bald', { deadline: '2026-12-26T10:00:00.000Z' });
+    poll('frist-vorbei', { deadline: '2026-12-24T10:00:00.000Z' });
+    poll('geheim-beendet', { closed_at: '2026-12-25T10:00:00.000Z', secret: 1 });
+    poll('geloescht', {}, { deleted_at: NOW });
+    poll('abgelaufen', {}, { expires_at: '2026-12-25T11:00:00.000Z' });
+    add('poll_vote', { id: 'v', poll_id: 'bald', member_id: ME });
+    add('poll_vote', { id: 'w', poll_id: 'spaet', member_id: 'tom' });
+    add('poll_ballot', { id: 'b', poll_id: 'geheim-beendet', member_id: ME });
+    const rows = db.prepare(Q_POLLS).all(ME, NOW) as { id: string; open: number; voted: number }[];
+    expect(rows.map((r) => [r.id, r.open, r.voted])).toEqual([
+      ['bald', 1, 1],
+      ['spaet', 1, 0],
+      ['ohne-frist', 1, 0],
+      ['geheim-beendet', 0, 1],
+      ['frist-vorbei', 0, 0],
+    ]);
   });
 });
 

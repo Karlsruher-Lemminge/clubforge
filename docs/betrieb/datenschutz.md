@@ -234,6 +234,12 @@ Nur mit den Rechten `stats:…`, die ein Vereins-Admin dem Plugin erteilt, und n
 
 Termine privater Gruppen kommen in beiden nicht vor. Gespeichert wird dafür nichts zusätzlich.
 
+## Umfragen auswerten
+
+Wer eine Umfrage angelegt hat, sieht online, wer noch fehlt, und kann das Ergebnis mit Namen als CSV speichern (Eintrag im
+Audit-Log). Gespeichert wird dafür nichts Neues; die Datei liegt danach bei der Person. Bei anonymen Umfragen und geheimen
+Wahlen nennen Anzeige und Datei keine Namen, nur Summen.
+
 ## Geheime Wahl
 
 Bei einer anonymen Umfrage sehen andere nur Zahlen, in der Datenbank steht die Stimme aber mit der Person. Bei einer **geheimen

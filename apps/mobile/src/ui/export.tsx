@@ -11,13 +11,12 @@ import { Share as LucideShare } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 
-import { failure } from '../auth/types';
 import { addToCalendar } from '../calendar-entry';
 import { useClubs } from '../clubs/context';
 import { SAME_ORIGIN } from '../config';
+import { download, saveCsv } from '../csv';
 import { useErrorText, useI18n } from '../i18n';
 import { useMe, useSession } from '../session';
-import { shareText } from '../share-file';
 import { FS } from './fonts';
 import { CalendarDays, ExternalLink, type IconType } from './icons';
 import { Button, Group, IconButton, ListRow, Text } from './kit';
@@ -43,12 +42,7 @@ export function ExportParticipants({ occurrenceId }: { occurrenceId: string }) {
     setError(null);
     try {
       const path = `/api/v1/occurrences/${encodeURIComponent(occurrenceId)}/participants.csv`;
-      const res = await fetch(auth.apiBase + path, { credentials: 'same-origin', headers: await auth.headers() });
-      if (!res.ok) throw await failure(res);
-      const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'teilnehmer.csv';
-      if (Platform.OS === 'web') download(name, await res.blob());
-      else if (Platform.OS === 'ios') await shareText(csvText(await res.text()), name);
-      else await Share.share({ title: name, message: (await res.text()).replace(/^\uFEFF/, '') });
+      await saveCsv(auth, path, 'teilnehmer.csv');
     } catch (e) {
       setError(e);
     } finally {
@@ -66,18 +60,6 @@ export function ExportParticipants({ occurrenceId }: { occurrenceId: string }) {
       ) : null}
     </View>
   );
-}
-
-/** `text()` entfernt das BOM, an dem Excel und Numbers UTF-8 erkennen. */
-const csvText = (s: string) => `\uFEFF${s.replace(/^\uFEFF/, '')}`;
-
-function download(name: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** Knopf im Kopf des Termin-Details: Link teilen und den Termin in den eigenen Kalender übernehmen. */

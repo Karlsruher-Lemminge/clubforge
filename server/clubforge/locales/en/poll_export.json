@@ -1,0 +1,11 @@
+{
+  "yes": "Yes",
+  "maybe": "If needed",
+  "no": "No",
+  "option": "Option",
+  "votes": "Votes",
+  "voted": "People who voted",
+  "unknown": "Unknown",
+  "total": "Total {answer}",
+  "name": "Name"
+}

@@ -664,5 +664,9 @@
   "Bitte aktualisiere die App, um einen Anmeldeweg zu verknüpfen": "Please update the app to link a sign-in method",
   "Diese Adresse teilen sich diese Mitglieder nicht mehr": "These members no longer share this address",
   "Den Änderungsverlauf sieht nur, wer den Termin bearbeiten darf": "Only people who may edit this event can see its history",
-  "Diesen Feiertag gibt es in diesem Bundesland nicht": "This state does not have that public holiday"
+  "Diesen Feiertag gibt es in diesem Bundesland nicht": "This state does not have that public holiday",
+  "Das sieht nur, wer die Umfrage angelegt hat": "Only the person who created the poll can see this",
+  "Zu dieser Umfrage gibt es kein Ergebnis": "There is no result for this poll",
+  "Das Ergebnis gibt es erst nach dem Ende der Umfrage": "The result is available once the poll has ended",
+  "Das Ergebnis siehst du erst nach deiner eigenen Stimme": "You see the result after your own vote"
 }

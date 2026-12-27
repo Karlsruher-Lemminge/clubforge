@@ -10,6 +10,7 @@ import {
   berlinIso,
   bestOption,
   cap,
+  CHATS_POLLS,
   dateLocale,
   fmtDay,
   fmtTime,
@@ -20,6 +21,7 @@ import {
   POLL_MAX_OPTIONS,
   type PollAnswer,
   type PollCounts,
+  type PollPhase,
   pollPhase,
   resultsShown,
   SECRET_MIN_VOTES,
@@ -33,16 +35,17 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '../auth/types';
 import { useAllTerms } from '../club-config';
-import { type OpenPollRow, type PollOptionRow, type PollRow, type PollVoteRow, useOpenPolls, usePoll, usePollOptions, usePollVotes } from '../data';
+import { saveCsv } from '../csv';
+import { type OpenPollRow, type PollListRow, type PollOptionRow, type PollRow, type PollVoteRow, useOpenPolls, usePoll, usePollOptions, usePolls, usePollVotes } from '../data';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline, useIntent } from '../online';
 import { useMe, useSession } from '../session';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Check, ChevronDown, ChevronUp, ListChecks } from './icons';
-import { Avatar, Button, Group, ListRow, Muted, readableOn, Row, Section, Tag, Text, TextInput } from './kit';
+import { Avatar, Button, EmptyState, Group, ListRow, Loading, Muted, readableOn, Row, Section, Tag, Text, TextInput } from './kit';
 import { useKeepReplyDragOff } from './reply-drag';
-import { CARD_RADIUS, focusRing, INPUT_RADIUS, RAIL_RADIUS, statusColor, statusDot, type Theme, useTheme } from './theme';
+import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RAIL_RADIUS, statusColor, statusDot, type Theme, useTheme } from './theme';
 
 const ANSWERS: PollAnswer[] = ['yes', 'maybe', 'no'];
 const ANSWER_STATUS: Record<PollAnswer, 'going' | 'maybe' | 'declined'> = { yes: 'going', maybe: 'maybe', no: 'declined' };
@@ -209,7 +212,77 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
           <Button testID={phase === 'closed' ? 'poll-reopen' : 'poll-close'} kind="secondary" label={phase === 'closed' ? tr('polls.reopen') : tr('polls.close')} disabled={busy} onPress={() => void toggleClosed()} />
         ) : null}
       </Row>
+      {creator ? <PollOwner poll={poll} phase={phase} voted={voted} /> : null}
       {error ? <Muted testID="poll-error" style={{ color: t.danger }}>{error}</Muted> : null}
+    </View>
+  );
+}
+
+interface Missing {
+  /** `null`: anonym oder geheim, dann nur Zahlen */
+  names: { id: string; name: string }[] | null;
+  voted: number | null;
+  readers: number | null;
+  /** Ergebnis noch nicht freigegeben */
+  pending: boolean;
+}
+
+/**
+ * Nur für die anlegende Person (F-POLL-04), online vom Server: wer noch fehlt und das Ergebnis als CSV. Bei anonymen
+ * Umfragen und geheimen Wahlen nennt schon der Server niemanden.
+ */
+function PollOwner({ poll, phase, voted }: { poll: PollRow; phase: PollPhase; voted: boolean }) {
+  const { t: tr } = useI18n();
+  const t = useTheme();
+  const errorText = useErrorText();
+  const me = useMe();
+  const { auth } = useSession();
+  const [missing, setMissing] = useState<Missing | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const nameless = !!(poll.anonymous || poll.secret);
+  const revealed = phase === 'closed' || (!poll.secret && poll.results_visibility !== 'after_close');
+  if (!revealed) return null;
+  const run = async (f: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await f();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const path = `/api/v1/polls/${encodeURIComponent(poll.id)}`;
+  const names = missing?.names?.map((n) => (n.id === me ? tr('polls.owner.you', { name: n.name }) : n.name));
+  return (
+    <View testID="poll-owner" style={{ gap: 4 }}>
+      <Row style={{ flexWrap: 'wrap', columnGap: 16 }}>
+        <Button
+          testID="poll-missing"
+          kind="ghost"
+          label={missing ? tr('polls.owner.hide') : nameless ? tr('polls.owner.turnout') : tr('polls.owner.missing')}
+          disabled={busy}
+          onPress={() => (missing ? setMissing(null) : void run(async () => setMissing(await auth.apiGet<Missing>(`${path}/missing`))))}
+        />
+        {resultsShown(poll.results_visibility, voted, phase === 'closed') && !(poll.secret && (poll.voters ?? 0) < SECRET_MIN_VOTES) ? (
+          <Button testID="poll-export" kind="ghost" label={tr('polls.owner.export')} disabled={busy} onPress={() => void run(() => saveCsv(auth, `${path}/results.csv`, 'umfrage.csv'))} />
+        ) : null}
+      </Row>
+      {missing ? (
+        <View testID="poll-missing-list" style={{ gap: 2 }}>
+          {names?.length ? <Text style={{ color: t.text, fontSize: FS.md, lineHeight: 21 }}>{names.join(', ')}</Text> : null}
+          <Muted>
+            {missing.pending
+              ? tr('polls.afterEnd')
+              : names && !names.length
+                ? tr('polls.owner.complete')
+                : tr('polls.owner.progress', { voted: missing.voted ?? 0, readers: missing.readers ?? 0 })}
+          </Muted>
+        </View>
+      ) : null}
+      {error ? <Muted testID="poll-owner-error" style={{ color: t.danger }}>{error}</Muted> : null}
     </View>
   );
 }
@@ -543,9 +616,57 @@ export function OpenPolls({ line }: { line?: boolean }) {
       </View>
     );
   return (
-    <Section title={tr('polls.open')} testID="open-polls">
+    <Section title={tr('polls.open')} testID="open-polls" action={<Button testID="open-polls-all" kind="ghost" label={tr('polls.all')} onPress={() => router.push(CHATS_POLLS)} />}>
       {rows}
     </Section>
+  );
+}
+
+/** Übersicht (F-POLL-04): alle Umfragen auf dem Gerät, offen und beendet; ein Tipp führt zur Umfrage im Chat. */
+export function PollList() {
+  const { t: tr, locale } = useI18n();
+  const terms = useAllTerms();
+  const t = useTheme();
+  const { data, isLoading } = usePolls();
+  const dl = dateLocale(locale);
+  if (isLoading) return <Loading label={tr('common.loading')} />;
+  if (!data.length) return <EmptyState testID="polls-empty">{tr('polls.list.empty')}</EmptyState>;
+  const row = (p: PollListRow) => {
+    const kind = p.secret ? tr('polls.secret') : p.kind === 'scheduling' ? tr('polls.scheduling') : null;
+    const when = p.open
+      ? p.deadline && tr('polls.until', { day: fmtDay(p.deadline, dl), time: fmtTime(p.deadline, dl) })
+      : p.ended_at && tr('polls.list.endedOn', { day: fmtDay(p.ended_at, dl) });
+    return (
+      <ListRow
+        key={p.id}
+        testID={`poll-row-${p.id}`}
+        title={p.question}
+        subtitle={
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>
+            {[kind, where(p, tr, terms), when, p.open && p.voted ? tr('polls.list.voted') : null].filter(Boolean).join(' · ')}
+            {p.open && !p.voted ? <Text style={{ fontWeight: '700', color: accentText(t) }}>{` · ${tr('polls.list.yours')}`}</Text> : null}
+          </Text>
+        }
+        onPress={() => router.push(`/chats/${p.conversation_id}?m=${p.id}` as never)}
+      />
+    );
+  };
+  const open = data.filter((p) => p.open);
+  const ended = data.filter((p) => !p.open);
+  return (
+    <View style={{ maxWidth: 720, gap: 20 }}>
+      {open.length ? (
+        <Section title={tr('polls.list.open')} testID="polls-open">
+          <Group>{open.map(row)}</Group>
+        </Section>
+      ) : null}
+      {ended.length ? (
+        <Section title={tr('polls.list.ended')} testID="polls-ended">
+          <Group>{ended.map(row)}</Group>
+        </Section>
+      ) : null}
+      <Muted>{tr('polls.list.range')}</Muted>
+    </View>
   );
 }
 

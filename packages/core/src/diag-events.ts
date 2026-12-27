@@ -84,7 +84,7 @@ export const COMMAND_NAMES: ReadonlySet<string> = new Set(Object.keys(COMMANDS))
 
 /** Fehlercodes des Servers (`Problem`) und der App. Ein neuer Code erscheint bis zum Eintrag hier als `other`. */
 export const ERROR_CODES: ReadonlySet<string> = new Set([
-  'bulk_change', 'event_limit', 'event_past', 'no_source', 'removed_by_club', 'single_event',
+  'no_result', 'vote_first', 'bulk_change', 'event_limit', 'event_past', 'no_source', 'removed_by_club', 'single_event',
   'webhook_disabled', 'test_pending', 'delivery_pending', 'cursor_expired',
   'access_denied', 'address_not_shared', 'already_voted', 'already_decided', 'already_driving', 'already_passenger', 'already_published', 'app_blocked', 'app_deletion_pending', 'app_too_old',
   'attachments_off', 'attendance_closed', 'attendance_too_early', 'audience_locked', 'bad_request', 'blocked', 'blocked_word', 'builtin', 'cannot_archive', 'cannot_leave', 'capacity_full',
@@ -124,7 +124,7 @@ export const ROUTES: ReadonlySet<string> = new Set([
   '/', '/admin', '/admin/anmeldung', '/admin/datenschutz', '/admin/fehlerberichte', '/admin/google-kalender', '/admin/inhalte',
   '/admin/integrationen', '/admin/loeschanfragen', '/admin/meldungen', '/admin/mitglieder', '/admin/mitgliederquelle', '/admin/module',
   '/admin/bildschirme', '/admin/orte', '/admin/plugins', '/admin/profil', '/admin/apps', '/admin/programme', '/admin/protokoll', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system', '/admin/videotreffen',
-  '/admin/verein', '/admin/wartung', '/anmelden', '/chats', '/chats/[id]', '/chats/archiv', '/chats/neu', '/chats/umfrage', '/einsendungen/[slug]', '/erweiterung/[slug]/[seite]', '/glocke', '/info/[id]',
+  '/admin/verein', '/admin/wartung', '/anmelden', '/chats', '/chats/[id]', '/chats/archiv', '/chats/neu', '/chats/umfrage', '/chats/umfragen', '/einsendungen/[slug]', '/erweiterung/[slug]/[seite]', '/glocke', '/info/[id]',
   '/join', '/kalender', '/meldungen/[id]', '/neuigkeiten', '/neuigkeiten/[id]', '/neuigkeiten/bearbeiten/[id]', '/neuigkeiten/neu', '/profil',
   '/profil/anmeldewege', '/profil/bearbeiten', '/profil/benachrichtigungen', '/profil/darstellung', '/profil/daten',
   '/profil/fehler-melden', '/profil/geraete', '/profil/konto-loeschen', '/profil/meldungen', '/profil/plugins', '/profil/apps', '/profil/programme', '/profil/regeln', '/profil/ueber', '/rudel',
@@ -143,7 +143,7 @@ export const ERROR_TYPES: ReadonlySet<string> = new Set([
 export const API_AREAS: ReadonlySet<string> = new Set([
   'admin', 'auth', 'branding', 'calendar', 'commands', 'conversations', 'events', 'exports', 'files', 'healthz', 'ical', 'image-approvals', 'me', 'members',
   'messages', 'news',
-  'notifications', 'occurrences', 'plugins', 'problem-reports', 'push', 'readyz', 'reports', 'search', 'version', 'webapp',
+  'notifications', 'occurrences', 'plugins', 'polls', 'problem-reports', 'push', 'readyz', 'reports', 'search', 'version', 'webapp',
 ]);
 
 const PLATFORMS: ReadonlySet<string> = new Set(['ios', 'android', 'web', 'macos', 'windows', 'linux']);

@@ -36,6 +36,7 @@ from . import (
     moderation,
     news,
     participants,
+    poll_results,
     privacy,
     profile,
     push,
@@ -185,6 +186,7 @@ app.include_router(plugin_files.router)
 app.mount("/api/v1/integration", service_events.api)  # mit den Endpunkten aus service_events
 app.include_router(participants.router)
 app.include_router(event_history.router)
+app.include_router(poll_results.router, dependencies=[club_config.module_gate("polls")])
 app.include_router(gcal.router, dependencies=[club_config.module_gate("gcal")])
 app.include_router(news.router, dependencies=[club_config.module_gate("news")])
 # ohne S3 antwortet files selbst mit 503 `attachments_off`; der Schalter der Verwaltung gilt zusätzlich

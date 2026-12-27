@@ -100,5 +100,24 @@
   "secretFinal": "Deine Stimme ist endgültig. Wen oder was du wählst, wird nirgends mit deinem Namen gespeichert.",
   "cast": "Stimme abgeben",
   "castDone": "Du hast abgestimmt.",
-  "tooFew": "Kein Ergebnis: weniger als {count} Stimmen"
+  "tooFew": "Kein Ergebnis: weniger als {count} Stimmen",
+  "all": "Umfragen",
+  "list": {
+    "open": "Offen",
+    "ended": "Beendet",
+    "empty": "Noch keine Umfragen.",
+    "endedOn": "beendet {day}",
+    "voted": "abgestimmt",
+    "yours": "Deine Stimme fehlt",
+    "range": "Umfragen der letzten 90 Tage."
+  },
+  "owner": {
+    "missing": "Wer fehlt noch?",
+    "turnout": "Beteiligung",
+    "hide": "Ausblenden",
+    "export": "Als CSV speichern",
+    "you": "{name} (du)",
+    "complete": "Alle haben abgestimmt.",
+    "progress": "{voted} von {readers} haben abgestimmt."
+  }
 }

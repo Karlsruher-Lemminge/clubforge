@@ -673,6 +673,30 @@ export const Q_OPEN_POLLS = `
            CASE WHEN p.deadline < ?4 THEN p.deadline END, p.created_at DESC
   LIMIT ${OPEN_POLLS_MAX}`;
 
+/**
+ * Übersicht (F-POLL-04): alle Umfragen auf dem Gerät (90 Tage, wie die Nachrichten), auch aus archivierten Unterhaltungen.
+ * Offene zuerst, die mit der nächsten Frist vorn; danach die beendeten, neueste zuerst. ?1 = ich, ?2 = jetzt (ISO).
+ */
+export const Q_POLLS = `
+  SELECT p.id, p.question, p.kind, p.secret, p.deadline, p.conversation_id, c.kind AS conv_kind, c.subject, r.name AS rudel_name,
+         coalesce(o.title_override, ev.title) AS event_title,
+         (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
+            JOIN member mm ON mm.id = j.value WHERE j.value <> ?1) AS dm_names,
+         a.display_name AS author,
+         (p.closed_at IS NULL AND (p.deadline IS NULL OR p.deadline > ?2)) AS open,
+         coalesce(p.closed_at, p.deadline) AS ended_at,
+         (EXISTS (SELECT 1 FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = ?1)
+          OR EXISTS (SELECT 1 FROM poll_ballot b WHERE b.poll_id = p.id AND b.member_id = ?1)) AS voted
+  FROM poll p
+  JOIN message x ON x.id = p.id
+  JOIN conversation c ON c.id = p.conversation_id
+  LEFT JOIN rudel r ON r.id = c.rudel_id
+  LEFT JOIN occurrence o ON o.id = c.occurrence_id
+  LEFT JOIN event ev ON ev.id = o.event_id
+  LEFT JOIN member a ON a.id = p.created_by
+  WHERE x.deleted_at IS NULL AND ${LIVE('x', '?2')}
+  ORDER BY open DESC, CASE WHEN open THEN coalesce(p.deadline, '9999') END, coalesce(ended_at, p.created_at) DESC, p.created_at DESC`;
+
 /** Hinweis, ob ich in einem Rudel Umfragen anlegen darf (F-RUD-06; verbindlich entscheidet der Server). ?1 = Rudel, ?2 = ich. */
 export const Q_CAN_CREATE_POLL = `
   SELECT (coalesce((SELECT role FROM rudel_membership WHERE rudel_id = ?1 AND member_id = ?2), '') = 'admin'

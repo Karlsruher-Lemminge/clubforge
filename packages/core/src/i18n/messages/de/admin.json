@@ -627,7 +627,8 @@
       "app": "Apps",
       "screen": "Bildschirme",
       "meet": "Videotreffen",
-      "address_owner": "Geteilte Adressen"
+      "address_owner": "Geteilte Adressen",
+      "poll": "Umfragen"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -759,7 +760,8 @@
       "meet_connect": "Google-Konto für Videotreffen verbunden",
       "meet_disconnect": "Google-Konto für Videotreffen getrennt",
       "address_owner_set": "Geteilte Adresse zugeordnet",
-      "address_owner_unset": "Zuordnung einer Adresse aufgehoben"
+      "address_owner_unset": "Zuordnung einer Adresse aufgehoben",
+      "poll_export": "Ergebnis einer Umfrage exportiert"
     },
     "field": {
       "name": "Name",

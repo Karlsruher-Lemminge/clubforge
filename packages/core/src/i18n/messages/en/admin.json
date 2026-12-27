@@ -627,7 +627,8 @@
       "app": "Apps",
       "screen": "Screens",
       "meet": "Video meetings",
-      "address_owner": "Shared addresses"
+      "address_owner": "Shared addresses",
+      "poll": "Polls"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -759,7 +760,8 @@
       "meet_connect": "Google account for video meetings connected",
       "meet_disconnect": "Google account for video meetings disconnected",
       "address_owner_set": "Shared address assigned",
-      "address_owner_unset": "Address assignment removed"
+      "address_owner_unset": "Address assignment removed",
+      "poll_export": "Poll result exported"
     },
     "field": {
       "name": "Name",

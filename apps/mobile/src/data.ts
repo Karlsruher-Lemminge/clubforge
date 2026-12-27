@@ -46,6 +46,7 @@ import {
   Q_POLL,
   Q_POLL_OPTIONS,
   Q_POLL_VOTES,
+  Q_POLLS,
   Q_PLACES,
   Q_PROFILE,
   Q_PROFILE_RUDEL,
@@ -794,6 +795,19 @@ export interface OpenPollRow {
   event_title: string | null;
   dm_names: string | null;
   author: string | null;
+}
+
+export interface PollListRow extends OpenPollRow {
+  secret: number | null;
+  open: number;
+  /** beendet oder Frist abgelaufen */
+  ended_at: string | null;
+  voted: number;
+}
+
+/** Alle Umfragen auf dem Gerät (F-POLL-04). */
+export function usePolls() {
+  return useQuery<PollListRow>(Q_POLLS, [useMe(), useNowIso(60_000)]);
 }
 
 export function usePoll(id: string) {

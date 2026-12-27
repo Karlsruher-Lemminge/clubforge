@@ -588,6 +588,12 @@ Als Mitglied will ich festlegen können, dass Nachrichten in einer Unterhaltung 
 **F-POLL-03: Erinnerung**
 - AK1: Optional erhalten alle, die noch nicht abgestimmt haben, 24 h vor der Frist eine Erinnerung.
 
+**F-POLL-04: Übersicht und Auswertung**
+- AK1: Eine Seite „Umfragen“ (`/chats/umfragen`) zeigt alle Umfragen, die ich sehe und die auf dem Gerät liegen (90 Tage), offene zuerst, dann beendete. Sie ist über die Chats und den Kasten auf „Heute“ erreichbar; ein Tipp führt zur Umfrage in ihrer Unterhaltung.
+- AK2: Wer die Umfrage angelegt hat, sieht „Wer fehlt noch?“ mit Namen: Personen, die die Unterhaltung lesen können und im Verein sichtbar sind. Wer nur über eine Gruppe dazugehört, die die fragende Person nicht sieht, fehlt in Namen und Zahl.
+- AK3: Wer sie angelegt hat, speichert das Ergebnis als CSV: Personen × Optionen mit Summen. Der Export steht im Audit-Log.
+- AK4: Anonyme Umfragen und geheime Wahlen nennen weder in der App noch in der API noch im Export Namen, nur Summen. Bei „nach Ende“ und bei geheimen Wahlen gibt es beides erst nach dem Ende, bei „nach eigener Stimme“ den Export erst nach der eigenen Stimme.
+
 ### 3.9 Neuigkeiten (`F-NEWS`)
 
 **F-NEWS-01: Neuigkeit schreiben**
@@ -687,7 +693,7 @@ lokalen Datenbank.
   Antwort sofort, ebenso beim Vereinswechsel und beim Abmelden. Abmelden sendet zuerst; geht das nicht, fragt die App nach,
   bevor sie Ungesendetes verwirft. Ist der Termin voll und hat eine Warteliste, heißt der Knopf „Warteliste“. „Alle offenen“ öffnet den Kalender mit dem Filter „Ohne Antwort“.
 - AK4: **Neu im Verein**: höchstens drei Neuigkeiten als Zeilen, angeheftete zuerst, sonst aus den letzten 30 Tagen.
-- AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe, unter den Antworten.
+- AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe, unter den Antworten; „Umfragen“ führt zu allen (F-POLL-04).
 - AK6: **Apps**: höchstens drei Karten aus Integrationen, und nur solche mit Knopf oder an mich persönlich; die übrigen unter „Verein“ › Apps.
 - AK7: Am Desktop (ab 1200 px Fensterbreite) zwei Spalten unter den Hinweisen: links AK2, AK3 und AK5, rechts AK4 und AK6; der Titel grüßt mit dem
   Anzeigenamen.

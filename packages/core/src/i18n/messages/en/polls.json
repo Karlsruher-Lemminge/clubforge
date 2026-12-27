@@ -100,5 +100,24 @@
   "secretFinal": "Your vote is final. Your choice is never stored with your name.",
   "cast": "Cast vote",
   "castDone": "You have voted.",
-  "tooFew": "No result: fewer than {count} votes"
+  "tooFew": "No result: fewer than {count} votes",
+  "all": "Polls",
+  "list": {
+    "open": "Open",
+    "ended": "Ended",
+    "empty": "No polls yet.",
+    "endedOn": "ended {day}",
+    "voted": "voted",
+    "yours": "Your vote is missing",
+    "range": "Polls from the last 90 days."
+  },
+  "owner": {
+    "missing": "Who is missing?",
+    "turnout": "Turnout",
+    "hide": "Hide",
+    "export": "Save as CSV",
+    "you": "{name} (you)",
+    "complete": "Everyone has voted.",
+    "progress": "{voted} of {readers} have voted."
+  }
 }
