@@ -22,6 +22,7 @@ export * from './draft';
 export * from './extensions';
 export * from './file-name';
 export * from './format';
+export * from './hyphens';
 export * from './gestures';
 export * from './seats';
 export * from './guests';

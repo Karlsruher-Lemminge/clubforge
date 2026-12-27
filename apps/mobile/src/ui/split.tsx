@@ -82,22 +82,23 @@ export function SplitFrame({ lists, children }: { lists: Record<SplitSection, Re
   const t = useTheme();
   const { width } = useWindowDimensions();
   const section = useSplitSection();
-  if (!section) return <>{children}</>;
-  const { list, detail } = splitWidths(width, section);
+  const outer = { brand: useContext(HeaderBrand), extras: useContext(HeaderExtras), sync: useContext(HeaderSync) };
+  const widths = section ? splitWidths(width, section) : null;
+  // Mit und ohne Liste derselbe Baum: Beim Drehen kommt links nur die Liste dazu, die Seite behält ihre Eingaben
   return (
-    <InSplit.Provider value={detail}>
-      <View testID={SPLIT_TEST_IDS[section]} style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }}>
-        <View testID="split-list" style={{ width: list, borderRightWidth: 1, borderRightColor: t.divider }}>
-          <NarrowPane.Provider value key={section}>
-            {lists[section]}
-          </NarrowPane.Provider>
-        </View>
-        <View testID="split-detail" style={{ flex: 1, minWidth: 0 }}>
-          <HeaderBrand.Provider value={null}>
-            <HeaderExtras.Provider value={null}>
-            <HeaderSync.Provider value={null}>
-              {children}
-            </HeaderSync.Provider>
+    <InSplit.Provider value={widths?.detail ?? null}>
+      <View testID={section ? SPLIT_TEST_IDS[section] : undefined} style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }}>
+        {section && widths ? (
+          <View testID="split-list" style={{ width: widths.list, borderRightWidth: 1, borderRightColor: t.divider }}>
+            <NarrowPane.Provider value key={section}>
+              {lists[section]}
+            </NarrowPane.Provider>
+          </View>
+        ) : null}
+        <View testID={section ? 'split-detail' : undefined} style={{ flex: 1, minWidth: 0 }}>
+          <HeaderBrand.Provider value={section ? null : outer.brand}>
+            <HeaderExtras.Provider value={section ? null : outer.extras}>
+              <HeaderSync.Provider value={section ? null : outer.sync}>{children}</HeaderSync.Provider>
             </HeaderExtras.Provider>
           </HeaderBrand.Provider>
         </View>

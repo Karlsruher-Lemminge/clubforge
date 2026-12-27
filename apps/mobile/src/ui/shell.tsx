@@ -94,24 +94,39 @@ export function Shell({ children }: { children: ReactNode }) {
   const modules = useModules();
   const admin = useIsClubAdmin();
 
-  if (wide) {
-    // Begriffe des Vereins für Gruppen und Mitglieder; ohne Verzeichnis (Modul aus) kein Eintrag dafür
-    const main: (NavItem | typeof SEARCH | typeof BELL)[] = [
-      { ...HOME, label: tr('nav.today') },
-      { ...CALENDAR, label: tr('nav.calendar') },
-      { ...CHATS, label: tr('nav.chats') },
-      { ...GROUPS, label: cap(g.other) },
-      ...(modules.directory ? [{ ...MEMBERS, label: cap(terms.member.other) }] : []),
-      { ...SEARCH, label: tr('nav.search') },
-      { ...BELL, label: tr('nav.notifications') },
-    ];
-    const own: NavItem[] = [...(admin ? [{ ...ADMIN, label: tr('nav.admin') }] : []), { ...PROFILE, label: tr('nav.me') }];
-    const side = (e: (typeof main)[number]) => (
-      <SideItem key={e.testID} item={e} active={e.match(path)} t={t} count={e.testID === 'nav-chats' ? unread : e.testID === 'nav-glocke' ? bell : 0} />
-    );
-    return (
-      // Tablet und großes Handy quer: Statusleiste auf einem Streifen in der Farbe der Seitenleiste, seitlich Platz für die Aussparung
-      <View style={[styles.fill, { flexDirection: 'row', backgroundColor: navBg(t), paddingTop: insets.top, paddingLeft: insets.left }]}>
+  // Begriffe des Vereins für Gruppen und Mitglieder; ohne Verzeichnis (Modul aus) kein Eintrag dafür
+  const main: (NavItem | typeof SEARCH | typeof BELL)[] = [
+    { ...HOME, label: tr('nav.today') },
+    { ...CALENDAR, label: tr('nav.calendar') },
+    { ...CHATS, label: tr('nav.chats') },
+    { ...GROUPS, label: cap(g.other) },
+    ...(modules.directory ? [{ ...MEMBERS, label: cap(terms.member.other) }] : []),
+    { ...SEARCH, label: tr('nav.search') },
+    { ...BELL, label: tr('nav.notifications') },
+  ];
+  const own: NavItem[] = [...(admin ? [{ ...ADMIN, label: tr('nav.admin') }] : []), { ...PROFILE, label: tr('nav.me') }];
+  const side = (e: (typeof main)[number]) => (
+    <SideItem key={e.testID} item={e} active={e.match(path)} t={t} count={e.testID === 'nav-chats' ? unread : e.testID === 'nav-glocke' ? bell : 0} />
+  );
+  const nav: NavItem[] = [
+    { ...HOME, label: tr('nav.today') },
+    { ...CALENDAR, label: tr('nav.calendar') },
+    { ...CHATS, label: tr('nav.chats') },
+    { ...CLUB, label: tr('nav.club') },
+    { ...PROFILE, label: tr('nav.me') },
+  ];
+  // Streifen der Statusleiste in der Farbe des Seitenkopfs: nur der Termin in der Kopffarbe
+  const top = ownHeader ? headerBg(t) : t.bg;
+  const lightTop = !t.dark && !ownHeader;
+  // Ein Baum für schmal und breit: Dreht jemand das iPad oder zieht das Fenster breiter, bleibt die Seite mit allen Eingaben
+  // stehen. Mit zwei getrennten Bäumen baute React sie neu auf, und ein halb ausgefülltes Formular war leer.
+  return (
+    <HeaderBrand.Provider value={wide ? null : <Brand t={t} size={40} compact />}>
+    <HeaderExtras.Provider value={wide ? null : <MobileHeaderActions t={t} path={path} bell={bell} onNavy={ownHeader} />}>
+    <HeaderSync.Provider value={wide ? null : <SyncStatus t={t} compact />}>
+    {/* Breit: Statusleiste auf einem Streifen in der Farbe der Seitenleiste, seitlich Platz für die Aussparung */}
+    <View style={[styles.fill, { paddingTop: insets.top }, wide ? { flexDirection: 'row', backgroundColor: navBg(t), paddingLeft: insets.left } : { backgroundColor: top }]}>
+      {wide ? (
         <View style={[styles.sidebar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.sideBrand}>
             <Brand t={t} size={44} />
@@ -139,56 +154,33 @@ export function Shell({ children }: { children: ReactNode }) {
             </Pressable>
           </View>
         </View>
-        <KeyboardRoom style={{ backgroundColor: t.bg, paddingRight: insets.right, paddingBottom: insets.bottom }}>
-          <UpdateBanner />
-          <ReloadBanner />
-          <OfflineBanner />
-          <NoticeBanners />
-          {/* Auf der Seite „Suche“ steht das Feld schon da */}
-          <HeaderSearch.Provider value={SEARCH.match(path) ? null : <QuickSearchButton />}>{children}</HeaderSearch.Provider>
-          <ResultToasts />
-          <AnswerKeeper />
-          <LogoutGuard />
-          <LeaveGuard />
-        </KeyboardRoom>
-      </View>
-    );
-  }
-  const nav: NavItem[] = [
-    { ...HOME, label: tr('nav.today') },
-    { ...CALENDAR, label: tr('nav.calendar') },
-    { ...CHATS, label: tr('nav.chats') },
-    { ...CLUB, label: tr('nav.club') },
-    { ...PROFILE, label: tr('nav.me') },
-  ];
-  // Streifen der Statusleiste in der Farbe des Seitenkopfs: nur der Termin in der Kopffarbe
-  const top = ownHeader ? headerBg(t) : t.bg;
-  const lightTop = !t.dark && !ownHeader;
-  return (
-    <HeaderBrand.Provider value={<Brand t={t} size={40} compact />}>
-    <HeaderExtras.Provider value={<MobileHeaderActions t={t} path={path} bell={bell} onNavy={ownHeader} />}>
-    <HeaderSync.Provider value={<SyncStatus t={t} compact />}>
-    <View style={[styles.fill, { backgroundColor: top, paddingTop: insets.top }]}>
-      <StatusBar style={lightTop ? 'dark' : 'light'} />
-      <KeyboardRoom style={{ backgroundColor: t.bg, paddingLeft: insets.left, paddingRight: insets.right }}>
+      ) : (
+        <StatusBar style={lightTop ? 'dark' : 'light'} />
+      )}
+      <KeyboardRoom style={{ backgroundColor: t.bg, paddingLeft: wide ? 0 : insets.left, paddingRight: insets.right, paddingBottom: wide ? insets.bottom : 0 }}>
         <UpdateBanner />
         <ReloadBanner />
         <OfflineBanner />
         <NoticeBanners />
-        <View style={styles.fill}>{children}</View>
+        {/* Auf der Seite „Suche“ steht das Feld schon da */}
+        <HeaderSearch.Provider value={wide && !SEARCH.match(path) ? <QuickSearchButton /> : null}>
+          <View style={styles.fill}>{children}</View>
+        </HeaderSearch.Provider>
         <ResultToasts />
         <AnswerKeeper />
         <LogoutGuard />
         <LeaveGuard />
       </KeyboardRoom>
-      <View
-        style={[styles.tabbar, { backgroundColor: navBg(t), borderTopColor: t.dark ? t.divider : navBg(t), paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: Math.max(insets.bottom, 6) }]}
-        accessibilityRole="tablist"
-      >
-        {nav.map((e) => (
-          <TabItem key={e.testID} item={e} active={e.match(path)} t={t} count={e.testID === 'nav-chats' ? unread : 0} />
-        ))}
-      </View>
+      {wide ? null : (
+        <View
+          style={[styles.tabbar, { backgroundColor: navBg(t), borderTopColor: t.dark ? t.divider : navBg(t), paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: Math.max(insets.bottom, 6) }]}
+          accessibilityRole="tablist"
+        >
+          {nav.map((e) => (
+            <TabItem key={e.testID} item={e} active={e.match(path)} t={t} count={e.testID === 'nav-chats' ? unread : 0} />
+          ))}
+        </View>
+      )}
     </View>
     </HeaderSync.Provider>
     </HeaderExtras.Provider>

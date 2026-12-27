@@ -1,5 +1,5 @@
 /** Wochenansicht ab Tablet-Breite (F-EVT-01 AK2, Entwurf 0.8.3). */
-import { addDays, dateLocale, dayEntries, fmtDateValue, fmtTime, isoWeek, localDate, placeLabel, WEEK_GAP, weekBlocks, weekInTwoRows, weekRange } from '@clubforge/core';
+import { addDays, dateLocale, dayEntries, fmtDateValue, fmtTime, isoWeek, localDate, placeLabel, softHyphens, WEEK_GAP, weekBlocks, weekInTwoRows, weekRange } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type Dispatch, type ReactNode, type SetStateAction, useCallback, useMemo, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -197,7 +197,7 @@ function Tile({ o, now }: { o: UpcomingRow; now: string }) {
     >
       <Text style={{ fontFamily: FAMILY.display, fontSize: FS.md, lineHeight: 20, color: cancelled ? t.muted : t.text }}>{fmtTime(o.start_at, dateLocale(locale))}</Text>
       <Text numberOfLines={4} style={{ color: cancelled ? t.muted : t.text, fontSize: FS.sm, lineHeight: 18, fontWeight: '700', textDecorationLine: cancelled ? 'line-through' : 'none' }}>
-        {o.title}
+        {softHyphens(o.title)}
       </Text>
       {place ? (
         <Text numberOfLines={2} style={{ color: t.muted, fontSize: FS.xs + 1, lineHeight: 17 }}>
@@ -221,7 +221,7 @@ function PreviewTile({ p }: { p: PreviewRow }) {
       style={(s) => [styles.weekItem, styles.weekPreview, { borderColor: t.border }, ...pressed(t)(s as never)]}
     >
       <Text numberOfLines={4} style={{ color: t.muted, fontSize: FS.xs + 1, lineHeight: 17, fontWeight: '700' }}>
-        {tr('calendar.previewLine', { time: fmtTime(p.start_at, dateLocale(locale)), title: p.title })}
+        {tr('calendar.previewLine', { time: fmtTime(p.start_at, dateLocale(locale)), title: softHyphens(p.title) })}
       </Text>
     </Pressable>
   );

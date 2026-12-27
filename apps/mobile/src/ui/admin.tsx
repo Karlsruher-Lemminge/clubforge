@@ -253,13 +253,12 @@ export function AdminPage({
     <DetailScreen testID={testID} title={title} subtitle={subtitle} back="/admin" actions={admin ? actions : undefined}>
       {!admin ? (
         <EmptyState>{tr('admin.adminsOnly')}</EmptyState>
-      ) : wide ? (
+      ) : (
+        // Schmal und breit derselbe Baum, sonst verlöre das Drehen des iPads die Eingaben
         <View style={{ flexDirection: 'row', gap: 28, alignItems: 'flex-start' }}>
-          <AdminNav />
+          {wide ? <AdminNav /> : null}
           {body}
         </View>
-      ) : (
-        body
       )}
     </DetailScreen>
   );
