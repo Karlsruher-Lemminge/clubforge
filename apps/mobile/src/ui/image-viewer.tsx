@@ -6,7 +6,7 @@
  */
 import { dateLocale, fmtDayLong, fmtTime } from '@clubforge/core';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Animated, Image, Modal, PanResponder, Platform, Pressable, View, type ViewStyle } from 'react-native';
+import { Animated, Image, PanResponder, Platform, Pressable, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from './insets';
 
 import { useFileUrl, useGetFileUrl } from '../attachment-context';
@@ -17,6 +17,7 @@ import { useMe } from '../session';
 import { FS } from './fonts';
 import { ChevronLeft, ChevronRight, Download, Flag, type IconType, ImageIcon, X } from './icons';
 import { Text, useReduceMotion } from './kit';
+import { AppModal } from './modal';
 import { ReportDialog } from './report';
 import { focusRing, useTheme } from './theme';
 import { VideoPlayer } from './video';
@@ -170,7 +171,7 @@ export function ImageViewer({ att: first, list, onClose }: { att: AttachmentRow;
   if (from) detail = `${fmtDayLong(from.at, dl, 'other')}, ${fmtTime(from.at, dl)}`;
   else if (index >= 0 && images.length > 1) detail = tr('attachments.viewer.count', { n: index + 1, count: images.length });
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose} visible>
+    <AppModal transparent animationType="fade" onRequestClose={onClose} visible>
       <View testID={video ? 'video-viewer' : 'image-viewer'} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', padding: 12, paddingTop: 12 + insets.top, paddingBottom: 12 + insets.bottom, gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {/* Beim Blättern sagt der Screenreader das neue Bild an */}
@@ -225,7 +226,7 @@ export function ImageViewer({ att: first, list, onClose }: { att: AttachmentRow;
           }}
         />
       ) : null}
-    </Modal>
+    </AppModal>
   );
 }
 

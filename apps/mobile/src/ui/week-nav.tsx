@@ -7,8 +7,7 @@
  */
 import { addDays, addMonths, dateLocale, fmtMonth, isoWeek, localDate, mondayOf, monthGrid, monthsBetween, weekRange, weeksBetween } from '@clubforge/core';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from './insets';
+import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms } from '../club-config';
 import { useCalendarRange, useEarliestDay } from '../archive';
@@ -18,9 +17,10 @@ import { useI18n } from '../i18n';
 import type { OccurrenceFilter } from './calendar/parts';
 import { dayParts } from './dates';
 import { FAMILY, FS } from './fonts';
-import { ChevronDown, ChevronLeft, ChevronRight, X } from './icons';
+import { ChevronDown, ChevronLeft, ChevronRight } from './icons';
 import { Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, Chip, IconButton, Text, useReduceMotion } from './kit';
-import { ACTION_RADIUS, CARD_RADIUS, focusRing, FONT, RADIUS, ringInside, type Theme, useTheme } from './theme';
+import { Sheet } from './sheet';
+import { ACTION_RADIUS, CARD_RADIUS, focusRing, RADIUS, ringInside, type Theme, useTheme } from './theme';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const NATIVE = Platform.OS !== 'web';
@@ -394,9 +394,7 @@ function MonthSheetGrid({
 
 /** Blatt zum Springen (Liste ab Tablet): Monat mit Kalenderwochen und Abkürzungen. Die Wahl schließt das Blatt. */
 export function JumpSheet({ todayKey, monday, match, onPick, onClose }: { todayKey: string; monday: string; match: OccurrenceFilter; onPick: (key: string) => void; onClose: () => void }) {
-  const t = useTheme();
   const { t: tr } = useI18n();
-  const insets = useSafeAreaInsets();
   const [ym, setYm] = useState(weekMonth(monday));
   const nextMonday = addDays(mondayOf(todayKey), 7);
   // Nächster Samstag: ab heute, an einem Samstag der in einer Woche
@@ -408,25 +406,14 @@ export function JumpSheet({ todayKey, monday, match, onPick, onClose }: { todayK
     { key: 'four-weeks', label: tr('calendar.weekNav.inFourWeeks'), to: addDays(todayKey, 28) },
   ];
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
-      <View testID="jump-sheet" style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Text accessibilityRole="header" style={[FONT.heading, { flex: 1, fontSize: FS.xl, color: t.text }]}>
-              {tr('calendar.weekNav.jump')}
-            </Text>
-            <IconButton testID="jump-sheet-close" icon={X} label={tr('common.close')} onPress={onClose} />
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {quick.map((c) => (
-              <Chip key={c.key} testID={`jump-${c.key}`} label={c.label} onPress={() => onPick(c.to)} />
-            ))}
-          </View>
-          <MonthSheetGrid ym={ym} todayKey={todayKey} week={monday} match={match} onYm={setYm} onPickDay={onPick} />
-        </ScrollView>
+    <Sheet testID="jump-sheet" onClose={onClose} title={tr('calendar.weekNav.jump')}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {quick.map((c) => (
+          <Chip key={c.key} testID={`jump-${c.key}`} label={c.label} onPress={() => onPick(c.to)} />
+        ))}
       </View>
-    </Modal>
+      <MonthSheetGrid ym={ym} todayKey={todayKey} week={monday} match={match} onYm={setYm} onPickDay={onPick} />
+    </Sheet>
   );
 }
 
@@ -609,8 +596,6 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', gap: 3, height: 6, justifyContent: 'center' },
   dot: { width: 6, height: 6, borderRadius: 1 },
   dotSmall: { width: 4, height: 4, borderRadius: 1 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: RADIUS * 2, borderTopRightRadius: RADIUS * 2, width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 'auto', maxHeight: '90%' },
   gridRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   weekRow: { borderRadius: RADIUS, borderWidth: 1, borderColor: 'transparent' },
   kwHead: { width: 26, textAlign: 'center', fontSize: FS.xs, fontVariant: ['tabular-nums'] },

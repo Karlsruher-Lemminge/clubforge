@@ -6,13 +6,13 @@
 import { dateLocale, fmtDateValue, fmtTimeValue } from '@clubforge/core';
 import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from './insets';
+import { Platform, Pressable, View } from 'react-native';
 
 import { useI18n } from '../i18n';
 import { type DateFieldProps, FieldFrame, type TimeFieldProps } from './date-field-frame';
 import { FAMILY, FS } from './fonts';
 import { Button, Text } from './kit';
+import { Sheet } from './sheet';
 import { CARD_RADIUS, markInk, useTheme } from './theme';
 
 export type { DateFieldProps, TimeFieldProps };
@@ -36,7 +36,6 @@ function Picker({ mode, p, min, max, shown, describedBy }: { mode: 'date' | 'tim
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const [open, setOpen] = useState(false);
-  const insets = useSafeAreaInsets();
   const limits = { minimumDate: min ? toDate('date', min) : undefined, maximumDate: max ? toDate('date', max) : undefined };
   const pick = (e: DateTimePickerEvent, d?: Date) => {
     if (e.type === 'set' && d) p.onChange(fromDate(mode, d));
@@ -62,28 +61,19 @@ function Picker({ mode, p, min, max, shown, describedBy }: { mode: 'date' | 'tim
       {open && Platform.OS === 'ios' ? (
         // Eigene Fläche statt unter dem Feld: Rad und Monatsblatt sind mindestens 320 pt breit, neben einem zweiten Feld
         // standen die Minuten außerhalb des Bildschirms
-        <Modal visible transparent animationType="fade" onRequestClose={close}>
-          <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center' }}>
-            <Pressable accessibilityRole="button" accessibilityLabel={tr('common.close')} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
-            <View style={{ width: '100%', maxWidth: 480, gap: 8, padding: 16, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: t.surface, borderTopLeftRadius: 18, borderTopRightRadius: 18 }}>
-              <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
-                {p.label}
-              </Text>
-              <DateTimePicker
-                value={toDate(mode, p.value)}
-                mode={mode}
-                display={mode === 'date' ? 'inline' : 'spinner'}
-                locale={dateLocale(locale)}
-                accentColor={markInk(t)}
-                themeVariant={t.dark ? 'dark' : 'light'}
-                onChange={(_, d) => d && p.onChange(fromDate(mode, d))}
-                style={{ alignSelf: 'center' }}
-                {...limits}
-              />
-              <Button testID={`${p.testID}-done`} label={tr('common.done')} onPress={close} />
-            </View>
-          </View>
-        </Modal>
+        <Sheet testID={`${p.testID}-sheet`} onClose={close} title={p.label} dragContent={false} footer={<Button testID={`${p.testID}-done`} label={tr('common.done')} onPress={close} />}>
+          <DateTimePicker
+            value={toDate(mode, p.value)}
+            mode={mode}
+            display={mode === 'date' ? 'inline' : 'spinner'}
+            locale={dateLocale(locale)}
+            accentColor={markInk(t)}
+            themeVariant={t.dark ? 'dark' : 'light'}
+            onChange={(_, d) => d && p.onChange(fromDate(mode, d))}
+            style={{ alignSelf: 'center' }}
+            {...limits}
+          />
+        </Sheet>
       ) : null}
     </View>
   );

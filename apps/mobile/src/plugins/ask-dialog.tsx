@@ -10,12 +10,13 @@
  */
 import { guardQuestion, READY_MS } from '@clubforge/plugin-host';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from '../ui/insets';
 
 import { useI18n } from '../i18n';
 import { FS } from '../ui/fonts';
 import { Button, Text } from '../ui/kit';
+import { AppModal } from '../ui/modal';
 import { FONT, RADIUS, useTheme } from '../ui/theme';
 
 export interface AskDialogProps {
@@ -35,9 +36,9 @@ export interface AskDialogProps {
 export function AskDialog(props: AskDialogProps) {
   return (
     // Ein Tippen daneben schließt nicht: Die Antwort soll eine Entscheidung sein
-    <Modal visible transparent animationType="fade" onRequestClose={props.cancel.onPress} statusBarTranslucent {...label(props.title)}>
+    <AppModal visible transparent animationType="fade" onRequestClose={props.cancel.onPress} statusBarTranslucent {...label(props.title)}>
       <Content {...props} />
-    </Modal>
+    </AppModal>
   );
 }
 

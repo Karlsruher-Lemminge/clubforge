@@ -30,7 +30,7 @@ import {
 import { useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
+import { type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModules } from '../club-config';
 import { type DirectoryRow, useDirectory, useDiscoverRudel, useIsClubAdmin, useLocalSearch, useMyRudel, useSearchContext } from '../data';
@@ -42,6 +42,7 @@ import { openLink } from './club-links';
 import { FS } from './fonts';
 import { CalendarDays, Car, ChevronRight, ExternalLink, FileText, type IconType, MessageCircle, Newspaper, Plug, Search, Settings, User, Users, X } from './icons';
 import { IconButton, Text, TextInput } from './kit';
+import { AppModal } from './modal';
 import { CARD_RADIUS, useTheme } from './theme';
 
 /** Wartezeit nach dem letzten Buchstaben, bevor die lokale Datenbank gefragt wird. */
@@ -275,7 +276,7 @@ export function QuickSearchDialog({ onClose }: { onClose: () => void }) {
 
   return (
     // Ohne Einblenden: Fokusfang und Dialogrolle gelten in react-native-web erst nach dem Ende der Animation
-    <Modal visible transparent animationType="none" onRequestClose={onClose} aria-label={tr('quick.title')}>
+    <AppModal visible transparent animationType="none" onRequestClose={onClose} aria-label={tr('quick.title')}>
       <View style={[styles.wrap, { paddingTop: Math.min(90, Math.round(height * 0.1)) }]}>
         {/* Kein Pressable: Es wäre fokussierbar, der Fokusfang landete dann hier statt im Feld */}
         <View testID="quick-search-backdrop" aria-hidden {...({ onClick: onClose } as object)} style={styles.backdrop} />
@@ -335,7 +336,7 @@ export function QuickSearchDialog({ onClose }: { onClose: () => void }) {
           </View>
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

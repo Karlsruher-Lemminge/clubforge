@@ -21,17 +21,17 @@ import {
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from './insets';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { useClubConfig } from '../club-config';
 import { useRules } from '../data';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
-import { Check, Flag, Shield, X } from './icons';
-import { Button, IconButton, KeyboardRoom, SheetScroll, SwitchRow, Text, TextField } from './kit';
-import { CARD_RADIUS, focusRing, FONT, RADIUS, statusFill, type Theme, useTheme } from './theme';
+import { Check, Flag, Shield } from './icons';
+import { Button, SwitchRow, Text, TextField } from './kit';
+import { Sheet } from './sheet';
+import { CARD_RADIUS, focusRing, RADIUS, statusFill, type Theme, useTheme } from './theme';
 
 export interface ReportTarget {
   type: ReportTargetType;
@@ -84,7 +84,6 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
   const db = usePowerSync();
   const me = useMe();
   const status = useStatus();
-  const insets = useSafeAreaInsets();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [comment, setComment] = useState('');
   const [block, setBlock] = useState(false);
@@ -135,141 +134,133 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
   const footer = !already && phase === 'form';
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardRoom sheet backdrop={<Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />}>
-        <View testID="report-sheet" accessibilityViewIsModal style={[styles.sheet, { backgroundColor: t.bg, borderColor: t.border, paddingBottom: footer ? 0 : insets.bottom }]}>
-          <View style={styles.handleWrap}>
-            <View style={[styles.handle, { backgroundColor: t.border }]} />
+    <Sheet
+      testID="report-sheet"
+      onClose={onClose}
+      title={tr('moderation.report')}
+      background={t.bg}
+      footer={
+        footer ? (
+          <>
+            <Button testID="report-submit" label={block && blockable ? tr('moderation.reportAndBlock') : tr('moderation.report')} disabled={!reason} onPress={submit} style={{ minHeight: 52 }} />
+            <Button kind="ghost" label={tr('common.cancel')} onPress={onClose} />
+          </>
+        ) : null
+      }
+    >
+      {already ? (
+        <Finish onClose={onClose}>
+          <Text testID="report-duplicate" style={styles.lead(t)}>
+            {tr('moderation.alreadyStatus', { status: reportStatusText(already.status, already.outcome, locale, already.decidable) })}
+          </Text>
+        </Finish>
+      ) : phase === 'sending' ? (
+        <>
+          <View testID="report-sending" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
+            <ActivityIndicator color={t.text} />
+            <Text style={{ fontSize: FS.md, color: t.text }}>{tr('moderation.sending')}</Text>
           </View>
-          <View style={styles.head}>
-            <Text accessibilityRole="header" style={[FONT.title, { flex: 1, fontSize: FS.xxl - 4, color: t.text }]}>
-              {tr('moderation.report')}
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+            <Button kind="ghost" label={tr('common.close')} onPress={onClose} />
+          </View>
+        </>
+      ) : phase === 'queued' ? (
+        <Finish onClose={onClose}>
+          <Text testID="report-queued" style={styles.lead(t)}>
+            {tr('moderation.queued')}
+          </Text>
+        </Finish>
+      ) : phase === 'done' && outcome ? (
+        outcome.kind === 'rejected' ? (
+          <Finish onClose={onClose}>
+            <Text testID="report-rejected" style={[styles.lead(t), { color: t.danger }]}>
+              {tr('moderation.rejected', { text: outcome.text })}
+              {blocked ? ` ${tr('moderation.stillBlocked', { name: target.authorName ?? tr('moderation.thePerson') })}` : ''}
             </Text>
-            <IconButton testID="report-close" icon={X} label={tr('common.close')} onPress={onClose} />
+          </Finish>
+        ) : outcome.kind === 'duplicate' ? (
+          <Finish onClose={onClose}>
+            <Text testID="report-duplicate" style={styles.lead(t)}>
+              {tr('moderation.already')}
+            </Text>
+          </Finish>
+        ) : outcome.kind === 'noReviewer' ? (
+          <Finish onClose={onClose}>
+            <View testID="report-no-reviewer" style={{ gap: 14 }}>
+              <Text accessibilityRole="header" style={[styles.lead(t), { fontWeight: '700' }]}>
+                {tr('moderation.noReviewer.title')}
+              </Text>
+              <NoReviewerHint />
+              {blocked ? <Text style={styles.lead(t)}>{tr('moderation.stillBlocked', { name: target.authorName ?? tr('moderation.thePerson') })}</Text> : null}
+            </View>
+          </Finish>
+        ) : (
+          <Finish onClose={onClose} success>
+            <View testID="report-thanks" style={{ gap: 14 }}>
+              <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxxl - 4, lineHeight: 36, color: t.text }}>
+                {tr('moderation.thanksTitle')}
+              </Text>
+              <Text style={[styles.lead(t), { color: t.muted }]}>
+                {reasonText ? `${tr('moderation.reasonLine', { reason: reasonText })} ` : ''}
+                {tr('moderation.thanksHint')}
+              </Text>
+              {blocked ? <Text style={styles.lead(t)}>{tr('moderation.stillBlocked', { name: target.authorName ?? tr('moderation.thePerson') })}</Text> : null}
+            </View>
+          </Finish>
+        )
+      ) : (
+        <>
+          <View style={[styles.target, { backgroundColor: t.surface }]}>
+            <Flag size={18} color={t.text} strokeWidth={2} />
+            <Text style={{ flex: 1, fontSize: FS.md, color: t.text }}>{target.label}</Text>
           </View>
-          <SheetScroll contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, gap: 16 }}>
-            {already ? (
-              <Finish onClose={onClose}>
-                <Text testID="report-duplicate" style={styles.lead(t)}>
-                  {tr('moderation.alreadyStatus', { status: reportStatusText(already.status, already.outcome, locale, already.decidable) })}
-                </Text>
-              </Finish>
-            ) : phase === 'sending' ? (
-              <>
-                <View testID="report-sending" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
-                  <ActivityIndicator color={t.text} />
-                  <Text style={{ fontSize: FS.md, color: t.text }}>{tr('moderation.sending')}</Text>
-                </View>
-                <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-                  <Button kind="ghost" label={tr('common.close')} onPress={onClose} />
-                </View>
-              </>
-            ) : phase === 'queued' ? (
-              <Finish onClose={onClose}>
-                <Text testID="report-queued" style={styles.lead(t)}>
-                  {tr('moderation.queued')}
-                </Text>
-              </Finish>
-            ) : phase === 'done' && outcome ? (
-              outcome.kind === 'rejected' ? (
-                <Finish onClose={onClose}>
-                  <Text testID="report-rejected" style={[styles.lead(t), { color: t.danger }]}>
-                    {tr('moderation.rejected', { text: outcome.text })}
-                    {blocked ? ` ${tr('moderation.stillBlocked', { name: target.authorName ?? tr('moderation.thePerson') })}` : ''}
-                  </Text>
-                </Finish>
-              ) : outcome.kind === 'duplicate' ? (
-                <Finish onClose={onClose}>
-                  <Text testID="report-duplicate" style={styles.lead(t)}>
-                    {tr('moderation.already')}
-                  </Text>
-                </Finish>
-              ) : outcome.kind === 'noReviewer' ? (
-                <Finish onClose={onClose}>
-                  <View testID="report-no-reviewer" style={{ gap: 14 }}>
-                    <Text accessibilityRole="header" style={[styles.lead(t), { fontWeight: '700' }]}>
-                      {tr('moderation.noReviewer.title')}
-                    </Text>
-                    <NoReviewerHint />
-                    {blocked ? <Text style={styles.lead(t)}>{tr('moderation.stillBlocked', { name: target.authorName ?? tr('moderation.thePerson') })}</Text> : null}
-                  </View>
-                </Finish>
-              ) : (
-                <Finish onClose={onClose} success>
-                  <View testID="report-thanks" style={{ gap: 14 }}>
-                    <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxxl - 4, lineHeight: 36, color: t.text }}>
-                      {tr('moderation.thanksTitle')}
-                    </Text>
-                    <Text style={[styles.lead(t), { color: t.muted }]}>
-                      {reasonText ? `${tr('moderation.reasonLine', { reason: reasonText })} ` : ''}
-                      {tr('moderation.thanksHint')}
-                    </Text>
-                    {blocked ? <Text style={styles.lead(t)}>{tr('moderation.stillBlocked', { name: target.authorName ?? tr('moderation.thePerson') })}</Text> : null}
-                  </View>
-                </Finish>
-              )
-            ) : (
-              <>
-                <View style={[styles.target, { backgroundColor: t.surface }]}>
-                  <Flag size={18} color={t.text} strokeWidth={2} />
-                  <Text style={{ flex: 1, fontSize: FS.md, color: t.text }}>{target.label}</Text>
-                </View>
-                <Text style={styles.lead(t)}>{tr('moderation.why')}</Text>
-                <View accessibilityRole="radiogroup" style={{ gap: 4 }}>
-                  {REPORT_REASONS.map((r) => {
-                    const on = reason === r;
-                    return (
-                      <Pressable
-                        key={r}
-                        testID={`report-reason-${r}`}
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: on }}
-                        onPress={() => setReason(r)}
-                        style={(st) => [
-                          styles.reason,
-                          on ? { backgroundColor: t.surface2, borderColor: t.text } : { borderColor: 'transparent' },
-                          (st as { focused?: boolean }).focused && focusRing(t),
-                        ]}
-                      >
-                        <View style={[styles.radio, on ? { borderWidth: 6, borderColor: t.text } : { borderWidth: 2, borderColor: t.faint }]} />
-                        <Text style={{ flex: 1, fontSize: FS.lg - 1, color: t.text }}>{tr(`moderation.reason.${r}`)}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <TextField
-                  testID="report-comment"
-                  label={tr('moderation.comment')}
-                  placeholder={tr('moderation.commentPlaceholder')}
-                  help={`${comment.length}/${REPORT_COMMENT_MAX}`}
-                  value={comment}
-                  onChangeText={setComment}
-                  maxLength={REPORT_COMMENT_MAX}
-                  multiline
-                />
-                {blockable ? (
-                  <View style={[styles.blockCard, { backgroundColor: t.surface }]}>
-                    <SwitchRow
-                      testID="report-block"
-                      label={tr('moderation.blockAlso', { name: target.authorName ?? tr('moderation.person') })}
-                      help={tr('moderation.blockHelp')}
-                      value={block}
-                      onChange={setBlock}
-                    />
-                  </View>
-                ) : null}
-              </>
-            )}
-          </SheetScroll>
-          {footer ? (
-            <View style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.surface, paddingBottom: insets.bottom + 12 }]}>
-              <Button testID="report-submit" label={block && blockable ? tr('moderation.reportAndBlock') : tr('moderation.report')} disabled={!reason} onPress={submit} style={{ minHeight: 52 }} />
-              <Button kind="ghost" label={tr('common.cancel')} onPress={onClose} />
+          <Text style={styles.lead(t)}>{tr('moderation.why')}</Text>
+          <View accessibilityRole="radiogroup" style={{ gap: 4 }}>
+            {REPORT_REASONS.map((r) => {
+              const on = reason === r;
+              return (
+                <Pressable
+                  key={r}
+                  testID={`report-reason-${r}`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  onPress={() => setReason(r)}
+                  style={(st) => [
+                    styles.reason,
+                    on ? { backgroundColor: t.surface2, borderColor: t.text } : { borderColor: 'transparent' },
+                    (st as { focused?: boolean }).focused && focusRing(t),
+                  ]}
+                >
+                  <View style={[styles.radio, on ? { borderWidth: 6, borderColor: t.text } : { borderWidth: 2, borderColor: t.faint }]} />
+                  <Text style={{ flex: 1, fontSize: FS.lg - 1, color: t.text }}>{tr(`moderation.reason.${r}`)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <TextField
+            testID="report-comment"
+            label={tr('moderation.comment')}
+            placeholder={tr('moderation.commentPlaceholder')}
+            help={`${comment.length}/${REPORT_COMMENT_MAX}`}
+            value={comment}
+            onChangeText={setComment}
+            maxLength={REPORT_COMMENT_MAX}
+            multiline
+          />
+          {blockable ? (
+            <View style={[styles.blockCard, { backgroundColor: t.surface }]}>
+              <SwitchRow
+                testID="report-block"
+                label={tr('moderation.blockAlso', { name: target.authorName ?? tr('moderation.person') })}
+                help={tr('moderation.blockHelp')}
+                value={block}
+                onChange={setBlock}
+              />
             </View>
           ) : null}
-        </View>
-      </KeyboardRoom>
-    </Modal>
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -341,16 +332,10 @@ export function RulesPrompt() {
 
 const styles = {
   ...StyleSheet.create({
-    backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.6)' },
-    sheet: { borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, borderTopWidth: 1, width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 'auto', maxHeight: '92%' },
-    handleWrap: { alignItems: 'center', paddingTop: 8 },
-    handle: { width: 40, height: 4, borderRadius: 2 },
-    head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16, paddingRight: 8, paddingVertical: 4 },
     target: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS },
     reason: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, borderRadius: CARD_RADIUS, borderWidth: 1 },
     radio: { width: 20, height: 20, borderRadius: 10 },
     blockCard: { borderRadius: CARD_RADIUS, overflow: 'hidden' },
-    footer: { gap: 4, borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12 },
     okBox: { width: 64, height: 64, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
     prompt: { gap: 12, maxWidth: 720, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1 },
   }),

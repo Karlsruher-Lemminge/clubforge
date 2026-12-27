@@ -6,7 +6,7 @@
 import { boundsOf, boundsWithPlace, type LonLat, lineCumulative, parseLine, parseProfile, positionAtDistance, projectLine, routePlanUrl } from '@clubforge/core';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
-import { Linking, Modal, Platform, Pressable, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from './insets';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -15,6 +15,7 @@ import { useMaps } from '../maps';
 import { Maximize, X } from './icons';
 import { Button, Text } from './kit';
 import { MapCanvas } from './map-canvas';
+import { AppModal } from './modal';
 import { focusRing, RADIUS, useTheme } from './theme';
 
 const LINE_W = 320;
@@ -149,19 +150,19 @@ export function RouteMap({ line: raw, profile, trimmed, title, cursorM, height =
       {canvas(false)}
       <Attribution text={maps.attribution} url={maps.attribution_url} />
       <MapIconButton testID="route-map-fullscreen" label={tr('maps.fullscreen')} icon={Maximize} onPress={() => setFull(true)} />
-      <Modal visible={full} animationType="fade" onRequestClose={() => setFull(false)}>
-        <View testID="route-map-full" style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      <AppModal visible={full} animationType="fade" onRequestClose={() => setFull(false)}>
+        <View testID="route-map-full" style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingRight: insets.right, paddingBottom: insets.bottom, paddingLeft: insets.left }}>
           {/* Die Karte reicht bis an die helle Uhrzeit des Kopfs: Statusleiste passend zum Thema der Karte */}
           <StatusBar style={t.dark ? 'light' : 'dark'} />
           {canvas(true)}
-          <View style={{ position: 'absolute', right: 0, bottom: insets.bottom, left: 0, height: 24 }} pointerEvents="box-none">
+          <View style={{ position: 'absolute', right: insets.right, bottom: insets.bottom, left: insets.left, height: 24 }} pointerEvents="box-none">
             <Attribution text={maps.attribution} url={maps.attribution_url} />
           </View>
-          <View style={{ position: 'absolute', top: insets.top, right: 0, width: 56, height: 56 }}>
+          <View style={{ position: 'absolute', top: insets.top, right: insets.right, width: 56, height: 56 }}>
             <MapIconButton testID="route-map-close" label={tr('maps.closeFullscreen')} icon={X} onPress={() => setFull(false)} />
           </View>
         </View>
-      </Modal>
+      </AppModal>
     </View>
   );
 }
@@ -206,8 +207,8 @@ export function PlaceMap({ name, lat, lon, testID = 'place-map', plan = true }: 
           />
           <Attribution text={maps.attribution} url={maps.attribution_url} />
           <MapIconButton testID="place-map-fullscreen" label={tr('maps.fullscreen')} icon={Maximize} onPress={() => setFull(true)} />
-          <Modal visible={full} animationType="fade" onRequestClose={() => setFull(false)}>
-            <View testID="place-map-full" style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+          <AppModal visible={full} animationType="fade" onRequestClose={() => setFull(false)}>
+            <View testID="place-map-full" style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingRight: insets.right, paddingBottom: insets.bottom, paddingLeft: insets.left }}>
               {/* Die Karte reicht bis an die helle Uhrzeit des Kopfs: Statusleiste passend zum Thema der Karte */}
               <StatusBar style={t.dark ? 'light' : 'dark'} />
               <MapCanvas
@@ -223,14 +224,14 @@ export function PlaceMap({ name, lat, lon, testID = 'place-map', plan = true }: 
                 label={tr('maps.place', { name })}
                 onFail={() => setFull(false)}
               />
-              <View style={{ position: 'absolute', right: 0, bottom: insets.bottom, left: 0, height: 24 }} pointerEvents="box-none">
+              <View style={{ position: 'absolute', right: insets.right, bottom: insets.bottom, left: insets.left, height: 24 }} pointerEvents="box-none">
                 <Attribution text={maps.attribution} url={maps.attribution_url} />
               </View>
-              <View style={{ position: 'absolute', top: insets.top, right: 0, width: 56, height: 56 }}>
+              <View style={{ position: 'absolute', top: insets.top, right: insets.right, width: 56, height: 56 }}>
                 <MapIconButton testID="place-map-close" label={tr('maps.closeFullscreen')} icon={X} onPress={() => setFull(false)} />
               </View>
             </View>
-          </Modal>
+          </AppModal>
         </View>
       ) : null}
       {plan ? (

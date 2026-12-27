@@ -9,8 +9,7 @@ import { dateLocale, fmtDayLong, fmtTime, type IcsOccurrence, occurrenceIcs, Q_C
 import { useQuery } from '@powersync/react';
 import { Share as LucideShare } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from './insets';
+import { Platform, Share, View } from 'react-native';
 
 import { failure } from '../auth/types';
 import { useClubs } from '../clubs/context';
@@ -20,7 +19,8 @@ import { useMe, useSession } from '../session';
 import { FS } from './fonts';
 import { CalendarDays, ExternalLink, type IconType } from './icons';
 import { Button, Group, IconButton, ListRow, Text } from './kit';
-import { RADIUS, useTheme } from './theme';
+import { Sheet } from './sheet';
+import { useTheme } from './theme';
 
 /** Teilen-Symbol (lucide „Share“), mit dem schmalen Typ aus icons.ts. */
 const ShareIcon = LucideShare as unknown as IconType;
@@ -78,7 +78,6 @@ function download(name: string, blob: Blob) {
 export function ShareOccurrence({ o, onNavy }: { o: IcsOccurrence; onNavy?: boolean }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
-  const insets = useSafeAreaInsets();
   const host = useClubs().active?.host ?? '';
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -116,30 +115,18 @@ export function ShareOccurrence({ o, onNavy }: { o: IcsOccurrence; onNavy?: bool
     <>
       <IconButton testID="occ-share" icon={ShareIcon} label={tr('calendar.detail.share')} onNavy={onNavy} onPress={() => (setNote(null), setOpen(true))} />
       {open ? (
-        <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>
-          <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
-          <View testID="occ-share-sheet" style={[styles.sheet, { backgroundColor: t.bg, paddingBottom: Math.max(insets.bottom, 16) }]}>
-            <Text accessibilityRole="header" numberOfLines={2} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>
-              {o.title}
+        <Sheet testID="occ-share-sheet" onClose={() => setOpen(false)} title={o.title} background={t.bg}>
+          <Group>
+            <ListRow testID="occ-share-link" icon={ExternalLink} title={web && !canShare ? tr('calendar.detail.copyLink') : tr('calendar.detail.shareLink')} onPress={() => void shareLink()} chevron={false} />
+            {web ? <ListRow testID="occ-ics" icon={CalendarDays} title={tr('calendar.detail.addToCalendar')} onPress={ics} chevron={false} /> : null}
+          </Group>
+          {note ? (
+            <Text testID="occ-share-note" style={{ fontSize: FS.sm, color: t.muted }}>
+              {note}
             </Text>
-            <Group>
-              <ListRow testID="occ-share-link" icon={ExternalLink} title={web && !canShare ? tr('calendar.detail.copyLink') : tr('calendar.detail.shareLink')} onPress={() => void shareLink()} chevron={false} />
-              {web ? <ListRow testID="occ-ics" icon={CalendarDays} title={tr('calendar.detail.addToCalendar')} onPress={ics} chevron={false} /> : null}
-            </Group>
-            {note ? (
-              <Text testID="occ-share-note" style={{ fontSize: FS.sm, color: t.muted }}>
-                {note}
-              </Text>
-            ) : null}
-            <Button kind="ghost" label={tr('common.close')} onPress={() => setOpen(false)} style={{ alignSelf: 'flex-end' }} />
-          </View>
-        </Modal>
+          ) : null}
+        </Sheet>
       ) : null}
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 'auto', padding: 16, gap: 12 },
-});

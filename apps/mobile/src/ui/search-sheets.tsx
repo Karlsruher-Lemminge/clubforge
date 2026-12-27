@@ -3,9 +3,8 @@
  * gestricheltem Rahmen, gesetzt gefüllt mit Wert und „entfernen“; dazu die Blätter, in denen man sie wählt.
  */
 import { addMonths, cap, dateLocale, fmtMonth, monthGrid, presetRange, RANGE_PRESETS, type SearchFilters, todayValue } from '@clubforge/core';
-import { type ReactNode, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from './insets';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useGroupTone } from '../group-tones';
 import { useAllTerms } from '../club-config';
@@ -13,7 +12,8 @@ import { useDirectory, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { ChevronLeft, ChevronRight, type IconType, X } from './icons';
-import { Avatar, Button, Chip, COMPACT_TARGET, CompactFace, Group, IconButton, KeyboardRoom, SheetScroll, ListRow, Text, TextInput } from './kit';
+import { Avatar, Button, Chip, COMPACT_TARGET, CompactFace, Group, IconButton, ListRow, Text, TextInput } from './kit';
+import { Sheet } from './sheet';
 import { focusRing, FONT, INPUT_RADIUS, RADIUS, useTheme } from './theme';
 
 /** Ein Filter in der Leiste; `value` gesetzt = gefüllt, mit eigenem Knopf zum Entfernen. */
@@ -50,30 +50,6 @@ export function FilterChip({ icon: Icon, label, value, onPress, onClear, testID 
         </Pressable>
       ) : null}
     </View>
-  );
-}
-
-function Sheet({ title, testID, onClose, children, footer }: { title: string; testID: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  const insets = useSafeAreaInsets();
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardRoom sheet backdrop={<Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />}>
-        <View testID={testID} accessibilityViewIsModal style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
-          <SheetScroll contentContainerStyle={{ padding: 20, gap: 14 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Text accessibilityRole="header" style={[FONT.heading, { flex: 1, fontSize: FS.xl, color: t.text }]}>
-                {title}
-              </Text>
-              <IconButton testID={`${testID}-close`} icon={X} label={tr('common.close')} onPress={onClose} />
-            </View>
-            {children}
-          </SheetScroll>
-          {footer ? <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>{footer}</View> : null}
-        </View>
-      </KeyboardRoom>
-    </Modal>
   );
 }
 
@@ -228,8 +204,6 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', minHeight: 44, maxWidth: '100%', flexShrink: 1 },
   chipMain: { gap: 5, paddingLeft: 10, paddingRight: 10, borderRadius: 17, flexShrink: 1 },
   chipClear: { width: 30, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -6 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: RADIUS * 2, borderTopRightRadius: RADIUS * 2, width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 'auto', maxHeight: '90%' },
   // Feste Zeilen statt Umbruch mit 100/7 %: nativ gerundet passte der Sonntag nicht mehr hinein, alle Tage verrutschten
   week: { flexDirection: 'row' },
   cell: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', textAlign: 'center' },

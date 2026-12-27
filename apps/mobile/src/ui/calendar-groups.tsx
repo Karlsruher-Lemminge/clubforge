@@ -8,8 +8,7 @@ import { CALENDAR_GROUPS_HINT, calendarGroupsHint, cap, dismissHint, joinRudel, 
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from './insets';
+import { StyleSheet, View } from 'react-native';
 
 import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
@@ -19,7 +18,8 @@ import { useMe } from '../session';
 import { FS } from './fonts';
 import { Info, Users, X } from './icons';
 import { Avatar, Button, EmptyState, Group, IconButton, ListRow, Tag, Text } from './kit';
-import { accentText, CARD_RADIUS, FONT, RADIUS, useTheme } from './theme';
+import { Sheet } from './sheet';
+import { accentText, CARD_RADIUS, useTheme } from './theme';
 
 /** Eigene Gruppen (wie „Meine“ in der Gruppenliste) und beitretbare ohne offene Anfrage. */
 export function useGroupCounts() {
@@ -132,7 +132,6 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
   const { member: M, event: E } = useAllTerms();
   const db = usePowerSync();
   const me = useMe();
-  const insets = useSafeAreaInsets();
   const status = useStatus();
   const { data } = useQuery<JoinableRow>(Q_JOINABLE_RUDEL, [me]);
   // in dieser Sitzung beigetreten: bleiben sichtbar, damit man sieht, dass es geklappt hat
@@ -140,73 +139,61 @@ export function JoinGroupsSheet({ onClose }: { onClose: () => void }) {
   const rows = data.filter((r) => !r.member || joined.includes(r.id));
   const join = (r: JoinableRow) => void joinRudel(db, me, r.id, r.visibility).then(() => setJoined((j) => [...j, r.id]));
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
-      <View testID="groups-sheet" style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Users size={22} color={accentText(t)} strokeWidth={2} />
-            <Text accessibilityRole="header" style={[FONT.heading, { flex: 1, fontSize: FS.xl, color: t.text }]}>
-              {tr('calendar.discover', { groups: g.other })}
-            </Text>
-            <IconButton testID="groups-sheet-close" icon={X} label={tr('common.close')} onPress={onClose} />
-          </View>
-          <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
-            {tr('calendar.joinExplain', { events: E.other, aGen: g.a.gen, members: M.other })}
-          </Text>
-          {rows.length === 0 ? (
-            <Text testID="groups-sheet-empty" style={{ fontSize: FS.sm, color: t.muted }}>
-              {tr('calendar.noMoreOpen', { groups: g.other })}
-            </Text>
-          ) : (
-            <Group>
-              {rows.map((r) => {
-                const member = !!r.member || (joined.includes(r.id) && r.visibility === 'open');
-                const pending = r.request_status === 'pending' || (joined.includes(r.id) && r.visibility === 'request');
-                return (
-                  <ListRow
-                    key={r.id}
-                    testID={`sheet-rudel-${r.id}`}
-                    chevron={false}
-                    leading={<Avatar name={r.name} color={r.color} size={36} />}
-                    title={r.name}
-                    subtitle={[r.description, `${r.member_count} ${M.other}, ${tr(`calendar.visibility.${r.visibility}`)}`].filter(Boolean).join(' · ')}
-                    trailing={
-                      member ? (
-                        <Tag testID={`sheet-joined-${r.id}`} tone="chip" label={tr('calendar.joined')} />
-                      ) : pending ? (
-                        <Tag testID={`sheet-requested-${r.id}`} tone="outline" label={tr('calendar.requested')} />
-                      ) : (
-                        <Button testID={`sheet-join-${r.id}`} kind="secondary" label={r.visibility === 'open' ? tr('calendar.join') : tr('calendar.request')} onPress={() => join(r)} />
-                      )
-                    }
-                  />
-                );
-              })}
-            </Group>
-          )}
-          {joined.length ? (
-            <Text testID="groups-sheet-sync" style={{ fontSize: FS.sm, color: t.muted }}>
-              {status.connected
-                ? tr('calendar.sheetSync', { events: E.other })
-                : tr('calendar.sheetOffline', { events: E.other })}
-            </Text>
-          ) : null}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-            <Button
-              testID="groups-sheet-all"
-              kind="ghost"
-              label={tr('calendar.seeAllGroups', { groups: g.other })}
-              onPress={() => {
-                onClose();
-                router.push('/rudel');
-              }}
-            />
-            <Button testID="groups-sheet-done" label={tr('common.done')} onPress={onClose} />
-          </View>
-        </ScrollView>
+    <Sheet testID="groups-sheet" onClose={onClose} leading={<Users size={22} color={accentText(t)} strokeWidth={2} />} title={tr('calendar.discover', { groups: g.other })}>
+      <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
+        {tr('calendar.joinExplain', { events: E.other, aGen: g.a.gen, members: M.other })}
+      </Text>
+      {rows.length === 0 ? (
+        <Text testID="groups-sheet-empty" style={{ fontSize: FS.sm, color: t.muted }}>
+          {tr('calendar.noMoreOpen', { groups: g.other })}
+        </Text>
+      ) : (
+        <Group>
+          {rows.map((r) => {
+            const member = !!r.member || (joined.includes(r.id) && r.visibility === 'open');
+            const pending = r.request_status === 'pending' || (joined.includes(r.id) && r.visibility === 'request');
+            return (
+              <ListRow
+                key={r.id}
+                testID={`sheet-rudel-${r.id}`}
+                chevron={false}
+                leading={<Avatar name={r.name} color={r.color} size={36} />}
+                title={r.name}
+                subtitle={[r.description, `${r.member_count} ${M.other}, ${tr(`calendar.visibility.${r.visibility}`)}`].filter(Boolean).join(' · ')}
+                trailing={
+                  member ? (
+                    <Tag testID={`sheet-joined-${r.id}`} tone="chip" label={tr('calendar.joined')} />
+                  ) : pending ? (
+                    <Tag testID={`sheet-requested-${r.id}`} tone="outline" label={tr('calendar.requested')} />
+                  ) : (
+                    <Button testID={`sheet-join-${r.id}`} kind="secondary" label={r.visibility === 'open' ? tr('calendar.join') : tr('calendar.request')} onPress={() => join(r)} />
+                  )
+                }
+              />
+            );
+          })}
+        </Group>
+      )}
+      {joined.length ? (
+        <Text testID="groups-sheet-sync" style={{ fontSize: FS.sm, color: t.muted }}>
+          {status.connected
+            ? tr('calendar.sheetSync', { events: E.other })
+            : tr('calendar.sheetOffline', { events: E.other })}
+        </Text>
+      ) : null}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <Button
+          testID="groups-sheet-all"
+          kind="ghost"
+          label={tr('calendar.seeAllGroups', { groups: g.other })}
+          onPress={() => {
+            onClose();
+            router.push('/rudel');
+          }}
+        />
+        <Button testID="groups-sheet-done" label={tr('common.done')} onPress={onClose} />
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
@@ -235,6 +222,4 @@ export function NotVisibleEvent() {
 
 const styles = StyleSheet.create({
   hint: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: CARD_RADIUS, maxWidth: 720 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: RADIUS * 2, borderTopRightRadius: RADIUS * 2, width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 'auto', maxHeight: '90%' },
 });
