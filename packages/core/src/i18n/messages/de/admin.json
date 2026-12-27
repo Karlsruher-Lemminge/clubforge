@@ -1784,5 +1784,35 @@
       "forbidden": "Nur Vereins-Admins können das Konto verbinden.",
       "meet_unreachable": "Google antwortet gerade nicht. Bitte später noch einmal versuchen."
     }
+  },
+  "holidays": {
+    "region": {
+      "DE-BW": "Baden-Württemberg",
+      "DE-BY": "Bayern",
+      "DE-BE": "Berlin",
+      "DE-BB": "Brandenburg",
+      "DE-HB": "Bremen",
+      "DE-HH": "Hamburg",
+      "DE-HE": "Hessen",
+      "DE-MV": "Mecklenburg-Vorpommern",
+      "DE-NI": "Niedersachsen",
+      "DE-NW": "Nordrhein-Westfalen",
+      "DE-RP": "Rheinland-Pfalz",
+      "DE-SL": "Saarland",
+      "DE-SN": "Sachsen",
+      "DE-ST": "Sachsen-Anhalt",
+      "DE-SH": "Schleswig-Holstein",
+      "DE-TH": "Thüringen"
+    },
+    "title": "Feiertage im Kalender",
+    "help": "Der Kalender zeigt allen die gesetzlichen Feiertage des gewählten Bundeslands.",
+    "label": "Bundesland",
+    "none": "Keine Feiertage",
+    "localHelp": {
+      "assumption": "Gilt in Bayern nur in Gemeinden mit überwiegend katholischer Bevölkerung.",
+      "peace_festival": "8. August, gilt nur in der Stadt Augsburg.",
+      "corpus_christi": "Gilt hier nur in einzelnen Gemeinden."
+    },
+    "saved": "Feiertage gespeichert"
   }
 }

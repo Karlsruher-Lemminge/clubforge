@@ -11,6 +11,7 @@ import { useTerms } from '../../src/clubs/branding';
 import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, SaveBar, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
+import { HolidaySetting } from '../../src/ui/holiday-setting';
 import { Button, Section, Segmented, Switch, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
@@ -103,6 +104,7 @@ export default function AdminDefaults() {
         </View>
       </Section>
 
+      <HolidaySetting a={a} />
       <Section title={tr('nav.notifications')} testID="notify-defaults">
         <View style={{ gap: 12 }}>
           <Hint>{tr('admin.defaults.hint')}</Hint>

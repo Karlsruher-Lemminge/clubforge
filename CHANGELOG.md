@@ -27,6 +27,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   gilt sofort und lässt sich aufheben.
 - **Verwaltung mit Suche:** „Einstellung suchen“ findet jede Seite der Verwaltung. Das Menü hat Symbole, fünf Gruppen zum Aufklappen und zeigt,
   wo etwas wartet.
+- **Feiertage im Kalender:** Unter Verwaltung › Standardwerte wählt der Verein sein Bundesland. Dann stehen die gesetzlichen Feiertage dezent in
+  Liste, Woche und Monat. Ohne Auswahl bleibt der Kalender wie bisher.
 
 ### Geändert
 

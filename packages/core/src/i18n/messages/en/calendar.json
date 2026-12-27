@@ -483,5 +483,29 @@
     "withPin": "PIN or passcode",
     "noLink": "The link to the video meeting is missing. It starts with https://",
     "create": "Create Google Meet"
+  },
+  "holidays": {
+    "new_year": "New Year’s Day",
+    "epiphany": "Epiphany",
+    "womens_day": "International Women’s Day",
+    "good_friday": "Good Friday",
+    "easter_sunday": "Easter Sunday",
+    "easter_monday": "Easter Monday",
+    "labour_day": "Labour Day",
+    "liberation_day": "Liberation Day",
+    "ascension": "Ascension Day",
+    "whit_sunday": "Whit Sunday",
+    "whit_monday": "Whit Monday",
+    "corpus_christi": "Corpus Christi",
+    "uprising_1953": "Anniversary of the 1953 uprising",
+    "peace_festival": "Peace Festival",
+    "assumption": "Assumption Day",
+    "childrens_day": "World Children’s Day",
+    "german_unity": "Day of German Unity",
+    "reformation": "Reformation Day",
+    "all_saints": "All Saints’ Day",
+    "repentance": "Day of Repentance and Prayer",
+    "christmas": "Christmas Day",
+    "boxing_day": "Boxing Day"
   }
 }

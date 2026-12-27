@@ -30,7 +30,7 @@ from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
               "search", "legal", "chats", "members", "moderation", "files", "videos", "personal_api",
-              "profile_fields"]
+              "profile_fields", "calendar"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -350,12 +350,33 @@ class Videos(_Strict):
     parallel: int | None = Field(default=None, ge=1, le=videoconv.MAX_PARALLEL)
 
 
+# Bundesländer nach ISO 3166-2 und die Feiertage, die nur in einem Teil davon gelten; gerechnet wird in der App
+# (packages/core/src/holidays.ts, beide gemeinsam ändern)
+Region = Literal["DE-BW", "DE-BY", "DE-BE", "DE-BB", "DE-HB", "DE-HH", "DE-HE", "DE-MV", "DE-NI", "DE-NW", "DE-RP",
+                 "DE-SL", "DE-SN", "DE-ST", "DE-SH", "DE-TH"]
+LOCAL_HOLIDAYS: dict[str, tuple[str, ...]] = {
+    "DE-BY": ("assumption", "peace_festival"), "DE-SN": ("corpus_christi",), "DE-TH": ("corpus_christi",)}
+
+
+class Calendar(_Strict):
+    # Gesetzliche Feiertage im Kalender; None = keine
+    holidays: Region | None = None
+    local_holidays: list[Literal["assumption", "peace_festival", "corpus_christi"]] = Field(default_factory=list,
+                                                                                            max_length=3)
+
+    @model_validator(mode="after")
+    def _known(self) -> "Calendar":
+        if set(self.local_holidays) - set(LOCAL_HOLIDAYS.get(self.holidays or "", ())):
+            raise ValueError("Diesen Feiertag gibt es in diesem Bundesland nicht")
+        return self
+
+
 CATALOG: dict[str, type[BaseModel]] = {
     "terms": Terms, "brand": Brand, "modules": Modules, "profile": Profile, "info_pages": InfoPages,
     "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
     "legal": Legal, "chats": Chats, "members": Members, "moderation": Moderation, "files": Files,
     "personal_api": PersonalApi,
-    "videos": Videos, "profile_fields": ProfileFields,
+    "videos": Videos, "profile_fields": ProfileFields, "calendar": Calendar,
 }
 
 

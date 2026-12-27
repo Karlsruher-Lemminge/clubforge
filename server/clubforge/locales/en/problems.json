@@ -662,5 +662,6 @@
   "Steuerzeichen sind nicht erlaubt": "Control characters are not allowed",
   "Ungültige ID": "Invalid ID",
   "Bitte aktualisiere die App, um einen Anmeldeweg zu verknüpfen": "Please update the app to link a sign-in method",
-  "Diese Adresse teilen sich diese Mitglieder nicht mehr": "These members no longer share this address"
+  "Diese Adresse teilen sich diese Mitglieder nicht mehr": "These members no longer share this address",
+  "Diesen Feiertag gibt es in diesem Bundesland nicht": "This state does not have that public holiday"
 }

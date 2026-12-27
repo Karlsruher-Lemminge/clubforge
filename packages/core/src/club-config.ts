@@ -4,6 +4,7 @@
  * gilt das Instanz-Manifest (Begriffe, Module), danach der neutrale Standard im Code.
  */
 import type { ClubManifest } from './clubs';
+import { type HolidayRegion, isHolidayRegion } from './holidays';
 import type { MatrixRow } from './notification-matrix';
 import type { OwnField, ProfileField } from './profile';
 import { DEFAULT_GROUP, type Gender, type GroupTerms, groupTerms, type TermLocale } from './terms';
@@ -146,9 +147,11 @@ export interface ClubConfig {
   personal_api?: { mcp?: boolean; assistants?: string[]; local_assistants?: boolean };
   /** Videos im Chat: Höchstdauer und wie viele der Server gleichzeitig umwandelt (Standard: `VIDEO_SECONDS`, `VIDEO_PARALLEL`) */
   videos?: { max_seconds?: number; parallel?: number };
+  /** Gesetzliche Feiertage im Kalender (holidays.ts): Bundesland, dazu Tage, die nur in einem Teil davon gelten (Standard: keine) */
+  calendar?: { holidays?: string | null; local_holidays?: string[] };
 }
 export type ConfigKey = keyof ClubConfig;
-export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files', 'videos', 'personal_api', 'profile_fields'];
+export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files', 'videos', 'personal_api', 'profile_fields', 'calendar'];
 
 /** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
 export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
@@ -335,6 +338,10 @@ export const VIDEO_SECONDS = { default: 30, min: 10, max: 300 };
 export const VIDEO_PARALLEL = { default: 1, min: 1, max: 4 };
 export const videoSeconds = (cfg: ClubConfig): number => cfg.videos?.max_seconds ?? VIDEO_SECONDS.default;
 export const videoParallel = (cfg: ClubConfig): number => cfg.videos?.parallel ?? VIDEO_PARALLEL.default;
+
+/** Bundesland der Feiertage; `null` zeigt keine (auch bei einem Land, das diese App nicht kennt). */
+export const holidayRegion = (cfg: ClubConfig): HolidayRegion | null => (isHolidayRegion(cfg.calendar?.holidays) ? cfg.calendar.holidays : null);
+export const localHolidays = (cfg: ClubConfig): string[] => cfg.calendar?.local_holidays ?? [];
 
 export const DEFAULT_EVENT = { rsvp_deadline_min: null as number | null, waitlist: true, allow_guests: false, reminder_min: 120 };
 

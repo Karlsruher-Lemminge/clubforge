@@ -53,6 +53,9 @@ Es gibt weiterhin nur eine App und ein Server-Image.
   Eintrag entfallen, nur ein angetippter leerer Tag steht als „Nichts geplant“ da. Woche am Desktop: Zeitraum als
   Seitentitel mit KW, Pfeile und „Heute“ als Gruppe, Monatsblatt mit wählbaren Wochen über den Pfeil neben dem Titel, ← → und T, Wischen
   mit zwei Fingern.
+- Feiertage (Bundesland in der Vereinseinstellung `calendar`, Standard: keine) stehen gedämpft hinter der Tagesüberschrift, in der Woche
+  unter dem Tag, im breiten Monat in der Zelle; der Monat am Handy umrandet den Tag. In der ungefilterten Liste steht ein Feiertag ohne Termin
+  als eigene Zeile, aber nur zwischen dem ersten und letzten Eintrag. Regeln und Sonderfälle: [Feiertage](../../betrieb/feiertage.md).
 - Zeile eines Termins: Beginn, Titel, eine Zeile mit Gruppe und Zusagen, rechts die eigene Antwort in Worten; ohne Antwort
   „Antworten“, solange es noch geht. Vorschauen anderer Gruppen stehen nach der Uhrzeit dazwischen. Der Hinweis zu den
   Gruppen und der Schalter für Vorschauen stehen in jeder Ansicht unter den Terminen, nie darüber.

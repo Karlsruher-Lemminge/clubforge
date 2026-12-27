@@ -8,6 +8,7 @@ import { SeatsLine } from '../seats';
 import { useAllTerms, useModule } from '../../club-config';
 import { type EventGroup, eventGroups, type UpcomingRow, useNowIso } from '../../data';
 import { useGroupTone } from '../../group-tones';
+import { useHoliday } from '../../holidays';
 import { useI18n } from '../../i18n';
 import { daysBetween } from '../dates';
 import { type PreviewRow } from '../event-preview';
@@ -50,7 +51,9 @@ export function ListView({
   const scrollTo = useContext(ScreenScroll);
   const refs = useRef(new Map<string, View>());
   const done = useRef(0);
-  const days = useMemo(() => listDays(data, previews, focus?.key ?? null), [data, previews, focus?.key]);
+  const holiday = useHoliday();
+  // Gefiltert zählen nur Termine: Ein freier Feiertag ist dort keine Antwort
+  const days = useMemo(() => listDays(data, previews, focus?.key ?? null, only === 'all' ? (k) => !!holiday(k) : undefined), [data, previews, focus?.key, only, holiday]);
   // Scrollen, sobald der Tag gerendert ist (nach dem Wechsel der Woche kommen die Zeilen erst mit der Abfrage)
   useEffect(() => {
     if (!focus || focus.n === done.current) return;
@@ -106,6 +109,7 @@ export function DaySection({
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const opened = useSelectedOccurrence();
+  const holiday = useHoliday()(dayKey);
   const long = fmtDayLong(`${dayKey}T12:00:00.000Z`, dateLocale(locale), 'other');
   const diff = daysBetween(localDate(now), dayKey);
   const head = diff === 0 ? tr('calendar.todayWithWeekday', { weekday: long }) : diff === 1 ? tr('calendar.home.tomorrowWithDay', { day: long }) : long;
@@ -113,6 +117,7 @@ export function DaySection({
     <View ref={onRef} testID={`day-${dayKey}`}>
       <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} accessibilityRole="header" style={{ marginTop: 14, marginBottom: 2, fontSize: FS.sm, fontWeight: selected ? '900' : '700', color: selected ? t.text : t.muted }}>
         {head}
+        {holiday ? <Text testID={`holiday-${dayKey}`} style={{ fontWeight: '400', color: t.muted }}>{` · ${holiday}`}</Text> : null}
       </Text>
       {entries.length ? null : (
         <Text testID={`day-free-${dayKey}`} style={{ paddingVertical: 8, fontSize: FS.sm, color: t.faint, borderBottomWidth: 1, borderBottomColor: t.divider }}>

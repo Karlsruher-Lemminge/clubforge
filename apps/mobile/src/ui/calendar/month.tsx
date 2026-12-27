@@ -8,6 +8,7 @@ import { useCalendarRange, useEarliestDay } from '../../archive';
 import { useAllTerms } from '../../club-config';
 import { dayColors, occurrenceColors, type UpcomingRow, useCanCreateEvent, useNowIso } from '../../data';
 import { useGroupTone } from '../../group-tones';
+import { useHoliday } from '../../holidays';
 import { useI18n } from '../../i18n';
 import { leaveFromSheet } from '../back';
 import { dayParts } from '../dates';
@@ -67,6 +68,7 @@ export function MonthView({
   const { ym, setYm, selected, setSelected, folded, setFolded } = state;
   const now = useNowIso(60_000);
   const tone = useGroupTone();
+  const holidayOn = useHoliday();
   const fold = !wide && folded;
   const days = useMemo(() => monthGrid(ym), [ym]);
   // Grenzen in Gerätezeit wie die Wochenansicht; ein Tag Rand, damit nichts an der Zeitzone hängen bleibt
@@ -144,8 +146,10 @@ export function MonthView({
     const day = byDay.get(key);
     const items = (day?.items ?? []).filter((o) => !o.cancelled_at);
     const count = items.length + (day?.previews.length ?? 0);
+    const holiday = holidayOn(key);
     let label = tr('calendar.home.dayA11y', { weekday: p.weekday, day: p.day, month: p.month });
     if (today) label = tr('calendar.home.dayA11yToday', { label });
+    if (holiday) label = `${label}, ${holiday}`;
     if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
     const fg = today ? t.bg : inMonth ? t.text : t.faint;
     return (
@@ -168,11 +172,16 @@ export function MonthView({
           ...pressed(t)(s as never),
         ]}
       >
-        <View style={[styles.monthNum, !wide && styles.monthNumPhone, today && { backgroundColor: t.text }]}>
+        <View style={[styles.monthNum, !wide && styles.monthNumPhone, today && { backgroundColor: t.text }, !wide && !!holiday && !today && { borderWidth: 1, borderColor: t.border }]}>
           <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm, fontWeight: '700', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
         </View>
         {wide ? (
           <View style={{ alignSelf: 'stretch' }}>
+            {holiday ? (
+              <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} testID={`holiday-${key}`} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: inMonth ? t.muted : t.faint }}>
+                {holiday}
+              </Text>
+            ) : null}
             {/* Die Titel sind kein eigenes Ziel (als 44 px hohe Knöpfe wäre der Monat höher als das Fenster): ein Klick in den
                 Tag öffnet die Woche, dort steht jeder Termin als Knopf */}
             {items.slice(0, 3).map((o) => {

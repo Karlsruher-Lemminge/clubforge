@@ -33,7 +33,7 @@ ADA, TOM, MIA = PERSONAS["ada"], PERSONAS["tom"], PERSONAS["mia"]
 PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
        b"\x00\x00\x00\rIDATx\x9cc````\x00\x00\x00\x05\x00\x01\xa5\xf6E@\x00\x00\x00\x00IEND\xaeB`\x82")
 MIGRATIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
-TOUCHED = ("brand", "terms", "modules", "notify_defaults", "event_defaults", "legal")
+TOUCHED = ("brand", "terms", "modules", "notify_defaults", "event_defaults", "legal", "calendar")
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -118,11 +118,23 @@ def test_rls_blocks_direct_writes(api_engine):
     ("notify_defaults", {"rules": {"gibt_es_nicht": {"push": True}}}, "Unbekannte Regel"),
     ("event_defaults", {"reminder_min": 7}, "Erinnerung"),
     ("search", {"synonyms": [["nur-eins"]]}, "synonyms"),
+    ("calendar", {"holidays": "DE-XX"}, "holidays"),
+    ("calendar", {"holidays": "DE-NI", "local_holidays": ["assumption"]}, "in diesem Bundesland nicht"),
+    ("calendar", {"local_holidays": ["corpus_christi"]}, "in diesem Bundesland nicht"),
 ])
 def test_values_are_validated(client, key, value, hint):
     r = setc(client, ADA, key, value)
     assert r.status_code == 422 and code(r) == "invalid_config", r.text
     assert hint in r.json()["detail"]
+
+
+def test_holidays_are_off_until_the_club_picks_a_state(client, owner):
+    ok(cmd(client, ADA, "config.unset", {"key": "calendar"}))
+    assert one(owner, "SELECT 1 FROM club_setting WHERE key = 'calendar'") is None
+    ok(setc(client, ADA, "calendar", {"holidays": "DE-BY", "local_holidays": ["assumption"]}))
+    assert one(owner, "SELECT value FROM club_setting WHERE key = 'calendar'").value == {
+        "holidays": "DE-BY", "local_holidays": ["assumption"]}
+    assert code(setc(client, MIA, "calendar", {"holidays": None})) == "forbidden"
 
 
 def test_unknown_key_is_rejected(client):

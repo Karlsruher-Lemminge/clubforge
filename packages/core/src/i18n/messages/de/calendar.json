@@ -483,5 +483,29 @@
     "withPin": "PIN oder Kenncode",
     "noLink": "Hier fehlt der Link zum Videotreffen. Er beginnt mit https://",
     "create": "Google Meet erstellen"
+  },
+  "holidays": {
+    "new_year": "Neujahr",
+    "epiphany": "Heilige Drei Könige",
+    "womens_day": "Internationaler Frauentag",
+    "good_friday": "Karfreitag",
+    "easter_sunday": "Ostersonntag",
+    "easter_monday": "Ostermontag",
+    "labour_day": "Tag der Arbeit",
+    "liberation_day": "Tag der Befreiung",
+    "ascension": "Christi Himmelfahrt",
+    "whit_sunday": "Pfingstsonntag",
+    "whit_monday": "Pfingstmontag",
+    "corpus_christi": "Fronleichnam",
+    "uprising_1953": "Jahrestag des Volksaufstands",
+    "peace_festival": "Friedensfest",
+    "assumption": "Mariä Himmelfahrt",
+    "childrens_day": "Weltkindertag",
+    "german_unity": "Tag der Deutschen Einheit",
+    "reformation": "Reformationstag",
+    "all_saints": "Allerheiligen",
+    "repentance": "Buß- und Bettag",
+    "christmas": "1. Weihnachtstag",
+    "boxing_day": "2. Weihnachtstag"
   }
 }
