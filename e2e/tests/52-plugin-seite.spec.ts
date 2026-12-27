@@ -677,12 +677,13 @@ test('Freigabe: Sportwart sieht das Plugin, ein anderes Mitglied nicht, auch nic
 
   // Die Rolle lässt sich nur löschen, nachdem der Dialog das Plugin genannt hat
   await ada.page.setViewportSize({ width: 390, height: 844 });
-  await ada.page.goto('/admin/struktur');
+  await ada.page.goto('/admin/roles');
   await ada.page.getByTestId(`role-open-${id}`).click();
+  await expect(ada.page.getByTestId('role-rights')).toContainText('Probe', { timeout: 30_000 });
   await ada.page.getByTestId('role-delete').click();
   await expect(ada.page.getByTestId('role-delete-ask')).toContainText('Probe');
   await expectLayout(ada.page, 'Vereinsrolle löschen');
-  await ada.page.getByTestId('role-edit').screenshot({ path: 'reports/rolle-loeschen.png' });
+  await ada.page.getByTestId('role-delete-ask').screenshot({ path: 'reports/rolle-loeschen.png' });
   await ada.page.getByTestId('role-delete-confirm').click();
   await expect(ada.page.getByTestId(`role-${id}`)).toHaveCount(0, { timeout: 60_000 });
 

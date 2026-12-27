@@ -181,7 +181,7 @@ Als neues Mitglied will ich in unter zwei Minuten startklar sein.
 
 **F-MEM-01: Verzeichnis durchsuchen**
 Als Mitglied will ich andere Mitglieder finden und erkennen.
-- AK1: Die Liste zeigt alle aktiven Mitglieder mit Foto, Anzeigenamen, Abteilungen und Vereinsrollen und lässt sich nach Namen, Rudel, Abteilung und Rolle filtern.
+- AK1: Die Liste zeigt alle aktiven Mitglieder mit Foto, Anzeigenamen, Abteilungen und Vereinsrollen und lässt sich nach Namen, Rudel, Abteilung und Rolle filtern. Vereins-Admins tragen ein eigenes Zeichen mit Schild und stehen im Rollenfilter als eigener Eintrag.
 - AK2: In jedem Rudel gibt es eine Mitgliederliste dieses Rudels (Admins sind markiert).
 - AK3: Ausgetretene Mitglieder erscheinen nicht.
 - AK4: Vereinseinstellung „Mitglieder erst nach der ersten Anmeldung zeigen“ (Standard aus): Wer sich noch nie angemeldet
@@ -195,6 +195,7 @@ Als Mitglied will ich andere Mitglieder finden und erkennen.
 - AK1: Immer sichtbar für alle Mitglieder: Anzeigename, Vor- und Nachname, Foto, Abteilungen, Rudel (nur offene und solche, in denen der Betrachter ebenfalls ist), Vereinsrollen, „Mitglied seit“ (Jahr).
 - AK2: Weitere Felder sind nur sichtbar, wenn die Person sie freigegeben hat (F-MEM-03).
 - AK3: Vom Profil aus kann ich eine Direktnachricht starten.
+- AK4: Ein Tipp auf eine Rolle oder auf „Vereins-Admin“ öffnet ein Blatt mit Beschreibung und Personen. Rechte stehen dort nicht.
 
 **F-MEM-03: Freigabe pro Feld**
 Als Mitglied entscheide ich, was andere über mich sehen.
@@ -217,6 +218,13 @@ Als Mitglied entscheide ich, was andere über mich sehen.
 - AK3: Vereinseinstellung „Klarnamen verwenden“ (`real_names`, Standard aus): Der Anzeigename ist immer Vor- und Nachname aus der Mitgliederquelle, folgt jeder Änderung dort und lässt sich in der App nicht ändern. Beim Einschalten werden vorhandene Anzeigenamen ersetzt, beim Ausschalten bleiben sie stehen. Fehlt Vor- oder Nachname, wählt die Person ihren Namen selbst.
 - AK4: Einstellung der Mitgliederquelle „Adressen übernehmen“ (`import_address`, Standard aus, nur easyVerein und CSV): Der Abgleich schreibt vollständige Anschriften ins Feld „Adresse“, wenn der Verein es anbietet. Eine neu übernommene sieht nur die Person selbst; freigeben kann nur sie, nie ein Admin oder der Abgleich. Ändert sich die Anschrift, gilt die gewählte Freigabe weiter. In der App ist sie nur lesbar. Eine selbst eingetragene Adresse überschreibt der Abgleich nicht. Schalter aus oder Wechsel zu einer Quelle ohne Anschriften: Übernommene werden gelöscht, selbst eingetragene bleiben. Das Feld abzuwählen löscht nichts, weil ältere Apps es beim Speichern der Profilfelder unbemerkt weglassen; der Abgleich übernimmt dann aber nichts mehr.
 - AK5: Die Adresse steht nie in Bericht und Protokoll des Abgleichs, Audit-Log, Ereignissen, Webhooks, Integrations-API oder Suche, auch nicht mit Freigabe für alle.
+
+**F-MEM-06: Ansprechpersonen**
+Als Mitglied will ich wissen, wer im Verein wofür da ist und wer bei der App hilft.
+- AK1: Die Seite „Ansprechpersonen“ (Route `/contacts`, unter „Verein“ und in der Seitenleiste) zeigt die Vereinsrollen in der festgelegten Reihenfolge mit Beschreibung und Personen; ein Tipp führt zum Profil.
+- AK2: Es erscheinen nur Rollen, die im Profil sichtbar sind und unter „Ansprechpersonen“ stehen sollen, und nur Personen, die andere sehen (F-MEM-01 AK4). Rollen ohne solche Personen fehlen. Ab 12 Personen steht die Zahl mit dem Weg ins gefilterte Verzeichnis.
+- AK3: Darunter steht „Hilfe zur App“ mit den Vereins-Admins, die dort stehen sollen. Wäre niemand übrig, stehen alle da.
+- AK4: Ohne Inhalt fehlt der Eintrag „Ansprechpersonen“.
 
 ### 3.3 Rudel und Abteilungen (`F-RUD`)
 
@@ -727,7 +735,7 @@ lokalen Datenbank.
 Der Admin-Bereich ist in der App (Route `/admin`) für Vereins-Admins erreichbar. Einzelne Rudel-Admin-Funktionen liegen in der jeweiligen Rudel-Seite.
 
 - **F-ADM-01 Rudel und Abteilungen**: Rudel anlegen, bearbeiten, archivieren; Abteilungen benennen und sortieren; Abteilungs-Rudel festlegen (F-RUD-04).
-- **F-ADM-02 Vereinsrollen**: Rollen anlegen, umbenennen und löschen und Mitgliedern zuweisen; Rolle als „im Profil sichtbar“ markieren.
+- **F-ADM-02 Vereinsrollen**: Rollen anlegen, umbenennen und löschen und Mitgliedern zuweisen; Rolle als „im Profil sichtbar“ und als Ansprechperson (F-MEM-06) markieren; Reihenfolge festlegen. Die Seite einer Rolle zeigt unter „Was darf diese Rolle?“ ihre Rechte in Gruppen, Apps, Plugins und persönlichen Zugängen sowie „Wichtig“, mit dem Weg zur Stelle, wo man sie ändert. Private Gruppen, in denen die Admin-Person nicht ist, zählen ohne Namen.
 - **F-ADM-03 easyVerein-Abgleich**: Status und Zeitpunkt des letzten Laufs, Bericht (neu, geändert, deaktiviert, Konflikte), „Jetzt abgleichen“, Probelauf mit Vorschau. Intervall: einstellbar (stündlich, alle 6 Stunden, täglich; Standard täglich).
 - **F-ADM-04 Konflikte**:
   - Liste der E-Mail-Konflikte (mehrere Treffer, keine E-Mail, abgelehnte Anmeldungen der letzten 30 Tage).
@@ -740,6 +748,7 @@ Der Admin-Bereich ist in der App (Route `/admin`) für Vereins-Admins erreichbar
   - Protokolliert werden alle Admin-Aktionen, Rechte-Änderungen, Sichtbarkeitsänderungen, Moderationslöschungen und Konflikt-Overrides, jeweils mit Wer, Was, Wann und Vorher/Nachher.
   - Nur Vereins-Admins können es lesen. Aufbewahrung 2 Jahre.
 - **F-ADM-10 Systemhinweise**: Hinweisbanner für alle setzen, z. B. „Wartung heute 22 Uhr“.
+- **F-ADM-11 Vereins-Admins**: Eine eigene Seite erklärt das Recht, nennt alle Vereins-Admins, ernennt weitere und legt je Person fest, ob sie unter „Hilfe zur App“ (F-MEM-06) steht. Die letzte sichtbare Person dort lässt sich nicht ausblenden. Vereins-Admin ist ein Recht und keine Vereinsrolle.
 
 ---
 
