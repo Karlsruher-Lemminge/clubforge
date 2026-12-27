@@ -24,7 +24,8 @@ import { useWidthClass } from '../layout';
 import { ListPlaceholders, useFirstSync } from '../list-placeholders';
 import { OnboardingGate } from '../onboarding';
 import { useRemembered } from '../remember';
-import { useCompactPane, useSelectedOccurrence } from '../split';
+import { useCompactPane, useInListPane, useSelectedOccurrence } from '../split';
+import { useTabAgain } from '../tab-again';
 import { ACTION_RADIUS, useTheme } from '../theme';
 import { dayStartIso, JumpSheet, weekBounds, weekMonday, weekMonth, WeekStrip } from '../week-nav';
 import { ListView } from './list';
@@ -159,6 +160,15 @@ export function CalendarScreen() {
   const weekStart = weekMonday(range.today, weekOffset);
   const weekSub = useWeekSub(weekStart, weekOffset);
   const months = useMonthState(range.today);
+  // Reiter „Kalender“ noch einmal angetippt: in der gewählten Ansicht zurück zu heute, `Screen` scrollt nach oben
+  useTabAgain(useInListPane(), () => {
+    const today = localDate(new Date().toISOString());
+    setOffset(0);
+    setWeekOffset(0);
+    setWeekFocus(null);
+    months.setYm(today.slice(0, 7));
+    months.setSelected(today);
+  });
   const changeMode = (m: CalendarMode) => {
     setWeekFocus(null);
     setPanel(false);

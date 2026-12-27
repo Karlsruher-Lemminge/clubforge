@@ -13,6 +13,7 @@ import { type PreviewRow, usePreviews } from '../event-preview';
 import { FAMILY, FS } from '../fonts';
 import { Plus } from '../icons';
 import { IconButton, Text, useTextScale } from '../kit';
+import { useRowGestures } from '../row-answers';
 import { CARD_RADIUS, RADIUS, useTheme } from '../theme';
 import { dayStartIso, Legend, MiniMonth, StepNav, useSlide, useWeekKeys, type WeekBounds, weekMonday, WeekPanel } from '../week-nav';
 import { ArchiveNote, MyStatus, type OccurrenceFilter, pressed } from './parts';
@@ -182,7 +183,8 @@ function DayColumn({ day, todayKey, now, items, previews, focused }: { day: stri
   );
 }
 
-function Tile({ o, now }: { o: UpcomingRow; now: string }) {
+function Tile({ o: row, now }: { o: UpcomingRow; now: string }) {
+  const { shown: o, press } = useRowGestures(row, now);
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const tone = useGroupTone();
@@ -192,6 +194,7 @@ function Tile({ o, now }: { o: UpcomingRow; now: string }) {
     <Pressable
       testID={`week-item-${o.id}`}
       accessibilityRole="button"
+      {...press}
       onPress={() => router.push(`/termin/${o.id}`)}
       style={(s) => [styles.weekItem, { backgroundColor: t.surface2, borderLeftColor: occurrenceColors(o, tone)[0] ?? t.muted }, ...pressed(t)(s as never)]}
     >

@@ -14,6 +14,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Bilder in der App vergrößern:** In der Großansicht vergrößern Kneifen und Doppeltippen, ein Finger verschiebt das Bild. Herunterziehen schließt.
 - **Nachricht kopieren:** Wer eine Nachricht antippt oder lange drückt, kann ihren Text kopieren.
 - **Termin in den Kalender (iPhone, iPad):** „Teilen“ am Termin bietet auch dort den Termin als Kalenderdatei an.
+- **Termine wischen (App):** Auf „Heute“ und in der Kalenderliste antwortet Wischen nach rechts mit „Dabei“ (voll: „Warteliste“), nach links mit
+  „Nicht dabei“. Fünf Sekunden lang nimmt „Rückgängig“ die Antwort zurück.
+- **Termine gedrückt halten (App):** Auf „Heute“, in Liste und Woche öffnet sich ein Blatt mit Antworten, Chat, Teilen und, am iPhone und iPad, dem eigenen Kalender.
+- **Monatsansicht (App):** Seitlich wischen blättert. Ein Tag, länger gedrückt, bietet „Neuer Termin an diesem Tag“ und „Diese Woche zeigen“.
+- **Reiter noch einmal antippen (App):** Die Liste springt nach oben, der Kalender zurück zu heute.
 
 ### Behoben
 

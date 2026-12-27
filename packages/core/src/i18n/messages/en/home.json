@@ -23,6 +23,7 @@
     "undoA11y": "Take back reply: {title}, {when}",
     "saidGoing": "You’re in",
     "saidDeclined": "You’re not going",
+    "saidMaybe": "You might come",
     "until": "Sign up by {day}, {time}",
     "full": "All places taken",
     "saidWaitlist": "You’ll be put on the waiting list"

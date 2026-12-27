@@ -450,6 +450,15 @@
     "emptyMineDay": "You haven’t said yes to anything on this day.",
     "showAll": "Show all {events}"
   },
+  "gesture": {
+    "said": "{title}: {answer}",
+    "more": "More actions",
+    "share": "Share",
+    "toCalendar": "Add to my calendar",
+    "newOnDay": "{^new} on this day",
+    "week": "Show this week",
+    "undoA11y": "Undo your answer: {title}"
+  },
   "archive": {
     "offline": "Older {events} are only available online.",
     "loading": "Loading older {events} …",

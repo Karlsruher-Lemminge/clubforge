@@ -24,6 +24,7 @@ export * from './file-name';
 export * from './format';
 export * from './hyphens';
 export * from './gestures';
+export * from './row-gestures';
 export * from './seats';
 export * from './guests';
 export * from './home-blocks';

@@ -17,7 +17,9 @@ import { useWidthClass } from '../layout';
 import { ListPlaceholders } from '../list-placeholders';
 import { RouteBadge } from '../occurrence-attachments';
 import { RideHint } from '../rides';
+import { type RowPress, useRowGestures } from '../row-answers';
 import { currentRow, useCompactPane, useSelectedOccurrence } from '../split';
+import { SwipeRow, type SwipeSides } from '../swipe-row';
 import { useTheme } from '../theme';
 import { type CalendarOnly, MyStatus, pressed } from './parts';
 
@@ -138,6 +140,8 @@ function Line({
   count,
   below,
   trailing,
+  press,
+  swipe,
 }: {
   testID: string;
   label?: string;
@@ -156,6 +160,10 @@ function Line({
   count?: string;
   below?: ReactNode;
   trailing: ReactNode;
+  /** Langes Drücken und Aktionen für VoiceOver und TalkBack */
+  press?: RowPress;
+  /** Antworten beim Wischen; ohne sie gibt die Zeile nur leicht nach */
+  swipe?: SwipeSides;
 }) {
   const t = useTheme();
   const tone = useGroupTone();
@@ -164,11 +172,13 @@ function Line({
   const stack = useTextScale() >= 1.5;
   const text = [groups.map((g) => g.name).join(', '), meta].filter(Boolean).join(', ');
   return (
+    <SwipeRow {...swipe} background={t.bg}>
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       {...currentRow(opened)}
+      {...press}
       onPress={onPress}
       style={(s) => [styles.row, { borderBottomColor: t.divider }, opened && { backgroundColor: t.surface2 }, ...pressed(t)(s as never)]}
     >
@@ -192,6 +202,7 @@ function Line({
       </View>
       {stack ? null : trailing}
     </Pressable>
+    </SwipeRow>
   );
 }
 
@@ -205,9 +216,10 @@ function Time({ at, quiet }: { at: string; quiet: boolean }) {
   );
 }
 
-export function OccurrenceRow({ o, now, prefix = 'occ', opened }: { o: UpcomingRow; now: string; /** Kennung; „Heute“ nutzt eine eigene */ prefix?: string; /** steht rechts daneben offen */ opened?: boolean }) {
+export function OccurrenceRow({ o: row, now, prefix = 'occ', opened }: { o: UpcomingRow; now: string; /** Kennung; „Heute“ nutzt eine eigene */ prefix?: string; /** steht rechts daneben offen */ opened?: boolean }) {
   const t = useTheme();
   const rides = useModule('rides');
+  const { shown: o, press, swipe } = useRowGestures(row, now);
   const { t: tr, locale } = useI18n();
   const compact = useCompactPane();
   // Am Handy eine kurze Zeile (Gruppen und Zusagen, ohne Gruppe der Ort); mit mehr Breite auch Ende, Ort und Strecke
@@ -244,6 +256,8 @@ export function OccurrenceRow({ o, now, prefix = 'occ', opened }: { o: UpcomingR
         )
       }
       trailing={<MyStatus o={o} now={now} />}
+      press={press}
+      swipe={swipe}
     />
   );
 }

@@ -450,6 +450,15 @@
     "emptyMineDay": "An diesem Tag hast du nichts zugesagt.",
     "showAll": "Alle {events} zeigen"
   },
+  "gesture": {
+    "said": "{title}: {answer}",
+    "more": "Weitere Aktionen",
+    "share": "Teilen",
+    "toCalendar": "In den eigenen Kalender",
+    "newOnDay": "{^new} an diesem Tag",
+    "week": "Diese Woche zeigen",
+    "undoA11y": "Antwort zurücknehmen: {title}"
+  },
   "archive": {
     "offline": "Ältere {events} gibt es nur mit Verbindung.",
     "loading": "Ältere {events} werden geladen …",

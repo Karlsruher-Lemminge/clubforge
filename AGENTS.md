@@ -133,6 +133,11 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   `NavyHeader` tut es selbst. Formulare mit Eingaben, die verloren gehen können, rufen `useDraftGuard(werte)`. Wer von überall aus die Seite
   wechselt (Leisten, Kopf, Mitteilungen), tut es in `leave(() => …)`; nach dem Speichern geht es ohne `leave` weiter.
 - Listen, zu denen man zurückkehrt: `<Screen remember=…>`, Filter dazu mit `useRemembered`. Hängen sie an IDs, gehört die Person in den Schlüssel.
+- Gesten an Terminzeilen, Monat und Leiste (nur App, im Web nur Knöpfe): Schwellen, Richtung und was erlaubt ist stehen in `row-gestures.ts` (core).
+  Jede ist nur eine Abkürzung zu Knöpfen und beginnt nie vor der Zurück-Geste vom Rand. Eine Terminzeile nimmt `useRowGestures` und `SwipeRow`
+  (`ui/row-answers.tsx`, `ui/swipe-row.tsx`), dieselben Aktionen gehen als `accessibilityActions` an VoiceOver und TalkBack. Gewischte Antworten
+  laufen wie auf „Heute“ über `holdAnswer`; zurücknehmen nur mit `takeBack` (`src/answers.tsx`), damit alle Anzeigen loslassen. Was ein zweiter Tipp
+  auf den aktiven Reiter tut, meldet eine Seite mit `useTabAgain`; nach oben scrollt `Screen` selbst.
 
 ### Benachrichtigungen (Migration `0010`)
 

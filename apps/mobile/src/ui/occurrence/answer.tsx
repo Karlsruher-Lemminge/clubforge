@@ -2,16 +2,18 @@
  * „Deine Antwort“ am Termin: fest am unteren Rand, bei großer Schrift und im Querformat im Inhalt (`answerSticks`). Was
  * sich wählen lässt, sagt `answerState` in core; die Antwort geht wie immer als Command über `setCommitment`, auch offline.
  */
-import { addDays, answerDeadline, answerState, answerSticks, type CommitmentStatus, dateLocale, fmtDay, fmtTime, localDate, setCommitment, statusLabel } from '@clubforge/core';
+import { addDays, answerDeadline, answerState, answerSticks, type CommitmentStatus, dateLocale, fmtDay, fmtTime, localDate, setCommitment, statusLabel, withHeld } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useRef } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { takeBack } from '../../answers';
 import { type OccurrenceRow, useNotYetOpen, useNowIso } from '../../data';
 import { useI18n } from '../../i18n';
 import { useMe } from '../../session';
 import { FS } from '../fonts';
 import { AnswerBar, Tag, Text, useTextScale } from '../kit';
+import { useHeldAnswer } from '../row-answers';
 import { useDetailWidth } from '../split';
 import { useSectionSurface, useTheme } from '../theme';
 import { useReserveToastSpace } from '../toast-space';
@@ -27,7 +29,10 @@ export function useStickyAnswer(o: OccurrenceRow): boolean {
   return !o.cancelled_at && o.end_at > now && answerSticks(seen.current.height, scale);
 }
 
-export function OccurrenceAnswer({ o, sticky }: { o: OccurrenceRow; sticky: boolean }) {
+export function OccurrenceAnswer({ o: row, sticky }: { o: OccurrenceRow; sticky: boolean }) {
+  // Neben der Liste (iPad) gerade in der Zeile beantwortet: hier dieselbe Antwort zeigen
+  const held = useHeldAnswer(row.id);
+  const o = withHeld(row, held);
   const t = useTheme();
   const surface = useSectionSurface();
   const { t: tr, locale } = useI18n();
@@ -83,7 +88,7 @@ export function OccurrenceAnswer({ o, sticky }: { o: OccurrenceRow; sticky: bool
       value={o.my_status}
       full={state.waitlist}
       isDisabled={(s) => !state.enabled.has(s as CommitmentStatus)}
-      onSelect={(s) => void setCommitment(db, me, o.id, s as CommitmentStatus)}
+      onSelect={(s) => void (held ? takeBack(db, o.id) : Promise.resolve()).then(() => setCommitment(db, me, o.id, s as CommitmentStatus))}
     />
   );
   if (!sticky)

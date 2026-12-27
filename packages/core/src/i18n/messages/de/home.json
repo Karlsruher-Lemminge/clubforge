@@ -23,6 +23,7 @@
     "undoA11y": "Antwort zurücknehmen: {title}, {when}",
     "saidGoing": "Du bist dabei",
     "saidDeclined": "Du bist nicht dabei",
+    "saidMaybe": "Du bist vielleicht dabei",
     "until": "Anmeldung bis {day}, {time}",
     "full": "Alle Plätze belegt",
     "saidWaitlist": "Du kommst auf die Warteliste"

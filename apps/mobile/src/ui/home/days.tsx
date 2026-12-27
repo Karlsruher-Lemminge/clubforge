@@ -21,13 +21,13 @@ import {
   meetingAndPlace,
   meetingIsOn,
   placeLabel,
-  undoAnswer,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { takeBack, useTakenBack } from '../../answers';
 import { SeatsLine } from '../seats';
 import { eventGroups, type UpcomingRow } from '../../data';
 import { useGroupTone } from '../../group-tones';
@@ -37,6 +37,8 @@ import { dayParts } from '../dates';
 import { FAMILY, FS } from '../fonts';
 import { openLink } from '../club-links';
 import { AnswerBar, AnswerMark, Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, Group, Section, Tag, Text, useTextScale } from '../kit';
+import { useRowGestures } from '../row-answers';
+import { SwipeRow } from '../swipe-row';
 import { useTheme } from '../theme';
 
 type Item = DayItem<UpcomingRow>;
@@ -47,7 +49,7 @@ type Held = ReadonlyMap<string, CommitmentStatus>;
  * gehaltenen, und bis dahin stünde die Zeile noch einmal offen da. Lehnt der Server die Zusage später ab, ist sie
  * wieder offen.
  */
-export function useAnswered(rows: UpcomingRow[], held: Held): { rows: UpcomingRow[]; release: (id: string) => void } {
+export function useAnswered(rows: UpcomingRow[], held: Held): UpcomingRow[] {
   const [said, setSaid] = useState<Held>(new Map());
   useEffect(() => {
     if (held.size) setSaid((prev) => ([...held].every(([id, s]) => prev.get(id) === s) ? prev : new Map([...prev, ...held])));
@@ -57,11 +59,13 @@ export function useAnswered(rows: UpcomingRow[], held: Held): { rows: UpcomingRo
     const keep = (id: string) => open.has(id) || held.has(id);
     setSaid((prev) => ([...prev.keys()].every(keep) ? prev : new Map([...prev].filter(([id]) => keep(id)))));
   }, [rows, held]);
+  const release = (id: string) => setSaid((prev) => new Map([...prev].filter(([x]) => x !== id)));
+  useTakenBack(release);
   const shown = useMemo(() => rows.map((o) => (!o.my_status && !held.has(o.id) && said.has(o.id) ? { ...o, my_status: said.get(o.id) as string } : o)), [rows, held, said]);
-  return { rows: shown, release: (id) => setSaid((prev) => new Map([...prev].filter(([x]) => x !== id))) };
+  return shown;
 }
 
-export function HomeDays({ list, held, nowIso, onUndo }: { list: DayList<UpcomingRow>; held: Held; nowIso: string; onUndo: (id: string) => void }) {
+export function HomeDays({ list, held, nowIso }: { list: DayList<UpcomingRow>; held: Held; nowIso: string }) {
   const { t: tr, locale } = useI18n();
   const title = (kind: DaySectionKind, day: string) => {
     const noon = `${day}T12:00:00.000Z`;
@@ -77,7 +81,7 @@ export function HomeDays({ list, held, nowIso, onUndo }: { list: DayList<Upcomin
         <Section key={s.day} testID={`home-day-${s.day}`} title={title(s.kind, s.day)} action={i === 0 ? all : undefined}>
           <Group>
             {s.items.map((item) => (
-              <DayRowItem key={item.row.id} item={item} kind={s.kind} held={held.get(item.row.id)} nowIso={nowIso} onUndo={() => onUndo(item.row.id)} />
+              <DayRowItem key={item.row.id} item={item} kind={s.kind} held={held.get(item.row.id)} nowIso={nowIso} />
             ))}
           </Group>
         </Section>
@@ -91,7 +95,7 @@ export function HomeDays({ list, held, nowIso, onUndo }: { list: DayList<Upcomin
   );
 }
 
-function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: DaySectionKind; held: CommitmentStatus | undefined; nowIso: string; onUndo: () => void }) {
+function DayRowItem({ item, kind, held, nowIso }: { item: Item; kind: DaySectionKind; held: CommitmentStatus | undefined; nowIso: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const db = usePowerSync();
@@ -100,6 +104,7 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
   const when = `${fmtDay(o.start_at, loc)}, ${fmtTime(o.start_at, loc)}`;
   const a11y = { title: o.title, when };
   const full = isFull(o);
+  const gestures = useRowGestures(o, nowIso);
   // Der getippte Knopf verschwindet: Fokus auf die Zeile, sonst beginnt die Tastatur wieder oben auf der Seite
   const box = useRef<View>(null);
   const touched = useRef(false);
@@ -114,8 +119,7 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
   };
   const undo = () => {
     touched.current = true;
-    onUndo();
-    void undoAnswer(db, o.id);
+    void takeBack(db, o.id);
   };
 
   const asking = mark === 'open';
@@ -154,6 +158,7 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
   );
   return (
     <View testID={`home-occ-${o.id}`}>
+      <SwipeRow {...gestures.swipe} background={t.surface}>
       <View testID={next ? 'home-next' : undefined}>
         <View
           ref={box}
@@ -163,7 +168,7 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
           style={styles.box}
         >
           <View style={[styles.row, stack && styles.rowStacked]}>
-            <Pressable testID={asking ? `answer-${o.id}-open` : undefined} accessibilityRole="button" onPress={() => router.push(`/termin/${o.id}`)} style={(s) => [styles.main, stack && styles.mainStacked, ...pressed(t)(s as never)]}>
+            <Pressable testID={asking ? `answer-${o.id}-open` : undefined} accessibilityRole="button" {...gestures.press} onPress={() => router.push(`/termin/${o.id}`)} style={(s) => [styles.main, stack && styles.mainStacked, ...pressed(t)(s as never)]}>
               <Text
                 maxFontSizeMultiplier={CHROME_TEXT_MAX}
                 style={[
@@ -179,7 +184,7 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
                 <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: next ? FS.xl - 1 : FS.md + 1, lineHeight: next ? 24 : 21, fontWeight: '700', color: t.text }}>{o.title}</Text>
                 {held ? (
                   <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} testID={`answer-${o.id}-said`} style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>
-                    {held !== 'going' ? tr('home.answers.saidDeclined') : full ? tr('home.answers.saidWaitlist') : tr('home.answers.saidGoing')}
+                    {held === 'declined' ? tr('home.answers.saidDeclined') : held === 'maybe' ? tr('home.answers.saidMaybe') : full ? tr('home.answers.saidWaitlist') : tr('home.answers.saidGoing')}
                   </Text>
                 ) : (
                   <Facts o={o} facts={facts} tail={going && !going.bar ? going.text : null} />
@@ -198,6 +203,7 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
           ) : null}
         </View>
       </View>
+      </SwipeRow>
     </View>
   );
 }

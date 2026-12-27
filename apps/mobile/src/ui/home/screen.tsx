@@ -77,14 +77,14 @@ function Blocks({ today }: { today: string }) {
   const answered = useAnswered(upcoming.data, held);
   const list = useMemo(() => {
     const myGroups = new Set(rudel.data.filter((r) => !r.hidden && !r.archived_at).map((r) => r.id));
-    return dayList(answered.rows, { me, now, myGroups, series: series.map, held });
-  }, [answered.rows, rudel.data, series.map, me, now, held]);
+    return dayList(answered, { me, now, myGroups, series: series.map, held });
+  }, [answered, rudel.data, series.map, me, now, held]);
 
   const loading = upcoming.isLoading || series.isLoading || rudel.isLoading || polls.isLoading;
   const nothing = !loading && !list.sections.length && !(modules.polls && polls.data.length);
   const blocks: Record<HomeBlock, ReactNode> = {
     hints: <HomeHints lead={modules.news ? news.lead : undefined} />,
-    days: loading ? null : nothing ? <Nothing /> : <HomeDays list={list} held={held} nowIso={now} onUndo={answered.release} />,
+    days: loading ? null : nothing ? <Nothing /> : <HomeDays list={list} held={held} nowIso={now} />,
     polls: !loading && modules.polls ? <OpenPolls /> : null,
     news: modules.news ? <HomeNews rows={news.rows} /> : null,
     apps: modules.integrations ? <ExtCards now limit={APP_CARDS} title={tr('home.apps.title')} /> : null,

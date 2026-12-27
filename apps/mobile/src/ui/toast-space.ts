@@ -13,9 +13,20 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);
 };
-const highest = () => Math.max(0, ...heights.values());
+const highest = (except?: string) => Math.max(0, ...[...heights].filter(([k]) => k !== except).map(([, h]) => h));
 
-export const useToastSpace = () => useSyncExternalStore(subscribe, highest, highest);
+/** `except`: eigener Schlüssel eines Hinweises, der selbst Platz hält (`holdToastSpace`). */
+export const useToastSpace = (except?: string) => useSyncExternalStore(subscribe, () => highest(except), () => highest(except));
+
+/** Platz halten, unabhängig von einer Seite: ein Hinweis unter den anderen. Liefert das Aufheben. */
+export function holdToastSpace(key: string, height: number): () => void {
+  heights.set(key, height);
+  notify();
+  return () => {
+    heights.delete(key);
+    notify();
+  };
+}
 
 /** `onLayout` für eine feste Leiste; sie zählt nur, solange ihre Seite vorn ist. */
 export function useReserveToastSpace(active: boolean): (e: LayoutChangeEvent) => void {

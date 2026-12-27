@@ -34,8 +34,10 @@ import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, HeaderSearch, Header
 import { LeaveGuard } from './leave-guard';
 import { LogoutGuard } from './logout-guard';
 import { useClaimedResults } from './report';
+import { RowAnswersHost } from './row-answers';
 import { QuickSearchButton } from './quick-search';
 import { useSplitSection } from './split';
+import { pressTab } from './tab-again';
 import { CARD_RADIUS, focusRing, headerBg, INPUT_RADIUS, navBg, RADIUS, type Theme, useTheme } from './theme';
 import { useToastSpace } from './toast-space';
 
@@ -164,7 +166,9 @@ export function Shell({ children }: { children: ReactNode }) {
         <NoticeBanners />
         {/* Auf der Seite „Suche“ steht das Feld schon da */}
         <HeaderSearch.Provider value={wide && !SEARCH.match(path) ? <QuickSearchButton /> : null}>
-          <View style={styles.fill}>{children}</View>
+          <RowAnswersHost>
+            <View style={styles.fill}>{children}</View>
+          </RowAnswersHost>
         </HeaderSearch.Provider>
         <ResultToasts />
         <AnswerKeeper />
@@ -267,13 +271,14 @@ const initialsOf = (name: string) =>
 
 function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | typeof BELL; active: boolean; t: Theme; count: number }) {
   const Icon = item.icon;
+  const path = usePathname();
   return (
     <Pressable
       testID={item.testID}
       accessibilityRole="link"
       accessibilityState={{ selected: active }}
       {...{ 'aria-current': active ? 'page' : undefined }}
-      onPress={() => leave(() => router.navigate(item.href))}
+      onPress={() => pressTab(path, item.href)}
       style={({ pressed, ...s }) => [
         styles.sideItem,
         active && { backgroundColor: 'rgba(255,255,255,0.08)' },
@@ -294,6 +299,7 @@ function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | 
 
 function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t: Theme; count: number }) {
   const Icon = item.icon;
+  const path = usePathname();
   const { t: tr } = useI18n();
   // Wie die Seitenleiste auf der Kopffarbe: aktiv im Akzent, sonst gedämpft.
   const color = active ? t.accent : t.dark ? t.muted : t.mutedOnNavy;
@@ -304,7 +310,7 @@ function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t
       accessibilityLabel={count ? tr('nav.unread', { label: item.label, count }) : item.label}
       // react-native-web gibt accessibilityState nicht als aria-selected aus
       aria-selected={active}
-      onPress={() => leave(() => router.navigate(item.href))}
+      onPress={() => pressTab(path, item.href)}
       style={({ pressed, ...s }) => [styles.tabItem, (s as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
     >
       <View>

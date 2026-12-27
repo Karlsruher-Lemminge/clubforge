@@ -53,6 +53,7 @@ import { Check, ChevronLeft, ChevronRight, type IconType, Plus, X } from './icon
 import { ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, headerBg, INPUT_RADIUS, markInk, onFill, PatchTheme, RADIUS, RAIL_RADIUS, ringInside, statusColor, type Theme, usePaperPatch, useTheme } from './theme';
 import { leave, useBackTarget } from './back';
 import { scrollMemory } from './remember';
+import { useTabAgain } from './tab-again';
 
 // ------------------------------------------------------------------------------------------------- Schrift
 
@@ -526,6 +527,11 @@ export function Screen({ children, scroll = true, testID, wide, remember }: { ch
       () => undefined,
     );
   }, []);
+  const reduce = useReduceMotion();
+  useTabAgain(useContext(NarrowPane), () => {
+    restore.current = 0;
+    ref.current?.scrollTo({ y: 0, animated: !reduce });
+  });
   const { follow } = useCaretScroll(ref);
   const inner = <View style={[styles.inner, wide && { maxWidth: GRID_MAX }]}>{children}</View>;
   return scroll ? (

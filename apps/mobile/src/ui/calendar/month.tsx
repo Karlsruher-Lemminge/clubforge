@@ -1,21 +1,26 @@
 /** Monatsansicht (SPEC-darstellung § 1.2 und § 9). */
-import { addDays, addMonths, dateLocale, dayEntries, fmtTime, isoWeek, localDate, monthGrid, monthsBetween } from '@clubforge/core';
+import { addDays, addMonths, dateLocale, dayActions, dayEntries, fmtDayLong, fmtTime, isoWeek, localDate, LONG_PRESS_MS, monthGrid, monthsBetween } from '@clubforge/core';
+import { router } from 'expo-router';
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useCalendarRange, useEarliestDay } from '../../archive';
 import { useAllTerms } from '../../club-config';
-import { dayColors, occurrenceColors, type UpcomingRow, useNowIso } from '../../data';
+import { dayColors, occurrenceColors, type UpcomingRow, useCanCreateEvent, useNowIso } from '../../data';
 import { useGroupTone } from '../../group-tones';
 import { useI18n } from '../../i18n';
+import { leaveFromSheet } from '../back';
 import { dayParts } from '../dates';
 import { type PreviewRow, usePreviews } from '../event-preview';
 import { FS } from '../fonts';
-import { CHROME_TEXT_MAX, ScreenScroll, Text } from '../kit';
+import { CalendarDays, Plus } from '../icons';
+import { CHROME_TEXT_MAX, Group, ListRow, ScreenScroll, Text } from '../kit';
 import { useRemembered } from '../remember';
+import { Sheet } from '../sheet';
 import { RADIUS, useTheme } from '../theme';
 import { calendarStart, StepNav, weekMonday } from '../week-nav';
 import { DaySection } from './list';
+import { MonthSwipe } from './month-swipe';
 import { ArchiveNote, DAY, type OccurrenceFilter, pressed } from './parts';
 
 /**
@@ -114,6 +119,22 @@ export function MonthView({
   const weekdays = days.slice(0, 7).map((k) => dayParts(`${k}T12:00:00.000Z`, fmtLocale).weekdayShort);
   const rows = Array.from({ length: days.length / 7 }, (_, w) => days.slice(w * 7, w * 7 + 7)).filter((r) => !fold || r[0] === monday);
   const week = isoWeek(monday).week;
+  const steps = fold
+    ? { page: monday, prev: inRange(addDays(sel, -7)), next: inRange(addDays(sel, 7)), onStep: stepWeek }
+    : { page: ym, prev: monthsBetween(first, ym) > 0, next: monthsBetween(ym, last) > 0, onStep: go };
+  // Langes Drücken auf einen Tag (App): Blatt mit „Neuer Termin“ und „Diese Woche zeigen“
+  const canCreate = useCanCreateEvent();
+  const [held, setHeld] = useState<string | null>(null);
+  const actionsOf = (key: string) => dayActions({ day: key, today: todayKey, canCreate, weekShown: fold && weekMonday(key, 0) === monday });
+  const hold = (key: string) =>
+    Platform.OS === 'web' || !actionsOf(key).length
+      ? null
+      : {
+          onLongPress: () => setHeld(key),
+          delayLongPress: LONG_PRESS_MS,
+          accessibilityActions: [{ name: 'longpress', label: tr('calendar.gesture.more') }],
+          onAccessibilityAction: () => setHeld(key),
+        };
 
   const cell = (key: string) => {
     const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
@@ -138,6 +159,7 @@ export function MonthView({
         // react-native-web gibt accessibilityState nicht aus, und an einem Knopf ist aria-selected nicht erlaubt. Breit
         // öffnet der Tag die Woche und ist nie gewählt
         aria-pressed={wide ? undefined : active}
+        {...hold(key)}
         onPress={() => (wide ? onWeek(key) : pick(key))}
         style={(s) => [
           styles.monthDay,
@@ -193,16 +215,16 @@ export function MonthView({
             id="month-week"
             atToday={monday === weekMonday(todayKey, 0)}
             onToday={() => stepWeek(0)}
-            prev={{ label: tr('calendar.previousWeek'), disabled: !inRange(addDays(sel, -7)), onPress: () => stepWeek(-1) }}
-            next={{ label: tr('calendar.nextWeek'), disabled: !inRange(addDays(sel, 7)), onPress: () => stepWeek(1) }}
+            prev={{ label: tr('calendar.previousWeek'), disabled: !steps.prev, onPress: () => stepWeek(-1) }}
+            next={{ label: tr('calendar.nextWeek'), disabled: !steps.next, onPress: () => stepWeek(1) }}
           />
         ) : (
           <StepNav
             id="month"
             atToday={ym === thisMonth}
             onToday={() => go(monthsBetween(ym, thisMonth))}
-            prev={{ label: tr('calendar.previousMonth'), disabled: monthsBetween(first, ym) <= 0, onPress: () => go(-1) }}
-            next={{ label: tr('calendar.nextMonth'), disabled: monthsBetween(ym, last) <= 0, onPress: () => go(1) }}
+            prev={{ label: tr('calendar.previousMonth'), disabled: !steps.prev, onPress: () => go(-1) }}
+            next={{ label: tr('calendar.nextMonth'), disabled: !steps.next, onPress: () => go(1) }}
           />
         )}
         {wide ? <View style={{ flex: 1 }} /> : null}
@@ -219,6 +241,7 @@ export function MonthView({
           </Text>
         ))}
       </View>
+      <MonthSwipe {...steps} style={{ gap: wide ? 10 : 6 }}>
       {rows.map((r) => (
         <View key={r[0]} style={styles.monthRow}>
           {wide ? (
@@ -235,6 +258,7 @@ export function MonthView({
           {r.map(cell)}
         </View>
       ))}
+      </MonthSwipe>
       {wide ? null : (
         <>
           <Pressable
@@ -256,7 +280,35 @@ export function MonthView({
           </View>
         </>
       )}
+      {held ? (
+        <DaySheet
+          day={held}
+          actions={actionsOf(held)}
+          onClose={() => setHeld(null)}
+          onWeek={() => (wide ? onWeek(held) : pick(held))}
+        />
+      ) : null}
     </View>
+  );
+}
+
+function DaySheet({ day, actions, onClose, onWeek }: { day: string; actions: ('create' | 'week')[]; onClose: () => void; onWeek: () => void }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const E = useAllTerms().event;
+  const then = (go: () => void) => () => {
+    onClose();
+    go();
+  };
+  return (
+    <Sheet testID="day-sheet" title={fmtDayLong(`${day}T12:00:00.000Z`, dateLocale(locale), 'other')} onClose={onClose} background={t.bg}>
+      <Group>
+        {actions.includes('create') ? (
+          <ListRow testID="day-create" icon={Plus} title={tr('calendar.gesture.newOnDay', { new: E.new })} onPress={then(() => leaveFromSheet(() => router.push(`/termin/neu?date=${day}` as never)))} />
+        ) : null}
+        {actions.includes('week') ? <ListRow testID="day-week" icon={CalendarDays} title={tr('calendar.gesture.week')} onPress={then(onWeek)} /> : null}
+      </Group>
+    </Sheet>
   );
 }
 
