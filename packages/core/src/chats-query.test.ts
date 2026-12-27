@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 
 import { canArchiveChat, CHATS_ARCHIVE, showsArchive } from './chat-list';
-import { Q_CHATS, Q_CHATS_ARCHIVED, Q_CHATS_ARCHIVED_COUNT, Q_CONVERSATION, Q_POLLS, Q_RUDEL_LAST, Q_UNREAD_TOTAL, Q_UNSENT } from './queries';
+import { Q_CHATS, Q_CHATS_ARCHIVED, Q_CHATS_ARCHIVED_COUNT, Q_CONVERSATION, Q_POLLS, Q_TOPIC_GROUPS, Q_UNREAD_TOTAL, Q_UNSENT } from './queries';
 import { AppSchema } from './schema';
 
 const ME = 'ich';
@@ -53,21 +53,24 @@ describe('Q_CHATS: wer mich erwähnt', () => {
   });
 });
 
-describe('Q_RUDEL_LAST', () => {
-  it('jüngste Nachricht im Kanal eigener Gruppen, abgelaufene übergangen, gelöschte und blockierte gemeldet', () => {
-    const { add, say, db } = setup();
-    db.exec("UPDATE conversation SET rudel_id = 'r' WHERE id = 'c'");
-    const rows = () => db.prepare(Q_RUDEL_LAST).all(ME, NOW) as Record<string, unknown>[];
-    say('m1', 'tom', 1, 'Bis morgen');
-    expect(rows()).toEqual([]); // nicht dabei
-    add('rudel_membership', { id: 'rm', rudel_id: 'r', member_id: ME });
-    add('conversation', { id: 'thema', kind: 'topic', rudel_id: 'r', created_at: NOW });
-    add('message', { id: 't', conversation_id: 'thema', author_id: 'ada', body: 'im Thema', created_at: '2026-12-25T11:00:00.000Z' });
-    say('m2', 'ada', 2, 'schon weg', [], { expires_at: '2026-12-25T11:00:00.000Z' });
-    expect(rows()).toMatchObject([{ rudel_id: 'r', last_body: 'Bis morgen', last_author: 'Tom', last_blocked: 0, last_deleted_at: null }]);
-    add('member_block', { id: 'b', member_id: ME, blocked_member_id: 'ada' });
-    say('m3', 'ada', 3, '', [], { deleted_at: NOW });
-    expect(rows()).toMatchObject([{ last_deleted_at: NOW, last_blocked: 1 }]);
+describe('Q_TOPIC_GROUPS', () => {
+  it('nur eigene, nicht archivierte Gruppen mit dem Recht: Admin, alle, Rolle oder Person', () => {
+    const { add, db } = setup();
+    const group = (id: string, grant?: [string, string | null], more: Record<string, string> = {}, role = 'member') => {
+      add('rudel', { id, name: id, ...more });
+      add('rudel_membership', { id: `m-${id}`, rudel_id: id, member_id: ME, role });
+      if (grant) add('rudel_capability_grant', { id: `g-${id}`, rudel_id: id, capability: 'TOPIC_CREATE', subject_type: grant[0], subject_id: grant[1] });
+    };
+    add('member_role', { id: 'mr', member_id: ME, club_role_id: 'trainer' });
+    group('admin', undefined, {}, 'admin');
+    group('alle', ['all_members', null]);
+    group('rolle', ['role', 'trainer']);
+    group('person', ['member', ME]);
+    group('andere', ['member', 'tom']);
+    group('nur-admins', ['admins', null]);
+    group('archiv', ['all_members', null], { archived_at: NOW });
+    const ids = () => (db.prepare(Q_TOPIC_GROUPS).all(ME) as { rudel_id: string }[]).map((r) => r.rudel_id).sort();
+    expect(ids()).toEqual(['admin', 'alle', 'person', 'rolle']);
   });
 });
 

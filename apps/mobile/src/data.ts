@@ -27,8 +27,9 @@ import {
   Q_DEPARTMENTS,
   Q_CLUB_COUNTS,
   Q_DIRECTORY,
-  Q_RUDEL_LAST,
   Q_RUDEL_NEXT,
+  Q_RUDEL_NEXT_EVENT,
+  Q_TOPIC_GROUPS,
   Q_DIRECTORY_RUDEL,
   Q_DISCOVER_RUDEL,
   Q_JOIN_REQUESTS,
@@ -96,7 +97,6 @@ import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { AttachmentRow } from './attachments';
-import type { LastMessage } from './chat-preview';
 import { useModules } from './club-config';
 import { useMe } from './session';
 
@@ -507,17 +507,31 @@ export function useMyRudel() {
   return useQuery<RudelRow>(Q_MY_RUDEL, [me]);
 }
 
-/** Letzte Nachricht im Kanal je eigener Gruppe (ID → Nachricht) */
-export function useRudelLast(): ReadonlyMap<string, LastMessage> {
-  const { data } = useQuery<LastMessage & { rudel_id: string }>(Q_RUDEL_LAST, [useMe(), useNowIso(60_000)]);
+export interface NextStart {
+  start_at: string;
+  all_day: number | null;
+}
+
+/** Nächster Termin je Gruppe (ID → Beginn), minutengenau genug für „Verein“ und die Gruppenliste */
+export function useRudelNext(): ReadonlyMap<string, NextStart> {
+  const { data } = useQuery<NextStart & { rudel_id: string }>(Q_RUDEL_NEXT, [useNowIso(60_000)]);
   return useMemo(() => new Map(data.map((r) => [r.rudel_id, r])), [data]);
 }
 
-/** Nächster Termin je Gruppe (ID → Beginn), minutengenau genug für „Verein“ */
-export function useRudelNext(): ReadonlyMap<string, string> {
-  const { data } = useQuery<{ rudel_id: string; start_at: string }>(Q_RUDEL_NEXT, [useNowIso(60_000)]);
-  return useMemo(() => new Map(data.map((r) => [r.rudel_id, r.start_at])), [data]);
+export interface NextEventRow extends NextStart {
+  id: string;
+  title: string;
+  location: string | null;
+  meeting: string | null;
+  capacity: number | null;
+  min_participants: number | null;
+  going: number | null;
+  guests: number | null;
+  waitlist: number | null;
 }
+
+/** Der nächste Termin einer Gruppe, über ihrem Kanal */
+export const useRudelNextEvent = (rudelId: string): NextEventRow | undefined => useQuery<NextEventRow>(Q_RUDEL_NEXT_EVENT, [rudelId, useNowIso(60_000)]).data[0];
 
 export const useClubCounts = () => useQuery<{ members: number; unread_news: number; last_news: string | null }>(Q_CLUB_COUNTS).data[0];
 
@@ -846,6 +860,12 @@ export function useOpenPolls() {
 export function useCanCreatePoll(rudelId: string | null | undefined): boolean {
   const me = useMe();
   return !!useQuery<{ allowed: number }>(Q_CAN_CREATE_POLL, [rudelId ?? '', me]).data[0]?.allowed;
+}
+
+/** Eigene Gruppen, in denen ich Themen anlegen darf */
+export function useTopicGroups(): { ids: ReadonlySet<string>; loading: boolean } {
+  const { data, isLoading } = useQuery<{ rudel_id: string }>(Q_TOPIC_GROUPS, [useMe()]);
+  return useMemo(() => ({ ids: new Set(data.map((r) => r.rudel_id)), loading: isLoading }), [data, isLoading]);
 }
 
 // ---- Moderation (F-CHAT-08)

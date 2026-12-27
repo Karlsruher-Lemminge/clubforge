@@ -64,7 +64,8 @@
       "fehlerberichte": "crash problem",
       "suche": "rebuild index",
       "protokoll": "audit history who changed",
-      "roles": "role club role board coach rights permission contacts help club admin appoint"
+      "roles": "role club role board coach rights permission contacts help club admin appoint",
+      "web-calendar": "homepage iframe embed ical subscription events"
     }
   },
   "home": {
@@ -155,7 +156,9 @@
     "sourceSynced": "Synced: {when}",
     "nothing": "Nothing to do right now.",
     "roles": "Roles and admins",
-    "rolesSub": "Who has which role, what it allows, and who helps with the app"
+    "rolesSub": "Who has which role, what it allows, and who helps with the app",
+    "webcal": "Calendar for the website",
+    "webcalSub": "Show upcoming {events} on your own website"
   },
   "modules": {
     "unavailableNote": "Not available on this server: no file storage (S3) is set up. Your technical team can add it.",
@@ -681,7 +684,8 @@
       "meet": "Video meetings",
       "address_owner": "Shared addresses",
       "rudel": "{^groups}",
-      "poll": "Polls"
+      "poll": "Polls",
+      "web_calendar": "Calendar for the website"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -817,7 +821,13 @@
       "rudel_add_members": "Several people added",
       "poll_export": "Poll result exported",
       "club_role_sort": "Roles sorted",
-      "member_set_app_help": "“Help with the app” changed"
+      "member_set_app_help": "“Help with the app” changed",
+      "web_calendar_create": "Calendar for the website created",
+      "web_calendar_update": "Calendar for the website changed",
+      "web_calendar_link": "New links for website calendar",
+      "web_calendar_enable": "Calendar for the website turned on",
+      "web_calendar_disable": "Calendar for the website turned off",
+      "web_calendar_delete": "Calendar for the website removed"
     },
     "field": {
       "name": "Name",
@@ -2006,5 +2016,49 @@
     "other": "Someone else",
     "appointed": "{name} is a club admin now.",
     "revoke": "You remove the permission under “{members}”, in the person’s entry."
+  },
+  "webcal": {
+    "intro": "Shows upcoming {events} on your website. You copy a piece of code and paste it there.",
+    "who": "Everyone on the internet sees {events} for the whole club with title, time and place. Names, replies and descriptions never appear.",
+    "none": "No calendar yet",
+    "new": "New calendar",
+    "name": "Heading",
+    "namePh": "Our events",
+    "daysN": {
+      "one": "Today",
+      "other": "{count} days"
+    },
+    "theme": "Colours",
+    "themes": {
+      "auto": "Same as the device",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "domains": "Embed only on these websites",
+    "domainsHelp": "Empty: anywhere. Separate several with commas. The direct link and calendar subscription always work.",
+    "create": "Create calendar",
+    "created": "Calendar created",
+    "linksBody": "Copy what you need. The code and links are shown only now.",
+    "link": {
+      "embed": "Embed code",
+      "ics": "Calendar subscription",
+      "url": "Direct link"
+    },
+    "linkHelp": {
+      "embed": "Paste it into the website as HTML, you can change the height there.",
+      "ics": "For calendar apps, to link to or send.",
+      "url": "Shows the same page without a website."
+    },
+    "copyFailed": "Couldn't copy",
+    "active": "Show {name} publicly",
+    "on": "Public",
+    "off": "Turned off",
+    "newLink": "New code and links",
+    "newLinkConfirm": "The old ones will stop working. Create?",
+    "removed": "Calendar removed",
+    "removeConfirm": "Really remove? The website will then show no events.",
+    "groupsOnly": "Only {events} of the chosen {groups}",
+    "groupsOnlyHelp": "{^events} for the whole club are then left out.",
+    "groupsOnlyPick": "First choose which {groups} appear."
   }
 }

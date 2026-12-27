@@ -68,7 +68,7 @@ for (const v of VARIANTS) {
       await page.getByTestId(chat).click();
       await expect(page.getByTestId('conversation-page')).toBeVisible();
       await shot('04-unterhaltung');
-      const menu = page.getByTestId('chat-menu');
+      const menu = page.getByTestId('chat-menu').or(page.getByTestId('rudel-menu')).first();
       if (await menu.isVisible().catch(() => false)) {
         await menu.click();
         await shot('04b-unterhaltung-menue');
@@ -125,6 +125,8 @@ for (const v of VARIANTS) {
     // Formulare
     await nav('nav-chats');
     await page.getByTestId('chat-new').click();
+    await expect(page.getByTestId('chat-new-direct').or(page.getByTestId('chat-new-page')).first()).toBeVisible();
+    if (await page.getByTestId('chat-new-direct').isVisible()) await page.getByTestId('chat-new-direct').click();
     await expect(page.getByTestId('chat-new-page')).toBeVisible();
     await shot('12-chat-neu');
     await nav('nav-kalender');

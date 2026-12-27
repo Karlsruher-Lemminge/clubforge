@@ -623,15 +623,15 @@
   "sort": {
     "title": "Sortieren",
     "by": "Sortiert nach: {sort}",
-    "activity": "Letzte Aktivität",
     "name": "Name, A bis Z",
     "members": "Mitgliederzahl",
-    "department": "{^department}"
+    "department": "{^department}",
+    "next": "Nächste {events}"
   },
   "emptyMineTitle": "Noch in {none.dat}",
   "toDiscover": "Entdecken",
   "emptyDiscoverTitle": "Nichts zu entdecken",
   "createOnlyAdminsTitle": "Nur für Vereins-Admins",
   "notFoundTitle": "{^this.nom} gibt es für dich nicht",
-  "menu": "Mitgliedschaft"
+  "noNext": "{count}, {none.nom} geplant"
 }

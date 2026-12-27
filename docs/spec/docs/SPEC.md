@@ -69,7 +69,6 @@ easyVerein bleibt die **führende Quelle** dafür, wer Mitglied ist. Den Login �
 - Mitfahrt-Gesuche („suche Platz“), Fahrten ohne Vereinstermin und Kostenteilung.
 - Sprachnachrichten, Videos in der App aufnehmen und schneiden (vorhandene lassen sich im Chat anhängen, F-CHAT-03 AK7), Standort im Hintergrund oder als Verlauf (Live-Standort bei offener App: F-CHAT-10).
 - Fragebögen mit Freitextfragen (es gibt nur Abstimmung und Terminfindung).
-- Öffentlicher, anonym einsehbarer Kalender und Widget für die Website.
 - Anwesenheitsstatistik je Person oder Rudel (die Anwesenheit selbst ist ein zuschaltbares Modul, F-RSVP-06).
 - Zusagen für Kinder oder Familienmitglieder.
 - Mehrere Vereine auf einer Installation: es gibt genau **einen** Verein.
@@ -230,13 +229,13 @@ Als Mitglied will ich wissen, wer im Verein wofür da ist und wer bei der App hi
 
 **F-RUD-01: Rudel-Übersicht**
 - AK1: Die Übersicht zeigt „Meine Rudel“ und darunter „Entdecken“: alle offenen bzw. „auf Anfrage“-Rudel, in denen ich nicht bin.
-- AK2: Beide Listen sind nach Abteilungen gruppiert (Triathlon, Radsport, Skilanglauf, abteilungsübergreifend). Jedes Rudel zeigt Icon, Farbe, Name, Mitgliederzahl, den nächsten Termin und eine Markierung für Ungelesenes.
+- AK2: Beide Listen sind nach Abteilungen gruppiert (Triathlon, Radsport, Skilanglauf, abteilungsübergreifend). Jedes Rudel zeigt Icon, Farbe, Name, Beschreibung, Mitgliederzahl und den nächsten Termin, unter „Entdecken“ nur mit freigegebener Terminvorschau. Letzte Nachrichten und Ungelesenes stehen nur in den Chats. Sortieren nach Abteilung, Name, Mitgliederzahl oder nächstem Termin.
 - AK3: Ein Rudel lässt sich in „Meine Rudel“ ausblenden, ohne auszutreten.
 
 **F-RUD-02: Rudel-Seite**
 - AK1: Kopf mit Name, Beschreibung, Abteilung, Sichtbarkeit, Mitgliederzahl und Beitreten- bzw. Verlassen-Knopf.
-- AK2: Tabs: **Kanal** (Standard), **Themen**, **Termine** (kommende, mit Zusage-Status), **Mitglieder**, **Infos** (Beschreibung, Admins, angepinnte Nachrichten).
-- AK3: Neuigkeiten, die an dieses Rudel gerichtet sind, erscheinen oben im Kanal als Karte.
+- AK2: Tabs: **Kanal** (Standard), **Themen**, **Termine** (kommende, mit Zusage-Status), **Mitglieder**, **Infos** (Beschreibung, Admins, angepinnte Nachrichten). Der Kanal eines Rudels öffnet überall diese Seite: aus Chats, Suche, Mitteilungen und Links (`/chats/<Kanal>`) wie aus dem Verein (`/rudel/<id>`). Zurück und aktiver Menüpunkt richten sich nach der Herkunft. Ein Menü „…“ sammelt Benachrichtigungen, Archivieren, Ausblenden und Verlassen.
+- AK3: Neuigkeiten, die an dieses Rudel gerichtet sind, erscheinen oben im Kanal als Karte. Darunter steht der nächste Termin in einer schmalen Zeile mit Ort und Zusagen; ohne anstehenden Termin und am Handy quer fehlt sie.
 
 **F-RUD-03: Sichtbarkeit und Beitritt**
 
@@ -489,6 +488,9 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 - AK1: Alle Unterhaltungen mit Ungelesenem stehen oben, danach alle anderen nach letzter Aktivität. Filter-Chips: Alle, Ungelesen, Direkt, Rudel, Termine, Fahrten.
 - AK2: Jede Zeile zeigt Icon bzw. Avatar, Titel (Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats), die letzte Nachricht gekürzt mit Autor, Zeit, Ungelesen-Zähler und eine @-Markierung, wenn ich erwähnt wurde.
 - AK3: Wisch-Aktionen: als gelesen markieren, stummschalten, archivieren (nur für mich).
+- AK4: Ruhige Gruppen stehen in einer aufklappbaren Zeile am Ende von „Alle“ und „Rudel“: Kanäle, in denen seit drei Monaten (92 Tage) nichts war. Es zählt der späteste Zeitpunkt aus letzter Nachricht, Beitritt und Anlegen. Ungelesenes klappt nie zu, die Zeile erscheint erst ab drei solchen Gruppen, und eine neue Nachricht holt die Gruppe sofort zurück (`quietGroups`).
+- AK5: Unter dem Filter „Rudel“ führt eine Zeile am Ende zu „Entdecken“, sofern es etwas beizutreten gibt. „+“ bietet an, was davon geht: Direktnachricht, Thema starten (mit `TOPIC_CREATE` in mindestens einem Rudel) und Beitreten; bei nur einer Möglichkeit öffnet es sie direkt.
+- AK6: Ein Thema bleibt ein eigenes Gespräch; eine Zeile unter seinem Kopf führt zum Rudel.
 
 **F-CHAT-03: Nachrichten**
 - AK1: Text bis 4000 Zeichen mit **Markdown-light**, Zeichen wie in WhatsApp: `*fett*` (auch `**fett**`), `_kursiv_`, `~durchgestrichen~`, `` `Inline-Code` ``, Listen (`- `, `* `, `1. `), Zitat (`> `) und automatisch erkannte Links. Kein HTML, keine Überschriften und keine Links mit eigenem Text (sie könnten ein falsches Ziel vortäuschen). Zeichen gelten nur als Paar und am Wortrand, sonst bleiben sie stehen („Läufer\*innen“, `2*3*4`, „5 €\*“); getippte Nummern bleiben („3. Januar“). Gespeichert wird der getippte Text; Chat-Liste, Antwort-Zitate, Suche, Push, Glocke und Mail zeigen ihn ohne Zeichen, Meldungen und Datenexport unverändert. Beim Schreiben helfen Strg/⌘+B und Strg/⌘+I sowie eine Leiste („Aa“) mit fett, kursiv, durchgestrichen, Liste und Zitat. Links bekommen eine Vorschau (Titel und Bild, serverseitig abgerufen, abschaltbar).
@@ -705,6 +707,14 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 - AK2: Die Übertragung geht in eine Richtung (App → Google), läuft binnen 5 min nach einer Änderung und umfasst Anlegen, Ändern, Absagen (als abgesagtes Ereignis bzw. Titel-Präfix „ABGESAGT“) und Löschen.
 - AK3: Die Beschreibung enthält einen Link zur App. Teilnehmernamen werden nicht übertragen.
 - AK4: Manuelle Änderungen im Google-Kalender werden beim nächsten Abgleich überschrieben (Hinweis in der Kalenderbeschreibung).
+
+**F-CAL-03: Kalender für die Vereinswebsite**
+- AK1: Ein Vereins-Admin legt unter Verwaltung › Kalender für die Website einen Kalender an (Überschrift, Zeitraum bis 366 Tage, Gruppen, Ort ja/nein, Farben, erlaubte Websites) und bekommt Vorschau, Code zum Einbetten, öffentliches Kalender-Abo und direkten Link. Standard: kein Kalender, nichts ist öffentlich.
+- AK2: Auswahl wie beim Bildschirm im Vereinsheim (eine Datenbankfunktion, `cf_public_occurrences`): Termine für den ganzen Verein und die ausdrücklich gewählter, nicht privater Gruppen. Auf Wunsch nur die der gewählten Gruppen (Standard aus, mindestens eine Gruppe); wird die letzte privat, ist der Kalender leer.
+- AK3: Nach außen gehen nur Titel, Zeit, Ortsname, Gruppe, Abteilung und Absage. Nie Personen, Zahlen, Beschreibung, Absagegrund, Links, Koordinaten, Videotreffen oder die ID des Termins.
+- AK4: Der Link lässt sich erneuern, abschalten und wieder einschalten. Gespeichert ist nur seine Prüfsumme; ein unbekannter, alter oder abgeschalteter Link antwortet immer gleich mit 404. Jede Änderung steht im Audit-Log.
+- AK5: `GET /embed/calendar/{token}` rendert der Server in Vereinsfarben, hell und dunkel, deutsch und englisch, ab 320 px, ohne Skript, Cookie und Inhalte Dritter; `GET /embed/calendar/{token}.ics` liefert dieselben Termine. Beide mit ETag, 5 min Cache und Grenze je Anschluss.
+- AK6: Nur diese Seite darf in fremde Seiten eingebettet werden, wahlweise nur in eingetragene Websites (`frame-ancestors`).
 
 ### 3.13 Startseite (`F-HOME`)
 
@@ -1033,7 +1043,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | Suche | `GET /search?q&type&rudel&from&to&author` |
 | Benachrichtigungen | `GET /notifications`, `POST /notifications/read` |
 | Orte | `GET /places?query` (Vereinsorte und Geocoder) |
-| Kalender | `GET /ical/{token}.ics` (ohne Login, über das Token) |
+| Kalender | `GET /ical/{token}.ics` (ohne Login, über das Token), `GET /embed/calendar/{token}[.ics]` (öffentlich, F-CAL-03), `/admin/web-calendars` |
 | Admin | `/admin/rudel`, `/admin/roles`, `/admin/members`, `/admin/sync` (`POST /admin/sync/run?dry_run`), `/admin/conflicts`, `/admin/reports`, `/admin/places`, `/admin/synonyms`, `/admin/audit`, `/admin/banner` |
 | Health | `GET /healthz` (lebt der Prozess), `GET /readyz` (Datenbank, Meilisearch und Object Storage erreichbar) |
 

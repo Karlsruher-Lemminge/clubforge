@@ -236,6 +236,15 @@ def check(base: str, proxy: bool) -> int:
     expect("/anzeige", (status, seen(h)), (200, {"path": "/anzeige/abc", "cookie": None}))
     expect("CSP /anzeige", "form-action 'none'" in dict(h)["Content-Security-Policy"], True)
 
+    # Kalender für die Vereinswebsite: ebenso, dazu als Einziges ohne X-Frame-Options (die CSP der API regelt es).
+    # Antwortet die API ohne CSP, bleibt es gesperrt
+    status, h = ask(base, "/embed/calendar/abc.ics", headers={"Cookie": "cf_session=geheim"})
+    expect("/embed/calendar", (status, seen(h)), (200, {"path": "/embed/calendar/abc.ics", "cookie": None}))
+    expect("Einbetten /embed/calendar", (dict(h).get("X-Frame-Options"),
+           dict(h)["Content-Security-Policy"].endswith("frame-ancestors 'none'")), (None, True))
+    for path in ("/embed/calendar", "/embed/anderes", "/embed/calendarx/abc"):
+        expect(f"X-Frame-Options {path}", dict(ask(base, path)[1]).get("X-Frame-Options"), "DENY")
+
     # Safari synchronisiert über WebSocket und lässt ihn nur zu, wenn die CSP `wss://` nennt; `https://` genügt dort nicht
     connect = next(d for d in dict(ask(base, "/")[1])["Content-Security-Policy"].split("; ") if d.startswith("connect-src")).split()
     expect("CSP connect-src", [any(c.startswith(f"{s}://") and "sync.example.org" in c for c in connect) for s in ("https", "wss")], [True, True])

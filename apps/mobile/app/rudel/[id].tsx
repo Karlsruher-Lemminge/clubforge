@@ -27,11 +27,13 @@ import {
   setRudelRole,
   updateRudel,
   NO_GROUP_ICON,
+  ttlDays,
+  ttlLabel,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Keyboard, Platform, Pressable, View } from 'react-native';
 
 import { useGroupImage } from '../../src/attachment-context';
 import { useGroupTone } from '../../src/group-tones';
@@ -43,6 +45,7 @@ import {
   useAddableMembers,
   useCapabilityGrants,
   useClubRoles,
+  useConversation,
   useIsClubAdmin,
   useJoinRequests,
   useRudel,
@@ -52,10 +55,13 @@ import {
 } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
+import { leaveFromSheet } from '../../src/ui/back';
+import { NextEventBar } from '../../src/ui/channel-bar';
 import { Chat } from '../../src/ui/chat';
+import { ChatDetails, type DetailsView } from '../../src/ui/chat-details';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { GroupAvatar } from '../../src/ui/group-icon';
-import { Hash, MoreHorizontal, Users } from '../../src/ui/icons';
+import { Eye, EyeOff, Hash, type IconType, LogOut, MoreHorizontal, Timer, Users } from '../../src/ui/icons';
 import { ReportGroupImage, useSaveGroupImage } from '../../src/ui/group-image';
 import { Avatar, Badge, Button, Chip, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, IconButton, ListRow, Loading, NavyHeader, SwitchFace, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
@@ -79,11 +85,15 @@ export default function RudelPage() {
   // Beim nächsten Öffnen der Übersicht steht sie am Rechner wieder rechts
   const [, setOpened] = useStored<string>(LAST_OPENED['/rudel']);
   useEffect(() => setOpened(id), [id, setOpened]);
-  return <RudelView id={id} />;
+  return <RudelView key={id} id={id} home="/rudel" />;
 }
 
-/** Die Seite einer Gruppe. `resting`: steht nur neben der Liste, weil nichts gewählt ist (ohne Zurück; true: nichts gilt als gelesen). */
-export function RudelView({ id, resting }: { id: string; resting?: boolean }) {
+/**
+ * Die Seite einer Gruppe, unter `/rudel/<id>` und für ihren Kanal unter `/chats/<id>`. `home`: Liste, aus der sie kommt.
+ * `focusId`: Nachricht, zu der der Kanal springt. `resting`: steht nur neben der Liste, weil nichts gewählt ist (ohne
+ * Zurück; true: nichts gilt als gelesen).
+ */
+export function RudelView({ id, home, focusId, resting }: { id: string; home: '/rudel' | '/chats'; focusId?: string; resting?: boolean }) {
   const tone = useGroupTone();
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -93,7 +103,9 @@ export function RudelView({ id, resting }: { id: string; resting?: boolean }) {
   const { rudel, isLoading } = useRudel(id);
   const isClubAdmin = useIsClubAdmin();
   const [tab, setTab] = useState<Tab | null>(null);
-  const back = resting !== undefined ? undefined : () => (router.canGoBack() ? router.back() : router.replace('/rudel'));
+  // Einmal springen: Wer die Reiter wechselt und zurückkommt, sieht wieder die neuesten Nachrichten
+  const [focus, setFocus] = useState(focusId);
+  const back = resting !== undefined ? undefined : () => (router.canGoBack() ? router.back() : router.replace(home));
 
   if (isLoading || !rudel)
     return (
@@ -120,11 +132,19 @@ export function RudelView({ id, resting }: { id: string; resting?: boolean }) {
 
   return (
     <View testID="rudel-page" style={{ flex: 1, backgroundColor: t.bg }}>
-      <GroupHead rudel={{ ...rudel, color: tone(rudel.id, rudel.color) }} archived={archived} member={member} back={back} />
-      <Tabs value={active} onChange={setTab} options={tabs} />
+      <GroupHead rudel={{ ...rudel, color: tone(rudel.id, rudel.color) }} archived={archived} member={member} home={home} back={back} />
+      <Tabs
+        value={active}
+        onChange={(k) => {
+          setTab(k);
+          if (k !== 'kanal') setFocus(undefined);
+        }}
+        options={tabs}
+      />
 
       {active === 'kanal' && member ? <ChannelNews rudelId={rudel.id} /> : null}
-      {active === 'kanal' && member ? <Chat conversationId={rudel.conversation_id} resting={resting} /> : null}
+      {active === 'kanal' && member ? <NextEventBar rudelId={rudel.id} /> : null}
+      {active === 'kanal' && member ? <Chat conversationId={rudel.conversation_id} focusId={focus} resting={resting} /> : null}
       {active === 'themen' && member ? <TopicsTab rudel={rudel} archived={archived} /> : null}
       {active === 'mitglieder' ? <MembersTab rudel={rudel} member={member} canManage={canManage && !archived} /> : null}
       {active === 'info' ? <InfoTab rudel={rudel} member={member} canManage={canManage && !archived} isClubAdmin={isClubAdmin} /> : null}
@@ -132,88 +152,117 @@ export function RudelView({ id, resting }: { id: string; resting?: boolean }) {
   );
 }
 
-/** Kopf der Gruppe: ihre Farbe nur als Streifen und im Bild, sonst wie jede Seite. */
-function GroupHead({ rudel, archived, member, back }: { rudel: RudelRow; archived: boolean; member: boolean; back?: () => void }) {
-  const { t: tr } = useI18n();
+/** Kopf der Gruppe: ihre Farbe nur als Streifen und im Bild, sonst wie jede Seite. „…“ sammelt Kanal und Mitgliedschaft. */
+function GroupHead({ rudel, archived, member, home, back }: { rudel: RudelRow; archived: boolean; member: boolean; home: '/rudel' | '/chats'; back?: () => void }) {
+  const { t: tr, locale } = useI18n();
   const g = useTerms();
   const M = useAllTerms().member;
   const db = usePowerSync();
   const me = useMe();
+  const { conversation: c } = useConversation(rudel.conversation_id ?? '');
   const joinLabel = rudel.visibility === 'open' ? tr('rudel.join') : tr('rudel.requestJoin');
   const members = `${rudel.member_count} ${rudel.member_count === 1 ? M.one : M.other}`;
-  const [menu, setMenu] = useState(false);
-  const head = (
-    <NavyHeader
-      actions={member ? <IconButton testID="rudel-menu" icon={MoreHorizontal} label={tr('rudel.menu')} onNavy onPress={() => setMenu(true)} /> : undefined}
-      onBack={back}
-      stripe={isHex(rudel.color) ? rudel.color : null}
-      leading={<GroupAvatar id={rudel.id} name={rudel.name} color={rudel.color} size={44} />}
-      title={rudel.name}
-      subtitle={<HeadNote testID="rudel-meta">{[rudel.department_name, members, VISIBILITY[rudel.visibility].label].filter(Boolean).join(', ')}</HeadNote>}
-    >
-      {archived ? <Tag testID="rudel-archived-pill" label={tr('rudel.archived')} /> : null}
-      {member || archived ? null : (
-        <View style={{ alignSelf: 'flex-start' }}>
-          {rudel.request_status === 'pending' ? (
-            <Tag testID="rudel-requested" label={tr('rudel.requestedAdmin', { compound: g.compound })} />
-          ) : (
-            <Button testID="rudel-join" label={joinLabel} onPress={() => void joinRudel(db, me, rudel.id, rudel.visibility)} />
-          )}
-        </View>
-      )}
-    </NavyHeader>
-  );
+  // Offene Ansicht des Menüs im Elternteil, wie in der Unterhaltung (chats/[id].tsx)
+  const [menu, setMenu] = useState<DetailsView | null>(null);
+  const openMenu = () => {
+    if (Platform.OS !== 'web') Keyboard.dismiss();
+    setMenu('main');
+  };
+  const close = () => setMenu(null);
+  const ttl = member ? ttlDays(c?.message_ttl) : null;
+  const membership = <Membership rudel={rudel} home={home} onClose={close} />;
   return (
     <>
-      {head}
-      {menu ? (
-        <Sheet testID="rudel-menu-sheet" title={rudel.name} onClose={() => setMenu(false)}>
-          <Membership rudel={rudel} />
+      <NavyHeader
+        actions={member ? <IconButton testID="rudel-menu" icon={MoreHorizontal} label={tr('chat.menu.more')} onNavy onPress={openMenu} /> : undefined}
+        onBack={back}
+        stripe={isHex(rudel.color) ? rudel.color : null}
+        leading={<GroupAvatar id={rudel.id} name={rudel.name} color={rudel.color} size={44} />}
+        title={rudel.name}
+        subtitle={
+          <>
+            <HeadNote testID="rudel-meta">{[rudel.department_name, members, VISIBILITY[rudel.visibility].label].filter(Boolean).join(', ')}</HeadNote>
+            {ttl ? <HeadNote testID="ttl-badge" icon={Timer}>{ttlLabel(ttl, locale)}</HeadNote> : null}
+          </>
+        }
+      >
+        {archived ? <Tag testID="rudel-archived-pill" label={tr('rudel.archived')} /> : null}
+        {member || archived ? null : (
+          <View style={{ alignSelf: 'flex-start' }}>
+            {rudel.request_status === 'pending' ? (
+              <Tag testID="rudel-requested" label={tr('rudel.requestedAdmin', { compound: g.compound })} />
+            ) : (
+              <Button testID="rudel-join" label={joinLabel} onPress={() => void joinRudel(db, me, rudel.id, rudel.visibility)} />
+            )}
+          </View>
+        )}
+      </NavyHeader>
+      {menu === null ? null : c ? (
+        <ChatDetails c={c} title={rudel.name} people={[]} group={false} view={menu} setView={setMenu} onClose={close} onLeave={back ?? (() => router.replace(home))}>
+          {membership}
+        </ChatDetails>
+      ) : (
+        // Gerade beigetreten: Der Kanal kommt erst mit dem Sync, verlassen geht schon
+        <Sheet testID="rudel-menu-sheet" title={rudel.name} onClose={close}>
+          {membership}
         </Sheet>
+      )}
+    </>
+  );
+}
+
+/** Eigene Mitgliedschaft im Menü: ausblenden und verlassen. */
+function Membership({ rudel, home, onClose }: { rudel: RudelRow; home: '/rudel' | '/chats'; onClose: () => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const g = useTerms();
+  const db = usePowerSync();
+  const me = useMe();
+  const [armed, setArmed] = useState(false);
+  const canLeave = rudel.kind === 'normal' && rudel.my_source !== 'auto' && rudel.archived_at === null;
+  return (
+    <>
+      <Group>
+        <ListRow
+          testID="rudel-hide"
+          icon={rudel.hidden ? Eye : EyeOff}
+          title={rudel.hidden ? tr('rudel.showInMine', { other: g.other }) : tr('rudel.hideFromMine', { other: g.other })}
+          chevron={false}
+          onPress={() => void hideRudel(db, me, rudel.id, !rudel.hidden)}
+        />
+      </Group>
+      {canLeave ? (
+        <Group>
+          <ListRow
+            testID={armed ? 'rudel-leave-confirm' : 'rudel-leave'}
+            leading={<LogOut size={20} color={t.danger} strokeWidth={2} />}
+            title={armed ? tr('rudel.leaveConfirm') : tr('rudel.leave', { one: g.one })}
+            titleStyle={{ color: t.danger }}
+            chevron={false}
+            selected={armed}
+            onPress={() => {
+              if (!armed) return setArmed(true);
+              void leaveRudel(db, me, rudel.id);
+              onClose();
+              leaveFromSheet(() => router.replace(home));
+            }}
+          />
+        </Group>
+      ) : rudel.archived_at === null ? (
+        <Text style={{ fontSize: FS.sm, lineHeight: 19, color: t.muted }}>{tr('errors.cannot_leave', { thisGroup: g.this.dat })}</Text>
       ) : null}
     </>
   );
 }
 
-/** Eigene Mitgliedschaft: ausblenden und verlassen; im Menü des Kopfes und unten in den Infos. */
-function Membership({ rudel }: { rudel: RudelRow }) {
+function HeadNote({ children, testID, icon: Icon }: { children: string; testID: string; icon?: IconType }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
-  const g = useTerms();
-  const db = usePowerSync();
-  const me = useMe();
-  const canLeave = rudel.kind === 'normal' && rudel.my_source !== 'auto' && rudel.archived_at === null;
   return (
-    <View style={{ gap: 8 }}>
-      <Button
-        testID="rudel-hide"
-        kind="secondary"
-        label={rudel.hidden ? tr('rudel.showInMine', { other: g.other }) : tr('rudel.hideFromMine', { other: g.other })}
-        onPress={() => void hideRudel(db, me, rudel.id, !rudel.hidden)}
-      />
-      {canLeave ? (
-        <View style={{ alignSelf: 'flex-start' }}>
-          <ConfirmButton
-            testID="rudel-leave"
-            label={tr('rudel.leave', { one: g.one })}
-            confirm={tr('rudel.leaveConfirm')}
-            onPress={() => {
-              void leaveRudel(db, me, rudel.id);
-              router.replace('/rudel');
-            }}
-          />
-        </View>
-      ) : null}
-      {!canLeave && rudel.archived_at === null ? (
-        <Text style={{ fontSize: FS.sm, lineHeight: 19, color: t.muted }}>{tr('errors.cannot_leave', { thisGroup: g.this.dat })}</Text>
-      ) : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      {Icon ? <Icon size={14} color={t.mutedOnNavy} strokeWidth={2} /> : null}
+      <Text testID={testID} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, color: t.mutedOnNavy, flexShrink: 1 }}>{children}</Text>
     </View>
   );
-}
-
-function HeadNote({ children, testID }: { children: string; testID: string }) {
-  const t = useTheme();
-  return <Text testID={testID} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, color: t.mutedOnNavy }}>{children}</Text>;
 }
 
 /** `FormScroll` statt Screen: Die Seite hat bereits einen festen Kopf. */
@@ -618,8 +667,6 @@ function InfoTab({ rudel, member, canManage, isClubAdmin }: { rudel: RudelRow; m
           ) : null}
         </View>
       ) : null}
-
-      {member ? <Membership rudel={rudel} /> : null}
     </Scroll>
   );
 }

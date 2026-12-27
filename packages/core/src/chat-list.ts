@@ -45,6 +45,33 @@ export function placeChats(prev: ChatPlaces | null, rows: readonly ChatPlaceRow[
   return { unread: [...fresh.unread, ...unread], read: [...fresh.read, ...read] };
 }
 
+/** Drei Monate, egal welche: So lange dauern auch die drei längsten am Stück. */
+const QUIET_DAYS = 92;
+/** Erst ab so vielen lohnt sich die Zeile, die sie zusammenklappt. */
+const QUIET_MIN = 3;
+
+interface QuietRow {
+  id: string;
+  kind: string;
+  unread: number;
+  last_message_at: string | null;
+  created_at: string | null;
+  last_read_at: string | null;
+}
+
+/**
+ * Ruhige Gruppen, die am Ende der Chat-Liste in einer Zeile stehen: Kanäle ohne Ungelesenes, in denen seit drei Monaten
+ * nichts war. Es zählt der späteste Zeitpunkt aus letzter Nachricht, Beitritt und Anlegen. Der Beitritt steht im Lesestand:
+ * Der Server setzt ihn dabei auf „jetzt“, Lesen nur auf die Zeit der letzten Nachricht (`markRead`), Öffnen hält eine Gruppe
+ * also nicht wach. Fehlen Nachricht und Lesestand, bleibt sie stehen.
+ */
+export function quietGroups(rows: readonly QuietRow[], now: Date): Set<string> {
+  const limit = now.getTime() - QUIET_DAYS * 86_400_000;
+  const old = (r: QuietRow) => !!(r.last_message_at || r.last_read_at) && [r.last_message_at, r.last_read_at, r.created_at].every((at) => !at || Date.parse(at) < limit);
+  const quiet = rows.filter((r) => r.kind === 'channel' && r.unread <= 0 && old(r));
+  return new Set(quiet.length >= QUIET_MIN ? quiet.map((r) => r.id) : []);
+}
+
 /** Adresse der archivierten Unterhaltungen. */
 export const CHATS_ARCHIVE = '/chats/archiv';
 /** Übersicht aller Umfragen (F-POLL-04) */

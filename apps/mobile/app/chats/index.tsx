@@ -3,7 +3,7 @@
  * (Gruppe in ihrer Farbe, Personen rund, Termin und Fahrt als Symbol), Titel, letzte Nachricht, Zeit und Zähler; die
  * Vereinsfarbe steht nur dort, wo jemand die Person erwähnt. Gesucht wird über die Lupe im Kopf, sie findet auch Nachrichten.
  */
-import { cap, CHAT_SORTS, type ChatPlaces, CHATS_ARCHIVE, CHATS_POLLS, dateLocale, fmtDay, fmtStamp, fmtTerms, lastReadChat, markdownToPlain, muteToggle, placeChats, setNotifyLevel, showsArchive, sortChats } from '@clubforge/core';
+import { cap, CHAT_SORTS, type ChatPlaces, CHATS_ARCHIVE, CHATS_POLLS, dateLocale, fmtDay, fmtStamp, fmtTerms, lastReadChat, markdownToPlain, muteToggle, placeChats, quietGroups, setNotifyLevel, showsArchive, sortChats } from '@clubforge/core';
 import { usePowerSync, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,20 +13,22 @@ import { useArchiveChat } from '../../src/archive-chat';
 import { lastMessageLine } from '../../src/chat-preview';
 import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
-import { type ChatRow, useArchivedChatCount, useChats, usePolls } from '../../src/data';
+import { type ChatRow, useArchivedChatCount, useChats, useNowIso, usePolls, useTopicGroups } from '../../src/data';
 import { useDisplay } from '../../src/display';
 import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
-import { leave } from '../../src/ui/back';
+import { leave, leaveFromSheet } from '../../src/ui/back';
+import { useGroupCounts } from '../../src/ui/calendar-groups';
 import { conversationTitle } from '../../src/ui/chat';
 import { rowA11yActions, type RowSwipe, type SwipeAction, SwipeList, SwipeRow, useRowSwipe } from '../../src/ui/chat-row-swipe';
 import { FS } from '../../src/ui/fonts';
-import { Archive, ArrowUpDown, CalendarDays, Car, ChevronLeft, ChevronRight, Hash, type IconType, ListChecks, MessageCircle, Newspaper, Plus, Users } from '../../src/ui/icons';
+import { Archive, ArrowUpDown, CalendarDays, Car, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Hash, type IconType, ListChecks, MessageCircle, Moon, Newspaper, Plus, Search, Users } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
-import { Avatar, Badge, CONTROL_TEXT_MAX, EmptyState, HeaderBrand, IconButton, NavyHeader, Screen, ScreenHeader, Segmented, Text, useTextScale } from '../../src/ui/kit';
+import { Avatar, Badge, CONTROL_TEXT_MAX, EmptyState, Group, HeaderBrand, IconButton, ListRow, NavyHeader, Screen, ScreenHeader, Segmented, Text, useTextScale } from '../../src/ui/kit';
 import { ListPlaceholders, useFirstSync } from '../../src/ui/list-placeholders';
-import { CHAT_OPENED, CHAT_RESTING, type RestingChat, useRemembered, useStored } from '../../src/ui/remember';
+import { CHAT_OPENED, CHAT_RESTING, groupsTab, type GroupsTab, type RestingChat, useRemembered, useStored } from '../../src/ui/remember';
+import { Sheet } from '../../src/ui/sheet';
 import { SortSheet } from '../../src/ui/sort-sheet';
 import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { accentText, focusRing, useTheme } from '../../src/ui/theme';
@@ -144,21 +146,24 @@ function ChatLinks() {
   const open = polls.filter((p) => p.open).length;
   return (
     <View>
-      {on && polls.length ? <QuietLink testID="chats-polls" icon={ListChecks} label={open ? tr('polls.openCount', { count: open }) : tr('polls.all')} to={CHATS_POLLS} /> : null}
-      {archived ? <QuietLink testID="chats-archived" icon={Archive} label={tr('chat.archive.row', { count: archived })} to={CHATS_ARCHIVE} /> : null}
+      {on && polls.length ? <QuietLink testID="chats-polls" icon={ListChecks} label={open ? tr('polls.openCount', { count: open }) : tr('polls.all')} onPress={() => leave(() => router.push(CHATS_POLLS))} /> : null}
+      {archived ? <QuietLink testID="chats-archived" icon={Archive} label={tr('chat.archive.row', { count: archived })} onPress={() => leave(() => router.push(CHATS_ARCHIVE))} /> : null}
     </View>
   );
 }
 
-function QuietLink({ testID, icon: Icon, label, to }: { testID: string; icon: IconType; label: string; to: typeof CHATS_POLLS | typeof CHATS_ARCHIVE }) {
+/** Ruhige Zeile: führt weiter oder klappt auf (`open`). Mit Unterzeile (`help`) steht der Titel wie der einer Unterhaltung. */
+function QuietLink({ testID, icon: Icon, label, help, open, onPress }: { testID: string; icon: IconType; label: string; help?: string; open?: boolean; onPress: () => void }) {
   const t = useTheme();
+  const End = open === undefined ? ChevronRight : open ? ChevronUp : ChevronDown;
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      onPress={() => leave(() => router.push(to))}
+      {...(open === undefined ? null : { accessibilityState: { expanded: open }, 'aria-expanded': open })}
+      onPress={onPress}
       style={({ pressed, ...st }) => [
-        { maxWidth: 720, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
+        { maxWidth: 720, minHeight: help ? 64 : 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
         (st as { focused?: boolean }).focused && focusRing(t),
         pressed && { opacity: 0.8 },
       ]}
@@ -166,11 +171,46 @@ function QuietLink({ testID, icon: Icon, label, to }: { testID: string; icon: Ic
       <View style={{ width: 44, alignItems: 'center' }}>
         <Icon size={20} color={t.muted} strokeWidth={2} />
       </View>
-      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ flex: 1, color: t.muted, fontSize: FS.md }}>
-        {label}
-      </Text>
-      <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={help ? { color: t.text, fontSize: FS.lg - 1, fontWeight: '700' } : { color: t.muted, fontSize: FS.md }}>
+          {label}
+        </Text>
+        {help ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: t.muted, fontSize: FS.md - 1 }}>{help}</Text> : null}
+      </View>
+      <End size={18} color={t.muted} strokeWidth={2.2} />
     </Pressable>
+  );
+}
+
+interface NewOption {
+  testID: string;
+  icon: IconType;
+  title: string;
+  help: string;
+  go: () => void;
+}
+
+/** „+“ in den Chats: jemandem schreiben, ein Thema starten oder einer Gruppe beitreten, je nachdem, was geht. */
+function NewSheet({ options, onClose }: { options: NewOption[]; onClose: () => void }) {
+  const { t: tr } = useI18n();
+  return (
+    <Sheet testID="chat-new-sheet" title={tr('chat.start.title')} onClose={onClose}>
+      <Group>
+        {options.map((o) => (
+          <ListRow
+            key={o.testID}
+            testID={o.testID}
+            icon={o.icon}
+            title={o.title}
+            subtitle={o.help}
+            onPress={() => {
+              onClose();
+              leaveFromSheet(o.go);
+            }}
+          />
+        ))}
+      </Group>
+    </Sheet>
   );
 }
 
@@ -205,11 +245,18 @@ function ChatList({ archived }: { archived: boolean }) {
     places.current = null; // neu gewählt: alles neu ordnen, auch neben einer offenen Unterhaltung
   }
   const placed = useMemo(() => (places.current = placeChats(places.current, data, synced && !!open.id, open.reading)), [data, synced, open.id, open.reading]);
+  // Nach Tagen genau genug; eine neue Nachricht ändert `data` und holt die Gruppe sofort zurück
+  const day = useNowIso().slice(0, 10);
+  const quiet = useMemo(() => quietGroups(archived ? [] : data, new Date(day)), [archived, data, day]);
   const sections = useMemo(() => {
     const byId = new Map(data.map((c) => [c.id, c]));
     const pick = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? []).filter((c) => matches(c, filter));
-    return { unread: pick(placed.unread), read: pick(placed.read) };
-  }, [data, placed, filter]);
+    const read = pick(placed.read);
+    return { unread: pick(placed.unread), read: read.filter((c) => !quiet.has(c.id)), quiet: read.filter((c) => quiet.has(c.id)) };
+  }, [data, placed, filter, quiet]);
+  // Steht rechts eine der ruhigen Gruppen, ist sie links zu sehen, bis jemand zuklappt
+  const [unfolded, setUnfolded] = useState<boolean | null>(null);
+  const showQuiet = unfolded ?? sections.quiet.some((c) => c.id === open.id);
   const label: Record<Filter, string> = {
     all: tr('chat.filters.all'),
     dm: tr('chat.filters.dm'),
@@ -219,7 +266,27 @@ function ChatList({ archived }: { archived: boolean }) {
   };
   // Fahrten nur, wenn es sie gibt: Modul an oder noch Fahrt-Chats auf dem Gerät
   const filters = FILTERS.filter((f) => f !== 'ride' || rides || data.some((c) => c.kind === 'ride'));
-  const create = () => leave(() => router.push('/chats/neu'));
+  const { joinable, loading: counting } = useGroupCounts();
+  const [, setGroupsTab] = useStored<GroupsTab>(groupsTab(me));
+  const [starting, setStarting] = useState(false);
+  const direct = () => router.push('/chats/neu');
+  const discover = () => {
+    setGroupsTab('discover');
+    router.push('/rudel');
+  };
+  const create = () => leave(direct);
+  const topics = useTopicGroups();
+  const mayTopic = topics.ids.size > 0;
+  const options: NewOption[] = [
+    ...(dm ? [{ testID: 'chat-new-direct', icon: MessageCircle, title: tr('chat.kind.dm'), help: tr('chat.start.direct'), go: direct }] : []),
+    ...(mayTopic ? [{ testID: 'chat-new-topic', icon: Hash, title: fmtTerms(tr('chat.new.startTopic'), g, terms), help: fmtTerms(tr('chat.start.topic'), g), go: () => router.push('/chats/neu?thema=1') }] : []),
+    ...(joinable ? [{ testID: 'chat-new-join', icon: Users, title: fmtTerms(tr('chat.start.join'), g), help: fmtTerms(tr('chat.start.more', { count: joinable }), g), go: discover }] : []),
+  ];
+  // Nur eine Möglichkeit: gleich dorthin, ohne Blatt. Erst wenn alles geladen ist, sonst führte ein schneller Tipp woanders
+  // hin als ein später; das Blatt füllt sich, während es aufgeht
+  const only = options.length === 1 && !counting && !topics.loading ? options[0] : null;
+  const plus = only ? () => leave(only.go) : () => setStarting(true);
+  const some = sections.unread.length + sections.read.length + sections.quiet.length > 0;
   const swipe = useRowSwipe();
   const line: LineGesture = { swipe, selected: open.selected };
   return (
@@ -232,8 +299,9 @@ function ChatList({ archived }: { archived: boolean }) {
         <>
           <ScreenHeader
             title={tr('nav.chats')}
-            actions={dm ? <IconButton testID="chat-new" icon={Plus} label={tr('chat.newChat')} filled={pane} onPress={create} /> : undefined}
+            actions={options.length ? <IconButton testID="chat-new" icon={Plus} label={!only ? tr('chat.start.title') : dm ? tr('chat.newChat') : only.title} filled={pane} onPress={plus} /> : undefined}
           />
+          {starting ? <NewSheet options={options} onClose={() => setStarting(false)} /> : null}
           <View style={{ maxWidth: 720, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
             <Segmented value={filter} onChange={setFilter} options={filters.map((key) => ({ key, label: label[key], testID: `chip-${key}` }))} />
             {data.length > 3 ? <IconButton testID="chat-sort" icon={ArrowUpDown} label={tr('chat.sort.title')} onPress={() => setSorting(true)} /> : null}
@@ -242,7 +310,7 @@ function ChatList({ archived }: { archived: boolean }) {
         </>
       )}
       {waiting ? <ListPlaceholders testID="chats-loading" /> : null}
-      {!waiting && !sections.unread.length && !sections.read.length ? (
+      {!waiting && !some ? (
         <EmptyState
           icon={archived ? Archive : MessageCircle}
           title={archived ? tr('chat.archive.empty') : filter === 'all' ? tr('chat.empty.allTitle') : tr('chat.empty.filtered')}
@@ -252,14 +320,30 @@ function ChatList({ archived }: { archived: boolean }) {
         </EmptyState>
       ) : null}
       {/* Kein testID mit „chat-“ an Rahmen und Abschnitten: die Zeilen werden über `chat-<id>` gefunden */}
-      {sections.unread.length || sections.read.length ? (
+      {some ? (
         <SwipeList swipe={swipe}>
         <View testID="chats-list" style={{ maxWidth: 720, gap: 10 }}>
           <ChatSection testID="chats-unread" title={tr('chat.sections.unread')} rows={sections.unread} selected={open.id} line={line} />
           {/* Ohne Ungelesenes ist die Überschrift überflüssig */}
           <ChatSection testID="chats-read" title={sections.unread.length ? tr('chat.sections.read') : null} rows={sections.read} selected={open.id} line={line} />
+          {sections.quiet.length ? (
+            <View>
+              <QuietLink
+                testID="chats-quiet"
+                icon={Moon}
+                label={fmtTerms(tr('chat.quiet.title', { count: sections.quiet.length }), g)}
+                help={tr('chat.quiet.help')}
+                open={showQuiet}
+                onPress={() => setUnfolded(!showQuiet)}
+              />
+              {showQuiet ? <ChatSection testID="chats-quiet-list" title={null} rows={sections.quiet} selected={open.id} line={line} /> : null}
+            </View>
+          ) : null}
         </View>
         </SwipeList>
+      ) : null}
+      {filter === 'rudel' && !waiting && joinable ? (
+        <QuietLink testID="chats-discover" icon={Search} label={fmtTerms(tr('chat.start.discover'), g)} help={fmtTerms(tr('chat.start.more', { count: joinable }), g)} onPress={() => leave(discover)} />
       ) : null}
       {archived || waiting ? null : <ChatLinks />}
     </Screen>

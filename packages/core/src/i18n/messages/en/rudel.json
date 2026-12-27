@@ -623,15 +623,15 @@
   "sort": {
     "title": "Sort",
     "by": "Sorted by: {sort}",
-    "activity": "Last activity",
     "name": "Name, A to Z",
     "members": "Number of members",
-    "department": "{^department}"
+    "department": "{^department}",
+    "next": "Upcoming {events}"
   },
   "emptyMineTitle": "Not in {a.dat} yet",
   "toDiscover": "Discover",
   "emptyDiscoverTitle": "Nothing to discover",
   "createOnlyAdminsTitle": "Club admins only",
   "notFoundTitle": "{^this.nom} does not exist for you",
-  "menu": "Membership"
+  "noNext": "{count}, {none.nom} planned"
 }

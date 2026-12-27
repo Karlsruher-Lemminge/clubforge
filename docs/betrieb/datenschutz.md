@@ -102,6 +102,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Dateien an Datensätzen der Plugins (`plugin_record_file`, Inhalt im Object Storage; nur wer den Datensatz liest, liest auch sie) | mit dem Datensatz oder wenn er sie nicht mehr nennt; hochgeladen, aber nie gespeichert: 24 Stunden. An Einträgen anderer bleiben sie nach der Anonymisierung, wie Text dort auch | Trigger `cf_trg_plugin_record_file_gone` setzt `file.purge_after`, `files.purge_files` löscht |
 | Einsendungen aus öffentlichen Formularen (`plugin_submission`: was jemand ohne Konto geschrieben hat; lesen kann es nur, wer prüft) | mit dem Übernehmen oder Ablehnen, sonst nach der Frist des Formulars, höchstens 90 Tage. Das Übernommene ist ein Datensatz des Plugins | `plugins/public_form.py`, `plugins/jobs.py` |
 | Bildschirme im Vereinsheim (`screen`: Name, Auswahl, Prüfsumme des Links, letzter Abruf; keine Personen) | bis ein Vereins-Admin sie entfernt | – |
+| Kalender für die Website (`web_calendar`: Überschrift, Auswahl, erlaubte Websites, Prüfsumme des Links, letzter Abruf; keine Personen, keine Besuchenden) | bis ein Vereins-Admin sie entfernt | – |
 | Zustimmungen zu Plugins (Person, Recht, Zeitpunkt) | bis zum Widerruf unter Ich › Plugins, bis das Plugin entfernt wird, längstens bis zur Anonymisierung; im Hintergrund wirken sie höchstens ein Jahr | `plugins/consent.py`, `lifecycle.OWN_ROWS` |
 | Benachrichtigungen der Plugins (`plugin_notice`, `plugin_notice_to`: welches Plugin wann wen benachrichtigt hat und wer die Seite dabei benutzte, ohne Text), nur um Grenzen zu zählen; Plugins sehen es nicht | 2 Tage | `lifecycle.retention` |
 | Nachrichten von Plugins in Gruppenkanälen (`message.source_name`, ohne Person); was Mitglieder einem Plugin mit `@Name` schreiben, holt dessen Dienst ab und speichert es selbst | wie jede Nachricht im Kanal; sie bleiben, wenn das Plugin entfernt wird | `plugins/chat.py` |
@@ -232,6 +233,7 @@ Der Link zu einem Videotreffen ist der Zugang dazu: Wer ihn hat, kann meist teil
 | Termin in der App, eigenes Kalender-Abo, eigener API-Key | Link, Telefonnummer, Meeting-ID und PIN, für alle, die den Termin sehen |
 | Mitteilungen auf dem Sperrbildschirm und per Mail | nur der Name des Dienstes |
 | Bildschirm im Vereinsheim | nur der Name des Dienstes |
+| Kalender für die Website | nichts |
 | Google-Kalender des Vereins | „Videotreffen, Link in der App“; den Link nur, wenn ihr das einschaltet |
 
 Die App bettet kein Video ein. Erst „Teilnehmen“ öffnet ihn; ab dann gelten seine Regeln. Wer teilgenommen hat,
@@ -239,6 +241,16 @@ erfährt clubforge nicht.
 
 Mit [verbundenem Google-Konto](videotreffen.md) legt der Server Treffen bei Google an. Dabei geht nichts über den Termin oder die Person an
 Google. Wer wann eines angelegt hat, merkt sich der Server zwei Tage lang, für das Tageslimit.
+
+## Kalender für die Website
+
+Ein Vereins-Admin kann kommende Termine [öffentlich zeigen](website-kalender.md). Standard ist aus. Nach außen gehen Titel, Zeit, Ort
+(abschaltbar), Gruppe, Abteilung und Absage, nie Personen oder Zahlen. Steht ein Name im Titel oder eine Privatadresse im Ort, wird
+auch das öffentlich; dafür braucht es die Einwilligung der Person.
+
+Wer die Website besucht, lädt den Rahmen vom Server des Vereins und übermittelt ihm dabei die IP-Adresse. clubforge setzt dort keine Cookies
+und wertet nichts aus; die Adresse zählt nur eine Minute lang im Arbeitsspeicher für die Grenze der Abrufe. Läuft die Website bei einem
+anderen Anbieter, nennt ihre Datenschutzerklärung den Abruf vom Vereinsserver.
 
 ## Statistik in Plugins
 

@@ -65,6 +65,7 @@ Es gibt weiterhin nur eine App und ein Server-Image.
 - „Heute“ und Neuigkeiten, Verzeichnis und Protokoll gliedern sich gleich: eine Überschrift je Tag bzw. Buchstabe, darunter Zeilen ohne
   eigene Fläche. Lange Mitgliederlisten haben am Rand eine Leiste mit den Anfangsbuchstaben.
 - Gruppen: zwei Reiter „Meine“ und „Entdecken“ mit Anzahl; wer in keiner Gruppe ist, beginnt bei „Entdecken“.
+  Die Zeile sagt, worum es geht, wie groß die Gruppe ist und wann sie sich trifft; was es Neues gibt, steht in den Chats.
 - Neuigkeit schreiben: zuerst die Zielgruppe mit der Zahl der Personen, dann Titel und Text mit Formatleiste; Kommentare und Anheften
   zugeklappt, „Veröffentlichen“ im festen Fuß. Profil bearbeiten: je Feld eine Zeile mit Wert und Freigabe, die aufklappt.
 - Suche vor dem Tippen: zuletzt Gesuchtes (nur auf diesem Gerät, löschbar) und drei Schnellzugriffe (Termine dieser Woche, Erwähnungen, Dateien);
@@ -87,7 +88,7 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   Im Kalender ist die Liste breiter: Der Termin rechts nimmt 40 % ein (370–520 px); Woche und Monat bleiben ganzbreit,
   ebenso Anlegen und Bearbeiten.
   Die Adressen bleiben (`/chats/<id>`, `/rudel/<id>`, `/verzeichnis/<id>`, `/termin/<id>`), die Liste bleibt beim Wechsel stehen und
-  markiert die gewählte Zeile. Ohne Auswahl steht rechts, was in dieser Sitzung zuletzt offen war, sonst ein Hinweis. Sync-Status, Suche und Glocke stehen am Tablet nur im
+  markiert die gewählte Zeile. Der Kanal einer Gruppe zeigt unter `/chats/<id>` die Gruppenseite mit ihren Reitern, links bleiben die Chats. Ohne Auswahl steht rechts, was in dieser Sitzung zuletzt offen war, sonst ein Hinweis. Sync-Status, Suche und Glocke stehen am Tablet nur im
   Kopf der Liste.
 - **Schnellsuche** am Rechner (Web und Desktop-App): ⌘K am Mac, sonst Strg+K, öffnet sie über der Seite; ab 900 px steht dazu
   ein Knopf mit dem Kürzel im Kopf der Reiter-Seiten, in der Liste einer zweispaltigen Seite nur das Symbol. Sie findet Seiten,

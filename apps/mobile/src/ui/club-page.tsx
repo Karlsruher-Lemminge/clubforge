@@ -4,7 +4,7 @@
  * die eigenen Gruppen mit ihrem nächsten Termin. Am Desktop listet die
  * Seitenleiste dieselben Ziele; die Seite bleibt dort über ihre Adresse erreichbar.
  */
-import { cap, CLUB_BLOCKS, type ClubBlock, dateLocale, fmtNear, fmtTerms, fmtWhen, layoutBlocks } from '@clubforge/core';
+import { cap, CLUB_BLOCKS, type ClubBlock, dateLocale, fmtNear, fmtStart, fmtTerms, layoutBlocks } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
@@ -148,7 +148,7 @@ function MyGroups({ navId }: { navId: string | undefined }) {
             testID={`club-rudel-${r.id}`}
             leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={36} />}
             title={r.name}
-            subtitle={next.has(r.id) ? tr('home.club.next', { when: fmtWhen(next.get(r.id)!, loc) }) : `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}
+            subtitle={next.has(r.id) ? tr('home.club.next', { when: fmtStart(next.get(r.id)!, loc) }) : `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}
             onPress={() => router.push(`/rudel/${r.id}`)}
           />
         ))}

@@ -15,7 +15,7 @@ import { runOnline } from '../online';
 import { useSession } from '../session';
 import { leave } from './back';
 import { FAMILY, FS } from './fonts';
-import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, type IconType, KeyRound, LayoutDashboard, Lock, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, ShieldCheck, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
+import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, Globe, type IconType, KeyRound, LayoutDashboard, Lock, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, ShieldCheck, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
 import { DetailScreen, EmptyState, Skeleton, Text, TextInput } from './kit';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, useTheme } from './theme';
 
@@ -185,6 +185,7 @@ export function useAdminAreas(open: AdminCounts = {}): AdminGroup[] {
         area('verein', 'admin-verein', Palette, tr('admin.home.brandTitle'), tr('admin.home.brand')),
         area('inhalte', 'admin-inhalte', FileText, tr('admin.home.content'), tr('admin.home.contentSub')),
         area('bildschirme', 'admin-bildschirme', Monitor, tr('admin.home.screens'), tr('admin.home.screensSub', { events })),
+        area('web-calendar', 'admin-web-calendar', Globe, tr('admin.home.webcal'), tr('admin.home.webcalSub', { events })),
         area('datenschutz', 'admin-datenschutz', Shield, tr('admin.home.legal'), tr('admin.home.legalSub')),
       ],
     },

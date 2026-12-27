@@ -1,0 +1,15 @@
+{
+  "calendar": {
+    "title": "Events",
+    "body": "Nothing is coming up at the moment."
+  },
+  "missing": {
+    "title": "This calendar doesn't exist",
+    "body": "The link is no longer valid."
+  },
+  "busy": {
+    "title": "Too many requests",
+    "body": "Please reload the page in a minute."
+  },
+  "subscribe": "Subscribe to calendar"
+}

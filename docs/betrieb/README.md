@@ -39,6 +39,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Mitteilungen in der App](app-push.md) | Push auf iPhone und Android über das Push-Gateway, Build-Variablen für Herausgeber |
 | [Push-Gateway](push-gateway.md) | Mitteilungen auf iPhone, Android und in der Desktop-App: was der Verein einträgt, Betrieb des Dienstes |
 | [Bildschirm im Vereinsheim](bildschirm.md) | Kommende Termine auf Fernseher oder Tablet zeigen, ohne Konto |
+| [Kalender für die Website](website-kalender.md) | Kommende Termine auf der eigenen Website zeigen und als Kalender-Abo anbieten, ohne Konto |
 | [Wartung und Hinweise](wartung.md) | Wartungsfenster ankündigen, Systemhinweise für alle |
 | [Überwachung](ueberwachung.md) | Gesundheitsprüfung, Alarm bei Ausfall |
 | [Datenschutz](datenschutz.md) | Auftragsverarbeitung, Serverstandort, Verschlüsselung, Löschanfragen und Fristen |

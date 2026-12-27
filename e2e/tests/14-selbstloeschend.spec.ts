@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { chatRow, openApp, openChats, ownerSql, say } from './helpers';
+import { chatRow, newDirect, openApp, openChats, ownerSql, say } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -17,7 +17,7 @@ test('Selbstlöschende Nachrichten: Ada stellt 1 Tag ein, beide sehen die System
   const ada = await openApp(browser, 'ada');
   const pia = await openApp(browser, 'pia');
   await openChats(ada.page);
-  await ada.page.getByTestId('chat-new').click();
+  await newDirect(ada.page);
   await ada.page.getByTestId('dm-search').fill('Pia');
   await ada.page.locator('[data-testid^="dm-person-"]').filter({ has: ada.page.getByText('Pia', { exact: true }) }).click();
   await ada.page.getByTestId('dm-start').click();

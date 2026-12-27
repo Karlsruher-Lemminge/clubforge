@@ -311,6 +311,15 @@ export async function openChat(page: Page, needle: string | RegExp) {
   await expect(page.getByTestId('conversation-page')).toBeVisible();
 }
 
+/** „Neuer Chat“ über das „+“: Geht dort mehr als das, fragt erst ein Blatt, was man vorhat. */
+export async function newDirect(page: Page) {
+  await page.getByTestId('chat-new').click();
+  const direct = page.getByTestId('chat-new-direct');
+  await expect(direct.or(page.getByTestId('chat-new-page')).first()).toBeVisible();
+  if (await direct.isVisible()) await direct.click();
+  await expect(page.getByTestId('chat-new-page')).toBeVisible();
+}
+
 export async function say(page: Page, text: string) {
   await page.getByTestId('composer').fill(text);
   await page.getByTestId('send').click();

@@ -28,7 +28,7 @@ test('Archivieren in den Details, unter „Archiviert“ finden und zurückholen
     await openChats(page);
     await chatByTitle(page, TITLE).click();
     await expect(page.getByTestId('conversation-page')).toBeVisible();
-    await page.getByTestId('chat-menu').click();
+    await page.getByTestId('rudel-menu').click();
     await page.getByTestId('chat-archive').click();
     await expect(page.getByTestId('chats')).toBeVisible();
     await expect(chatByTitle(page, TITLE)).toHaveCount(0);
@@ -58,7 +58,7 @@ test('Archivieren in den Details, unter „Archiviert“ finden und zurückholen
 
   await page.getByTestId('chats-archived').click();
   await chatByTitle(page, TITLE).click();
-  await page.getByTestId('chat-menu').click();
+  await page.getByTestId('rudel-menu').click();
   await page.getByTestId('chat-unarchive').click();
   await expect(page.getByTestId('chat-archive')).toBeVisible(); // bleibt offen, der Knopf wechselt zurück
   await expect.poll(archived, { timeout: 30_000 }).toBe(false);

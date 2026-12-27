@@ -27,7 +27,8 @@ import /etc/caddy/dienste.caddy
 	}
 	# Plugin-Pakete bringen alle übrigen Kopfzeilen selbst mit (plugins/headers.py). Diese hier überschrieben sie: Mit
 	# X-Frame-Options ließe sich kein Plugin einbetten, mit dem Referrer erführe sein Dienst den Verein
-	@kein_paket not path /plugins/*
+	# Der Kalender für die Vereinswebsite (web_calendars.py) ist die einzige Seite, die andere einbetten dürfen
+	@kein_paket not path /plugins/* /embed/calendar/*
 	header @kein_paket {
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin"
@@ -164,6 +165,12 @@ https://:{$APP_PORT} {
 	}
 	# Bildschirm im Vereinsheim (screens.py): vom Server gerendert, seine CSP lässt nur das eigene Skript zu
 	handle /anzeige/* {
+		request_header -Cookie
+		header ?Content-Security-Policy "default-src 'none'; form-action 'none'; frame-ancestors 'none'"
+		reverse_proxy api:8000
+	}
+	# Kalender für die Vereinswebsite: vom Server gerendert, ohne Skript. Wer ihn einbetten darf, sagt seine eigene CSP
+	handle /embed/calendar/* {
 		request_header -Cookie
 		header ?Content-Security-Policy "default-src 'none'; form-action 'none'; frame-ancestors 'none'"
 		reverse_proxy api:8000
