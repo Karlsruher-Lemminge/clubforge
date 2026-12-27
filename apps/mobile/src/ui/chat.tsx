@@ -38,7 +38,7 @@ import {
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, FlatList, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
@@ -47,14 +47,16 @@ import { ApiError } from '../auth/types';
 import { type AttachmentRow, useConversationAttachments, useUploads } from '../attachments';
 import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks, useMySanctions, useReportedTargets, useRules } from '../data';
 import { useMentionPlugins } from '../mention-plugins';
+import { copyToClipboard } from '../clipboard';
+import { READABLE_SCALE } from '../display';
 import { useI18n } from '../i18n';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { LettersIcon, ListChecks, Paperclip, Plug, SendHorizontal, X } from './icons';
 import { CHAT_FORMATS, type Format, FormatBar, KEEP_FOCUS, typeText } from './format';
 import { ImageList, ImageListContext } from './image-viewer';
-import { Avatar, Button, CONTROL_TEXT_MAX, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
-import { AttachmentBlock, StagedList } from './attachments';
+import { Avatar, Button, CONTROL_TEXT_MAX, EmptyState, KeyboardSafe, Loading, Muted, readableOn, Row, Text, TextInput, useTextScale } from './kit';
+import { AttachmentBlock, BubbleRoom, StagedList } from './attachments';
 import { ChatImages } from './chat-images';
 import { useFileDrop } from './file-drop';
 import { LinkCard } from './link-card';
@@ -237,10 +239,17 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   const [imageList] = useState(() => new ImageList(setBrowsing));
   const [jump, setJump] = useState<'idle' | 'loading' | 'gone' | 'offline'>('idle');
   const list = useRef<FlatList<Msg>>(null);
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  const [listWidth, setListWidth] = useState(0);
+  const [copied, setCopied] = useState<{ failed: boolean } | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const videosOn = useModule('videos');
   const maxVideo = videoSeconds(useClubConfig());
   const uploads = useUploads({ videoSeconds: videosOn ? maxVideo : null });
-  const { height: windowHeight } = useWindowDimensions();
   const attachOn = useAttachmentsEnabled();
   const attachments = useConversationAttachments(conversationId);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
@@ -493,6 +502,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   };
 
   useLayoutEffect(() => fitHeight(composer.current), [draft]);
+  // iOS misst das Feld nicht neu, wenn der Text von außen geleert wird, und ließe es nach dem Senden mehrere Zeilen hoch
+  const emptyHeight = Math.max(44, Math.ceil(21 * Math.min(useTextScale(), CONTROL_TEXT_MAX * READABLE_SCALE)) + 22);
 
   const selection = useRef({ start: 0, end: 0 }); // nativ; im Web steht sie im Feld selbst
   const nextSelection = useRef<{ start: number; end: number } | null>(null);
@@ -699,6 +710,14 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
         setPicker(null);
         composer.current?.focus();
       },
+      copy: (m) => {
+        setPicker(null);
+        const done = (failed: boolean) => {
+          setCopied({ failed });
+          if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(tr(failed ? 'chat.message.copyFailed' : 'chat.message.copied'));
+        };
+        copyToClipboard(m.body).then(() => done(false), () => done(true));
+      },
       remove: (m) =>
         arm(`${m.id}:delete`, () => {
           setPicker(null);
@@ -770,53 +789,64 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
       ) : null}
       {browsing ? <ChatImages key={conversationId} list={imageList} conversationId={conversationId} older={older} attachments={attachments} blocked={blockedIds} reported={reported} revealed={shown} goTo={goTo} /> : null}
       <ImageListContext.Provider value={imageList}>
-        <FlatList
-          ref={list}
-          testID="messages"
-          inverted
-          ListHeaderComponent={
-            fromId ? (
-              <View style={{ alignItems: 'center', padding: 8 }}>
-                <Button
-                  testID="jump-latest"
-                  kind="secondary"
-                  label={tr('chat.jump.latest')}
-                  onPress={() => {
-                    setFromId(null);
-                    list.current?.scrollToOffset({ offset: 0, animated: false });
-                  }}
-                />
-              </View>
-            ) : null
-          }
-          onScrollToIndexFailed={(info) => {
-            // Zeilen unterschiedlicher Höhe: grob in die Nähe, zeichnen und messen lassen, dann erneut genau
-            if (scrollTries.current++ >= SCROLL_TRIES) return;
-            list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
-            setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: false }), SCROLL_RETRY_MS);
-          }}
-          data={visible}
-          keyExtractor={(m) => m.id}
-          contentContainerStyle={styles.list}
-          onScroll={(e) => {
-            atBottom.current = e.nativeEvent.contentOffset.y < 120;
-          }}
-          scrollEventThrottle={100}
-          onEndReached={() => local.length >= limit && setLimit(limit + 60)}
-          initialNumToRender={12}
-          windowSize={5}
-          maxToRenderPerBatch={8}
-          renderItem={renderItem}
-          ListFooterComponent={
-            showOlderButton ? (
-              <View style={{ alignItems: 'center', padding: 8 }}>
-                <Button testID="load-older" kind="secondary" label={loadingOlder ? tr('common.loading') : tr('chat.older.load')} onPress={() => void loadOlder()} disabled={loadingOlder} />
-                {olderFailed ? <Muted style={{ marginTop: 4 }}>{tr('chat.older.offline')}</Muted> : null}
-              </View>
-            ) : null
-          }
-        />
+        <BubbleRoom.Provider value={bubbleRoom(listWidth || windowWidth)}>
+          <FlatList
+            ref={list}
+            onLayout={(e) => setListWidth(Math.round(e.nativeEvent.layout.width))}
+            testID="messages"
+            inverted
+            ListHeaderComponent={
+              fromId ? (
+                <View style={{ alignItems: 'center', padding: 8 }}>
+                  <Button
+                    testID="jump-latest"
+                    kind="secondary"
+                    label={tr('chat.jump.latest')}
+                    onPress={() => {
+                      setFromId(null);
+                      list.current?.scrollToOffset({ offset: 0, animated: false });
+                    }}
+                  />
+                </View>
+              ) : null
+            }
+            onScrollToIndexFailed={(info) => {
+              // Zeilen unterschiedlicher Höhe: grob in die Nähe, zeichnen und messen lassen, dann erneut genau
+              if (scrollTries.current++ >= SCROLL_TRIES) return;
+              list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+              setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: false }), SCROLL_RETRY_MS);
+            }}
+            data={visible}
+            keyExtractor={(m) => m.id}
+            contentContainerStyle={styles.list}
+            onScroll={(e) => {
+              atBottom.current = e.nativeEvent.contentOffset.y < 120;
+            }}
+            scrollEventThrottle={100}
+            onEndReached={() => local.length >= limit && setLimit(limit + 60)}
+            initialNumToRender={12}
+            windowSize={5}
+            maxToRenderPerBatch={8}
+            renderItem={renderItem}
+            ListFooterComponent={
+              showOlderButton ? (
+                <View style={{ alignItems: 'center', padding: 8 }}>
+                  <Button testID="load-older" kind="secondary" label={loadingOlder ? tr('common.loading') : tr('chat.older.load')} onPress={() => void loadOlder()} disabled={loadingOlder} />
+                  {olderFailed ? <Muted style={{ marginTop: 4 }}>{tr('chat.older.offline')}</Muted> : null}
+                </View>
+              ) : null
+            }
+          />
+        </BubbleRoom.Provider>
       </ImageListContext.Provider>
+      {copied ? (
+        // Ohne eigene Höhe: Der Hinweis liegt über dem Ende des Verlaufs und verschiebt nichts
+        <View pointerEvents="none" style={styles.copied}>
+          <View testID="chat-copied" accessibilityLiveRegion="polite" style={[styles.copiedPill, { backgroundColor: copied.failed ? t.danger : t.text }]}>
+            <Text style={{ color: copied.failed ? readableOn(t.danger, t) : t.bg, fontSize: FS.sm, fontWeight: '700' }}>{tr(copied.failed ? 'chat.message.copyFailed' : 'chat.message.copied')}</Text>
+          </View>
+        </View>
+      ) : null}
       {blocking ? <BlockDialog request={blocking} onClose={() => setBlocking(null)} /> : null}
       {reporting ? <ReportDialog target={reporting} onClose={() => setReporting(null)} /> : null}
       {blockedReason ? (
@@ -946,7 +976,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
               placeholderTextColor={t.faint}
               onKeyPress={onComposerKey}
               onSelectionChange={(e) => (selection.current = e.nativeEvent.selection)}
-              style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: tooLong ? t.danger : t.border }]}
+              style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: tooLong ? t.danger : t.border }, Platform.OS === 'ios' && draft === '' && { height: emptyHeight }]}
             />
             <Pressable
               testID="send"
@@ -989,6 +1019,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
 }
 
 
+const LIST_PAD = 12;
+const BUBBLE_PAD = 12;
+const BUBBLE_MAX = 0.8;
+/** Platz für Bilder in einer Blase bei dieser Breite der Liste: ohne die Ränder der Liste, der Blase und ihren Rahmen */
+const bubbleRoom = (list: number) => Math.floor((list - 2 * LIST_PAD) * BUBBLE_MAX) - 2 * BUBBLE_PAD - 2;
+
 /** Web: Eine leere <textarea> hat sonst zwei Zeilen; `rows` kennt nur react-native-web. */
 const ONE_ROW = Platform.OS === 'web' ? { rows: 1 } : {};
 
@@ -1006,6 +1042,7 @@ interface ItemActions {
   react: (id: string, emoji: string, on: boolean) => void;
   reply: (m: Msg) => void;
   edit: (m: Msg) => void;
+  copy: (m: Msg) => void;
   remove: (m: Msg) => void;
   removePreview: (m: Msg, url: string) => void;
   block: (m: Msg, alreadyBlocked: boolean) => void;
@@ -1161,7 +1198,7 @@ const MessageItem = memo(
         ) : null}
         <View testID="msg-row" style={[styles.msgRow, mine && { flexDirection: 'row-reverse' }]}>
           {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} icon={m.source_name ? Plug : undefined} />}</View> : null}
-          <View style={{ maxWidth: poll ? '92%' : '80%', flexShrink: 1, gap: 3, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+          <View style={{ maxWidth: poll ? '92%' : `${BUBBLE_MAX * 100}%`, flexShrink: 1, gap: 3, alignItems: mine ? 'flex-end' : 'flex-start' }}>
             {!mine && (!grouped || mentionsMe) ? (
               <Text style={{ color: mentionsMe ? accentText(t) : t.text, fontWeight: '700', fontSize: FS.xs + 1, paddingHorizontal: 2 }}>
                 {mentionsMe ? tr('chat.message.mentionsYou', { name: m.display_name ?? tr('chat.message.unknown') }) : m.display_name}
@@ -1215,7 +1252,7 @@ const MessageItem = memo(
                   {body}
                   {card ? <LinkCard messageId={m.id} preview={card} /> : null}
                   {atts?.length && showsAttachments(m) ? (
-                    <AttachmentBlock rows={atts} compact imageSize={140} testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route', video: 'msg-video' }} />
+                    <AttachmentBlock rows={atts} compact testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route', video: 'msg-video' }} />
                   ) : null}
                 </View>
                 {meta}
@@ -1249,6 +1286,9 @@ const MessageItem = memo(
             {open && !m.deleted_at ? (
               <Row style={{ flexWrap: 'wrap', gap: 6 }}>
                 {ctx.canReply ? <Button testID="msg-reply" kind="secondary" label={tr('chat.message.reply')} onPress={() => a.reply(m)} /> : null}
+                {m.body.trim() && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden' ? (
+                  <Button testID="msg-copy" kind="secondary" label={tr('chat.message.copy')} onPress={() => a.copy(m)} />
+                ) : null}
                 {mine && m.pending === 0 && !poll ? <Button testID="msg-edit" kind="secondary" label={tr('common.edit')} onPress={() => a.edit(m)} /> : null}
                 {mine && m.pending === 0 && card && !poll ? <Button testID="msg-remove-preview" kind="secondary" label={tr('chat.message.removePreview')} onPress={() => a.removePreview(m, card.url)} /> : null}
                 {(mine || ctx.canModerate) && m.pending === 0 ? (
@@ -1258,7 +1298,8 @@ const MessageItem = memo(
                 {!mine && m.author_id ? (
                   <Button
                     testID="msg-block"
-                    kind="danger"
+                    kind="ghost"
+                    color={alreadyBlocked ? undefined : t.danger}
                     label={alreadyBlocked ? tr('chat.menu.unblock') : tr('chat.menu.block')}
                     onPress={() => a.block(m, alreadyBlocked)}
                   />
@@ -1277,12 +1318,14 @@ const MessageItem = memo(
 
 const styles = StyleSheet.create({
   drop: { alignItems: 'center', justifyContent: 'center', gap: 8, margin: 8, borderWidth: 2, borderStyle: 'dashed', borderRadius: RADIUS, opacity: 0.94 },
-  list: { paddingHorizontal: 12, paddingVertical: 8 },
+  list: { paddingHorizontal: LIST_PAD, paddingVertical: 8 },
   msgRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  bubble: { borderRadius: CARD_RADIUS, paddingVertical: 9, paddingHorizontal: 12, gap: 6 },
+  bubble: { borderRadius: CARD_RADIUS, paddingVertical: 9, paddingHorizontal: BUBBLE_PAD, gap: 6 },
   quote: { borderLeftWidth: 3, paddingLeft: 8, paddingVertical: 4, paddingRight: 8, borderRadius: 4 },
   reactionHit: { minHeight: 44, minWidth: 44, justifyContent: 'center', borderRadius: RADIUS },
   reaction: { minHeight: 32, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
+  copied: { height: 0, zIndex: 1, alignItems: 'center' },
+  copiedPill: { position: 'absolute', bottom: 8, borderRadius: RADIUS, paddingHorizontal: 14, paddingVertical: 8 },
   composerWrap: { borderTopWidth: 1 },
   composer: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, alignItems: 'flex-end' },
   // minWidth 0: ein Eingabefeld ist im Web sonst mindestens so breit wie sein Platzhalter (bei großer Schrift breiter als das Fenster)

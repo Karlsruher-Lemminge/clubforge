@@ -1,11 +1,12 @@
 /** Meldung prüfen und entscheiden (F-CHAT-08 AK5/AK6). Braucht eine Verbindung; die Rechte prüft der Server (`can`). */
-import { dateLocale, fmtDay, fmtTime, type Locale, MUTE_DAYS } from '@clubforge/core';
+import { dateLocale, fmtDay, fmtTime, type Locale, msg, MsgError, MUTE_DAYS } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Children, type ReactNode, useCallback, useEffect, useState } from 'react';
-import { Image, Linking, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, Linking, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { useTerms } from '../../src/clubs/branding';
 import { useIsClubAdmin } from '../../src/data';
+import { saveFile } from '../../src/files';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
@@ -212,6 +213,13 @@ export default function ReviewPage() {
     void load();
   }, [load]);
 
+  // Im Web und unter Android öffnet der Browser die Datei
+  const openFile = (url: string, name: string) => {
+    if (Platform.OS !== 'ios') return void Linking.openURL(url);
+    setProblem(null);
+    saveFile(url, name).catch(() => setProblem(new MsgError(msg('attachments.downloadFailed'))));
+  };
+
   const leave = () => (isClubAdmin ? router.replace('/admin/meldungen' as never) : router.canGoBack() ? router.back() : router.replace('/'));
 
   const ok = (on: boolean, reason: string) => !on || (reason.trim().length > 0 && reason.length <= REASON_MAX);
@@ -320,7 +328,7 @@ export default function ReviewPage() {
               ) : d.current.kind === 'video' ? (
                 <ReviewVideo a={{ status: d.current.status, url: d.current.url }} />
               ) : d.current.url ? (
-                <Button testID="review-download" kind="secondary" label={tr('moderation.openFile')} onPress={() => void Linking.openURL(d.current?.url ?? '')} />
+                <Button testID="review-download" kind="secondary" label={tr('moderation.openFile')} onPress={() => openFile(d.current?.url ?? '', d.current?.name ?? d.snapshot.name ?? '')} />
               ) : (
                 <Muted>{tr('moderation.fileUnavailable')}</Muted>
               )}
@@ -347,7 +355,7 @@ export default function ReviewPage() {
               ) : url && a.kind === 'image' ? (
                 <Image key={a.id} testID={`review-attachment-${a.id}`} source={{ uri: url }} style={{ width: '100%', maxWidth: 320, aspectRatio: 4 / 3, backgroundColor: t.surface2 }} resizeMode="contain" accessibilityLabel={a.name} />
               ) : url ? (
-                <Button key={a.id} testID={`review-attachment-${a.id}`} kind="secondary" label={tr('moderation.openNamed', { name: a.name })} onPress={() => void Linking.openURL(url)} />
+                <Button key={a.id} testID={`review-attachment-${a.id}`} kind="secondary" label={tr('moderation.openNamed', { name: a.name })} onPress={() => openFile(url, a.name)} />
               ) : (
                 <Text key={a.id} testID={`review-attachment-${a.id}`} style={small}>
                   📎 {a.kind === 'video' ? tr('attachments.video.name') : a.name}

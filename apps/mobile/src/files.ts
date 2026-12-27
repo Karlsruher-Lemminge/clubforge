@@ -15,6 +15,7 @@ import type { AuthClient } from './auth/types';
 import { ApiError, failure } from './auth/types';
 import { prepareImage } from './image-prepare';
 import { activeLocale } from './locale-active';
+import { shareFile } from './share-file';
 
 export { checkOriginal, IMAGE_SOURCE_BYTES } from './image-prepare';
 
@@ -70,6 +71,9 @@ export interface PickedFile {
 
 /** Abbruch mit Hinweis für die Person (z. B. Kamera nicht erlaubt); `useUploads` zeigt ihn an. */
 export class PickNotice extends MsgError {}
+
+/** Zu diesem Hinweis bietet `StagedList` die Einstellungen an: iOS fragt nach einer Absage nicht noch einmal. */
+export const CAMERA_DENIED = 'attachments.err.camera';
 
 /**
  * Vor dem Hochladen: HEIC/HEIF wird umgewandelt (der Server kennt kein HEIC), im Web werden große Bilder verkleinert;
@@ -220,7 +224,7 @@ async function pickNative(imagesOnly: boolean, multiple: boolean, limit?: number
   const source = await chooseSource(imagesOnly);
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) throw new PickNotice(msg('attachments.err.camera'));
+    if (!perm.granted) throw new PickNotice(msg(CAMERA_DENIED));
     const r = await ImagePicker.launchCameraAsync(IMAGE_OPTIONS);
     return r.canceled ? [] : r.assets.map(fromImage);
   }
@@ -241,8 +245,11 @@ async function pickNative(imagesOnly: boolean, multiple: boolean, limit?: number
   return [];
 }
 
-/** Herunterladen: Web über einen Anker (die URL liefert `Content-Disposition: attachment`), nativ im System. */
-export async function openUrl(url: string): Promise<void> {
+/**
+ * Herunterladen: Web über einen Anker (die URL liefert `Content-Disposition: attachment`), iOS über das Teilen-Blatt („Bild
+ * sichern“, „In Dateien sichern“), Android im Browser. `name` trägt die Endung, an der iOS die Art der Datei erkennt.
+ */
+export async function saveFile(url: string, name: string): Promise<void> {
   if (Platform.OS === 'web') {
     const a = document.createElement('a');
     a.href = url;
@@ -253,5 +260,6 @@ export async function openUrl(url: string): Promise<void> {
     a.remove();
     return;
   }
-  await Linking.openURL(url);
+  if (Platform.OS === 'ios') await shareFile(url, name);
+  else await Linking.openURL(url);
 }

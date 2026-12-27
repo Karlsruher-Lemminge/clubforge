@@ -15,7 +15,7 @@
  * Überschriften stehen in Textfarbe.
  * Farben, Schrift und hell/dunkel kommen aus der Marke des Vereins, nie aus diesem Code.
  */
-import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, ensureContrast, GRID_MAX, mixHex, restoreOffset, statusLabel, textScaleFromRootPx } from '@clubforge/core';
+import { avatarColor, caretShare, type CommitmentStatus, contrast, DESKTOP_MIN, ensureContrast, GRID_MAX, mixHex, restoreOffset, revealMove, statusLabel, textScaleFromRootPx } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Children, createContext, Fragment, isValidElement, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import {
@@ -133,7 +133,51 @@ export function Text({ style, ...props }: TextProps) {
 
 export function TextInput({ style, ...props }: TextInputProps & { ref?: Ref<RNTextInput> }) {
   const fonts = useTextFonts();
-  return <RNTextInput {...props} style={fontStyle(style as StyleProp<TextStyle>, false, fonts, props.maxFontSizeMultiplier)} />;
+  const follow = useCaretEvents(props);
+  return <RNTextInput {...props} {...follow} style={fontStyle(style as StyleProp<TextStyle>, false, fonts, props.maxFontSizeMultiplier)} />;
+}
+
+interface Caret {
+  text: string;
+  index: number;
+}
+interface CaretFollow {
+  /** Feld bekommt oder verliert den Fokus (`null`) */
+  set: (c: Caret | null) => void;
+  /** Cursor bewegt oder Feld gewachsen */
+  moved: () => void;
+}
+/** Die Seite, die dem Cursor mehrzeiliger Felder folgt (`useCaretScroll`) */
+const CaretScroll = createContext<CaretFollow | null>(null);
+
+/** iOS holt nur beim Öffnen der Tastatur die Cursorzeile ins Bild und lässt ein wachsendes Feld dahinter verschwinden. */
+function useCaretEvents(props: TextInputProps): TextInputProps | null {
+  const follow = useContext(CaretScroll);
+  const caret = useRef<Caret>({ text: '', index: Infinity }).current;
+  caret.text = props.value ?? props.defaultValue ?? '';
+  if (Platform.OS !== 'ios' || !props.multiline || !follow) return null;
+  return {
+    onFocus: (e) => {
+      follow.set(caret);
+      props.onFocus?.(e);
+    },
+    onBlur: (e) => {
+      follow.set(null);
+      props.onBlur?.(e);
+    },
+    onSelectionChange: (e) => {
+      const { start, end } = e.nativeEvent.selection;
+      if (start === end) {
+        caret.index = end;
+        follow.moved();
+      }
+      props.onSelectionChange?.(e);
+    },
+    onContentSizeChange: (e) => {
+      follow.moved();
+      props.onContentSizeChange?.(e);
+    },
+  };
 }
 
 /**
@@ -302,6 +346,59 @@ export function KeyboardFormScroll({ children, ...props }: ScrollViewProps) {
   );
 }
 
+/**
+ * Hält das Feld mit dem Cursor über der Tastatur, beim Öffnen und während der Text wächst (nur iOS, Android tut es selbst).
+ * `reveal` misst alles neu, statt mitzuzählen: Einzug der Tastatur und Seite ändern sich unabhängig davon.
+ */
+function useCaretScroll(scroll: RefObject<ScrollView | null>): { follow: CaretFollow; reveal: () => void } {
+  const caret = useRef<Caret | null>(null);
+  const scale = useRef(1);
+  scale.current = useTextScale();
+  const [{ follow, reveal }] = useState(() => {
+    const run = () => {
+      const input = RNTextInput.State.currentlyFocusedInput();
+      const area = scroll.current as unknown as { getNativeScrollRef?: () => View | null; getInnerViewRef?: () => View | null } | null;
+      const frame = area?.getNativeScrollRef?.();
+      const content = area?.getInnerViewRef?.();
+      if (Platform.OS !== 'ios' || !input || !frame || !content) return;
+      frame.measureInWindow((_x, top, _w, height) =>
+        content.measureInWindow((_cx, contentTop) =>
+          input.measureInWindow((_ix, y, w, h) => {
+            const bottom = Math.min(top + height, Keyboard.metrics()?.screenY ?? Infinity);
+            const c = caret.current;
+            const share = c ? caretShare(c.text, c.index, (w - 24) / (8 * scale.current)) : 1;
+            const move = revealMove({ top: y, height: h }, share, 24 * scale.current, { top, bottom });
+            if (Math.abs(move) >= 1) scroll.current?.scrollTo({ y: Math.max(0, top - contentTop + move), animated: true });
+          }),
+        ),
+      );
+    };
+    const set = (c: Caret | null) => {
+      caret.current = c;
+    };
+    // Erst nach dem Zeichnen steht die neue Höhe fest
+    const moved = () => void requestAnimationFrame(() => caret.current && run());
+    return { follow: { set, moved }, reveal: run };
+  });
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const show = Keyboard.addListener('keyboardDidShow', follow.moved);
+    return () => show.remove();
+  }, [follow]);
+  return { follow, reveal };
+}
+
+/** Scrollfläche mit Eingabefeldern für Seiten mit eigenem festem Kopf; sonst `Screen`. */
+export function FormScroll({ children, ...props }: ScrollViewProps) {
+  const scroll = useRef<ScrollView>(null);
+  const { follow } = useCaretScroll(scroll);
+  return (
+    <ScrollView ref={scroll} {...KEYBOARD_SCROLL} {...props}>
+      <CaretScroll.Provider value={follow}>{children}</CaretScroll.Provider>
+    </ScrollView>
+  );
+}
+
 /** Der Knopf, der bei offener Tastatur sichtbar bleiben soll; außerhalb von `KeyboardFormScroll` ohne Wirkung. */
 export function KeyboardAction({ children }: { children: ReactNode }) {
   return (
@@ -342,7 +439,8 @@ export function KeyboardRoom({ children, style, sheet, backdrop }: { children: R
       {backdrop}
       {/* Eigene Ebene: absolut platzierte Hinweise (Toasts) beachten das Padding sonst nicht */}
       <View style={styles.fill} pointerEvents={backdrop ? 'box-none' : undefined}>
-        {children}
+        {/* Felder in einem Dialog gehen die Seite dahinter nichts an */}
+        <CaretScroll.Provider value={null}>{children}</CaretScroll.Provider>
       </View>
     </View>
   );
@@ -354,28 +452,16 @@ export function KeyboardRoom({ children, style, sheet, backdrop }: { children: R
  */
 export function SheetScroll({ children, ...props }: ScrollViewProps) {
   const scroll = useRef<ScrollView>(null);
-  const frame = useRef<View>(null);
-  const offset = useRef(0);
-  const reveal = () => {
-    const input = RNTextInput.State.currentlyFocusedInput();
-    if (Platform.OS !== 'ios' || !input) return;
-    frame.current?.measureInWindow((_x, top, _w, height) =>
-      input.measureInWindow((_ix, y, _iw, h) => {
-        // Bei hohen Feldern zählt der Anfang
-        const move = Math.min(y + h + 12 - (top + height), y - 12 - top);
-        if (move > 0) scroll.current?.scrollTo({ y: offset.current + move, animated: true });
-      }),
-    );
-  };
+  const { follow, reveal } = useCaretScroll(scroll);
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
     const show = Keyboard.addListener('keyboardDidShow', reveal);
     return () => show.remove();
-  }, []);
+  }, [reveal]);
   return (
-    <View ref={frame} collapsable={false} onLayout={reveal} style={{ flexShrink: 1 }}>
-      <ScrollView ref={scroll} scrollEventThrottle={16} onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} {...props}>
-        {children}
+    <View collapsable={false} onLayout={reveal} style={{ flexShrink: 1 }}>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} {...props}>
+        <CaretScroll.Provider value={follow}>{children}</CaretScroll.Provider>
       </ScrollView>
     </View>
   );
@@ -440,10 +526,13 @@ export function Screen({ children, scroll = true, testID, wide, remember }: { ch
       () => undefined,
     );
   }, []);
+  const { follow } = useCaretScroll(ref);
   const inner = <View style={[styles.inner, wide && { maxWidth: GRID_MAX }]}>{children}</View>;
   return scroll ? (
     <ScrollView ref={ref} testID={testID} style={{ backgroundColor: t.bg }} contentContainerStyle={styles.scroll} {...KEYBOARD_SCROLL} {...remembering}>
-      <ScreenScroll.Provider value={scrollTo}>{inner}</ScreenScroll.Provider>
+      <ScreenScroll.Provider value={scrollTo}>
+        <CaretScroll.Provider value={follow}>{inner}</CaretScroll.Provider>
+      </ScreenScroll.Provider>
     </ScrollView>
   ) : (
     <View testID={testID} style={[styles.fill, { backgroundColor: t.bg }]}>
