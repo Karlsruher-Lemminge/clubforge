@@ -62,6 +62,16 @@ describe('Glocke anordnen', () => {
     expect(v.days.flatMap((d) => d.bundles.map((b) => b.type))).toEqual(['event_created']);
   });
 
+  it('eine Meldung steht wartend nur einmal da, auch wenn sie seit 24 Stunden offen ist', () => {
+    const [a, b] = [item('report_new', { target_url: '/meldungen/a' }), item('report_new', { target_url: '/meldungen/b' })];
+    const late = item('report_escalated', { target_url: '/meldungen/a' });
+    const v = view([a, b, late], true);
+    expect(v.waiting).toHaveLength(1);
+    expect(v.waiting[0]).toMatchObject({ type: 'report_new', count: 2, overdue: 1, unread: 3, target: '/admin/meldungen', title: { key: 'notify.task.report_new' } });
+    expect(view([a, late]).waiting[0]).toMatchObject({ count: 1, overdue: 1, target: '/meldungen/a' });
+    expect(view([late]).waiting[0]).toMatchObject({ type: 'report_new', count: 1, title: null });
+  });
+
   it('gelesen rückt es an seinen Tag', () => {
     const v = view([item('report_new', read)]);
     expect([v.waiting.length, v.days[0]!.bundles.length]).toEqual([0, 1]);

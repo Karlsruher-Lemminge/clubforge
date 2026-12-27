@@ -76,6 +76,10 @@ export interface BellBundle<T extends BellItem = BellItem> {
   items: T[];
   latest: T;
   unread: number;
+  /** Wie viele Dinge es sind: eine Meldung zählt einmal, auch wenn sie neu war und nach 24 Stunden noch einmal kam. */
+  count: number;
+  /** Davon Meldungen, die seit über 24 Stunden offen sind (nur bei Wartendem) */
+  overdue: number;
   /** Überschrift ab zwei Einträgen, sonst null (dann gilt der Titel des Eintrags) */
   title: Msg | null;
   /** Ziel beim Antippen; null = Bündel öffnen */
@@ -94,7 +98,13 @@ export function awaitsDecision(n: BellItem, now: number): boolean {
   return hours === undefined || now - Date.parse(n.created_at) < hours * 3_600_000;
 }
 
+const WAITING = 'wait';
+/** Wartend ist „noch offen“ dieselbe Aufgabe wie „neu“: eine Zeile für beide. */
+const taskOf = (type: string) => (type === 'report_escalated' ? 'report_new' : type);
+const distinct = (items: BellItem[]) => new Set(items.map((n) => n.target_url ?? n.id)).size;
+
 function bundleKey(n: BellItem, scope: string): string {
+  if (scope === WAITING && taskOf(n.type) !== n.type) return `${scope}/${taskOf(n.type)}`;
   const by = Object.hasOwn(BELL_BUNDLES, n.type) ? BELL_BUNDLES[n.type] : undefined;
   if (by === 'type') return `${scope}/${n.type}`;
   if (by === 'target' && n.target_url) return `${scope}/${n.type}/${n.target_url}`;
@@ -115,15 +125,22 @@ function bundle<T extends BellItem>(items: T[], scope: string, clubAdmin: boolea
     if (list) list.push(n);
     else by.set(key, [n]);
   }
-  return [...by].map(([key, list]) => ({
-    key,
-    type: list[0]!.type,
-    items: list,
-    latest: list[0]!,
-    unread: list.filter((n) => !n.read_at).length,
-    title: list.length > 1 ? msg(`notify.bundle.${list[0]!.type}`, { count: list.length }) : null,
-    target: targetOf(list, clubAdmin),
-  }));
+  const waits = scope === WAITING;
+  return [...by].map(([key, list]) => {
+    const type = waits ? taskOf(list[0]!.type) : list[0]!.type;
+    const reports = waits && type === 'report_new';
+    return {
+      key,
+      type,
+      items: list,
+      latest: list[0]!,
+      unread: list.filter((n) => !n.read_at).length,
+      count: reports ? distinct(list) : list.length,
+      overdue: reports ? distinct(list.filter((n) => n.type === 'report_escalated')) : 0,
+      title: list.length > 1 ? msg(`notify.${waits ? 'task' : 'bundle'}.${type}`, { count: list.length }) : null,
+      target: targetOf(list, clubAdmin),
+    };
+  });
 }
 
 /** Einträge der Glocke anordnen. Gebündelt wird über alle wartenden Einträge, sonst nur innerhalb eines Tages (Vereinszeit). */
@@ -143,7 +160,7 @@ export function arrangeBell<T extends BellItem>(items: readonly T[], opts: { clu
     else days.set(day, [n]);
   }
   return {
-    waiting: bundle(waiting, 'wait', opts.clubAdmin),
+    waiting: bundle(waiting, WAITING, opts.clubAdmin),
     days: [...days].map(([day, list]) => ({ day, bundles: bundle(list, day, opts.clubAdmin) })),
   };
 }

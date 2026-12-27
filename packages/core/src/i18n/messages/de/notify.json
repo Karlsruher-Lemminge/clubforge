@@ -17,7 +17,7 @@
   "bell": {
     "settings": "Einstellungen",
     "markAll": "Alle als gelesen markieren",
-    "empty": "Nichts Neues. Neue {events}, Erwähnungen und Antworten erscheinen hier.",
+    "empty": "Neue {events}, Erwähnungen und Antworten erscheinen hier.",
     "unread": "neu",
     "when": "{day} {time}",
     "today": "Heute",
@@ -27,8 +27,10 @@
     "waiting": "Wartet auf dich",
     "latest": "Zuletzt {time}: {text}",
     "someUnread": "davon {count} neu",
-    "reviewReports": "Meldungen prüfen",
-    "markAllShort": "Alle gelesen"
+    "markAllShort": "Alle gelesen",
+    "overdue": "{count} davon seit über 24 Stunden offen",
+    "overdueAll": "Seit über 24 Stunden offen",
+    "emptyTitle": "Nichts Neues"
   },
   "bundle": {
     "event_created": "{count} neue {event.other}",
@@ -51,6 +53,14 @@
     "deletion_request": "{count} Löschanfragen",
     "sync_conflict": "{count} Hinweise zum Abgleich",
     "plugin_token_expiring": "{count} Plugin-Zugänge laufen ab"
+  },
+  "task": {
+    "report_new": "Meldungen prüfen",
+    "image_pending": "Bilder und Videos freigeben",
+    "rudel_join_request": "Beitrittsanfragen beantworten",
+    "deletion_request": "Löschanfragen bearbeiten",
+    "sync_conflict": "Hinweise zum Abgleich prüfen",
+    "plugin_token_expiring": "Plugin-Zugänge laufen ab"
   },
   "level": {
     "title": "Wie viel soll sich melden?",

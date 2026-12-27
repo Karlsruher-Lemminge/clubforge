@@ -17,7 +17,7 @@
   "bell": {
     "settings": "Settings",
     "markAll": "Mark all as read",
-    "empty": "Nothing new. New {events}, mentions, and replies show up here.",
+    "empty": "New {events}, mentions, and replies show up here.",
     "unread": "new",
     "when": "{day} {time}",
     "today": "Today",
@@ -27,8 +27,10 @@
     "waiting": "Waiting for you",
     "latest": "Latest {time}: {text}",
     "someUnread": "{count} of them new",
-    "reviewReports": "Review reports",
-    "markAllShort": "Mark all read"
+    "markAllShort": "Mark all read",
+    "overdue": "{count} of them open for over 24 hours",
+    "overdueAll": "Open for over 24 hours",
+    "emptyTitle": "Nothing new"
   },
   "bundle": {
     "event_created": "{count} new {event.other}",
@@ -51,6 +53,14 @@
     "deletion_request": "{count} deletion requests",
     "sync_conflict": "{count} member sync notices",
     "plugin_token_expiring": "{count} plugin tokens expiring"
+  },
+  "task": {
+    "report_new": "Review reports",
+    "image_pending": "Approve images and videos",
+    "rudel_join_request": "Answer join requests",
+    "deletion_request": "Handle deletion requests",
+    "sync_conflict": "Check member sync notices",
+    "plugin_token_expiring": "Plugin tokens expiring"
   },
   "level": {
     "title": "How much should notify you?",
