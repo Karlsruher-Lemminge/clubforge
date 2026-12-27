@@ -669,5 +669,11 @@
   "Zu dieser Umfrage gibt es kein Ergebnis": "There is no result for this poll",
   "Das Ergebnis gibt es erst nach dem Ende der Umfrage": "The result is available once the poll has ended",
   "Das Ergebnis siehst du erst nach deiner eigenen Stimme": "You see the result after your own vote",
-  "Das siehst du nur bei deinen eigenen Nachrichten": "You can only see this for your own messages"
+  "Das siehst du nur bei deinen eigenen Nachrichten": "You can only see this for your own messages",
+  "Den Standort teilst du nur in Termin-, Fahrt- und Direktchats": "You can only share your location in event, ride and direct chats",
+  "Entweder eine Dauer oder „bis zum Ende“ angeben": "Give either a duration or “until the end”",
+  "Der Termin ist schon zu Ende oder hat kein Ende": "The event is already over or has no end",
+  "Du teilst deinen Standort gerade nicht": "You are not sharing your location right now",
+  "Zu viele Punkte in kurzer Zeit": "Too many points in a short time",
+  "Der Server ist gerade nicht erreichbar": "The server is not reachable right now"
 }

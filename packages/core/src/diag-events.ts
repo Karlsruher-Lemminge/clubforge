@@ -84,7 +84,7 @@ export const COMMAND_NAMES: ReadonlySet<string> = new Set(Object.keys(COMMANDS))
 
 /** Fehlercodes des Servers (`Problem`) und der App. Ein neuer Code erscheint bis zum Eintrag hier als `other`. */
 export const ERROR_CODES: ReadonlySet<string> = new Set([
-  'no_result', 'vote_first', 'bulk_change', 'event_limit', 'event_past', 'no_source', 'removed_by_club', 'single_event',
+  'event_over', 'not_sharing', 'no_result', 'vote_first', 'bulk_change', 'event_limit', 'event_past', 'no_source', 'removed_by_club', 'single_event',
   'webhook_disabled', 'test_pending', 'delivery_pending', 'cursor_expired',
   'access_denied', 'address_not_shared', 'already_voted', 'already_decided', 'already_driving', 'already_passenger', 'already_published', 'app_blocked', 'app_deletion_pending', 'app_too_old',
   'attachments_off', 'attendance_closed', 'attendance_too_early', 'audience_locked', 'bad_request', 'blocked', 'blocked_word', 'builtin', 'cannot_archive', 'cannot_leave', 'capacity_full',
@@ -141,7 +141,7 @@ export const ERROR_TYPES: ReadonlySet<string> = new Set([
 
 /** Bereich der API: erstes Stück hinter `/api/v1/`, ohne den Rest der Adresse. */
 export const API_AREAS: ReadonlySet<string> = new Set([
-  'admin', 'auth', 'branding', 'calendar', 'commands', 'conversations', 'events', 'exports', 'files', 'healthz', 'ical', 'image-approvals', 'me', 'members',
+  'admin', 'auth', 'branding', 'calendar', 'commands', 'conversations', 'events', 'exports', 'files', 'healthz', 'ical', 'image-approvals', 'live', 'me', 'members',
   'messages', 'news',
   'notifications', 'occurrences', 'plugins', 'polls', 'problem-reports', 'push', 'readyz', 'reports', 'search', 'version', 'webapp',
 ]);

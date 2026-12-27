@@ -685,6 +685,12 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
 - Gäste (Migration `0020`): `commitment_guest` übernimmt `aud_*` und `in_window` per Trigger von der Zusage und liegt in
   denselben Buckets; die Gäste anderer kommen nur mit sichtbarer Teilnehmerliste, die eigenen über den Stream `me`.
   `commitment.set` ersetzt die Gäste als Ganzes; sie zählen in `occurrence_stats.guests` zum Limit.
+- Lesebestätigung (Migration `0092`, `receipts.py`): nur auf Abruf, nie im Sync. Wer gelesen hat, sagt allein
+  `cf_message_readers` (beide Schalter, Startzeitpunkt, Blockaden); Leserkreis und Namen kommen unter RLS aus
+  `poll_results.READERS`. Alle anderen sind eine Zahl, deren Gründe die Antwort nie nennt.
+- Live-Standort (Migration `0093`, Modul `live_location`, `live_location.py`): REST ohne Sync und ohne Command, eine
+  UNLOGGED Zeile je Person und Chat. Koordinaten nie in URL, Log, Audit, Ereignis oder Fehlertext
+  (`test_the_point_is_nowhere_else`). Fremde Punkte gibt nur `cf_live_points` heraus.
 - Anwesenheit (Migration `0051`, Modul `attendance`, `attendance.py`): `aud_members` auf `attendance` sind **nur**
   Verantwortliche und aktive Vereins-Admins, die den Termin selbst sehen (Stream `events_personal`), die eigene Zeile
   kommt über `me`; nie über die Zielgruppe des Termins ausliefern, auch keine Zahl. Eigene Trigger

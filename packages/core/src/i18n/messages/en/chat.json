@@ -277,5 +277,39 @@
     "before": "This message is older than read receipts. There is nothing to show for it.",
     "off": "You turned off your read receipts, so you cannot see those of others either. The switch is under “Me”.",
     "offline": "Not available right now. This needs a connection."
+  },
+  "live": {
+    "share": "Share location",
+    "shareMine": "Share my location",
+    "howLong": "Share for how long?",
+    "who": "Everyone in this chat sees where you are while clubforge is open.",
+    "asks": "Your device will now ask whether clubforge may use your location. It is only used while you share.",
+    "kept": "Only the latest point is stored. It is deleted when sharing ends.",
+    "untilEnd": "Until the event ends ({time})",
+    "waiting": "Finding your location …",
+    "bar": "You are sharing your location, {time} left",
+    "stop": "Stop",
+    "elsewhere": "This device is not sending. You started on another one or restarted clubforge.",
+    "one": "{name} is sharing their location",
+    "oneAndYou": "You and {name} are sharing your locations",
+    "many": "{count} people are sharing their location",
+    "manyAndYou": "You and {count} people are sharing your locations",
+    "you": "You are sharing your location",
+    "me": "You",
+    "over": "Live location ended",
+    "gone": "No point is stored any more.",
+    "left": "{time} left",
+    "fresh": "just updated",
+    "age": "updated {time} ago",
+    "noPoint": "no point yet",
+    "distance": "{distance} away",
+    "rough": "only accurate to about {distance}",
+    "openMap": "Open in the maps app",
+    "error": {
+      "denied": "clubforge is not allowed to use your location. You can allow it in the settings of your device or browser.",
+      "unavailable": "Your location is not available right now. Is location turned on for this device?"
+    },
+    "min15": "15 minutes",
+    "hour1": "1 hour"
   }
 }

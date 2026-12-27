@@ -60,7 +60,8 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "command_log", "plugin_role", "plugin_consent", "plugin_session", "problem_report", "attendance_withdrawn",
             "access_grant", "personal_key", "personal_change", "oauth_code", "oauth_connection",
             "plugin_mute", "plugin_notice", "plugin_notice_to", "oidc_code", "oidc_login", "oidc_subject",
-            "poll_ballot", "meet_space", "email_owner", "late_decline", "read_receipt"]
+            "poll_ballot", "meet_space", "email_owner", "late_decline", "read_receipt",
+            "live_location"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -612,6 +613,9 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                                "WHERE member_id = :member_id", **m),
         "unterhaltungen": _rows(conn, "SELECT conversation_id, notify_level, archived, joined_at FROM "
                                       "conversation_participant WHERE member_id = :member_id", **m),
+        # nur der letzte Punkt laufender Freigaben, einen Verlauf gibt es nicht
+        "live_standort": _rows(conn, "SELECT conversation_id, started_at, expires_at, lat, lon, accuracy, at "
+                                     "FROM live_location WHERE member_id = :member_id", **m),
         "lesebestaetigung": _rows(conn, "SELECT enabled, since FROM read_receipt WHERE member_id = :member_id", **m),
         "blockiert": _rows(conn, """SELECT x.display_name, b.created_at FROM member_block b
                                     JOIN member x ON x.id = b.blocked_member_id WHERE b.member_id = :member_id""", **m),

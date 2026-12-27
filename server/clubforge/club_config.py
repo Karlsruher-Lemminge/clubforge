@@ -94,17 +94,17 @@ class Brand(_Strict):
 
 MODULES = ("rides", "polls", "news", "attachments", "guests", "direct_messages", "directory", "ical", "integrations",
            "gcal", "link_previews", "attendance", "videos",
-           "personal_api", "apps")
+           "personal_api", "apps", "live_location")
 MODULE_LABEL = {"rides": "Mitfahrten", "polls": "Umfragen", "news": "Neuigkeiten", "attachments": "Anhänge",
                 "guests": "Gäste", "direct_messages": "Direktnachrichten", "directory": "Verzeichnis",
                 "ical": "Kalender-Abo", "integrations": "Integrationen", "gcal": "Google-Kalender",
                 "link_previews": "Linkvorschau", "attendance": "Anwesenheit", "videos": "Videos",
-                "personal_api": "Zugriff für Programme", "apps": "Apps"}
+                "personal_api": "Zugriff für Programme", "apps": "Apps", "live_location": "Live-Standort"}
 # Standardmäßig aus, bis ein Admin sie einschaltet oder CF_MODULES sie nennt: Integrationen öffnen den Verein nach
 # außen, der Google-Kalender-Abgleich gibt Termine an Google, Anwesenheit ist eine zusätzliche Erhebung über Personen,
 # Videos brauchen viel Rechenzeit und Speicher, Keys lassen Programme als eine Person handeln, Apps bekommen Angaben zu
-# Personen
-DEFAULT_OFF = ("integrations", "gcal", "attendance", "videos", "personal_api", "apps")
+# Personen, und der Live-Standort zeigt, wo jemand gerade ist
+DEFAULT_OFF = ("integrations", "gcal", "attendance", "videos", "personal_api", "apps", "live_location")
 # Commands je Modul (Präfix oder voller Name); Gäste prüft commitment.set selbst
 MODULE_COMMANDS = {"rides": ("ride.",), "polls": ("poll.",), "news": ("news.",),
                    "direct_messages": ("conversation.create_dm", "conversation.add_participants", "conversation.leave"),
@@ -124,6 +124,7 @@ class Modules(_Strict):
     integrations: bool | None = None
     gcal: bool | None = None
     link_previews: bool | None = None
+    live_location: bool | None = None
     attendance: bool | None = None
     personal_api: bool | None = None
     apps: bool | None = None

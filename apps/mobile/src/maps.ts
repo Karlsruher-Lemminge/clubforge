@@ -20,6 +20,9 @@ export function useMaps(): ClubMaps | null {
 export interface MapPoint {
   at: LonLat;
   color: string;
+  /** Kürzel im Punkt (Live-Standort); macht ihn größer */
+  label?: string;
+  labelColor?: string;
 }
 
 /** Eine Karte ohne Bedienelemente; Linie, Punkte und der Punkt aus dem Höhenprofil liegen über der Grundkarte. */
@@ -35,6 +38,8 @@ export interface MapCanvasProps {
   lineColor: string;
   /** Rand um Linie und Punkte (Kontrast zur Grundkarte) */
   halo: string;
+  /** Ändert er sich, zeigt die Karte wieder den ganzen Ausschnitt */
+  fitKey?: string;
   interactive: boolean;
   /** Nur bei `fill` = false */
   height?: number;
@@ -46,9 +51,12 @@ export interface MapCanvasProps {
 
 export const MAP_PADDING = 28;
 
+/** Beschriftung der Punkte; die Schrift liegt mit der Karte auf dem Vereinsserver */
+export const LABEL_FONT = ['Noto Sans Medium'];
+
 export const lineData = (line: LonLat[]): GeoJSON.Feature => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } });
 
 export const pointsData = (points: MapPoint[]): GeoJSON.FeatureCollection => ({
   type: 'FeatureCollection',
-  features: points.map((p) => ({ type: 'Feature', properties: { color: p.color }, geometry: { type: 'Point', coordinates: p.at } })),
+  features: points.map((p) => ({ type: 'Feature', properties: { color: p.color, label: p.label ?? '', labelColor: p.labelColor ?? '#ffffff', radius: p.label ? 15 : 7 }, geometry: { type: 'Point', coordinates: p.at } })),
 });

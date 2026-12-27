@@ -67,7 +67,7 @@ easyVerein bleibt die **führende Quelle** dafür, wer Mitglied ist. Den Login �
 
 - Beitragsverwaltung, Buchhaltung und Mitgliedsanträge: das bleibt in easyVerein.
 - Mitfahrt-Gesuche („suche Platz“), Fahrten ohne Vereinstermin und Kostenteilung.
-- Sprachnachrichten, Videos in der App aufnehmen und schneiden (vorhandene lassen sich im Chat anhängen, F-CHAT-03 AK7), Standort teilen.
+- Sprachnachrichten, Videos in der App aufnehmen und schneiden (vorhandene lassen sich im Chat anhängen, F-CHAT-03 AK7), Standort im Hintergrund oder als Verlauf (Live-Standort bei offener App: F-CHAT-10).
 - Fragebögen mit Freitextfragen (es gibt nur Abstimmung und Terminfindung).
 - Öffentlicher, anonym einsehbarer Kalender und Widget für die Website.
 - Anwesenheitsstatistik je Person oder Rudel (die Anwesenheit selbst ist ein zuschaltbares Modul, F-RSVP-06).
@@ -572,6 +572,16 @@ Als Mitglied will ich festlegen können, dass Nachrichten in einer Unterhaltung 
   - Für die Kopie gelten die Fristen für Meldungen (§ 10.4).
   - In der Unterhaltung verschwindet die Nachricht trotzdem planmäßig.
 - AK7: **Grenzen**: Beim Einschalten weist die App kurz darauf hin, dass sich Inhalte vorher kopieren oder per Screenshot sichern lassen, dass bereits zugestellte Push-Benachrichtigungen auf Geräten stehen bleiben können und dass Backups abgelaufene Nachrichten noch bis zu 30 Tage enthalten (§ 10.4).
+
+**F-CHAT-10: Live-Standort (Modul `live_location`, standardmäßig aus)**
+Als Mitglied will ich bei einer Ausfahrt oder einem Lauf für begrenzte Zeit zeigen, wo ich bin, und sehen, wo die anderen sind.
+- AK1: Nur in Termin-, Fahrt- und Direktchats (auch mit mehreren), nicht in Kanälen und Themen. Teilen darf, wer dort schreiben darf.
+- AK2: Dauer: 15 Minuten, 1 Stunde oder bis zum Ende des Termins (nur im Terminchat, höchstens 8 Stunden). Ein Streifen oben im Chat zeigt die Restzeit und „Beenden“.
+- AK3: Gespeichert wird nur der letzte Punkt (auf rund 11 m gerundet), nie ein Verlauf, auch nicht in Protokollen, Ereignissen, Backups oder im Sync. Beenden löscht ihn sofort, der Ablauf spätestens nach etwa einer Minute.
+- AK4: Sehen kann ihn nur, wer den Chat gerade lesen darf. Wer den Chat verlässt, gesperrt oder deaktiviert wird oder sich abmeldet, teilt nicht mehr. Zwischen zwei Personen, von denen eine die andere blockiert hat, ist er in beiden Richtungen unsichtbar.
+- AK5: Die App sendet nur, solange sie offen ist, nur vom Gerät, auf dem das Teilen begann (der Server nimmt von anderen nichts an), höchstens alle 15 Sekunden und nur bei Bewegung. Ist der Punkt älter, steht sein Alter dabei.
+- AK6: Vor der Rückfrage des Systems erklärt die App, wofür. Ohne Erlaubnis steht da, wo man sie erteilt, und niemand gilt als „teilt“.
+- AK7: Ohne Kartenkacheln eine Liste mit Entfernung und einem Link zur Karten-App.
 
 ### 3.8 Umfragen und Terminfindung (`F-POLL`)
 

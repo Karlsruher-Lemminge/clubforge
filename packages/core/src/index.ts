@@ -52,6 +52,7 @@ export * from './plugin-entries';
 export * from './plugin-handoff';
 export * from './plugins';
 export * from './plugins-admin';
+export * from './live';
 export * from './polls';
 export * from './privacy';
 export * from './problem-report';

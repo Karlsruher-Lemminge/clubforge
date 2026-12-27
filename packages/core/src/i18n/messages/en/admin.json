@@ -229,6 +229,11 @@
         "label": "Apps",
         "help": "Members sign in to the club’s apps with their club account. You choose which apps exist and who may use them under Administration › Apps",
         "off": "Nobody can sign in to an app any more. Anyone already signed in there stays signed in until the app’s session ends."
+      },
+      "live_location": {
+        "label": "Live location",
+        "help": "Members share where they are for a limited time in event, ride and direct chats. Only the latest point is stored, never the route (off by default)",
+        "off": "Running shares end and their points are deleted."
       }
     },
     "unavailableVideo": "Not available on this server: the video conversion service is not running. Your technical team can set it up.",

@@ -42,7 +42,7 @@ log "Datenbanken sichern …"
 dbs="clubforge" vols="api-keys"
 ! zitadel_on || { dbs="$dbs zitadel"; vols="$vols zitadel-bootstrap"; }
 for db in $dbs; do
-	dc exec -T postgres pg_dump -U postgres -Fc "$db" | age -r "$recipient" -o "$dir/$db.dump.age"
+	dc exec -T postgres pg_dump -U postgres -Fc --no-unlogged-table-data "$db" | age -r "$recipient" -o "$dir/$db.dump.age"
 done
 alembic="$(dc exec -T postgres psql -U postgres -d clubforge -Atc 'SELECT version_num FROM alembic_version' 2>/dev/null || true)"
 

@@ -120,6 +120,7 @@ API_MAY_EXECUTE = {
     "cf_oidc_take_code(uuid,text)", "cf_oidc_userinfo(text)",
     # Nutzerinhalte (0061)
     "cf_my_receipts_from()", "cf_message_readers(uuid)",  # 0092
+    "cf_live_points(uuid)",  # 0093
     "cf_word_filter()", "cf_file_open(uuid,uuid)", "cf_held_image(uuid)", "cf_pending_images()",
     "cf_decide_image(uuid,boolean)", "cf_report_decidable(text,uuid,uuid)",
     # Plugins (0052)

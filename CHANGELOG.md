@@ -12,6 +12,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Nachricht. Alle übrigen sind nur eine gemeinsame Zahl, Uhrzeiten gibt es nicht, und zu fremden Nachrichten sieht niemand etwas. Unter Ich schaltest
   du es für dich aus und siehst dann auch die der anderen nicht. Der Verein kann es unter Verwaltung › Standardwerte ganz abschalten. Es gilt für
   Nachrichten ab dem Update.
+- **Live-Standort im Chat:** In Termin-, Fahrt- und Direktchats teilst du für 15 Minuten, eine Stunde oder bis zum Ende des Termins, wo du bist. Oben
+  im Chat stehen Karte, Restzeit und „Beenden“. Gespeichert wird nur der letzte Punkt, nie der Weg, und die App sendet nur, solange sie offen ist.
+  Der Verein schaltet es unter Verwaltung › Module ein. Die Apps brauchen dafür ein Update.
 - **Späte Absagen:** Sagt jemand in den letzten 24 Stunden vor Beginn ab, bekommen die Verantwortlichen eine Nachricht. Mehrere Absagen zum
   selben Termin werden gebündelt, „Rückgängig“ löst nichts aus. Abschalten lässt es sich unter Ich › Benachrichtigungen.
 - **Änderungsverlauf am Termin:** Wer einen Termin bearbeiten darf, sieht unten auf seiner Seite, wer wann Zeit, Ort, Titel oder Limit geändert,

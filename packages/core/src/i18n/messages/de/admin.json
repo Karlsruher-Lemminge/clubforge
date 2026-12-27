@@ -229,6 +229,11 @@
         "label": "Apps",
         "help": "Mitglieder melden sich bei Apps des Vereins mit ihrem Vereinskonto an. Welche es gibt und wer sie nutzen darf, legst du unter Verwaltung › Apps fest",
         "off": "Niemand kann sich mehr bei einer App anmelden. Wer dort schon angemeldet ist, bleibt es, bis die Sitzung der App endet."
+      },
+      "live_location": {
+        "label": "Live-Standort",
+        "help": "Mitglieder teilen in Termin-, Fahrt- und Direktchats für begrenzte Zeit, wo sie sind. Gespeichert wird nur der letzte Punkt, nie der Weg (standardmäßig aus)",
+        "off": "Laufende Freigaben enden, ihre Punkte werden gelöscht."
       }
     },
     "unavailableVideo": "Auf diesem Server nicht verfügbar: Der Dienst zum Umwandeln von Videos läuft nicht. Die Technik kann ihn einrichten.",

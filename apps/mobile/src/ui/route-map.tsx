@@ -55,7 +55,7 @@ export function RouteLine({
 }
 
 /** Namensnennung der Kartendaten (ODbL): immer sichtbar, nicht einklappbar; tippen öffnet die Lizenzseite. */
-function Attribution({ text, url }: { text: string; url: string | null }) {
+export function Attribution({ text, url }: { text: string; url: string | null }) {
   const t = useTheme();
   return (
     <Pressable

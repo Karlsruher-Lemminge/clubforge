@@ -123,6 +123,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Anwesenheit (`attendance`, nur mit eingeschaltetem Modul: Person, da oder nicht da, wer es wann eingetragen hat) | 24 Monate nach dem Termin gelöscht, bei der Anonymisierung und beim Löschen des ganzen Events sofort; es bleibt eine Zahl je Termin (`attendance_total`), nur für Verantwortliche und Vereins-Admins (nach dem Löschen des Events für niemanden) und nie auf Geräten | `lifecycle.retention`, `lifecycle.anonymize_due`, Trigger `event_attendance` |
 | Vorgemerkte späte Absagen (`late_decline`: Termin, Person, vorige Antwort, Zeitpunkt; nur auf dem Server), um sie den Verantwortlichen gebündelt zu melden | bis zum Beginn des Termins, höchstens 24 Stunden; bei der Anonymisierung sofort | `late_decline.report` (Worker, jede Minute), `lifecycle.OWN_ROWS` |
 | Lesestand (`conversation_participant`: Person, Unterhaltung, zuletzt gelesene Nachricht) und Schalter der Lesebestätigung (`read_receipt`). Wer eine Nachricht geschrieben hat, sieht die Namen der Lesenden, wenn Verein und beide Personen sie eingeschaltet haben; Standard an, ohne Uhrzeiten | solange die Person in der Unterhaltung ist, der Schalter bis zur Anonymisierung. Steht im Export | `cf_message_readers`, `lifecycle.OWN_ROWS` |
+| Live-Standort (`live_location`, nur mit eingeschaltetem Modul: Person, Chat, Beginn, Ende, letzter Punkt auf rund 11 m gerundet, Genauigkeit; kein Verlauf) | mit „Beenden“ und beim Abmelden sofort, beim Ablauf, nach Verlassen des Chats, Sperre, Austritt oder Ausschalten des Moduls binnen etwa einer Minute; sichtbar ist er dann schon nicht mehr. Nicht im Backup, im WAL oder in Protokollen. Steht im Export, solange er gilt | `live_location.sweep` (Worker, jede Minute), `cf_live_points`, `lifecycle.OWN_ROWS` |
 | Zurückgenommene Anwesenheit (`attendance_withdrawn`: Termin, Person, Zeitpunkt; nur auf dem Server) | 21 Tage nach dem Ende des Termins, bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
 | Teilnahme an geheimen Wahlen (`poll_ballot`: Person und Umfrage, ohne Zeitpunkt und ohne Wahl; `poll_tally`: Summen je Option) | mit der Nachricht der Umfrage; die Teilnahme auch bei der Anonymisierung, die Summe bleibt. Die Teilnahme steht im Export | `lifecycle.OWN_ROWS` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
@@ -165,6 +166,10 @@ ließe frische Änderungen ablehnen. Im Datenexport steht das Protokoll nicht: E
 dort schon (Profil, Zusagen, Nachrichten).
 
 Das gehört in die Datenschutzerklärung des Vereins (und in den Hinweis der App beim Einschalten selbstlöschender Nachrichten).
+
+**Live-Standort** (Modul, standardmäßig aus). Mitglieder teilen freiwillig und befristet, wo sie sind; es sehen alle, die den
+Chat lesen dürfen. Der Zweck (sich auf Ausfahrten oder Läufen finden) gehört vor dem Einschalten in die Datenschutzerklärung des
+Vereins, bei Minderjährigen auch die Frage der Einwilligung. „In der Karten-App öffnen“ gibt den Punkt an den Kartendienst des Geräts.
 
 **Anwesenheit** (Modul, standardmäßig aus). Wer es einschaltet, erhebt zusätzlich, wer bei welchem Termin war. Das
 sehen Verantwortliche des Termins, Vereins-Admins (nur bei Terminen, die sie selbst sehen) und die Person selbst (am Termin und im Datenexport), sonst niemand; es gibt
