@@ -4,7 +4,8 @@ Ein Fernseher oder Tablet zeigt die kommenden Termine des Vereins. Das Gerät br
 
 ## Einrichten
 
-1. Verwaltung › Bildschirme: Name vergeben, Zeitraum wählen (heute, 3, 7 oder 14 Tage) und bei Bedarf Gruppen ankreuzen.
+1. Verwaltung › Bildschirme › „Neuer Bildschirm“: Name vergeben, Zeitraum wählen (heute, 3, 7 oder 14 Tage) und bei Bedarf Gruppen ankreuzen.
+   Darunter steht eine Vorschau.
 2. „Link erstellen“ und den Link gleich kopieren. clubforge speichert nur seine Prüfsumme und kann ihn später nicht noch einmal zeigen.
 3. Den Link auf dem Gerät öffnen, am besten im Kiosk- oder Vollbildmodus des Browsers. Damit er nach einem Stromausfall wiederkommt,
    den Link als Startseite eintragen.

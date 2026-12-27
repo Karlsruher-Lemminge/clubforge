@@ -75,16 +75,16 @@ damit niemand ausprobieren kann, wer Mitglied ist.
    eurer Workspace-Organisation anmelden, und Google verlangt keine Prüfung der App. Bereiche: `openid`, `email`,
    `profile`.
 3. **Clients › Client erstellen**, Typ **Webanwendung**. Unter „Autorisierte Weiterleitungs-URIs“ die
-   Rückleitungs-Adresse eintragen, die clubforge beim Anlegen anzeigt:
+   Rückleitungs-Adresse eintragen, die clubforge beim Einrichten anzeigt:
    `https://app.mein-verein.example/api/v1/auth/oidc/google/callback` (der letzte Teil vor `/callback` ist der Kurzname des
    Wegs). Client-ID und Client-Geheimnis kopieren.
-4. In clubforge: **Verwaltung › Anmeldung › Anmeldeweg hinzufügen**, Vorlage **Google**, Kurzname `google`, Anlegen.
-   Dann Client-ID und Geheimnis eintragen und für die Domain
+4. In clubforge: **Verwaltung › Anmeldung**, in der Zeile **Google** auf „Einrichten“. Die Seite zeigt die
+   Weiterleitungs-URI zum Kopieren und die Felder für Client-ID und Geheimnis. Für die Domain unter „Weitere Einstellungen“
    - unter „Verlangte Angaben im Token“ `hd=mein-verein.example` (Google setzt `hd` nur bei Workspace-Konten; private
      Gmail-Konten werden damit abgelehnt),
    - unter „Weitere Parameter“ `hd=mein-verein.example` (Google bietet dann gleich nur Konten dieser Domain an) und
      `prompt=select_account`.
-5. „Verbindung prüfen“, dann „Anmeldeweg anbieten“ einschalten.
+5. Speichern, „Verbindung prüfen“, dann den Schalter in der Zeile einschalten.
 
 Mitglieder, deren Workspace-Adresse in der Mitgliederquelle steht (z. B. als Workspace-Feld bei easyVerein), werden beim
 ersten Mal über die Adresse erkannt. Steht dort nur die Kennung des Kontos, lässt sie sich als „Kennung für

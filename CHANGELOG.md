@@ -27,9 +27,27 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   gilt sofort und lässt sich aufheben.
 - **Verwaltung mit Suche:** „Einstellung suchen“ findet jede Seite der Verwaltung. Das Menü hat Symbole, fünf Gruppen zum Aufklappen und zeigt,
   wo etwas wartet.
+- **Mehrere Personen auf einmal einer Gruppe hinzufügen (Verwaltung › Mitglieder):** Die Reiter „Ohne Gruppe“, „Noch nie angemeldet“ und „Alle“
+  zeigen, wie viele es sind. Personen ankreuzen, Gruppe wählen, hinzufügen; wer schon drin ist, wird übersprungen.
+- **Mehrere Gruppen auf einmal einer Abteilung zuordnen (Verwaltung › Struktur),** mit eigenem Reiter für Gruppen ohne Abteilung.
+- **Noch einzurichten:** Die Übersicht der Verwaltung nennt, was vor dem Start fehlt: zweiter Admin, Pflichtangaben im Datenschutz, Logo und
+  Mailversand. Ist alles erledigt, verschwindet die Liste.
+- **Google und Microsoft Schritt für Schritt:** Unter „Anmeldung“ stehen alle Wege in einer Liste mit Schalter. „Einrichten“ führt durch die
+  vier Schritte, die Adresse für Google lässt sich kopieren.
+- **Vorschau für Bildschirme** beim Anlegen und Bearbeiten.
+- **Info-Seiten mit Knöpfen** für fett, Liste und Link.
+- **Protokoll:** Filter nach Person; gleiche Einträge hintereinander stehen als eine Zeile mit Anzahl.
+- **Wartung:** Schnellwahl „Heute Abend“ und „Morgen früh“.
 
 ### Geändert
 
+- **Verwaltung übersichtlicher:** Die Leiste am unteren Rand sagt, ob etwas noch nicht gespeichert ist, mit „Speichern“ und „Verwerfen“. Schalter
+  gelten sofort. Neues legst du erst auf Knopfdruck an, Vorhandenes steht oben. Gruppen wählst du überall gleich: suchen und ankreuzen.
+- **Module:** Die Liste ist nach Thema geordnet und führt nach dem Einschalten zu den Einstellungen. Wer die Seite eines ausgeschalteten Moduls
+  über einen Link öffnet, schaltet es gleich dort ein.
+- **Standardwerte, Verein und Marke, Meldungen:** kurze Zeilen statt langer Formulare; „Ändern“ klappt nur das eine Thema auf. Bei den Meldungen
+  sind Prüfen und Regeln getrennt.
+- **Datenschutz:** Oben steht, welche Pflichtangaben auf der öffentlichen Seite noch fehlen.
 - **„Das braucht dich“ in der Mitgliederquelle:** Je Problem steht da, was los ist und was hilft. Bei gemeinsamen Adressen siehst du für jede Person,
   ob und womit sie hineinkommt.
 

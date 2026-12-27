@@ -307,7 +307,8 @@ zurückgewinnen, wohl aber ungefähr sein Thema; sie sind deshalb so zu behandel
 Rechtsgrundlagen, Empfänger, Fristen, Rechte). Die App verlinkt ihn unter „Ich“ und auf der Anmeldeseite.
 
 Die Angaben pflegen Vereins-Admins im Web unter **Verwaltung › Datenschutz und Impressum** (Schlüssel `legal` der
-Vereinskonfiguration, jede Änderung im Protokoll); sie gelten sofort, ohne Neustart:
+Vereinskonfiguration, jede Änderung im Protokoll); sie gelten sofort, ohne Neustart. Fehlt auf der öffentlichen Seite
+noch eine Pflichtangabe, steht das dort oben und in der Übersicht der Verwaltung:
 
 - **Anschrift des Vereins**, **Kontakt für Datenschutzfragen** (eine E-Mail-Adresse wird verlinkt) und **Hosting-Anbieter
   und Serverstandort** füllen die Platzhalter in eckigen Klammern im Standardtext; der Kontakt steht auch auf
