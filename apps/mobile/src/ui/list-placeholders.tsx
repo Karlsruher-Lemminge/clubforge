@@ -26,7 +26,7 @@ export function ListPlaceholders({ testID }: { testID: string }) {
   if (!shown) return null;
   const bar = (width: DimensionValue, height: number) => <View style={{ width, height, borderRadius: 4, backgroundColor: t.surface2 }} />;
   return (
-    <View testID={testID} accessibilityLabel={tr('common.loading')} accessibilityState={{ busy: true }} style={{ maxWidth: 720, width: '100%', gap: 24 }}>
+    <View testID={testID} accessibilityLabel={tr('common.loading')} accessibilityState={{ busy: true }} style={{ width: '100%', gap: 24 }}>
       {[3, 2, 1].map((rows) => (
         <View key={rows} style={{ gap: 12 }}>
           {bar(150, 14)}

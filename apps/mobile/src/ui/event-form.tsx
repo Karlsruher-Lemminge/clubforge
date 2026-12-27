@@ -852,7 +852,6 @@ export function EventForm({
         testID="ev-visibility"
         value={v.visibility}
         onChange={(k) => set('visibility', k)}
-        cols={3}
         options={[
           ['rudel', cap(g.one)],
           ['club', tr('calendar.wholeClub')],

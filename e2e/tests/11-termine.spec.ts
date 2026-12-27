@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { gotoCalendar, gotoHome, openApp } from './helpers';
+import { gotoCalendar, gotoHome, openApp, openFormRow } from './helpers';
 
 /** Erster (frühester) Termin mit diesem Titel im Kalender: liefert die Occurrence-ID. */
 async function firstOccurrence(page: Page, title: string): Promise<string> {
@@ -21,15 +21,15 @@ test('Termine: Serie anlegen, einen Termin absagen, Uhrzeit für alle ändern (F
   await t.getByTestId('event-new-btn').click();
   await expect(t.getByTestId('event-form')).toBeVisible();
   await t.getByTestId('ev-title').fill(title);
-  // Tag und Uhrzeit genau eingeben: die Felder stehen hinter „Andere Zeit“
+  // Tag genau eingeben: das Feld steht hinter „Anderer Tag“
   // Kommt der Klick noch während des Auswählens im Titel, verwirft ihn die Seite: dann erneut
   await expect(async () => {
-    await t.getByTestId('ev-timechip-other').click();
+    await t.getByTestId('ev-daychip-other').click();
     await expect(t.getByTestId('ev-date')).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 30_000 });
   await t.getByTestId('ev-date').fill(date);
   await t.getByTestId('ev-time').fill('18:30');
-  await t.getByTestId('ev-row-repeat-toggle').click();
+  await openFormRow(t, 'repeat');
   await t.getByTestId('ev-repeat-weekly').click();
   await t.getByTestId('ev-end-count').click();
   await t.getByTestId('ev-count').fill('4');
@@ -59,7 +59,6 @@ test('Termine: Serie anlegen, einen Termin absagen, Uhrzeit für alle ändern (F
   await t.getByTestId('occ-edit').click();
   await t.getByTestId('scope-all').click();
   await expect(t.getByTestId('event-form')).toBeVisible();
-  await t.getByTestId('ev-timechip-other').click();
   await t.getByTestId('ev-time').fill('19:15');
   await t.getByTestId('ev-submit').click();
   await expect(t.getByTestId('edit-consequences')).toContainText('neue Zeit');
@@ -84,11 +83,11 @@ test('Termine: Zusagen erst ab einem Zeitpunkt, absagen geht vorher', async ({ b
   await gotoCalendar(t);
   await t.getByTestId('event-new-btn').click();
   await t.getByTestId('ev-title').fill(title);
-  await t.getByTestId('ev-timechip-other').click();
+  await t.getByTestId('ev-daychip-other').click();
   await t.getByTestId('ev-date').fill(date);
   await t.getByTestId('ev-time').fill('18:30');
   await t.locator('[data-testid^="ev-rudel-"]', { hasText: 'Schwimmen' }).first().click();
-  await t.getByTestId('ev-row-rsvp-toggle').click();
+  await openFormRow(t, 'rsvp');
   await t.getByTestId('ev-opens-day').click();
   // ein Beginn nach dem Termin geht nicht
   await t.getByTestId('ev-opens-days').fill('0');
@@ -110,7 +109,7 @@ test('Termine: Zusagen erst ab einem Zeitpunkt, absagen geht vorher', async ({ b
   await t.getByTestId('occ-edit').click();
   await t.getByTestId('occ-details').click();
   await expect(t.getByTestId('ev-title')).toHaveCount(0);
-  await t.getByTestId('ev-row-rsvp-toggle').click();
+  await openFormRow(t, 'rsvp');
   await t.getByTestId('ev-opens-now').click();
   await t.getByTestId('ev-submit').click();
   await expect(mia.page.getByTestId('answer-note')).not.toContainText('möglich ab', { timeout: 30_000 });
@@ -131,11 +130,12 @@ test('Termine: Videotreffen aus einer eingefügten Einladung, teilnehmen vom Ter
   await gotoCalendar(t);
   await t.getByTestId('event-new-btn').click();
   await t.getByTestId('ev-title').fill(title);
-  await t.getByTestId('ev-timechip-other').click();
+  await t.getByTestId('ev-daychip-other').click();
   await t.getByTestId('ev-date').fill(date);
   await t.getByTestId('ev-time').fill(time);
   await t.locator('[data-testid^="ev-rudel-"]', { hasText: 'Schwimmen' }).first().click();
   // Ohne Link kein Anlegen, der Hinweis nennt den Grund
+  await openFormRow(t, 'where');
   await t.getByTestId('ev-video').fill('Treffen am Dienstag');
   await expect(t.getByTestId('ev-block')).toContainText('fehlt der Link');
   await t.getByTestId('ev-video').fill('Orgatreffen\nLink zum Videoanruf: https://meet.google.com/abc-defg-hij\nOder wählen Sie: (DE) +49 30 555 0100 PIN: 555 010#\nWeitere Einwahlnummern: https://tel.meet/abc-defg-hij');
@@ -203,6 +203,7 @@ test('Termine: Google Meet erstellen zeigt den Fortschritt, „Anlegen“ wartet
   await page.getByTestId('ev-title').fill(`E2E Meet ${Date.now()}`);
   await page.locator('[data-testid^="ev-rudel-"]', { hasText: 'Schwimmen' }).first().click();
   await expect(page.getByTestId('ev-submit')).toBeEnabled();
+  await openFormRow(page, 'where');
   await page.getByTestId('ev-video-create').scrollIntoViewIfNeeded();
   await shot('1-leer');
 

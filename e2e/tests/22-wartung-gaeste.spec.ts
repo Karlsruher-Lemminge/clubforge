@@ -58,7 +58,8 @@ test('Gäste: Mia bringt einen Gast mit, er zählt zum Limit und steht bei Ole i
   await a.page.getByTestId('guest-add').click();
   await expect(a.page.getByTestId('my-guest-0')).toContainText('Robin');
   await expect(a.page.getByTestId('pending')).toHaveCount(0, { timeout: 30_000 });
-  await expect(a.page.getByTestId('capacity')).toContainText('2 von 3 dabei, davon 1 Gast', { timeout: 30_000 });
+  await expect(a.page.getByTestId('capacity')).toContainText('2 von 3 dabei', { timeout: 30_000 });
+  await expect(a.page.getByTestId('capacity-guests')).toHaveText('davon 1 Gast');
 
   // Ole sieht den Gast als „Gast von Mia“ (F-RSVP-04 AK2) und die Belegung mit Gast
   await openOccurrence(b.page, id);

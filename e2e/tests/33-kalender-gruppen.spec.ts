@@ -83,7 +83,7 @@ test('Kalender: Hinweis auf die eigenen Gruppen, Beitreten aus dem Kalender, Weg
     await page.getByTestId(`sheet-join-${g.rudel}`).click();
     await expect(page.getByTestId(`sheet-joined-${g.rudel}`)).toBeVisible();
     await expect(page.getByTestId('groups-sheet-sync')).toBeVisible();
-    await page.getByTestId('groups-sheet-done').click();
+    await page.getByTestId('groups-sheet-close').click();
     await expect(page.getByTestId('groups-sheet')).toHaveCount(0);
     // nach dem Sync erscheint der Termin der Gruppe
     await expect(page.getByTestId(`occ-${g.occ}`)).toBeVisible({ timeout: 60_000 });

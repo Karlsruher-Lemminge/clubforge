@@ -241,8 +241,9 @@ function PreviewTile({ p }: { p: PreviewRow }) {
       style={(s) => [styles.weekItem, styles.weekPreview, { borderColor: t.border }, ...pressed(t)(s as never)]}
     >
       <Text numberOfLines={4} style={{ color: t.muted, fontSize: FS.xs + 1, lineHeight: 17, fontWeight: '700' }}>
-        {tr('calendar.previewLine', { time: fmtTime(p.start_at, dateLocale(locale)), title: softHyphens(p.title, WEEK_WORD) })}
+        {`${fmtTime(p.start_at, dateLocale(locale))} ${softHyphens(p.title, WEEK_WORD)}`}
       </Text>
+      <Text style={{ color: t.muted, fontSize: FS.xs + 1, lineHeight: 17 }}>{tr('calendar.preview')}</Text>
     </Pressable>
   );
 }

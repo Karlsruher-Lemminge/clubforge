@@ -13,19 +13,19 @@ test('Datum und Uhrzeit: Auswahl statt Textfeld, mit Wochentag, Ende nach dem Be
   await t.getByTestId('event-new-btn').click();
   await expect(t.getByTestId('event-form')).toBeVisible();
 
-  // Schnellwahl zuerst; die Felder des Systems stehen hinter „Andere Zeit“, „Anlegen“ steht ohne Scrollen im festen Fuß
-  // (SPEC-darstellung § 1.3), das Optionale als zugeklappte Zeilen
+  // Tagesleiste zuerst, das Feld des Systems steht hinter „Anderer Tag“; Beginn und Ende stehen gleich da, „Anlegen“ ohne
+  // Scrollen im festen Fuß, das Optionale hinter „Mehr“
   await expect(t.getByTestId('ev-date')).toHaveCount(0);
   await expect(t.getByTestId('ev-submit')).toBeInViewport();
-  await expect(t.getByTestId('ev-row-rsvp-toggle')).toHaveAttribute('aria-expanded', 'false');
-  await expect(t.getByTestId('ev-capacity-none')).toHaveCount(0);
-  await t.getByTestId('ev-timechip-other').click();
-  // Vorgabe: nächste volle Stunde, spätabends der nächste Abend um 18 Uhr (`suggestedStart`), 90 Minuten; angezeigt mit Wochentag und „Uhr“
+  await expect(t.getByTestId('ev-row-extras-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await expect(t.getByTestId('ev-row-rsvp-toggle')).toHaveCount(0);
+  await expect(t.locator('[data-testid^="ev-timechip-"]')).toHaveCount(3);
+  await t.getByTestId('ev-daychip-other').click();
+  // Vorgabe: nächste volle Stunde, spätabends der nächste Abend um 18 Uhr (`suggestedStart`), 90 Minuten; der Tag angezeigt mit Wochentag
   const date = t.getByTestId('ev-date');
   await expect(date).toHaveAttribute('type', 'date');
   await expect(t.getByTestId('ev-time')).toHaveValue(/^\d{2}:00$/);
   await expect(t.getByTestId('ev-date-label')).toHaveText(weekdayLabel(await date.inputValue()));
-  await expect(t.getByTestId('ev-time-label')).toHaveText(/^\d{2}:00 Uhr$/);
   await expect(t.getByTestId('event-form')).toContainText('Dauer 1 Std. 30 Min.');
 
   await t.getByTestId('ev-time').fill('10:00');
@@ -37,7 +37,8 @@ test('Datum und Uhrzeit: Auswahl statt Textfeld, mit Wochentag, Ende nach dem Be
   const picked = await date.inputValue();
   expect(picked).not.toBe('2026-10-17');
   await expect(t.getByTestId('ev-date-label')).toHaveText(weekdayLabel(picked));
-  // das Ende wandert mit dem Beginn
+  // das Ende wandert mit dem Beginn, sein Tag steht hinter „Endet an einem anderen Tag“
+  await t.getByTestId('ev-end-day').click();
   await expect(t.getByTestId('ev-end-date')).toHaveValue(picked);
 
   // Ende per Auswahl eine Stunde später: die Dauer folgt

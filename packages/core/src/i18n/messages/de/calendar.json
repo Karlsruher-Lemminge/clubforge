@@ -50,7 +50,6 @@
   "previewTitleTime": "Vorschau: {title}, {time}",
   "previewTitleTimeCancelled": "Vorschau: {title}, {time}, abgesagt",
   "previewCancelled": "Vorschau, abgesagt",
-  "previewLine": "{time} {title} · Vorschau",
   "allDay": "ganztägig",
   "timeRange": "{start}–{end}",
   "noDate": "Kein Datum",

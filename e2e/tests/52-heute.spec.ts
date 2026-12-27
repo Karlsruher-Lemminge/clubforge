@@ -108,7 +108,7 @@ test('Heute: zusagen in der Zeile, „Rückgängig“ hinterlässt nichts auf de
   }
 });
 
-test('Heute: ein Tag der Reihe nach, das große Antwortfeld nur beim nächsten offenen Termin', async ({ browser }) => {
+test('Heute: ein Tag der Reihe nach, alle Antwortknöpfe klein und an derselben Stelle', async ({ browser }) => {
   const [first, second, third] = [await makeEvent(60), await makeEvent(75), await makeEvent(90)];
   const mia = await memberId(PERSONAS.mia);
   await ownerSql(`INSERT INTO commitment (id, occurrence_id, member_id, status, set_by) VALUES (gen_random_uuid(), $1, $2, 'going', $2)`, [first.occ, mia]);
@@ -120,9 +120,11 @@ test('Heute: ein Tag der Reihe nach, das große Antwortfeld nur beim nächsten o
     await expect(page.getByTestId(`answer-${third.occ}`)).toBeVisible();
     expect(await top(first)).toBeLessThan(await top(second));
     expect(await top(second)).toBeLessThan(await top(third));
-    // Groß ist das Feld mit Wörtern, die kleinen tragen nur Haken und Kreuz
-    await expect(page.locator('[data-testid^="answer-"][data-testid$="-going"]', { hasText: 'Dabei' })).toHaveCount(1);
-    await expect(page.getByTestId(`answer-${third.occ}-going`)).toHaveText('');
+    // Haken und Kreuz ohne Wort, in jeder Karte an derselben Stelle und groß genug zum Tippen
+    const [b2, b3] = await Promise.all([second, third].map(async (f) => (await page.getByTestId(`answer-${f.occ}-going`).boundingBox())!));
+    expect(b2.x).toBeCloseTo(b3.x, 0);
+    expect(Math.min(b2.width, b2.height)).toBeGreaterThanOrEqual(44);
+    for (const f of [second, third]) await expect(page.getByTestId(`answer-${f.occ}-going`)).toHaveText('');
     await expect(page.getByTestId(`answer-${third.occ}-going`)).toHaveAccessibleName(new RegExp(third.title));
 
     // Abgesagt: bleibt an seiner Stelle stehen und sagt es

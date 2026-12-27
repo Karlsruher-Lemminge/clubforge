@@ -76,17 +76,17 @@ describe('suggestedStart', () => {
 
 describe('usualTimes', () => {
   it('ohne eigene Termine gängige Zeiten', () => {
-    expect(usualTimes([]).map((u) => `${u.time}/${u.duration_min}`)).toEqual(['18:00/90', '07:00/60', '10:00/120']);
+    expect(usualTimes([]).map((u) => `${u.time}/${u.duration_min}`)).toEqual(['07:00/60', '10:00/120', '18:00/90']);
   });
-  it('die häufigsten zuerst, jede Uhrzeit einmal, Rest aufgefüllt', () => {
+  it('die häufigsten, nach der Uhrzeit, jede Uhrzeit einmal, Rest aufgefüllt', () => {
     const rows = [
       { time: '19:00', duration_min: 90, n: 3 },
       { time: '18:00', duration_min: 60, n: 9 },
       { time: '18:00', duration_min: 120, n: 5 },
     ];
-    expect(usualTimes(rows)).toEqual([{ time: '18:00', duration_min: 60 }, { time: '19:00', duration_min: 90 }, { time: '07:00', duration_min: 60 }]);
+    expect(usualTimes(rows)).toEqual([{ time: '07:00', duration_min: 60 }, { time: '18:00', duration_min: 60 }, { time: '19:00', duration_min: 90 }]);
   });
   it('Unlesbares und Mehrtägiges zählt nicht', () => {
-    expect(usualTimes([{ time: '', duration_min: 60, n: 9 }, { time: '08:00', duration_min: 2880, n: 9 }]).map((u) => u.time)).toEqual(['18:00', '07:00', '10:00']);
+    expect(usualTimes([{ time: '', duration_min: 60, n: 9 }, { time: '08:00', duration_min: 2880, n: 9 }]).map((u) => u.time)).toEqual(['07:00', '10:00', '18:00']);
   });
 });

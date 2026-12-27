@@ -50,7 +50,6 @@
   "previewTitleTime": "Preview: {title}, {time}",
   "previewTitleTimeCancelled": "Preview: {title}, {time}, cancelled",
   "previewCancelled": "Preview, cancelled",
-  "previewLine": "{time} {title} · Preview",
   "allDay": "all day",
   "timeRange": "{start}–{end}",
   "noDate": "No date",

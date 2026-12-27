@@ -1682,7 +1682,7 @@ const styles = StyleSheet.create({
   segment: { minHeight: 44, minWidth: 44, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   segmentFace: { position: 'absolute', top: 3, bottom: 3, left: 3, right: 3, borderRadius: RAIL_RADIUS - 3 },
   answer: { flexDirection: 'row', gap: 2, padding: 4, borderRadius: RAIL_RADIUS },
-  answerSmall: { padding: 0, gap: 6, alignSelf: 'flex-start' },
+  answerSmall: { padding: 0, gap: 6, alignSelf: 'center' },
   answerPart: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', minHeight: 46, borderRadius: RAIL_RADIUS - 3, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
   answerPartSmall: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: 44, minHeight: 44, borderRadius: 12, borderWidth: 1, paddingHorizontal: 0 },
   tab: { flexGrow: 1, minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderBottomWidth: 3 },

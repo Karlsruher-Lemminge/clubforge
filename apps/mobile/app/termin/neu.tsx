@@ -65,7 +65,7 @@ export default function EventNew() {
     <DetailScreen testID="event-new" title={E.new} back="/kalender">
       {error ? <Text testID="ev-error" style={{ color: t.danger, fontSize: 15 }}>{error}</Text> : null}
       {poll ? (
-        <Card style={{ maxWidth: 720 }}>
+        <Card>
           <SwitchRow
             testID="ev-commit-yes"
             label={tr('calendar.commitYes')}

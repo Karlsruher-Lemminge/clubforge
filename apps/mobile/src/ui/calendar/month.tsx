@@ -207,7 +207,7 @@ export function MonthView({
   };
 
   return (
-    <View testID="month-view" style={{ gap: wide ? 10 : 6, maxWidth: wide ? undefined : 720 }}>
+    <View testID="month-view" style={{ gap: wide ? 10 : 6 }}>
       <View ref={top} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6 }}>
         {/* Der Monat steht im Seitentitel */}
         {wide ? null : (
@@ -282,7 +282,7 @@ export function MonthView({
             <View style={[styles.grabBar, { backgroundColor: t.border }]} />
             <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.xs, fontWeight: '700', color: t.muted }}>{fold ? tr('calendar.month') : tr('calendar.week')}</Text>
           </Pressable>
-          <View testID="month-day-list" style={{ maxWidth: 720, width: '100%' }}>
+          <View testID="month-day-list" style={{ width: '100%' }}>
             {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((k) => (
               <DaySection key={k} dayKey={k} entries={dayEntries(byDay.get(k)?.items ?? [], byDay.get(k)?.previews ?? [])} now={now} selected={k === sel} />
             ))}

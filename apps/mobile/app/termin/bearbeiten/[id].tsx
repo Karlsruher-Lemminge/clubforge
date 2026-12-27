@@ -88,7 +88,7 @@ function EventSummary({ title, start, end, series, cancelled, color }: { title: 
   const dl = dateLocale(locale);
   const line = [`${fmtWhen(start, dl)}–${fmtTime(end, dl)}`, series ? tr('calendar.form.partOfSeries') : null].filter(Boolean).join(', ');
   return (
-    <View testID="edit-summary" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider, maxWidth: 720 }}>
+    <View testID="edit-summary" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>
       <View style={{ width: 10, height: 36, borderRadius: 2, flexShrink: 0, backgroundColor: HEX.test(color ?? '') ? (color as string) : t.border }} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{title}</Text>
@@ -146,7 +146,7 @@ export default function EditOccurrence() {
   if (!scope)
     return (
       <DetailScreen testID="edit-scope" title={tr('calendar.editOne', { one: E.one })} back={`/termin/${o.id}`}>
-        <View style={{ gap: 10, maxWidth: 720 }}>
+        <View style={{ gap: 10 }}>
           {summary}
           {source}
           <View style={{ height: 6 }} />
@@ -210,7 +210,7 @@ export default function EditOccurrence() {
     return (
       <DetailScreen testID="edit-confirm" title={tr('calendar.saveChange')} back={`/termin/${o.id}`}>
         {summary}
-        <View testID="edit-consequences" style={{ gap: 8, maxWidth: 720 }}>
+        <View testID="edit-consequences" style={{ gap: 8 }}>
           <SubLabel>{tr('calendar.form.consequences')}</SubLabel>
           {p.mode === 'split' ? <Effect>{tr('calendar.seriesSplit', { thisDat: E.this.dat })}</Effect> : null}
           <Effect>{tr('calendar.shifted', { count: p.verschoben, one: E.one, other: E.other })}</Effect>
@@ -223,7 +223,7 @@ export default function EditOccurrence() {
           ) : null}
         </View>
         {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', maxWidth: 720 }}>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Button kind="secondary" label={tr('common.back')} onPress={() => setPending(null)} style={{ minHeight: 52, paddingHorizontal: 18 }} />
           <Button
             testID="edit-save"
@@ -244,7 +244,7 @@ export default function EditOccurrence() {
     <DetailScreen testID="edit-series" title={once ? tr('calendar.form.details') : scope === 'all' ? tr('calendar.editAll', { other: E.other }) : tr('calendar.editThisAndFollowing', { thisAcc: cap(E.this.acc) })} back={`/termin/${o.id}`}>
       {summary}
       {once ? null : (
-        <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21, maxWidth: 720 }}>
+        <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>
           {scope === 'all' ? tr('calendar.form.seriesAllHelp', { other: E.other }) : tr('calendar.form.seriesFollowingHelp', { day, other: E.other })}
         </Text>
       )}
@@ -284,7 +284,7 @@ function SourceNote({ source, onFollow }: { source: { name: string; hand: string
   const { t: tr } = useI18n();
   const fields = [...new Set(source.hand.map((f) => tr(`calendar.sourceField.${f}`)))];
   return (
-    <View testID="event-source" style={{ gap: 8, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider, maxWidth: 720 }}>
+    <View testID="event-source" style={{ gap: 8, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider }}>
       <Text style={{ fontSize: FS.sm + 1, lineHeight: 21, color: t.text }}>{tr('calendar.sourceNote', { name: source.name })}</Text>
       {fields.length ? (
         <>
@@ -373,7 +373,7 @@ function EditSingle({
 
   return (
     <DetailScreen testID="edit-single" title={single ? tr('calendar.editOne', { one: E.one }) : tr('calendar.editOnlyThis', { thisAcc: E.this.acc })} back={`/termin/${id}`}>
-      <View style={{ gap: 18, maxWidth: 720 }}>
+      <View style={{ gap: 18 }}>
         {summary}
         {error ? <Text testID="edit-error" style={{ fontSize: FS.md, color: t.danger }}>{error}</Text> : null}
         <Field label={tr('calendar.titleField')} value={name} onChange={setName} testID="occ-title" />

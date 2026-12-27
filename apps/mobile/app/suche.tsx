@@ -618,7 +618,7 @@ function SearchStart({ onPick, nowIso }: { onPick: (term: string) => void; nowIs
   const press = (s: { pressed: boolean }) => [row, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.75 }];
   if (what)
     return (
-      <View testID="search-browse" style={{ gap: 4, maxWidth: 720 }}>
+      <View testID="search-browse" style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
           <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.lg, fontWeight: '700', color: t.text }}>
             {links.find((l) => l.key === what)?.label}
@@ -629,7 +629,7 @@ function SearchStart({ onPick, nowIso }: { onPick: (term: string) => void; nowIs
       </View>
     );
   return (
-    <View testID="search-start" style={{ gap: 20, maxWidth: 720 }}>
+    <View testID="search-start" style={{ gap: 20 }}>
       {recent.length ? (
         <View testID="search-recent">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
@@ -1174,7 +1174,7 @@ export default function Search() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { maxWidth: 720, width: '100%', gap: 12 },
+  wrap: { width: '100%', gap: 12 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingLeft: 14, paddingRight: 6, borderRadius: INPUT_RADIUS, borderWidth: 1 },
   input: { flex: 1, minWidth: 0, fontSize: FS.lg, minHeight: 46 },
   clear: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },

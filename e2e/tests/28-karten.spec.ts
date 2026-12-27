@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { gotoCalendar, openApp, openOccurrence, ownerSql } from './helpers';
+import { gotoCalendar, openApp, openOccurrence, ownerSql, openFormRow } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -130,11 +130,12 @@ test('Vereinsort im Termin-Formular: Tom wählt ihn aus, der Termin zeigt Ort un
   await gotoCalendar(t);
   await t.getByTestId('event-new-btn').click();
   await t.getByTestId('ev-title').fill(title);
-  // Tag und Uhrzeit genau eingeben: die Felder stehen hinter „Andere Zeit“
-  await t.getByTestId('ev-timechip-other').click();
+  // Tag genau eingeben: das Feld steht hinter „Anderer Tag“
+  await t.getByTestId('ev-daychip-other').click();
   await t.getByTestId('ev-date').fill(date);
   await t.getByTestId('ev-time').fill('18:00');
   // Vereinsort wählen: füllt den leeren Freitext „Ort“ mit dem Namen (F-EVT-09)
+  await openFormRow(t, 'where');
   await t.getByTestId(`ev-place-${place.id}`).click();
   await expect(t.getByTestId('ev-location')).toHaveValue(place.name);
   await t.locator('[data-testid^="ev-rudel-"]', { hasText: 'Schwimmen' }).first().click();

@@ -535,3 +535,13 @@ export async function tempEvent(title: string, hours: number, responsible: Perso
   );
   return { event, occ };
 }
+
+/** Zeile im Terminformular aufklappen (`where`, `who`, `repeat`, `rsvp`, `more` …); was am Handy unter „Mehr“ steht, öffnet es zuerst. */
+export async function openFormRow(page: Page, id: string) {
+  const row = page.getByTestId(`ev-row-${id}-toggle`);
+  const extras = page.getByTestId('ev-row-extras-toggle');
+  await expect(row.or(extras).first()).toBeVisible();
+  if (!(await row.count())) await extras.click();
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+}

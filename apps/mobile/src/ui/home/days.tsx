@@ -21,6 +21,7 @@ import {
   meetingAndPlace,
   meetingIsOn,
   seats,
+  softHyphens,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
@@ -180,7 +181,7 @@ function DayRowItem({ item, kind, held, nowIso }: { item: Item; kind: DaySection
               </Text>
               {/* Der Druck gilt der Karte, auch wenn ein Sync den Text darin austauscht (`calendar/list.tsx`) */}
               <View pointerEvents="none" style={[styles.text, stack && { flex: undefined }]}>
-                <Text numberOfLines={stack ? undefined : 2} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: '700', color: t.text }}>{o.title}</Text>
+                <Text numberOfLines={stack ? undefined : 2} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: '700', color: t.text }}>{softHyphens(o.title)}</Text>
                 {held ? (
                   <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} testID={`answer-${o.id}-said`} style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>
                     {held === 'declined' ? tr('home.answers.saidDeclined') : held === 'maybe' ? tr('home.answers.saidMaybe') : full ? tr('home.answers.saidWaitlist') : tr('home.answers.saidGoing')}
