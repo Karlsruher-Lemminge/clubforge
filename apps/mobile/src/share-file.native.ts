@@ -26,10 +26,10 @@ const clear = () => {
 let loading = false;
 
 /**
- * Kehrt zurück, sobald das Blatt aufgeht, `onClosed` folgt beim Schließen. Bricht man darin eine Aktion ab, meldet React
- * Native nichts; deshalb räumt auch der nächste Aufruf auf. Ein zweiter Tipp während des Ladens zählt nicht.
+ * Kehrt zurück, sobald das Blatt aufgeht. Bricht man darin eine Aktion ab, meldet React Native nichts mehr; deshalb räumt
+ * auch der nächste Aufruf auf. Ein zweiter Tipp während des Ladens zählt nicht.
  */
-async function share(name: string, fill: (file: File) => Promise<unknown> | void, onClosed?: () => void): Promise<void> {
+async function share(name: string, fill: (file: File) => Promise<unknown> | void): Promise<void> {
   if (loading) return;
   loading = true;
   try {
@@ -39,7 +39,6 @@ async function share(name: string, fill: (file: File) => Promise<unknown> | void
     await fill(file);
     const done = () => {
       if (!loading) clear();
-      onClosed?.();
     };
     Share.share({ url: (file as unknown as Target).uri }).then(done, done);
   } finally {
@@ -49,4 +48,4 @@ async function share(name: string, fill: (file: File) => Promise<unknown> | void
 
 export const shareFile = (url: string, name: string): Promise<void> => share(name, (file) => File.downloadFileAsync(url, file, { idempotent: true }));
 
-export const shareText = (text: string, name: string, onClosed?: () => void): Promise<void> => share(name, (file) => (file as unknown as Target).write(text), onClosed);
+export const shareText = (text: string, name: string): Promise<void> => share(name, (file) => (file as unknown as Target).write(text));

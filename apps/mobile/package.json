@@ -1,6 +1,6 @@
 {
   "name": "@clubforge/mobile",
-  "version": "0.8.12",
+  "version": "0.8.13",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "main": "expo-router/entry",
@@ -37,6 +37,7 @@
     "expo-asset": "~57.0.19",
     "expo-auth-session": "~57.0.0",
     "expo-build-properties": "~57.0.22",
+    "expo-calendar": "~57.0.7",
     "expo-clipboard": "~57.0.2",
     "expo-constants": "~57.0.0",
     "expo-crypto": "~57.0.0",

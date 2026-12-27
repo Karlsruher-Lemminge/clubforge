@@ -473,6 +473,9 @@ export function SheetScroll({ children, ...props }: ScrollViewProps) {
  */
 export const ScreenScroll = createContext<(node: View | null) => void>(() => undefined);
 
+/** Nativ: rollt nur so weit, dass der Abschnitt ganz zu sehen ist, höchstens bis sein Anfang oben steht (Aufklappen). */
+export const ScreenReveal = createContext<(node: View | null) => void>(() => undefined);
+
 /**
  * `wide`: breiter als der Lesesatz, für Raster mit Seitenleiste (Woche und Monat im Kalender am Desktop).
  * `remember`: Scrollstand unter diesem Schlüssel merken und beim Zurückkommen wiederherstellen, sobald der Inhalt
@@ -530,11 +533,29 @@ export function Screen({ children, scroll = true, testID, wide, remember, onScro
     );
   }, []);
   const { follow } = useCaretScroll(ref);
+  const still = useReduceMotion();
+  const revealNode = useCallback((node: View | null) => {
+    const area = ref.current as unknown as { getNativeScrollRef?: () => View | null; getInnerViewRef?: () => View | null } | null;
+    const frame = area?.getNativeScrollRef?.();
+    const content = area?.getInnerViewRef?.();
+    if (Platform.OS === 'web' || !node || !frame || !content) return;
+    frame.measureInWindow((_x, top, _w, height) =>
+      content.measureInWindow((_cx, contentTop) =>
+        node.measureInWindow((_nx, y, _nw, h) => {
+          const bottom = Math.min(top + height, Keyboard.metrics()?.screenY ?? Infinity);
+          const move = Math.min(y + h + 12 - bottom, y - 8 - top);
+          if (move > 0) ref.current?.scrollTo({ y: top - contentTop + move, animated: !still });
+        }),
+      ),
+    );
+  }, [still]);
   const inner = <View style={[styles.inner, wide && { maxWidth: GRID_MAX }]}>{children}</View>;
   return scroll ? (
     <ScrollView ref={ref} testID={testID} style={{ backgroundColor: t.bg }} contentContainerStyle={styles.scroll} {...KEYBOARD_SCROLL} {...remembering} onScrollBeginDrag={dragStarts}>
       <ScreenScroll.Provider value={scrollTo}>
-        <CaretScroll.Provider value={follow}>{inner}</CaretScroll.Provider>
+        <ScreenReveal.Provider value={revealNode}>
+          <CaretScroll.Provider value={follow}>{inner}</CaretScroll.Provider>
+        </ScreenReveal.Provider>
       </ScreenScroll.Provider>
     </ScrollView>
   ) : (

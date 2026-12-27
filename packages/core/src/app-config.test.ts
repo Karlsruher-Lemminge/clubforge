@@ -11,6 +11,7 @@ type Manifest = {
 };
 type Config = {
   name: string;
+  android: { blockedPermissions: string[] };
   ios: { infoPlist: Record<string, string>; config: { usesNonExemptEncryption: boolean }; privacyManifests: Manifest };
   plugins: (string | [string, { ios?: { usePrecompiledModules?: boolean } }])[];
   locales: Record<string, { ios: Record<string, string> }>;
@@ -49,10 +50,19 @@ describe('app.config', () => {
     const c = await build({});
     expect(Object.keys(c.locales).sort()).toEqual(['de', 'en']);
     for (const l of ['de', 'en']) {
-      expect(Object.keys(c.locales[l].ios).sort()).toEqual(['NSCameraUsageDescription', 'NSFaceIDUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSPhotoLibraryAddUsageDescription', 'NSPhotoLibraryUsageDescription']);
+      expect(Object.keys(c.locales[l].ios).sort()).toEqual([
+        'NSCalendarsFullAccessUsageDescription', 'NSCalendarsUsageDescription', 'NSCameraUsageDescription', 'NSFaceIDUsageDescription', 'NSLocationWhenInUseUsageDescription',
+        'NSPhotoLibraryAddUsageDescription', 'NSPhotoLibraryUsageDescription', 'NSRemindersFullAccessUsageDescription', 'NSRemindersUsageDescription',
+      ]);
       for (const v of Object.values(c.locales[l].ios)) expect(v).toMatch(/^clubforge /);
     }
     expect(c.ios.infoPlist).toEqual(c.locales.de.ios);
+  });
+
+  it('verlangt unter Android keinen Zugriff auf den Kalender', async () => {
+    for (const env of [{}, { EXPO_PUBLIC_API_URL: 'https://bau.example.org' }]) {
+      expect((await build(env as Record<string, string>)).android.blockedPermissions).toEqual(['android.permission.READ_CALENDAR', 'android.permission.WRITE_CALENDAR']);
+    }
   });
 
   it('maskiert Anführungszeichen im Vereinsnamen nur für InfoPlist.strings', async () => {

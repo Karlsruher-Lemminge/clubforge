@@ -8,15 +8,20 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Neu
 
+- **Chats aufräumen (App):** Eine Zeile in den Chats nach links wischen zeigt „Stumm“ und „Archivieren“. Erst der Tipp darauf gilt, und
+  „Rückgängig“ nimmt es kurz danach zurück.
+- **Antworten durch Ziehen (App):** Eine Nachricht nach rechts ziehen, bis der Pfeil voll zu sehen ist, und loslassen: Das Zitat steht über der Eingabe.
+
+## [0.8.13] - 2026-12-27
+
+### Neu
+
 - **Zurückwischen am iPhone und iPad:** Vom linken Rand nach rechts wischen führt zurück, wie der Pfeil oben links.
 - **Blätter herunterziehen:** Vereinswechsel, Melden, Mitfahrt, Datum und die anderen Blätter von unten schließen in der App auch durch
   Herunterziehen. Jedes hat jetzt oben rechts „Schließen“.
 - **Bilder in der App vergrößern:** In der Großansicht vergrößern Kneifen und Doppeltippen, ein Finger verschiebt das Bild. Herunterziehen schließt.
 - **Nachricht kopieren:** Wer eine Nachricht antippt oder lange drückt, kann ihren Text kopieren.
-- **Chats aufräumen (App):** Eine Zeile in den Chats nach links wischen zeigt „Stumm“ und „Archivieren“. Erst der Tipp darauf gilt, und
-  „Rückgängig“ nimmt es kurz danach zurück.
-- **Antworten durch Ziehen (App):** Eine Nachricht nach rechts ziehen, bis der Pfeil voll zu sehen ist, und loslassen: Das Zitat steht über der Eingabe.
-- **Termin in den Kalender (iPhone, iPad):** „Teilen“ am Termin bietet auch dort den Termin als Kalenderdatei an.
+- **Termin in den eigenen Kalender (App):** „Teilen“ am Termin öffnet den Dialog des Systems mit Zeit, Ort und Beschreibung, du tippst nur noch auf Hinzufügen.
 
 ### Behoben
 
@@ -34,6 +39,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Eingabezeile im Chat (iPhone, iPad):** Nach dem Senden eines langen Textes ist sie sofort wieder eine Zeile hoch.
 - **Mehrzeilige Felder (iPhone, iPad):** Beim Schreiben bleibt die Zeile mit dem Cursor über der Tastatur.
 - **Bilder in Nachrichten:** Mehrere Bilder stehen als Raster nebeneinander, ein einzelnes ist größer. Vor dem Senden zeigt auch die App eine kleine Vorschau.
+- **Terminformular in der App:** Ein aufgeklappter Abschnitt rückt ganz ins Bild, statt halb hinter der Leiste mit „Anlegen“ zu liegen.
 - **Kamera nicht erlaubt:** Unter dem Hinweis führt ein Knopf direkt in die Einstellungen.
 - **„Person blockieren“** an einer Nachricht ist kein großer roter Knopf mehr.
 

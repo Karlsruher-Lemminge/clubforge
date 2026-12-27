@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { occurrenceIcs } from './ics';
+import { calendarEntry, occurrenceIcs } from './ics';
 import { Q_OCCURRENCE } from './queries';
 
 const row = { id: 'o', title: 'T', all_day: 1, location: null, description: null, cancelled_at: null };
@@ -26,5 +26,23 @@ describe('occurrenceIcs', () => {
 
   it('das Termin-Detail liefert `all_day` mit', () => {
     expect(Q_OCCURRENCE).toContain('e.all_day');
+  });
+});
+
+describe('calendarEntry', () => {
+  const link = 'https://example.org/termin/o';
+  const days = { start_at: '2027-07-09T22:00:00.000Z', end_at: '2027-07-12T22:00:00.000Z' }; // 10. bis 12. Juli
+  it('mit Uhrzeit: Zeitzone, Ort und Link in der Beschreibung', () => {
+    const o = { ...row, all_day: 0, location: 'Halle', description: 'Text', start_at: '2027-07-10T16:00:00.000Z', end_at: '2027-07-10T17:00:00.000Z' };
+    expect(calendarEntry(o, link, false)).toEqual({ title: 'T', startDate: new Date(o.start_at), endDate: new Date(o.end_at), allDay: false, timeZone: 'Europe/Berlin', location: 'Halle', notes: `Text\n\n${link}` });
+  });
+  it('ganztägig unter Android: Mitternacht UTC, Ende ausgeschlossen', () => {
+    const e = calendarEntry({ ...row, ...days }, link, true);
+    expect([e.startDate.toISOString(), e.endDate.toISOString(), e.timeZone]).toEqual(['2027-07-10T00:00:00.000Z', '2027-07-13T00:00:00.000Z', 'UTC']);
+  });
+  it('ganztägig unter iOS: erster und letzter Tag in Gerätezeit', () => {
+    const e = calendarEntry({ ...row, ...days }, link, false);
+    expect([e.startDate, e.endDate].map((d) => [d.getMonth() + 1, d.getDate()])).toEqual([[7, 10], [7, 12]]);
+    expect(e.timeZone).toBeUndefined();
   });
 });
