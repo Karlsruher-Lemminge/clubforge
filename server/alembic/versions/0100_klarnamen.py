@@ -1,8 +1,9 @@
-"""Klarnamen aus der Mitgliederverwaltung (Vereinseinstellung `real_names`, F-MEM-01 AK6).
+"""Klarnamen aus der Mitgliederverwaltung (Vereinseinstellung `real_names`, F-MEM-05 AK3).
 
-Ist sie an, folgt der Anzeigename immer Vor- und Nachname. Das setzt ein Trigger an `member`, damit es für jeden Weg gilt
-(Abgleich mit der Quelle, Import, Command einer älteren App). Beim Einschalten ziehen alle vorhandenen Namen nach; beim
-Ausschalten bleiben sie stehen und lassen sich wieder ändern. Ohne Vor- oder Nachnamen bleibt der Anzeigename, wie er ist.
+Ist sie an, folgt der Anzeigename immer Vor- und Nachname. Das setzt ein Trigger an `member`, damit es für jeden Weg
+gilt (Abgleich mit der Quelle, Import, Command einer älteren App). Beim Einschalten ziehen alle vorhandenen Namen nach;
+beim Ausschalten bleiben sie stehen und lassen sich wieder ändern. Ohne Vor- oder Nachnamen bleibt der Anzeigename,
+wie er ist.
 
 Revision ID: 0100
 """

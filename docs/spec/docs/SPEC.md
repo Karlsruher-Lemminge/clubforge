@@ -164,12 +164,14 @@ Als Verein will ich, dass nur Personen mit aktivem easyVerein-Datensatz die App 
 
 **F-AUTH-04: Onboarding beim ersten Login**
 Als neues Mitglied will ich in unter zwei Minuten startklar sein.
-- AK1: Schritt 1 ist eine Begrüßung mit Namen aus easyVerein. Den Anzeigenamen (Spitzname) kann ich ändern.
-- AK2: Schritt 2 ist ein optionales Profilbild.
-- AK3: Schritt 3 schlägt Rudel vor, passend zu meinen Abteilungen. Offene Rudel trete ich mit einem Tipp bei.
-- AK4: Schritt 4 bittet um Erlaubnis für Benachrichtigungen. Auf iOS ohne installierte PWA erscheint stattdessen eine Anleitung „Zum Home-Bildschirm hinzufügen“.
-- AK5: Schritt 5 erklärt Mail-Digest und iCal-Abo kurz und ist überspringbar.
-- AK6: Jeder Schritt ist überspringbar. Unter „Profil“ kann ich das Onboarding erneut aufrufen.
+- AK1: Seite 1 zeigt, wie mich die anderen sehen: Name und Bild zusammen. Der Anzeigename ist änderbar und wird beim Weitergehen gespeichert; gelten im Verein Klarnamen (F-MEM-05 AK3), steht er nur da.
+- AK2: Das Profilbild ist freiwillig; nach der Auswahl folgt der Zuschnitt (F-MEM-04).
+- AK3: Seite 2 schlägt Gruppen vor, passend zu meinen Abteilungen zuerst. Ich wähle beliebig viele und trete mit einem Knopf allen bei; wo Admins zustimmen, geht eine Anfrage raus.
+- AK4: Seite 3 zeigt Beispiele und bittet um Erlaubnis für Benachrichtigungen. Auf iOS ohne installierte PWA erscheint stattdessen eine Anleitung „Zum Home-Bildschirm hinzufügen“.
+- AK5: Die letzte Seite verbindet den eigenen Kalender (iCal-Abo) und wählt die Mail-Zusammenfassung.
+- AK6: Jede Seite ist überspringbar. Unter „Ich“ kann ich die Einführung erneut öffnen.
+- AK7: Gibt es Verhaltensregeln, kommt ihre Zustimmung als eigene Seite vor der letzten.
+- AK8: Die Einführung steht ohne Navigation der App, ab 720 px als Karte in der Mitte. Wer „Später“ tippt, sieht auf „Heute“ eine Zeile, solange Bild oder Benachrichtigungen fehlen, bis zum Wegtippen.
 
 **F-AUTH-05: PWA installieren**
 - AK1: Die App hat ein Web-App-Manifest mit Icons (Vereinslogo), Theme-Color `#095291` und `display: standalone`.
@@ -208,6 +210,7 @@ Als Mitglied entscheide ich, was andere über mich sehen.
 **F-MEM-05: Daten aus easyVerein**
 - AK1: Vorname, Nachname, Status, Abteilungen und Eintrittsjahr kommen aus easyVerein und sind in der App nicht änderbar. Der Hinweis lautet: „Änderungen bitte an die Mitgliederverwaltung“.
 - AK2: Anzeigename, Bild und die optionalen Felder gehören nur der App und werden nicht nach easyVerein zurückgeschrieben.
+- AK3: Vereinseinstellung „Klarnamen verwenden“ (`real_names`, Standard aus): Der Anzeigename ist immer Vor- und Nachname aus der Mitgliederquelle, folgt jeder Änderung dort und lässt sich in der App nicht ändern. Beim Einschalten werden vorhandene Anzeigenamen ersetzt, beim Ausschalten bleiben sie stehen. Fehlt Vor- oder Nachname, wählt die Person ihren Namen selbst.
 
 ### 3.3 Rudel und Abteilungen (`F-RUD`)
 

@@ -19,7 +19,9 @@ import {
   MODULE_TOPICS,
   MODULES,
   modulesOf,
+  nameIsFixed,
   parseClubConfig,
+  readReceiptsOn,
   parsePersonGb,
   parseWithin,
   PENDING_CONFIG_MS,
@@ -82,6 +84,22 @@ describe('Begriffe', () => {
     expect(allTermsOf(manifest({ 'group.one': 'Rudel', 'group.other': 'Rudel', 'group.gender': 'n' }, []), {}, DEFAULT_GROUP, 'en').group.one).toBe('group');
     expect(allTermsOf(null, {}, { one: 'Rudel', other: 'Rudel', gender: 'n' }, 'en').group.one).toBe('Rudel');
     expect(allTermsOf(null, { terms: { group: { one: 'Rudel', other: 'Rudel', gender: 'n' } } }, DEFAULT_GROUP, 'en').group.the.nom).toBe('the Rudel');
+  });
+});
+
+describe('Klarnamen', () => {
+  const on: ClubConfig = { real_names: { enabled: true } };
+  it('fest nur mit Einstellung, Vor- und Nachname', () => {
+    expect(nameIsFixed({}, { first_name: 'Paula', last_name: 'Beispiel' })).toBe(false);
+    expect(nameIsFixed(on, { first_name: 'Paula', last_name: 'Beispiel' })).toBe(true);
+    expect(nameIsFixed(on, { first_name: 'Paula', last_name: ' ' })).toBe(false);
+    expect(nameIsFixed(on, undefined)).toBe(false);
+  });
+
+  it('jeder Schlüssel des Servers kommt in der App an, auch die Lesebestätigung', () => {
+    const rows = ['read_receipts', 'real_names'].map((key) => ({ key, value: '{"enabled":false}' }));
+    expect(readReceiptsOn(parseClubConfig(rows))).toBe(false);
+    expect(parseClubConfig(rows).real_names).toEqual({ enabled: false });
   });
 });
 

@@ -6,6 +6,29 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Klarnamen:** Ein Verein kann unter Verwaltung › Standardwerte › Mitglieder „Klarnamen verwenden“ einschalten. Dann erscheinen alle mit Vor-
+  und Nachname aus der Mitgliederverwaltung und können den Namen in der App nicht ändern. Vorhandene Spitznamen werden dabei ersetzt. Standard ist aus.
+- **Profilbild zuschneiden:** Nach der Auswahl legst du den Ausschnitt selbst fest, vorgeschlagen ist der Bereich um dein Gesicht. Ist kein Gesicht
+  zu sehen oder ist es sehr klein, weist die App darauf hin. Nehmen kannst du das Bild trotzdem. Geprüft wird auf dem Server des Vereins, gespeichert
+  wird darüber nichts.
+
+### Geändert
+
+- **Neue Einführung:** Name und Bild stehen auf einer Seite, Gruppen tippst du an und trittst allen auf einmal bei, Benachrichtigungen erklären sich
+  mit Beispielen, und den eigenen Kalender verbindest du gleich dort. Wer „Später“ tippt, sieht auf „Heute“ eine Zeile, solange Bild oder
+  Benachrichtigungen fehlen.
+- **Chats:** Details, Nachrichtenmenü, Melden, Blockieren, Lesebestätigung und Standort teilen öffnen sich einheitlich als Blatt von unten. Die Liste
+  der Gruppen zeigt die letzte Nachricht mit Uhrzeit, „Wer fehlt noch?“ zeigt zuerst zehn Namen, der eigene steht vorn.
+- **Glocke:** Eine Zeile je Aufgabe mit Anzahl, Meldungen stehen nicht mehr doppelt da.
+- **Große Schrift:** Umfrageformular und „Neuer Chat“ lassen sich auch dann gut bedienen.
+
+### Behoben
+
+- Die Einführung behält einen geänderten Namen auch dann, wenn du gleich weitergehst.
+- Schaltet der Verein die Lesebestätigung ab, wirkt das jetzt auch in der App, und der Schalter springt nicht mehr zurück.
+
 ## [0.8.15] - 2026-12-27
 
 ### Neu
