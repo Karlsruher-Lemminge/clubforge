@@ -27,6 +27,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Einstellungen.
 - **Mein Profil:** Bild und Name stehen oben, darunter, was andere sehen. Leere Felder fügst du mit einem Tipp hinzu. „Ich“ und „Verein“ nutzen am
   Rechner zwei Spalten und füllen das iPad.
+- **„Alle Mitglieder“** hat ein eigenes Symbol, solange der Verein keines gewählt hat.
 - **Gruppen:** Verlassen und Ausblenden stehen jetzt auch im Menü „…“ oben in der Gruppe. Die Sortierung nach Namen heißt „Name, A bis Z“.
 - **Glocke:** Eine Zeile je Aufgabe mit Anzahl, Meldungen stehen nicht mehr doppelt da.
 - **Große Schrift:** Umfrageformular und „Neuer Chat“ lassen sich auch dann gut bedienen.
