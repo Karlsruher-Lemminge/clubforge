@@ -3,7 +3,7 @@
  * Ausschnitt. Die App prüft jedes Bild höchstens einmal; das Ergebnis bleibt auf dem Gerät (`server_answer`, weg beim
  * Abmelden). Der Server merkt sich nur, dass der Hinweis zu diesem Bild erledigt ist.
  */
-import { betterCrop, type CropRect, cropRect, dismissHint, FACE_CHECK_SIDE, photoHint, rateFace, ZOOM_NONE } from '@clubforge/core';
+import { betterCrop, type CropRect, cropRect, dismissHint, FACE_CHECK_SIDE, isHeld, photoHint, rateFace, ZOOM_NONE } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
@@ -90,7 +90,7 @@ export function PhotoHint({ name }: { name?: string | null }) {
   const photo = useProfilePhoto();
   const current = useMemberPhoto(me);
   // Noch nicht beim Server oder in Prüfung: abwarten
-  const settled = useOwnerAttachments('member', me).data.some((a) => a.id === current && !a.pending && a.review_state === 'ok');
+  const settled = useOwnerAttachments('member', me).data.some((a) => a.id === current && !a.pending && !isHeld(a));
   const dismissed = useDismissedHints();
   const id = photo.available && current && settled && !dismissed.has(photoHint(current)) ? current : null;
   const checked = useChecked(id);

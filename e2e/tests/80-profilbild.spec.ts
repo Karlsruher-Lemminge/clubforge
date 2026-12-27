@@ -123,8 +123,7 @@ test('Zuschneiden beginnt auf dem Gesicht; klein und ohne Gesicht gibt es einen 
   // Aus dem Kreis geschoben: kein Gesicht zu sehen
   for (let i = 0; i < 25; i++) await page.getByTestId('image-crop-frame').press('ArrowLeft');
   await expect(none).toContainText('Hier ist kein Gesicht zu sehen');
-  await page.getByTestId('image-crop-closer').click();
-  await expect(none).toHaveCount(0);
+  await expect(page.getByTestId('image-crop-other')).toBeVisible();
 
   // Der Regler vergrößert
   const bar = (await page.getByTestId('image-crop-zoom').boundingBox())!;

@@ -58,8 +58,7 @@ describe('Bewertung', () => {
     expect(faceAdvice(far, closer!, 300, PHOTO)).toEqual({ rating: 'good', closer: null });
     const dot = at(1000, 750, 20);
     expect(faceAdvice(dot, faceZoom(dot, 300, PHOTO), 300, PHOTO)).toEqual({ rating: 'small', closer: null });
-    // aus dem Bild geschoben: zurück zum Gesicht
-    expect(faceAdvice(at(1900, 750, 150), ZOOM_NONE, 300, PHOTO)).toMatchObject({ rating: 'none', closer: { scale: expect.any(Number) } });
+    expect(faceAdvice(at(1900, 750, 150), ZOOM_NONE, 300, PHOTO)).toEqual({ rating: 'none', closer: null }); // aus dem Rahmen geschoben
     expect(faceAdvice(null, ZOOM_NONE, 300, PHOTO)).toEqual({ rating: 'none', closer: null });
   });
 });

@@ -58,9 +58,9 @@ export function rateFace(face: FaceBox | null, rect: CropRect, image: Size): Fac
 export function faceAdvice(face: FaceBox | null, zoom: Zoom, side: number, image: Size): { rating: FaceRating; closer: Zoom | null } {
   const now = cropRect(zoom, side, image);
   const rating = rateFace(face, now, image);
-  if (rating === 'good' || !face) return { rating, closer: null };
+  if (rating !== 'small' || !face) return { rating, closer: null };
   const closer = faceZoom(face, side, image);
-  return { rating, closer: rating === 'none' || cropRect(closer, side, image).size < now.size * 0.9 ? closer : null };
+  return { rating, closer: cropRect(closer, side, image).size < now.size * 0.9 ? closer : null };
 }
 
 /** Besserer Ausschnitt für ein schon gespeichertes Bild; `null`, wenn man auch darauf kaum zu erkennen wäre. */

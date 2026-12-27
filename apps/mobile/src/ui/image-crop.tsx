@@ -6,7 +6,7 @@
  */
 import { clampCrop, cropRect, type FaceBox, type FaceRating, faceAdvice, faceZoom, fitCover, msg, type Msg, MsgError, type Point, type Size, type Zoom, ZOOM_MAX, ZOOM_NONE, zoomAt } from '@clubforge/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type GestureResponderEvent, Image, PanResponder, Platform, View } from 'react-native';
+import { type GestureResponderEvent, Image, PanResponder, Platform, useWindowDimensions, View } from 'react-native';
 
 import type { PickedFile } from '../files';
 import { useI18n } from '../i18n';
@@ -49,6 +49,8 @@ export function ImageCrop({ file, title, portrait, onDone, onClose }: Props) {
   const [problem, setProblem] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false);
   const [side, setSide] = useState(0);
+  const { height } = useWindowDimensions();
+  const textScale = useTextScale();
   const [zoom, setZoom] = useState<Zoom>(ZOOM_NONE);
   const [face, setFace] = useState<FaceBox | null | undefined>(undefined);
   // Wer schon selbst schiebt, dem springt der Vorschlag nicht dazwischen
@@ -156,6 +158,8 @@ export function ImageCrop({ file, title, portrait, onDone, onClose }: Props) {
   };
 
   const full = source && side ? fitCover(side, source) : null;
+  // Beim Profilbild soll der Hinweis zum Gesicht ohne Scrollen zu sehen sein, auch auf kleinen Geräten und mit großer Schrift
+  const most = portrait ? Math.min(FRAME_MAX, Math.round(height * (textScale >= 1.5 ? 0.3 : 0.4))) : FRAME_MAX;
   return (
     <Sheet
       testID="image-crop"
@@ -193,7 +197,7 @@ export function ImageCrop({ file, title, portrait, onDone, onClose }: Props) {
             }}
             style={[
               // iOS leitet die Höhe aus der vollen Breite ab, erst danach greift `maxWidth`: ohne `maxHeight` kein Quadrat
-              { width: '100%', maxWidth: FRAME_MAX, maxHeight: FRAME_MAX, aspectRatio: 1, alignSelf: 'center', overflow: 'hidden', borderRadius: RADIUS, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' },
+              { width: '100%', maxWidth: most, maxHeight: most, aspectRatio: 1, alignSelf: 'center', overflow: 'hidden', borderRadius: RADIUS, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' },
               Platform.OS === 'web' && ({ touchAction: 'none', cursor: 'grab', userSelect: 'none' } as object),
             ]}
             {...pan.panHandlers}
@@ -213,10 +217,10 @@ export function ImageCrop({ file, title, portrait, onDone, onClose }: Props) {
             <ZoomBar scale={zoom.scale} onChange={to} />
             <IconButton testID="image-crop-in" icon={Plus} label={tr('attachments.crop.zoomIn')} disabled={zoom.scale >= ZOOM_MAX} onPress={() => by(STEP)} />
           </View>
-          {portrait && full && source ? <Preview uri={source.uri} name={portrait.name} full={full} zoom={zoom} side={side} /> : null}
           {portrait && advice && advice.rating !== 'good' ? (
             <FaceNote rating={advice.rating} onCloser={advice.closer ? () => user(advice.closer!) : null} onOther={() => afterSheet(onClose, portrait.onOther)} />
           ) : null}
+          {portrait && full && source ? <Preview uri={source.uri} name={portrait.name} full={full} zoom={zoom} side={side} /> : null}
         </>
       )}
     </Sheet>
