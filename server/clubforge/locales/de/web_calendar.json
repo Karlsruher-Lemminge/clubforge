@@ -1,0 +1,15 @@
+{
+  "calendar": {
+    "title": "Termine",
+    "body": "Zurzeit steht nichts an."
+  },
+  "missing": {
+    "title": "Diesen Kalender gibt es nicht",
+    "body": "Der Link gilt nicht mehr."
+  },
+  "busy": {
+    "title": "Zu viele Abrufe",
+    "body": "Bitte lade die Seite in einer Minute noch einmal."
+  },
+  "subscribe": "Kalender abonnieren"
+}

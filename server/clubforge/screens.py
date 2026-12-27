@@ -10,6 +10,7 @@ auf der Fehlerseite des Browsers stehen, und am Bildschirm sitzt niemand. Das Sk
 import base64
 import hashlib
 import secrets
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -48,42 +49,49 @@ CSP = (f"default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; script-
        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
-def _hash(token: str) -> str:
+def link_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
 # ---------------------------------------------------------------- Seite
 
 
-def _day(loc: str, d: date, today: date) -> str:
+def _day(loc: str, d: date, today: date, years: bool) -> str:
     if d <= today:  # auch was gestern begann und noch läuft
         return tr(loc, "screen_page.today")
     if d == today + timedelta(days=1):
         return tr(loc, "screen_page.tomorrow")
-    return tr(loc, "screen_page.date", weekday=tr(loc, f"screen_page.weekday.{d.weekday()}"), day=d.day,
-              month=tr(loc, f"screen_page.month.{d.month}"))
+    label = tr(loc, "screen_page.date", weekday=tr(loc, f"screen_page.weekday.{d.weekday()}"), day=d.day,
+               month=tr(loc, f"screen_page.month.{d.month}"))
+    return f"{label} {d.year}" if years and d.year != today.year else label
 
 
-def days(loc: str, events: list[dict], now: datetime) -> list[dict]:
-    """Termine je Tag in Vereinszeit, höchstens `ROWS`"""
+def days(loc: str, events: list[dict], now: datetime, *, rows: int = ROWS,
+         place: Callable[[dict | None, str | None], str | None] = meeting.label, years: bool = False) -> list[dict]:
+    """Termine je Tag in Vereinszeit, höchstens `rows`. `place` macht aus Treffen und Ort, was dort stehen darf (nie
+    den Link: hier liest jede Person mit), `years` nennt das Jahr, wenn es ein anderes ist."""
     out: list[dict] = []
     today = now.astimezone(BERLIN).date()
-    for e in events[:ROWS]:
+    for e in events[:rows]:
         start, end = (datetime.fromisoformat(e[k]).astimezone(BERLIN) for k in ("start_at", "end_at"))
-        label = _day(loc, start.date(), today)
+        label = _day(loc, start.date(), today, years)
         if not out or out[-1]["label"] != label:
             out.append({"label": label, "events": []})
-        until = f"{end:%H:%M}" if end - start < timedelta(days=1) else f"{end.day}.{end.month}."
-        place = meeting.label(e.pop("meeting", None), e["location"])  # hier liest jede Person mit: nie den Link
-        out[-1]["events"].append({**e, "location": place, "time": "" if e["all_day"] else f"{start:%H:%M}",
-                                  "until": "" if e["all_day"] else until})
+        last = end - timedelta(seconds=1)  # ein Ende um 0 Uhr zählt nicht als weiterer Tag
+        if e["all_day"]:
+            until = f"{last.day}.{last.month}." if last.date() > start.date() else ""
+        else:
+            until = f"{end:%H:%M}" if end - start < timedelta(days=1) else f"{end.day}.{end.month}."
+        where = place(e.pop("meeting", None), e["location"])
+        out[-1]["events"].append({**e, "location": where, "time": "" if e["all_day"] else f"{start:%H:%M}",
+                                  "until": until})
     return out
 
 
 @page_router.get("/anzeige/{token}")
 def show(token: str, request: Request) -> Response:
     with tx() as conn:
-        data = conn.execute(text("SELECT cf_screen(:h)"), {"h": _hash(token)}).scalar_one()
+        data = conn.execute(text("SELECT cf_screen(:h)"), {"h": link_hash(token)}).scalar_one()
     now = datetime.now(UTC)
     # Vor dem Bildschirm sitzt niemand, der eine Sprache wählt: Es gilt die des Browsers
     loc = request_locale(request)
@@ -122,7 +130,7 @@ class ScreenLink(ScreenOut):
 COLS = "id, name, rudel_ids, days, show_location, show_news, last_seen_at, created_at"
 
 
-def _admin(conn: Connection, p) -> None:
+def require_admin(conn: Connection, p) -> None:
     if not authz.db_is_club_admin(conn, p.member_id):
         raise Problem(403, "forbidden", "Nur Vereins-Admins dürfen das")
 
@@ -138,24 +146,25 @@ def _snapshot(s: dict) -> dict:
     return {k: s[k] for k in ("name", "rudel_ids", "days", "show_location", "show_news")}
 
 
-def _groups(conn: Connection, ids: list[UUID]) -> list[UUID]:
+def public_groups(conn: Connection, ids: list[UUID]) -> list[UUID]:
+    """Gruppen, deren Termine ohne Konto sichtbar sein dürfen (Bildschirme und Kalender für die Website)"""
     ids = sorted(set(ids))
     n = conn.execute(text("""SELECT count(*) FROM rudel WHERE id = ANY(:i) AND visibility <> 'private'
                              AND archived_at IS NULL"""), {"i": ids}).scalar_one()
     if n != len(ids):
-        raise Problem(422, "invalid_group", "Ein Bildschirm zeigt nur Gruppen, die nicht privat oder archiviert sind")
+        raise Problem(422, "invalid_group", "Zur Wahl stehen nur Gruppen, die nicht privat oder archiviert sind")
     return ids
 
 
 def _link() -> tuple[str, str]:
     token = secrets.token_urlsafe(32)
-    return f"{settings.public_url}/anzeige/{token}", _hash(token)
+    return f"{settings.public_url}/anzeige/{token}", link_hash(token)
 
 
 @router.get("")
 def list_screens(p: CurrentPrincipal) -> list[ScreenOut]:
     with tx(p.member_id) as conn:
-        _admin(conn, p)
+        require_admin(conn, p)
         return [ScreenOut(**r) for r in conn.execute(
             text(f"SELECT {COLS} FROM screen ORDER BY lower(name), id")).mappings()]
 
@@ -164,10 +173,10 @@ def list_screens(p: CurrentPrincipal) -> list[ScreenOut]:
 def create_screen(body: ScreenIn, p: CurrentPrincipal) -> ScreenLink:
     url, digest = _link()
     with tx(p.member_id) as conn:
-        _admin(conn, p)
+        require_admin(conn, p)
         if conn.execute(text("SELECT count(*) FROM screen")).scalar_one() >= MAX:
             raise Problem(409, "limit_reached", "Mehr als 20 Bildschirme gehen nicht")
-        body.rudel_ids = _groups(conn, body.rudel_ids)
+        body.rudel_ids = public_groups(conn, body.rudel_ids)
         id_ = uuid7()
         conn.execute(text("""INSERT INTO screen (id, name, token_hash, rudel_ids, days, show_location, show_news)
                              VALUES (:i, :name, :h, :rudel_ids, :days, :show_location, :show_news)"""),
@@ -180,9 +189,9 @@ def create_screen(body: ScreenIn, p: CurrentPrincipal) -> ScreenLink:
 @router.put("/{id_}")
 def update_screen(id_: UUID, body: ScreenIn, p: CurrentPrincipal) -> ScreenOut:
     with tx(p.member_id) as conn:
-        _admin(conn, p)
+        require_admin(conn, p)
         before = _get(conn, id_)
-        body.rudel_ids = _groups(conn, body.rudel_ids)
+        body.rudel_ids = public_groups(conn, body.rudel_ids)
         conn.execute(text("""UPDATE screen SET name = :name, rudel_ids = :rudel_ids, days = :days,
                                show_location = :show_location, show_news = :show_news, updated_at = now()
                              WHERE id = :i"""), {"i": id_, **body.model_dump()})
@@ -196,7 +205,7 @@ def new_link(id_: UUID, p: CurrentPrincipal) -> ScreenLink:
     """Neuer Link; der alte gilt sofort nicht mehr"""
     url, digest = _link()
     with tx(p.member_id) as conn:
-        _admin(conn, p)
+        require_admin(conn, p)
         _get(conn, id_)
         conn.execute(text("UPDATE screen SET token_hash = :h, last_seen_at = NULL, updated_at = now() WHERE id = :i"),
                      {"i": id_, "h": digest})
@@ -208,7 +217,7 @@ def new_link(id_: UUID, p: CurrentPrincipal) -> ScreenLink:
 @router.delete("/{id_}", status_code=204)
 def delete_screen(id_: UUID, p: CurrentPrincipal) -> Response:
     with tx(p.member_id) as conn:
-        _admin(conn, p)
+        require_admin(conn, p)
         before = _get(conn, id_)
         conn.execute(text("DELETE FROM screen WHERE id = :i"), {"i": id_})
         audit.write(conn, p.member_id, "screen.delete", "screen", id_, before=_snapshot(before))

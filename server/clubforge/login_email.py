@@ -203,9 +203,9 @@ def _env() -> Environment:
 
 
 def page(request: Request, kind: str, status: int = 200, *, template: str = "login_page", csp: str = PAGE_CSP,
-         **ctx: object) -> HTMLResponse:
+         locale: str | None = None, **ctx: object) -> HTMLResponse:
     """Seite im Design des Vereins; `template` ist Vorlage und Katalog zugleich."""
-    loc = request_locale(request)
+    loc = locale or request_locale(request)
     cfg = club_config.cached()
     brand = cfg.get("brand") or {}
     texts = {k: tr(loc, f"{template}.{kind}.{k}", "") for k in ("title", "body", "button")}
