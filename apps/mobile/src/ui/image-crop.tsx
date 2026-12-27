@@ -151,7 +151,8 @@ export function ImageCrop({ file, title, onDone, onClose }: { file: PickedFile; 
               frame.current?.measure((_x, _y, w, h, px, py) => (latest.current.centre = { x: px + w / 2, y: py + h / 2 }));
             }}
             style={[
-              { width: '100%', maxWidth: FRAME_MAX, aspectRatio: 1, alignSelf: 'center', overflow: 'hidden', borderRadius: RADIUS, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' },
+              // iOS leitet die Höhe aus der vollen Breite ab, erst danach greift `maxWidth`: ohne `maxHeight` kein Quadrat
+              { width: '100%', maxWidth: FRAME_MAX, maxHeight: FRAME_MAX, aspectRatio: 1, alignSelf: 'center', overflow: 'hidden', borderRadius: RADIUS, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' },
               Platform.OS === 'web' && ({ touchAction: 'none', cursor: 'grab', userSelect: 'none' } as object),
             ]}
             {...pan.panHandlers}
