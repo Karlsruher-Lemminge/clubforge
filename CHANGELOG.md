@@ -52,6 +52,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Behoben
 
+- **Lange Links im Chat:** Ein sehr langes Wort oder ein Link ohne Umbruchstelle machte die Nachricht im Browser breiter als das Fenster und
+  verschob den Chat. Jetzt bricht der Text um.
 - **Chatliste bei großer Schrift:** Der Name des Chats hat eine eigene Zeile und bleibt lesbar, Datum und Uhrzeit stehen darunter.
 
 ## [0.8.14] - 2026-12-27

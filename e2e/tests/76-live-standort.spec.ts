@@ -1,7 +1,7 @@
 /** Live-Standort (F-CHAT-10): teilen, beim anderen sehen, beenden; ohne Erlaubnis eine klare Meldung; Modul aus: nichts. */
 import { expect, type Page, test } from '@playwright/test';
 
-import { expectLayout, gotoHome, openApp, openOccurrence, ownerSql, tempEvent } from './helpers';
+import { expectLayout, gotoHome, layoutProblems, openApp, openOccurrence, ownerSql, tempEvent } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -48,7 +48,9 @@ test('Mia teilt, Tom sieht es, nach „Beenden“ ist der Punkt weg', async ({ b
   await expect(tom.page.getByTestId('live-title')).toHaveText('Mia teilt den Standort', { timeout: 60_000 });
   await expect(tom.page.getByTestId('live-person')).toContainText('noch 15 Min., gerade aktualisiert');
   await expect(tom.page.getByTestId('live-bar')).toHaveCount(0);
-  await expectLayout(tom.page, 'Live-Standort im Chat');
+  // Mit Karte ist die Namensnennung überall ein kleiner Verweis auf der Karte
+  await tom.page.waitForTimeout(400);
+  expect((await layoutProblems(tom.page)).filter((p) => !p.includes('[map-attribution]'))).toEqual([]);
 
   // Neu geladen sendet derselbe Tab weiter, nach einer Bewegung den neuen Punkt
   await mia.page.reload();

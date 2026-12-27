@@ -319,6 +319,10 @@ test('Längengrenze: Hinweis erst kurz davor, zu langer Text bleibt stehen und l
   const sent = original(page, start.trim());
   await expect(sent).toBeVisible();
   await expect(sent).not.toContainText('wird gesendet', { timeout: 30_000 });
+  // Ein Wort ohne Umbruchstelle (wie ein langer Link) bleibt in der Liste, statt sie zu verbreitern
+  const box = (await sent.boundingBox())!;
+  expect(box.width).toBeLessThan(1280 * 0.8);
+  expect(box.x + box.width).toBeLessThanOrEqual(1280);
   const id = start.trim();
   await expect.poll(async () => (await ownerSql('SELECT length(body) AS n FROM message WHERE body LIKE $1', [`${id}%`]))[0]?.n, { timeout: 30_000 }).toBe(4000);
   await ctx.close();

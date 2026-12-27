@@ -1258,7 +1258,7 @@ const MessageItem = memo(
                 accessibilityRole="button"
                 accessibilityHint={tr('chat.message.actions')}
                 {...replyAction}
-                style={({ pressed, ...st }) => [{ gap: 3, minWidth: 44, minHeight: 44, alignItems: mine ? 'flex-end' : 'flex-start', borderRadius: RADIUS }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
+                style={({ pressed, ...st }) => [{ gap: 3, minWidth: 44, minHeight: 44, maxWidth: '100%', alignItems: mine ? 'flex-end' : 'flex-start', borderRadius: RADIUS }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
               >
                 <View
                   style={[
@@ -1354,7 +1354,8 @@ const styles = StyleSheet.create({
   drop: { alignItems: 'center', justifyContent: 'center', gap: 8, margin: 8, borderWidth: 2, borderStyle: 'dashed', borderRadius: RADIUS, opacity: 0.94 },
   list: { paddingHorizontal: LIST_PAD, paddingVertical: 8 },
   msgRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  bubble: { borderRadius: CARD_RADIUS, paddingVertical: 9, paddingHorizontal: BUBBLE_PAD, gap: 6 },
+  // maxWidth: Im Web ist die Blase sonst so breit wie ihr längstes Wort (langer Link) und verschiebt die ganze Liste
+  bubble: { borderRadius: CARD_RADIUS, paddingVertical: 9, paddingHorizontal: BUBBLE_PAD, gap: 6, maxWidth: '100%' },
   quote: { borderLeftWidth: 3, paddingLeft: 8, paddingVertical: 4, paddingRight: 8, borderRadius: 4 },
   reactionHit: { minHeight: 44, minWidth: 44, justifyContent: 'center', borderRadius: RADIUS },
   reaction: { minHeight: 32, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
