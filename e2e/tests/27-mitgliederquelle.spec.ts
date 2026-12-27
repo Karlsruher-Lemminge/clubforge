@@ -117,7 +117,7 @@ test('Geteilte Adresse: Ada legt fest, wer sie benutzt, und hebt es wieder auf',
     // Der Weg dorthin über die Suche im Menü
     await p.goto('/admin/modules');
     await p.getByTestId('admin-nav-search').fill('mitgliederq');
-    await p.getByTestId('admin-nav-mitgliederquelle').click();
+    await p.getByTestId('admin-nav-member-source').click();
     const row = p.getByTestId(`ms-conflict-${c.id}`);
     await expect(row).toContainText(email);
     await row.getByTestId(`ms-shared-open-${c.id}`).click();

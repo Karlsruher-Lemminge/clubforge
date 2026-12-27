@@ -334,14 +334,14 @@ test('Rezepte mit Formular: Umfrage und Schadensmelder', async ({ browser }) => 
   await mia.frame.getByLabel('Was ist kaputt?').fill('Die Tür klemmt');
   await mia.frame.getByRole('button', { name: 'Meldung speichern' }).click();
   await expect(mia.page.getByText('Schadensmelder: Gespeichert')).toBeVisible();
-  await mia.page.goto(`/plugin/${damage.slug}/reports`);
+  await mia.page.goto(`/plugin/${damage.slug}/meldungen`);
   await expect(mia.page.getByText(MISSING)).toBeVisible({ timeout: 60_000 });
 
   const tom = await open(browser, 'tom', `${survey.slug}/auswertung`);
   await expect(tom.frame.getByText('Montag: 0 · Mittwoch: 1 · Samstag: 0')).toBeVisible({ timeout: 60_000 });
   // Beim Schadensmelder reicht auch „Vereins-Admins“
   for (const p of [tom.page, ada.page]) {
-    await p.goto(`/plugin/${damage.slug}/reports`);
+    await p.goto(`/plugin/${damage.slug}/meldungen`);
     await expect(p.getByTestId('plugin-frame').frameLocator('iframe').getByText('Die Tür klemmt')).toBeVisible({ timeout: 60_000 });
   }
   for (const s of [mia, tom]) await s.close();
