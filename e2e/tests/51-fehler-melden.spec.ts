@@ -279,8 +279,8 @@ test('Fehlerseite: Vom verworfenen Bericht erfährt nach zwei Personenwechseln n
     await swapSession(ctx, 'ole');
     const [ole] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.ole]);
     await page.goto('/');
-    await expect.poll(() => page.evaluate(() => JSON.stringify({ ...localStorage })), { timeout: 90_000 }).toContain(ole!.id);
     // Lädt der Tab nach dem Personenwechsel gerade selbst neu, bricht das den Aufruf ab
+    await expect(async () => expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).toContain(ole!.id)).toPass({ timeout: 90_000 });
     await expect(() => page.goto('/profil/fehler-melden')).toPass({ timeout: 60_000 });
     await expectFrom(page, 'Ole');
     await expect(page.getByTestId('report-restarted')).toHaveCount(0);
