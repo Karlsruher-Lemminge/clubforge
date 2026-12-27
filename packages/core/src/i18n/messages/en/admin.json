@@ -1000,7 +1000,11 @@
     "videoSeconds": "Maximum length in seconds",
     "videoParallel": "Convert at the same time",
     "videoInvalid": "Please enter a whole number from {min} to {max}.",
-    "videosSaved": "Saved: videos up to {max} seconds"
+    "videosSaved": "Saved: videos up to {max} seconds",
+    "receipts": "Read receipts",
+    "receiptsHelp": "Applies to all chats. Whoever writes a message can see who has read it. Everyone can turn this off for themselves.",
+    "receiptsOn": "Read receipts are on and apply from now on.",
+    "receiptsOff": "Read receipts are off for everyone."
   },
   "gcal": {
     "subtitle": "Copy {events} into the club’s calendars automatically",

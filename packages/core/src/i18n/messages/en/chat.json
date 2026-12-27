@@ -266,5 +266,16 @@
     "gone": "This message no longer exists.",
     "offline": "Older messages need a connection.",
     "latest": "Go to the latest messages"
+  },
+  "receipts": {
+    "read": "Read",
+    "readBy": "Read by {count}",
+    "title": "Read receipts",
+    "menu": "Read by …",
+    "others": "{count} more: not read yet or not shared",
+    "nobody": "Not read yet or not shared: {count}",
+    "before": "This message is older than read receipts. There is nothing to show for it.",
+    "off": "You turned off your read receipts, so you cannot see those of others either. The switch is under “Me”.",
+    "offline": "Not available right now. This needs a connection."
   }
 }

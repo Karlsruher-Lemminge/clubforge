@@ -125,6 +125,7 @@ def build_manifest(s: Settings, methods: list[dict], cfg: dict | None = None,
         "unavailable": sorted(club_config.unavailable(s)),
         # Anhänge, Bilder und Strecken nur mit Object Storage (CF_S3_*); ohne blendet die App alle Knöpfe dafür aus
         "attachments": s.s3.enabled,
+        "read_receipts": True,  # der Server kennt sie (ab 0.8.15); ob sie an sind, steht in der Konfiguration
         "maps": _maps(s),
         # Semantische Suche (F-SRCH-02): Der Server hat einen Embedding-Dienst; ob der Verein ihn nutzt, steht in
         # der Vereinskonfiguration (`search.semantic`)

@@ -312,7 +312,7 @@ describe('parseManifest', () => {
   it('gibt unbekannte Felder nicht weiter', () => {
     const m = parseManifest({ ...raw(), extra: 1, legal: { privacy: {}, extra: 'x' } }, '0.1.0');
     expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'legal', 'maps', 'min_app_version', 'modules',
-      'push_gateway_transports', 'schema', 'semantic_search', 'server_version', 'terms', 'theme', 'unavailable']);
+      'push_gateway_transports', 'read_receipts', 'schema', 'semantic_search', 'server_version', 'terms', 'theme', 'unavailable']);
     expect(m.legal).toEqual({ privacy: null, imprint: null, account_deletion: null });
   });
 

@@ -41,6 +41,7 @@ from . import (
     profile,
     push,
     push_gateway,
+    receipts,
     screens,
     search,
     service_events,
@@ -186,6 +187,7 @@ app.include_router(plugin_files.router)
 app.mount("/api/v1/integration", service_events.api)  # mit den Endpunkten aus service_events
 app.include_router(participants.router)
 app.include_router(event_history.router)
+app.include_router(receipts.router)
 app.include_router(poll_results.router, dependencies=[club_config.module_gate("polls")])
 app.include_router(gcal.router, dependencies=[club_config.module_gate("gcal")])
 app.include_router(news.router, dependencies=[club_config.module_gate("news")])

@@ -351,5 +351,10 @@
     "add": "Link an account",
     "addHint": "You sign in at the provider; after that you can also use this account to get into the app.",
     "loginBody": "To link an account, please sign in again. You will continue here afterwards."
+  },
+  "receipts": {
+    "title": "My read receipts",
+    "help": "Others see whether you have read their message. If you turn this off, you cannot see theirs either.",
+    "offline": "Not reachable right now. You need a connection to change this."
   }
 }

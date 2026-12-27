@@ -89,6 +89,8 @@ export interface ClubManifest {
   modules: string[];
   /** Server nimmt Anhänge, Bilder und Strecken an; `false` blendet die Knöpfe aus, vorhandene Anhänge bleiben sichtbar. */
   attachments: boolean;
+  /** Server kennt die Lesebestätigung (`/messages/{id}/readers`); fehlt bei älteren Servern. */
+  read_receipts?: boolean;
   /** Module, die der Server technisch nicht anbieten kann (z. B. Anhänge ohne S3); die Verwaltung zeigt den Grund. */
   unavailable?: string[];
   /** Kartenkacheln vom Vereinsserver (SPEC.md § 8.8); `false` = Strecken ohne Hintergrundkarte. */
@@ -416,6 +418,7 @@ export function parseManifest(raw: unknown, appVersion: string, host?: string): 
       : [],
     modules: Array.isArray(raw.modules) ? raw.modules.filter((m): m is string => typeof m === 'string') : [],
     attachments: raw.attachments === true,
+    read_receipts: raw.read_receipts === true,
     unavailable: Array.isArray(raw.unavailable) ? raw.unavailable.filter((m): m is string => typeof m === 'string') : [],
     maps: maps(raw.maps),
     semantic_search: raw.semantic_search === true,

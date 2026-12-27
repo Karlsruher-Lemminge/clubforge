@@ -47,10 +47,14 @@ READERS = """
     JOIN member m ON m.id IN (SELECT cf_conversation_readers(c.id)) AND m.listed
     LEFT JOIN occurrence o ON o.id = c.occurrence_id LEFT JOIN event e ON e.id = o.event_id
     WHERE x.id = :p AND CASE
-        -- nur wer dabei war, als die Umfrage entstand (Migration 0044)
+        -- nur wer dabei war, als die Nachricht entstand (Migration 0044)
         WHEN c.kind IN ('dm', 'ride') THEN x.participant_ids ? m.id::text
         WHEN c.kind IN ('channel', 'topic') THEN EXISTS (
           SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = c.rudel_id AND rm.member_id = m.id)
+        -- Kommentare, nur für die Lesebestätigung (receipts.py)
+        WHEN c.kind = 'news' THEN c.aud_club OR m.id IN (cf_member(), (SELECT author_id FROM news_post
+                                                                       WHERE id = c.news_post_id))
+          OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE c.aud_rudel ? rm.rudel_id::text AND rm.member_id = m.id)
         ELSE m.id IN (cf_member(), e.created_by) OR e.visibility = 'club'
           OR EXISTS (SELECT 1 FROM event_rudel er JOIN rudel_membership rm ON rm.rudel_id = er.rudel_id
                      WHERE er.event_id = e.id AND rm.member_id = m.id)

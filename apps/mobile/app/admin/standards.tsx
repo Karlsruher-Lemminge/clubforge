@@ -2,7 +2,7 @@
  * Verwaltung › Standardwerte (SPEC-plattform § 4.2): Vorbelegung neuer Termine und die Standardkanäle der
  * Benachrichtigungen für diesen Verein. Was eine Person selbst eingestellt hat, geht weiter vor.
  */
-import { type Channels, dmHistoryForNew, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, parsePersonGb, PERSON_GB, personGb, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS, parseWithin, VIDEO_PARALLEL, VIDEO_SECONDS, videoParallel, videoSeconds } from '@clubforge/core';
+import { type Channels, dmHistoryForNew, readReceiptsOn, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, parsePersonGb, PERSON_GB, personGb, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS, parseWithin, VIDEO_PARALLEL, VIDEO_SECONDS, videoParallel, videoSeconds } from '@clubforge/core';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -161,6 +161,13 @@ export default function AdminDefaults() {
           help={tr('admin.defaults.dmHistoryHelp')}
           value={dmHistoryForNew(cfg)}
           onChange={(on) => void a.save('chats', { dm_history_for_new: on }, on ? tr('admin.defaults.dmHistoryOn') : tr('admin.defaults.dmHistoryOff'))}
+        />
+        <SwitchRow
+          testID="def-read-receipts"
+          label={tr('admin.defaults.receipts')}
+          help={tr('admin.defaults.receiptsHelp')}
+          value={readReceiptsOn(cfg)}
+          onChange={(on) => void a.save('read_receipts', { enabled: on }, on ? tr('admin.defaults.receiptsOn') : tr('admin.defaults.receiptsOff'))}
         />
       </Section>
 

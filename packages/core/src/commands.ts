@@ -1360,9 +1360,11 @@ export async function finishOnboarding(db: AbstractPowerSyncDatabase, me: string
 }
 
 /** Hinweise, die sich je Person dauerhaft wegklicken lassen (Server: `notify_cmds.DISMISSIBLE_HINTS`). */
-export const DISMISSIBLE_HINTS = ['hint:calendar-groups', 'hint:home-nav'] as const;
+export const DISMISSIBLE_HINTS = ['hint:calendar-groups', 'hint:home-nav', 'hint:read-receipts'] as const;
 /** Wo Kalender, Gruppen und Mitglieder stehen (einmalig auf „Heute“). */
 export const HOME_NAV_HINT = 'hint:home-nav' satisfies DismissibleHint;
+/** Lesebestätigung ist neu und an (einmalig auf „Heute“). */
+export const RECEIPTS_HINT = 'hint:read-receipts' satisfies DismissibleHint;
 export type DismissibleHint = (typeof DISMISSIBLE_HINTS)[number];
 
 /** Liste aus `member_setting.dismissed_hints` (JSON-Text); Unlesbares zählt als leer. */

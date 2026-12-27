@@ -6,6 +6,21 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Lesebestätigung mit Namen:** Unter deiner letzten Nachricht steht „Gelesen von …“, ein Tipp zeigt die Namen. Bei älteren steht es im Menü der
+  Nachricht. Alle übrigen sind nur eine gemeinsame Zahl, Uhrzeiten gibt es nicht, und zu fremden Nachrichten sieht niemand etwas. Unter Ich schaltest
+  du es für dich aus und siehst dann auch die der anderen nicht. Der Verein kann es unter Verwaltung › Standardwerte ganz abschalten. Es gilt für
+  Nachrichten ab dem Update.
+- **Späte Absagen:** Sagt jemand in den letzten 24 Stunden vor Beginn ab, bekommen die Verantwortlichen eine Nachricht. Mehrere Absagen zum
+  selben Termin werden gebündelt, „Rückgängig“ löst nichts aus. Abschalten lässt es sich unter Ich › Benachrichtigungen.
+- **Änderungsverlauf am Termin:** Wer einen Termin bearbeiten darf, sieht unten auf seiner Seite, wer wann Zeit, Ort, Titel oder Limit geändert,
+  abgesagt oder die Absage zurückgenommen hat, mit vorher und nachher. Er reicht 13 Monate zurück.
+- **Alle Umfragen auf einen Blick:** In den Chats und auf „Heute“ führt „Umfragen“ zu einer Seite mit den offenen und beendeten Umfragen. Wer eine
+  angelegt hat, sieht im Chat „Wer fehlt noch?“ und speichert das Ergebnis als CSV. Anonyme Umfragen und geheime Wahlen nennen nie Namen.
+- **Feiertage im Kalender:** Unter Verwaltung › Standardwerte wählt der Verein sein Bundesland. Dann stehen die gesetzlichen Feiertage dezent in
+  Liste, Woche und Monat. Ohne Auswahl bleibt der Kalender wie bisher.
+
 ## [0.8.14] - 2026-12-27
 
 ### Neu
@@ -29,14 +44,6 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   gilt sofort und lässt sich aufheben.
 - **Verwaltung mit Suche:** „Einstellung suchen“ findet jede Seite der Verwaltung. Das Menü hat Symbole, fünf Gruppen zum Aufklappen und zeigt,
   wo etwas wartet.
-- **Späte Absagen:** Sagt jemand in den letzten 24 Stunden vor Beginn ab, bekommen die Verantwortlichen eine Nachricht. Mehrere Absagen zum
-  selben Termin werden gebündelt, „Rückgängig“ löst nichts aus. Abschalten lässt es sich unter Ich › Benachrichtigungen.
-- **Änderungsverlauf am Termin:** Wer einen Termin bearbeiten darf, sieht unten auf seiner Seite, wer wann Zeit, Ort, Titel oder Limit geändert,
-  abgesagt oder die Absage zurückgenommen hat, mit vorher und nachher. Er reicht 13 Monate zurück.
-- **Alle Umfragen auf einen Blick:** In den Chats und auf „Heute“ führt „Umfragen“ zu einer Seite mit den offenen und beendeten Umfragen. Wer eine
-  angelegt hat, sieht im Chat „Wer fehlt noch?“ und speichert das Ergebnis als CSV. Anonyme Umfragen und geheime Wahlen nennen nie Namen.
-- **Feiertage im Kalender:** Unter Verwaltung › Standardwerte wählt der Verein sein Bundesland. Dann stehen die gesetzlichen Feiertage dezent in
-  Liste, Woche und Monat. Ohne Auswahl bleibt der Kalender wie bisher.
 
 ### Geändert
 

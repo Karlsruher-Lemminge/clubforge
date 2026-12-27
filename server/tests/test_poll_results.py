@@ -182,6 +182,11 @@ def test_event_chat_hides_people_from_an_invisible_group(client, owner, rudel):
     assert ids(r) == {ADA, TOM, MIA, OLE} and r["readers"] == 4
     ada, _ = poll_in(client, ADA, chat, occurrence_id=str(oid))
     assert EVA in ids(missing(client, ADA, ada)), "wer die Gruppe sieht, sieht auch, dass Eva fehlt"
+    # dasselbe bei der Lesebestätigung (receipts.py); eine Umfrage ist eine Nachricht
+    for mid, who, knows in ((pid, TOM, False), (ada, ADA, True)):
+        ok(cmd(client, EVA, "conversation.mark_read", {"conversation_id": str(chat), "last_read_message_id": str(mid)}))
+        r = client.get(f"/api/v1/messages/{mid}/readers", headers={"Authorization": f"Bearer {token_for(who)}"}).json()
+        assert (EVA in ids(r)) is knows and len(r["names"]) + r["others"] == (4 if knows else 3)
 
 
 def test_direct_message(client):

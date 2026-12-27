@@ -1,5 +1,5 @@
 /** Hinweise ganz oben auf „Heute“: was nicht warten kann, dazu einmalig, wo Kalender, Gruppen und Mitglieder stehen. */
-import { dismissBanner, dismissHint, HOME_NAV_HINT } from '@clubforge/core';
+import { dismissBanner, dismissHint, HOME_NAV_HINT, RECEIPTS_HINT } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode } from 'react';
@@ -10,6 +10,7 @@ import { useTerms } from '../../clubs/branding';
 import { useDismissed, useDismissedHints } from '../../data';
 import { useI18n } from '../../i18n';
 import type { NewsRow } from '../../news';
+import { useReceiptsAvailable } from '../../receipts';
 import { useMe } from '../../session';
 import { pressed } from '../calendar/parts';
 import { FS } from '../fonts';
@@ -51,6 +52,7 @@ export function HomeHints({ lead }: { lead: NewsRow | undefined }) {
         />
       ) : null}
       <NavHint />
+      <ReceiptsHint />
     </>
   );
 }
@@ -77,6 +79,38 @@ function NavHint() {
       <Text style={{ fontSize: FS.md - 1, lineHeight: 21, color: t.text }}>{tr(`home.intro.${key}`, { groups: g.other, members: M.other })}</Text>
       <View style={{ flexDirection: 'row' }}>
         <Button testID="home-nav-hint-dismiss" kind="secondary" label={tr('home.intro.dismiss')} onPress={dismiss} />
+      </View>
+    </View>
+  );
+}
+
+/** Lesebestätigung ist an, ohne dass jemand sie gewählt hat: einmal sagen, wo der Schalter ist. Nie zwei Hinweise zugleich. */
+function ReceiptsHint() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const db = usePowerSync();
+  const me = useMe();
+  const available = useReceiptsAvailable();
+  const hints = useDismissedHints();
+  const local = useDismissed();
+  const seen = (k: string) => hints.has(k) || local.has(k);
+  if (!available || !seen(HOME_NAV_HINT) || seen(RECEIPTS_HINT)) return null;
+  const dismiss = () => void dismissBanner(db, RECEIPTS_HINT).then(() => dismissHint(db, me, RECEIPTS_HINT));
+  return (
+    <View testID="receipts-hint" accessibilityRole="summary" style={[styles.intro, { backgroundColor: t.surface2, borderRadius: CARD_RADIUS }]}>
+      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('home.receipts.title')}</Text>
+      <Text style={{ fontSize: FS.md - 1, lineHeight: 21, color: t.text }}>{tr('home.receipts.text')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Button
+          testID="receipts-hint-open"
+          kind="secondary"
+          label={tr('home.receipts.open')}
+          onPress={() => {
+            dismiss();
+            router.push('/profil');
+          }}
+        />
+        <Button testID="receipts-hint-dismiss" kind="ghost" label={tr('home.intro.dismiss')} onPress={dismiss} />
       </View>
     </View>
   );

@@ -42,6 +42,7 @@ import {
 } from '../src/ui/icons';
 import { Avatar, Button, CONTROL_TEXT_MAX, Loading, Screen, ScreenHeader, Text, useTextScale } from '../src/ui/kit';
 import { LanguageSwitch } from '../src/ui/language';
+import { MyReceiptsRow } from '../src/ui/receipts';
 import { ChoiceGrid, MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
 import { CARD_RADIUS, RADIUS, useTheme } from '../src/ui/theme';
 
@@ -343,6 +344,7 @@ export default function Profile() {
           <MenuRow testID="profile-display-open" icon={Eye} title={tr('profile.displayOpen')} hint={displayHint} onPress={() => router.push('/profil/darstellung' as never)} />
           {/* Sprache: LanguageSwitch, nicht entfernen */}
           <LanguageSwitch />
+          <MyReceiptsRow />
           {showPlugins ? (
             <MenuRow testID="profile-plugins-open" icon={Plug} title={tr('plugins.title')} hint={tr('plugins.hint')} onPress={() => router.push('/profil/plugins' as never)} />
           ) : null}

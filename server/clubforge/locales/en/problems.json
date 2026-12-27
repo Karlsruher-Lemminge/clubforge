@@ -668,5 +668,6 @@
   "Das sieht nur, wer die Umfrage angelegt hat": "Only the person who created the poll can see this",
   "Zu dieser Umfrage gibt es kein Ergebnis": "There is no result for this poll",
   "Das Ergebnis gibt es erst nach dem Ende der Umfrage": "The result is available once the poll has ended",
-  "Das Ergebnis siehst du erst nach deiner eigenen Stimme": "You see the result after your own vote"
+  "Das Ergebnis siehst du erst nach deiner eigenen Stimme": "You see the result after your own vote",
+  "Das siehst du nur bei deinen eigenen Nachrichten": "You can only see this for your own messages"
 }

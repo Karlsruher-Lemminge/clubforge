@@ -137,6 +137,8 @@ export interface ClubConfig {
   legal?: Legal;
   /** Gruppen-DM: `dm_history_for_new` zeigt Hinzukommenden die bisherigen Nachrichten (Standard: nein) */
   chats?: { dm_history_for_new?: boolean };
+  /** Lesebestätigung im Verein (Standard: an); durchgesetzt vom Server */
+  read_receipts?: { enabled?: boolean };
   /** Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen, ohne Mails (Standard: beides aus) */
   members?: { hidden_until_login?: boolean; no_mail_until_login?: boolean };
   /** Bilder erst nach Freigabe (Migration 0061, Standard: aus) */
@@ -303,6 +305,8 @@ export function profileFieldsOf<F extends string>(cfg: ClubConfig, all: readonly
   const on = cfg.profile?.fields as string[] | undefined;
   return all.filter((f) => (!on || on.includes(f)) && (f !== 'disciplines' || disciplinesOf(cfg).length > 0));
 }
+
+export const readReceiptsOn = (cfg: ClubConfig): boolean => cfg.read_receipts?.enabled !== false;
 
 /** Gruppen-DM: Sehen Hinzukommende die bisherigen Nachrichten? (Server: `cf_dm_history_for_new`, Standard nein) */
 export const dmHistoryForNew = (cfg: ClubConfig): boolean => cfg.chats?.dm_history_for_new === true;

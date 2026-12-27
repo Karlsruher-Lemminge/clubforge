@@ -1000,7 +1000,11 @@
     "videoSeconds": "Höchstdauer in Sekunden",
     "videoParallel": "Gleichzeitig umwandeln",
     "videoInvalid": "Bitte eine ganze Zahl von {min} bis {max} eingeben.",
-    "videosSaved": "Gespeichert: Videos bis {max} Sekunden"
+    "videosSaved": "Gespeichert: Videos bis {max} Sekunden",
+    "receipts": "Lesebestätigung",
+    "receiptsHelp": "Gilt für alle Chats. Wer eine Nachricht schreibt, sieht, wer sie gelesen hat. Jede Person kann das für sich ausschalten.",
+    "receiptsOn": "Die Lesebestätigung ist eingeschaltet und gilt ab jetzt.",
+    "receiptsOff": "Die Lesebestätigung ist für alle ausgeschaltet."
   },
   "gcal": {
     "subtitle": "{^events} automatisch in die Kalender des Vereins übertragen",

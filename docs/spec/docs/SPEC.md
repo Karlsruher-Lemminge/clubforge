@@ -500,7 +500,10 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 **F-CHAT-04: Lesestand**
 - AK1: Pro Person und Unterhaltung wird die zuletzt gelesene Nachricht gespeichert. Daraus ergeben sich Ungelesen-Zähler und die Markierung „Neu“.
 - AK2: Eine Unterhaltung gilt als gelesen, wenn sie geöffnet und bis unten gescrollt wurde.
-- AK3: Es gibt keine Lesebestätigungen pro Person (bewusst nicht, aus Datenschutzgründen und um Druck zu vermeiden).
+- AK3: **Lesebestätigung**: Wer eine Nachricht geschrieben hat, sieht darunter „Gelesen von n“ und auf Tipp die Namen, bei älteren eigenen Nachrichten über das Nachrichtenmenü. Keine Uhrzeiten. In der Direktnachricht zu zweit steht nur „Gelesen“. Zu fremden Nachrichten sieht niemand etwas, auch kein Admin.
+- AK4: Alle übrigen stehen als eine Zahl da („noch nicht gelesen oder ohne Angabe“). Ob jemand nicht gelesen, die Bestätigung ausgeschaltet oder eine Seite die andere blockiert hat, ist nicht zu erkennen. Wer nur über eine nicht sichtbare private Gruppe mitliest, fehlt ganz.
+- AK5: Zwei Schalter, beide Standard an: im Verein (Vereinskonfiguration `read_receipts`) und je Person (Ich). Wer sie für sich ausschaltet, erscheint nirgends und sieht selbst keine. Beides setzt der Server durch. Einschalten wirkt nur auf Nachrichten ab diesem Zeitpunkt, für beide Richtungen; beim Update gilt der Zeitpunkt der Migration.
+- AK6: Nur online auf Abruf (`GET /messages/{id}/readers`). Der Lesestand anderer liegt nie auf einem Gerät. Ein einmaliger Hinweis auf „Heute“ führt zum Schalter.
 
 **F-CHAT-05: Event-Chat**
 - AK1: Gehört zu einem einzelnen **Termin**, nicht zur ganzen Serie: Jedes Mittwochstraining hat seinen eigenen Chat.

@@ -351,5 +351,10 @@
     "add": "Konto verknüpfen",
     "addHint": "Du meldest dich beim Anbieter an; danach kommst du auch mit diesem Konto in die App.",
     "loginBody": "Um ein Konto zu verknüpfen, melde dich bitte noch einmal an. Danach geht es hier weiter."
+  },
+  "receipts": {
+    "title": "Meine Lesebestätigungen",
+    "help": "Andere sehen, ob du ihre Nachricht gelesen hast. Wer sie ausschaltet, sieht auch die der anderen nicht.",
+    "offline": "Gerade nicht erreichbar. Ändern geht nur mit Verbindung."
   }
 }

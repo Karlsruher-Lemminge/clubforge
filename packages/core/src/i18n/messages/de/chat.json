@@ -266,5 +266,16 @@
     "gone": "Die Nachricht gibt es nicht mehr.",
     "offline": "Ältere Nachrichten brauchen eine Verbindung.",
     "latest": "Zu den neuesten Nachrichten"
+  },
+  "receipts": {
+    "read": "Gelesen",
+    "readBy": "Gelesen von {count}",
+    "title": "Lesebestätigung",
+    "menu": "Gelesen von …",
+    "others": "{count} weitere: noch nicht gelesen oder ohne Angabe",
+    "nobody": "Noch nicht gelesen oder ohne Angabe: {count}",
+    "before": "Diese Nachricht ist älter als die Lesebestätigung. Dazu gibt es keine Angaben.",
+    "off": "Du hast deine Lesebestätigungen ausgeschaltet. Deshalb siehst du auch die der anderen nicht. Der Schalter steht unter „Ich“.",
+    "offline": "Gerade nicht abrufbar. Dafür braucht es eine Verbindung."
   }
 }
