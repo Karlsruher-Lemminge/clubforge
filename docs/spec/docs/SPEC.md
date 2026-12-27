@@ -202,6 +202,7 @@ Als Mitglied entscheide ich, was andere über mich sehen.
 - AK2: Jedes Feld hat die Sichtbarkeit `niemand` (Standard) oder `alle Mitglieder`. Optional gibt es `nur meine Rudel`.
 - AK3: Telefon und E-Mail werden aus easyVerein **nicht** automatisch übernommen. Ich kann sie aber per Knopf „aus Vereinsdaten übernehmen“ vorbelegen.
 - AK4: Jede Änderung einer Freigabe wird protokolliert (Zeitpunkt, Feld, alter und neuer Wert der Sichtbarkeit), damit eine Einwilligung nachweisbar ist.
+- AK5: Adresse (Straße mit Hausnummer, PLZ, Ort, optional Land) neben dem Wohnort, beide mit eigener Freigabe. Es gibt sie nur, wenn der Verein sie unter `profile.fields` ausdrücklich nennt, auch wo diese Liste sonst fehlt. Wählt der Verein sie ab, sehen andere sie nicht mehr, auch nicht mit Freigabe; selbst Eingetragenes bleibt gespeichert.
 
 **F-MEM-04: Profilbild**
 - AK1: Ich kann ein Bild hochladen, zuschneiden (quadratisch) und löschen. Gespeichert wird es in 512 px und 128 px als WebP; EXIF-Daten werden entfernt.
@@ -214,6 +215,8 @@ Als Mitglied entscheide ich, was andere über mich sehen.
 - AK1: Vorname, Nachname, Status, Abteilungen und Eintrittsjahr kommen aus easyVerein und sind in der App nicht änderbar. Der Hinweis lautet: „Änderungen bitte an die Mitgliederverwaltung“.
 - AK2: Anzeigename, Bild und die optionalen Felder gehören nur der App und werden nicht nach easyVerein zurückgeschrieben.
 - AK3: Vereinseinstellung „Klarnamen verwenden“ (`real_names`, Standard aus): Der Anzeigename ist immer Vor- und Nachname aus der Mitgliederquelle, folgt jeder Änderung dort und lässt sich in der App nicht ändern. Beim Einschalten werden vorhandene Anzeigenamen ersetzt, beim Ausschalten bleiben sie stehen. Fehlt Vor- oder Nachname, wählt die Person ihren Namen selbst.
+- AK4: Einstellung der Mitgliederquelle „Adressen übernehmen“ (`import_address`, Standard aus, nur easyVerein und CSV): Der Abgleich schreibt vollständige Anschriften ins Feld „Adresse“, wenn der Verein es anbietet. Eine neu übernommene sieht nur die Person selbst; freigeben kann nur sie, nie ein Admin oder der Abgleich. Ändert sich die Anschrift, gilt die gewählte Freigabe weiter. In der App ist sie nur lesbar. Eine selbst eingetragene Adresse überschreibt der Abgleich nicht. Schalter aus, Feld abgewählt oder andere Quelle ohne Anschriften: Übernommene werden gelöscht, selbst eingetragene bleiben.
+- AK5: Die Adresse steht nie in Bericht und Protokoll des Abgleichs, Audit-Log, Ereignissen, Webhooks, Integrations-API oder Suche, auch nicht mit Freigabe für alle.
 
 ### 3.3 Rudel und Abteilungen (`F-RUD`)
 
@@ -886,7 +889,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | `member` | `id`, `easyverein_id` (unique), `first_name`, `last_name`, `display_name`, `status` (`active`/`inactive`/`blocked`), `joined_year`, `avatar_file_id`, `zitadel_sub` (unique, nullable), `last_seen_at`, `anonymized_at` | `status` kommt aus easyVerein; `blocked` ist eine Sperre in der App |
 | `member_email` | `member_id`, `email_normalized`, `source` (`primary`/`company`/`company_invoice`/`private`/`workspace`), `priority` | Grundlage der Login-Zuordnung (§ 8.2); Index auf `email_normalized` |
 | `member_department` | `member_id`, `department_id` | aus easyVerein |
-| `member_profile_field` | `member_id`, `field` (enum), `value` (jsonb), `visibility` (`nobody`/`members`/`my_rudel`) | optionale Felder mit Freigabe |
+| `member_profile_field` | `member_id`, `field` (enum), `value` (jsonb), `visibility` (`nobody`/`members`/`my_rudel`), `origin` (`self`/`source`) | optionale Felder mit Freigabe; `source` = aus der Mitgliederquelle, nur lesbar |
 | `consent_log` | `member_id`, `field`, `old_visibility`, `new_visibility`, `at` | Nachweis der Einwilligung |
 | `club_role`, `member_role` | `name`, `description`, `show_in_profile` | Vorstand, Trainer:in … |
 | `session` | `id`, `member_id`, `user_agent`, `ip_prefix`, `created_at`, `last_used_at`, `expires_at`, `revoked_at` | BFF-Sitzungen (§ 8.1) |
@@ -1188,6 +1191,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 |---|---|
 | Stammdaten aus easyVerein (Name, E-Mail, Status, Abteilung), Rudel, Termine, Zusagen, Chat | Art. 6 Abs. 1 lit. b DSGVO (Mitgliedschaft, Vereinszweck laut Satzung); vorab mit dem Vorstand prüfen, ob die Datenschutzordnung bzw. -information die App abdeckt, sonst ergänzen |
 | Optionale Profilfelder (Telefon, Geburtstag, Strava …) | Art. 6 Abs. 1 lit. a, Einwilligung durch die Freigabe pro Feld, jederzeit widerrufbar (F-MEM-03) |
+| Adresse aus der Mitgliederverwaltung (nur mit Einstellung, F-MEM-05 AK4) | Speichern: Art. 6 Abs. 1 lit. b oder f, vorab mit dem Vorstand prüfen; Anzeige für andere: lit. a, Freigabe durch die Person |
 | Push-Benachrichtigungen | Einwilligung über die Browser-Berechtigung, jederzeit widerrufbar |
 | Mail-Digest | berechtigtes Interesse bzw. Mitgliedschaft; Abmeldung per Ein-Klick |
 | Sicherheitslogs, Audit-Log | Art. 6 Abs. 1 lit. f (Sicherheit, Nachvollziehbarkeit) |

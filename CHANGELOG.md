@@ -6,6 +6,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Adresse im Profil:** Neben dem Wohnort gibt es auf Wunsch des Vereins ein Feld für die ganze Adresse. Eingeschaltet wird es unter Verwaltung ›
+  Profil und Sportarten, Standard ist aus. Adressen lassen sich aus easyVerein oder einer CSV übernehmen. Sehen kann sie zuerst nur die Person
+  selbst, und nur sie kann sie freigeben.
+
 ## [0.8.16] - 2026-12-27
 
 ### Neu

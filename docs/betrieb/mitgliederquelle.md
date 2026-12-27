@@ -13,6 +13,22 @@ Die Quelle liefert Name, Eintrittsjahr, Status (aktiv oder ausgetreten), E-Mail-
 lassen sich in der App nicht ändern. Anzeigename, Bild und Profilfelder gehören weiter der App. Unabhängig vom Status
 der Quelle kann ein Admin den App-Zugang einer Person sperren.
 
+### Adressen übernehmen
+
+Auf Wunsch kommt auch die **Anschrift** aus easyVerein oder der CSV ins Profil (Standard aus):
+
+1. Unter **Verwaltung › Profil und Sportarten** das Feld „Adresse“ einschalten.
+2. In der Mitgliederquelle „Adressen übernehmen“ einschalten. Es gilt ab dem nächsten Abgleich bzw. der nächsten Datei.
+
+Zuerst sieht jede Person nur ihre eigene Adresse. Freigeben kann nur sie selbst, kein Admin. Der Abgleich hält die Adresse
+aktuell und lässt die Freigabe, wie sie ist. In der App lässt sie sich nicht ändern. Wer schon selbst eine Adresse eingetragen
+hat, behält sie. Übernommen werden nur vollständige Anschriften (Straße, PLZ, Ort). Schaltest du die Übernahme oder das Feld aus,
+löscht clubforge die übernommenen Adressen sofort. Liefert die Quelle gar keine Anschrift (Spalten fehlen, der Schlüssel darf sie
+nicht lesen), bleibt alles, wie es ist, und der Bericht weist darauf hin. Ein Dienst oder Plugin liefert keine Anschriften.
+
+Aus easyVerein liest clubforge dafür die private Anschrift des Kontakts (`street`, `zip`, `city`, `country`), und nur bei
+eingeschalteter Übernahme. Prüft vorher, ob eure Datenschutzinformation das abdeckt.
+
 ## Ablauf eines Abgleichs
 
 1. Die Quelle wird gelesen (easyVerein über die API, CSV aus der hochgeladenen Datei, ein Dienst liefert sie selbst).
@@ -143,13 +159,14 @@ Für jedes Programm, das eine Tabelle ausgeben kann. clubforge erkennt übliche 
 oder „E-Mail“; im Schritt **Spalten** änderst du die Zuordnung. Die Vorlage gibt es auf der Admin-Seite („Vorlage herunterladen“):
 
 ```
-externe_id;vorname;nachname;status;eintrittsjahr;email;email_2;abteilungen
-1001;Erika;Beispiel;aktiv;2019;erika.beispiel@example.org;;Triathlon|Radsport
+externe_id;vorname;nachname;status;eintrittsjahr;email;email_2;abteilungen;strasse;plz;ort;land
+1001;Erika;Beispiel;aktiv;2019;erika.beispiel@example.org;;Triathlon|Radsport;Musterweg 1;12345;Musterstadt;
 ```
 
 - Trennzeichen `;`, `,` oder Tabulator (wird erkannt), UTF-8, die erste Zeile sind die Spaltennamen.
 - Pflicht: `externe_id`, `vorname`, `nachname`, `email`. `status` leer zählt als aktiv; sonst `aktiv` oder `ausgetreten`.
 - `abteilungen` mit `|` getrennt, Namen wie in der Zuordnung auf der Admin-Seite.
+- `strasse`, `hausnummer` (falls eigene Spalte), `plz`, `ort`, `land` sind optional und zählen nur mit „Adressen übernehmen“.
 - **Die Datei ist immer der vollständige Bestand.** Wer fehlt, wird deaktiviert (mit Löschschutz).
 - Fehlerhafte Zeilen (fehlende Pflichtspalte, doppelte ID, unbekannter Status) sperren die Übernahme. Der Probelauf zeigt
   sie mit Zeilennummer.
