@@ -6,6 +6,22 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Bilder in der App vergrößern:** In der Großansicht vergrößern Kneifen und Doppeltippen, ein Finger verschiebt das Bild. Herunterziehen schließt.
+- **Nachricht kopieren:** Wer eine Nachricht antippt oder lange drückt, kann ihren Text kopieren.
+- **Termin in den Kalender (iPhone, iPad):** „Teilen“ am Termin bietet auch dort den Termin als Kalenderdatei an.
+
+### Behoben
+
+- **Bilder und Dateien sichern (iPhone, iPad):** Statt Safari öffnet sich das Teilen-Blatt mit „Bild sichern“ und „In Dateien sichern“.
+- **Teilnehmerliste und Termin-Link teilen (iPhone, iPad):** Die Liste kommt als CSV-Datei statt als langer Text an, der Link steht nur noch einmal da.
+- **Eingabezeile im Chat (iPhone, iPad):** Nach dem Senden eines langen Textes ist sie sofort wieder eine Zeile hoch.
+- **Mehrzeilige Felder (iPhone, iPad):** Beim Schreiben bleibt die Zeile mit dem Cursor über der Tastatur.
+- **Bilder in Nachrichten:** Mehrere Bilder stehen als Raster nebeneinander, ein einzelnes ist größer. Vor dem Senden zeigt auch die App eine kleine Vorschau.
+- **Kamera nicht erlaubt:** Unter dem Hinweis führt ein Knopf direkt in die Einstellungen.
+- **„Person blockieren“** an einer Nachricht ist kein großer roter Knopf mehr.
+
 ## [0.8.12] - 2026-12-27
 
 ### Behoben
