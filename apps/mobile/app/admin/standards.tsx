@@ -3,7 +3,7 @@
  * Benachrichtigungen für diesen Verein. Was eine Person selbst eingestellt hat, geht weiter vor. Je Thema eine Zeile;
  * Schalter und Auswahlen gelten sofort, Zahlen speichert die Leiste am unteren Rand.
  */
-import { type Channels, DEFAULT_EVENT, dmHistoryForNew, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, parsePersonGb, PERSON_GB, personGb, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS, parseWithin, VIDEO_PARALLEL, VIDEO_SECONDS, videoParallel, videoSeconds } from '@clubforge/core';
+import { type Channels, DEFAULT_EVENT, dmHistoryForNew, readReceiptsOn, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, parsePersonGb, PERSON_GB, personGb, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS, parseWithin, VIDEO_PARALLEL, VIDEO_SECONDS, videoParallel, videoSeconds } from '@clubforge/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -13,6 +13,7 @@ import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
 import { Topic, UnsavedBar, useDraft, useInstant } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
+import { HolidaySetting } from '../../src/ui/holiday-setting';
 import { Button, Group, Section, Segmented, Switch, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
@@ -110,14 +111,29 @@ export default function AdminDefaults() {
           </View>
         </Topic>
 
-        <Topic {...topic('chats')} title={tr('admin.defaults.chats')} sub={tr(dmHistoryForNew(cfg) ? 'admin.defaults.dmHistoryShortOn' : 'admin.defaults.dmHistoryShortOff')}>
-          <SwitchRow
-            testID="def-dm-history"
-            label={tr('admin.defaults.dmHistory')}
-            help={tr('admin.defaults.dmHistoryHelp')}
-            value={dmHistoryForNew(cfg)}
-            onChange={(on) => void a.save('chats', { dm_history_for_new: on }, on ? tr('admin.defaults.dmHistoryOn') : tr('admin.defaults.dmHistoryOff'))}
-          />
+        <HolidaySetting a={a} {...topic('holidays')} />
+
+        <Topic
+          {...topic('chats')}
+          title={tr('admin.defaults.chats')}
+          sub={`${tr(readReceiptsOn(cfg) ? 'admin.defaults.receiptsShortOn' : 'admin.defaults.receiptsShortOff')}. ${tr(dmHistoryForNew(cfg) ? 'admin.defaults.dmHistoryShortOn' : 'admin.defaults.dmHistoryShortOff')}`}
+        >
+          <View>
+            <SwitchRow
+              testID="def-read-receipts"
+              label={tr('admin.defaults.receipts')}
+              help={tr('admin.defaults.receiptsHelp')}
+              value={readReceiptsOn(cfg)}
+              onChange={(on) => void a.save('read_receipts', { enabled: on }, on ? tr('admin.defaults.receiptsOn') : tr('admin.defaults.receiptsOff'))}
+            />
+            <SwitchRow
+              testID="def-dm-history"
+              label={tr('admin.defaults.dmHistory')}
+              help={tr('admin.defaults.dmHistoryHelp')}
+              value={dmHistoryForNew(cfg)}
+              onChange={(on) => void a.save('chats', { dm_history_for_new: on }, on ? tr('admin.defaults.dmHistoryOn') : tr('admin.defaults.dmHistoryOff'))}
+            />
+          </View>
         </Topic>
 
         <Topic

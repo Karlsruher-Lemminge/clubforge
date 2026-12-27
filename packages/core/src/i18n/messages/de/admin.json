@@ -241,6 +241,11 @@
         "label": "Apps",
         "help": "Mitglieder melden sich bei Apps des Vereins mit ihrem Vereinskonto an. Welche es gibt und wer sie nutzen darf, legst du unter Verwaltung › Apps fest",
         "off": "Niemand kann sich mehr bei einer App anmelden. Wer dort schon angemeldet ist, bleibt es, bis die Sitzung der App endet."
+      },
+      "live_location": {
+        "label": "Live-Standort",
+        "help": "Mitglieder teilen in Termin-, Fahrt- und Direktchats für begrenzte Zeit, wo sie sind. Gespeichert wird nur der letzte Punkt, nie der Weg (standardmäßig aus)",
+        "off": "Laufende Freigaben enden, ihre Punkte werden gelöscht."
       }
     },
     "unavailableVideo": "Auf diesem Server nicht verfügbar: Der Dienst zum Umwandeln von Videos läuft nicht. Die Technik kann ihn einrichten.",
@@ -688,7 +693,8 @@
       "screen": "Bildschirme",
       "meet": "Videotreffen",
       "address_owner": "Geteilte Adressen",
-      "rudel": "{^groups}"
+      "rudel": "{^groups}",
+      "poll": "Umfragen"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -821,7 +827,8 @@
       "meet_disconnect": "Google-Konto für Videotreffen getrennt",
       "address_owner_set": "Geteilte Adresse zugeordnet",
       "address_owner_unset": "Zuordnung einer Adresse aufgehoben",
-      "rudel_add_members": "Mehrere Personen hinzugefügt"
+      "rudel_add_members": "Mehrere Personen hinzugefügt",
+      "poll_export": "Ergebnis einer Umfrage exportiert"
     },
     "field": {
       "name": "Name",
@@ -1090,7 +1097,13 @@
     "membersShortMail": "Mails auch vorher",
     "membersShortNoMail": "Mails erst danach",
     "filesShort": "{count} GB pro Person",
-    "videosShort": "Bis {max} Sekunden, {count} gleichzeitig"
+    "videosShort": "Bis {max} Sekunden, {count} gleichzeitig",
+    "receipts": "Lesebestätigung",
+    "receiptsShortOn": "Lesebestätigung an",
+    "receiptsShortOff": "Lesebestätigung aus",
+    "receiptsHelp": "Gilt für alle Chats. Wer eine Nachricht schreibt, sieht, wer sie gelesen hat. Jede Person kann das für sich ausschalten.",
+    "receiptsOn": "Die Lesebestätigung ist eingeschaltet und gilt ab jetzt.",
+    "receiptsOff": "Die Lesebestätigung ist für alle ausgeschaltet."
   },
   "gcal": {
     "subtitle": "{^events} automatisch in die Kalender des Vereins übertragen",
@@ -1909,5 +1922,35 @@
     "max": "Höchstens {count}.",
     "moduleOn": "„{name}“ einschalten",
     "selected": "{count} ausgewählt"
+  },
+  "holidays": {
+    "region": {
+      "DE-BW": "Baden-Württemberg",
+      "DE-BY": "Bayern",
+      "DE-BE": "Berlin",
+      "DE-BB": "Brandenburg",
+      "DE-HB": "Bremen",
+      "DE-HH": "Hamburg",
+      "DE-HE": "Hessen",
+      "DE-MV": "Mecklenburg-Vorpommern",
+      "DE-NI": "Niedersachsen",
+      "DE-NW": "Nordrhein-Westfalen",
+      "DE-RP": "Rheinland-Pfalz",
+      "DE-SL": "Saarland",
+      "DE-SN": "Sachsen",
+      "DE-ST": "Sachsen-Anhalt",
+      "DE-SH": "Schleswig-Holstein",
+      "DE-TH": "Thüringen"
+    },
+    "title": "Feiertage im Kalender",
+    "help": "Der Kalender zeigt allen die gesetzlichen Feiertage des gewählten Bundeslands.",
+    "label": "Bundesland",
+    "none": "Keine Feiertage",
+    "localHelp": {
+      "assumption": "Gilt in Bayern nur in Gemeinden mit überwiegend katholischer Bevölkerung.",
+      "peace_festival": "8. August, gilt nur in der Stadt Augsburg.",
+      "corpus_christi": "Gilt hier nur in einzelnen Gemeinden."
+    },
+    "saved": "Feiertage gespeichert"
   }
 }

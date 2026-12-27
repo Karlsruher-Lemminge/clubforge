@@ -20,6 +20,7 @@ import { LocaleFromAccount } from '../src/locale-sync';
 import { AttachmentsProvider } from '../src/attachments-provider';
 import { listenForOpen } from '../src/push';
 import { startShell } from '../src/pwa';
+import { LiveLocationProvider } from '../src/live-location';
 import { SessionProvider, useSession } from '../src/session';
 import { leave } from '../src/ui/back';
 import { EdgeBack } from '../src/ui/edge-back';
@@ -81,6 +82,7 @@ function Gate() {
     <DisplayChoiceGate>
     <GroupTonesProvider>
     <AttachmentsProvider>
+    <LiveLocationProvider>
       <ImageViewerHost>
         <QuickSearchProvider>
         <Shell>
@@ -94,6 +96,7 @@ function Gate() {
         </Shell>
         </QuickSearchProvider>
       </ImageViewerHost>
+    </LiveLocationProvider>
     </AttachmentsProvider>
     </GroupTonesProvider>
     </DisplayChoiceGate>

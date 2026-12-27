@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { useI18n } from '../i18n';
-import { lineData, MAP_PADDING, type MapCanvasProps, pointsData } from '../maps';
+import { LABEL_FONT, lineData, MAP_PADDING, type MapCanvasProps, pointsData } from '../maps';
 
 const WORKER_URL = '/maplibre/maplibre-gl-worker.mjs';
 const LOAD_TIMEOUT_MS = 15_000;
@@ -57,7 +57,8 @@ function style(p: MapCanvasProps, baseStyle: Library['baseStyle'], locale: Local
       ...base.layers,
       { id: 'cf-line-halo', type: 'line', source: 'cf-line', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': p.halo, 'line-width': 7 } },
       { id: 'cf-line', type: 'line', source: 'cf-line', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': p.lineColor, 'line-width': 4 } },
-      { id: 'cf-points', type: 'circle', source: 'cf-points', paint: { 'circle-radius': 7, 'circle-color': ['get', 'color'], 'circle-stroke-color': p.halo, 'circle-stroke-width': 2.5 } },
+      { id: 'cf-points', type: 'circle', source: 'cf-points', paint: { 'circle-radius': ['get', 'radius'], 'circle-color': ['get', 'color'], 'circle-stroke-color': p.halo, 'circle-stroke-width': 2.5 } },
+      { id: 'cf-labels', type: 'symbol', source: 'cf-points', layout: { 'text-field': ['get', 'label'], 'text-font': LABEL_FONT, 'text-size': 13, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': ['get', 'labelColor'] } },
       { id: 'cf-cursor', type: 'circle', source: 'cf-cursor', paint: { 'circle-radius': 6, 'circle-color': p.halo, 'circle-stroke-color': p.lineColor, 'circle-stroke-width': 3 } },
     ],
   };
@@ -115,6 +116,8 @@ export function MapCanvas(p: MapCanvasProps) {
         m.once('load', () => {
           loaded = true;
           clearTimeout(timer);
+          // Während des Ladens bewegte Punkte nachholen
+          m.getSource<GeoJSONSource>('cf-points')?.setData(pointsData(props.current.points ?? []));
         });
       })
       .catch(fail);
@@ -124,13 +127,22 @@ export function MapCanvas(p: MapCanvasProps) {
       map.current?.remove();
       map.current = null;
     };
-    // Neu aufbauen nur bei anderem Grundstil (Hell/Dunkel, Sprache); Linie und Punkte ändern sich nicht im laufenden Betrieb
+    // Neu aufbauen nur bei anderem Grundstil (Hell/Dunkel, Sprache); die Linie ändert sich nicht im laufenden Betrieb
   }, [near, p.dark, p.maps, locale]);
 
   useEffect(() => {
     const src = map.current?.getSource<GeoJSONSource>('cf-cursor');
     src?.setData(p.cursor ? pointsData([{ at: p.cursor, color: p.lineColor }]) : empty);
   }, [p.cursor, p.lineColor]);
+
+  useEffect(() => {
+    map.current?.getSource<GeoJSONSource>('cf-points')?.setData(pointsData(p.points ?? []));
+  }, [p.points]);
+
+  useEffect(() => {
+    const { view } = props.current;
+    if (p.fitKey !== undefined && 'bounds' in view) map.current?.fitBounds(view.bounds, { padding: MAP_PADDING, maxZoom: 16 });
+  }, [p.fitKey]);
 
   return <View ref={ref} accessibilityRole="image" accessibilityLabel={p.label} testID="map-canvas" style={p.fill ? { flex: 1 } : { height: p.height, width: '100%' }} />;
 }

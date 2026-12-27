@@ -32,9 +32,10 @@ function checkStoreLinks(): void {
 
 /**
  * Begründungstexte der Systemabfragen. iOS nimmt sie je Sprache aus InfoPlist.strings (`locales`); dort ersetzt es kein
- * $(PRODUCT_NAME), deshalb steht der Name im Text. Standort, Face ID und Erinnerungen fragt die App nie ab,
- * aber MapLibre, expo-secure-store und expo-calendar enthalten die Aufrufe, und Apple verlangt dafür einen Text. Nach dem
- * Kalender fragt nur iOS 16; ab iOS 17 geht der Dialog zum Eintragen ohne.
+ * $(PRODUCT_NAME), deshalb steht der Name im Text. Face ID und Erinnerungen fragt die App nie ab,
+ * aber expo-secure-store und expo-calendar enthalten die Aufrufe, und Apple verlangt dafür einen Text. Nach dem
+ * Kalender fragt nur iOS 16; ab iOS 17 geht der Dialog zum Eintragen ohne. Den Standort (F-CHAT-10) gibt es nur „beim Verwenden
+ * der App“, für „immer“ steht hier bewusst kein Text.
  */
 function permissionTexts(app: string): Record<'de' | 'en', Record<string, string>> {
   return {
@@ -46,7 +47,7 @@ function permissionTexts(app: string): Record<'de' | 'en', Record<string, string
       NSCalendarsFullAccessUsageDescription: `${app} fragt deinen Kalender nicht ab. Termine trägst du im Dialog des Systems selbst ein.`,
       NSRemindersUsageDescription: `${app} fragt deine Erinnerungen nicht ab. Die Kalenderbibliothek enthält diese Funktion, die App nutzt sie nicht.`,
       NSRemindersFullAccessUsageDescription: `${app} fragt deine Erinnerungen nicht ab. Die Kalenderbibliothek enthält diese Funktion, die App nutzt sie nicht.`,
-      NSLocationWhenInUseUsageDescription: `${app} fragt deinen Standort nicht ab. Die Kartenbibliothek enthält diese Funktion, die App nutzt sie nicht.`,
+      NSLocationWhenInUseUsageDescription: `${app} nutzt deinen Standort nur, während du ihn in einem Chat teilst und die App offen ist. Gespeichert wird nur der letzte Punkt.`,
       NSFaceIDUsageDescription: `${app} fragt Face ID nicht ab. Der sichere Speicher für deine Anmeldung enthält diese Funktion, die App nutzt sie nicht.`,
     },
     en: {
@@ -57,7 +58,7 @@ function permissionTexts(app: string): Record<'de' | 'en', Record<string, string
       NSCalendarsFullAccessUsageDescription: `${app} does not read your calendar. You add events yourself in the system dialog.`,
       NSRemindersUsageDescription: `${app} does not ask for your reminders. The calendar library contains this feature, but the app does not use it.`,
       NSRemindersFullAccessUsageDescription: `${app} does not ask for your reminders. The calendar library contains this feature, but the app does not use it.`,
-      NSLocationWhenInUseUsageDescription: `${app} does not ask for your location. The map library contains this feature, but the app does not use it.`,
+      NSLocationWhenInUseUsageDescription: `${app} uses your location only while you share it in a chat and the app is open. Only the latest point is stored.`,
       NSFaceIDUsageDescription: `${app} does not ask for Face ID. The secure storage for your sign-in contains this feature, but the app does not use it.`,
     },
   };
@@ -80,6 +81,7 @@ const COLLECTED_DATA = [
   'EmailsOrTextMessages',
   'PhotosorVideos', // so schreibt Apple es
   'OtherUserContent',
+  'PreciseLocation',
   'CustomerSupport',
   'SearchHistory',
   'UserID',
@@ -138,8 +140,21 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // Apple verlangt (Befund am Archiv 0.7.0). Andere Builds bleiben bei den vorgebauten, sie sind deutlich schneller fertig.
   const store = process.env.CF_STORE_BUILD === '1';
   plugins.push(['expo-build-properties', { android: { minSdkVersion: ANDROID_MIN_SDK }, ...(store ? { ios: { usePrecompiledModules: false } } : {}) }]);
-  // Karten (SPEC.md § 8.8): MapLibre Native, Kacheln vom Vereinsserver (pmtiles://); kein Standort, keine Berechtigung
+  // Karten (SPEC.md § 8.8): MapLibre Native, Kacheln vom Vereinsserver (pmtiles://); keine Berechtigung
   plugins.push('@maplibre/maplibre-react-native');
+  // Live-Standort (F-CHAT-10): nur im Vordergrund. Ohne die Angaben trüge das Plugin Texte für „immer“ ein
+  plugins.push([
+    'expo-location',
+    {
+      locationWhenInUsePermission: texts.de.NSLocationWhenInUseUsageDescription,
+      locationAlwaysAndWhenInUsePermission: false,
+      locationAlwaysPermission: false,
+      motionUsagePermission: false,
+      isIosBackgroundLocationEnabled: false,
+      isAndroidBackgroundLocationEnabled: false,
+      isAndroidForegroundServiceEnabled: false,
+    },
+  ]);
   // Mitteilungen über das Push-Gateway (CF_NATIVE_PUSH=0 baut ohne) und eigener Android-Release-Schlüssel
   plugins.push(['./plugins/with-native-push', { icon: './assets/brand/icon-notification.png', color: '#d9540c' }]);
   plugins.push('./plugins/with-android-signing');
@@ -155,8 +170,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     privacyManifests: PRIVACY_MANIFEST,
     ...(bundleId ? { bundleIdentifier: bundleId } : {}),
   };
-  // expo-calendar trägt beide ein, der Dialog zum Eintragen (Intent) braucht sie nicht
-  let android: ExpoConfig['android'] = { ...config.android, blockedPermissions: ['android.permission.READ_CALENDAR', 'android.permission.WRITE_CALENDAR'] };
+  // expo-calendar trägt beide ein, der Dialog zum Eintragen (Intent) braucht sie nicht; Standort nie im Hintergrund
+  let android: ExpoConfig['android'] = { ...config.android, blockedPermissions: ['android.permission.READ_CALENDAR', 'android.permission.WRITE_CALENDAR', 'android.permission.ACCESS_BACKGROUND_LOCATION', 'android.permission.FOREGROUND_SERVICE_LOCATION'] };
   if (multi) {
     ios = { ...ios, icon: './assets/brand/icon.png' };
     android = {

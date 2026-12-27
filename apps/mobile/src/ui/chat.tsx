@@ -51,6 +51,7 @@ import { useMentionPlugins } from '../mention-plugins';
 import { copyToClipboard } from '../clipboard';
 import { READABLE_SCALE } from '../display';
 import { useI18n } from '../i18n';
+import { useReceiptsAvailable } from '../receipts';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { LettersIcon, ListChecks, Paperclip, Plug, SendHorizontal, X } from './icons';
@@ -64,6 +65,7 @@ import { LinkCard } from './link-card';
 import { MessageText } from './markdown';
 import { PollCard } from './poll';
 import { BlockDialog, type BlockRequest } from './block';
+import { ReadersSheet, ReceiptLine } from './receipts';
 import { ReplyDragArea, ReplyDragRow } from './reply-drag';
 import { ReportDialog, type ReportTarget } from './report';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, type Theme, useTheme } from './theme';
@@ -254,6 +256,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   const uploads = useUploads({ videoSeconds: videosOn ? maxVideo : null });
   const attachOn = useAttachmentsEnabled();
   const attachments = useConversationAttachments(conversationId);
+  const receipts = useReceiptsAvailable();
+  const [readersOf, setReadersOf] = useState<string | null>(null);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const [blocking, setBlocking] = useState<BlockRequest | null>(null);
   const reported = useReportedTargets('message');
@@ -730,6 +734,10 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
         setOlder((cur) => cur.map((x) => (x.id === m.id ? { ...x, link_preview: null } : x))); // nachgeladene liegen nicht in der Datenbank
         void removeLinkPreview(db, m.id, url);
       },
+      readers: (m) => {
+        setPicker(null);
+        setReadersOf(m.id);
+      },
       report: (m) => {
         setPicker(null);
         setReporting({ type: 'message', id: m.id, authorId: m.author_id, authorName: m.display_name, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) });
@@ -748,10 +756,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
     };
   }, [db, me, tr]);
   const ctx = useMemo<ItemCtx>(
-    () => ({ me, t, canModerate: isAdmin && (conv?.kind === 'channel' || conv?.kind === 'topic'), canReply: !blockedReason, canVote, blockedIds, reported, actions }),
-    [me, t, isAdmin, conv?.kind, blockedReason, canVote, blockedIds, reported, actions],
+    () => ({ me, t, canModerate: isAdmin && (conv?.kind === 'channel' || conv?.kind === 'topic'), canReply: !blockedReason, canVote, blockedIds, reported, actions, receipts, dm: conv?.kind === 'dm' }),
+    [me, t, isAdmin, conv?.kind, blockedReason, canVote, blockedIds, reported, actions, receipts],
   );
 
+  // Lesebestätigung nur unter der letzten eigenen Nachricht, ältere über ihr Menü
+  const lastMine = useMemo(() => (receipts ? visible.find((m) => m.author_id === me && !m.deleted_at && !m.system_type && m.pending === 0)?.id : undefined), [receipts, visible, me]);
   const renderItem = useCallback(
     ({ item: m, index }: { item: Msg; index: number }) => {
       const mine = m.author_id === me;
@@ -774,11 +784,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
           revealed={!!shown[m.id]}
           atts={attachmentsOf(m.id)}
           focused={focused === m.id}
+          receipt={lastMine === m.id}
           ctx={ctx}
         />
       );
     },
-    [visible, me, picker, armed, shown, ctx, attachmentsOf, focused],
+    [visible, me, picker, armed, shown, ctx, attachmentsOf, focused, lastMine],
   );
 
   return (
@@ -852,6 +863,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
         </View>
       ) : null}
       {blocking ? <BlockDialog request={blocking} onClose={() => setBlocking(null)} /> : null}
+      {readersOf ? <ReadersSheet messageId={readersOf} onClose={() => setReadersOf(null)} /> : null}
       {reporting ? <ReportDialog target={reporting} onClose={() => setReporting(null)} /> : null}
       {blockedReason ? (
         <View style={[styles.note, { borderTopColor: t.divider }]}>
@@ -1051,6 +1063,7 @@ interface ItemActions {
   removePreview: (m: Msg, url: string) => void;
   block: (m: Msg, alreadyBlocked: boolean) => void;
   report: (m: Msg) => void;
+  readers: (m: Msg) => void;
 }
 
 interface ItemCtx {
@@ -1064,6 +1077,9 @@ interface ItemCtx {
   /** Von mir gemeldet: für mich zugeklappt (F-CHAT-08 AK2) */
   reported: Set<string>;
   actions: ItemActions;
+  /** Server und Verein bieten die Lesebestätigung an */
+  receipts: boolean;
+  dm: boolean;
 }
 
 interface ItemProps {
@@ -1079,6 +1095,8 @@ interface ItemProps {
   atts?: AttachmentRow[];
   /** angesprungen aus der Suche: kurz hervorgehoben */
   focused: boolean;
+  /** letzte eigene Nachricht: „Gelesen von n“ darunter */
+  receipt: boolean;
   ctx: ItemCtx;
 }
 
@@ -1093,7 +1111,7 @@ const WATCHED: (keyof Msg)[] = [
  * nur, was sich im Inhalt geändert hat (gemessen: das Neuzeichnen aller Zeilen war der größte Teil der Latenz im Chat).
  */
 const MessageItem = memo(
-  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, focused, ctx }: ItemProps) {
+  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, focused, receipt, ctx }: ItemProps) {
     const { t, me, actions: a } = ctx;
     const { t: tr, locale } = useI18n();
     const onMine = mine;
@@ -1271,6 +1289,7 @@ const MessageItem = memo(
                 {meta}
               </Pressable>
             )}
+            {receipt ? <ReceiptLine messageId={m.id} dm={ctx.dm} onOpen={() => a.readers(m)} /> : null}
             {counts.size > 0 || open ? (
               <Row style={{ flexWrap: 'wrap', gap: 6 }}>
                 {[
@@ -1302,6 +1321,7 @@ const MessageItem = memo(
                 {m.body.trim() && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden' ? (
                   <Button testID="msg-copy" kind="secondary" label={tr('chat.message.copy')} onPress={() => a.copy(m)} />
                 ) : null}
+                {mine && m.pending === 0 && ctx.receipts ? <Button testID="msg-readers" kind="secondary" label={tr('chat.receipts.menu')} onPress={() => a.readers(m)} /> : null}
                 {mine && m.pending === 0 && !poll ? <Button testID="msg-edit" kind="secondary" label={tr('common.edit')} onPress={() => a.edit(m)} /> : null}
                 {mine && m.pending === 0 && card && !poll ? <Button testID="msg-remove-preview" kind="secondary" label={tr('chat.message.removePreview')} onPress={() => a.removePreview(m, card.url)} /> : null}
                 {(mine || ctx.canModerate) && m.pending === 0 ? (
@@ -1327,7 +1347,7 @@ const MessageItem = memo(
   },
   (p, n) =>
     p.ctx === n.ctx && p.mine === n.mine && p.grouped === n.grouped && p.dayBreak === n.dayBreak && p.firstUnread === n.firstUnread && p.open === n.open && p.armed === n.armed &&
-    p.revealed === n.revealed && p.atts === n.atts && p.focused === n.focused && WATCHED.every((k) => p.m[k] === n.m[k]),
+    p.revealed === n.revealed && p.atts === n.atts && p.focused === n.focused && p.receipt === n.receipt && WATCHED.every((k) => p.m[k] === n.m[k]),
 );
 
 const styles = StyleSheet.create({

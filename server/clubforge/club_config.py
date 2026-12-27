@@ -30,7 +30,7 @@ from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
               "search", "legal", "chats", "members", "moderation", "files", "videos", "personal_api",
-              "profile_fields"]
+              "profile_fields", "calendar", "read_receipts"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -94,17 +94,17 @@ class Brand(_Strict):
 
 MODULES = ("rides", "polls", "news", "attachments", "guests", "direct_messages", "directory", "ical", "integrations",
            "gcal", "link_previews", "attendance", "videos",
-           "personal_api", "apps")
+           "personal_api", "apps", "live_location")
 MODULE_LABEL = {"rides": "Mitfahrten", "polls": "Umfragen", "news": "Neuigkeiten", "attachments": "Anhänge",
                 "guests": "Gäste", "direct_messages": "Direktnachrichten", "directory": "Verzeichnis",
                 "ical": "Kalender-Abo", "integrations": "Integrationen", "gcal": "Google-Kalender",
                 "link_previews": "Linkvorschau", "attendance": "Anwesenheit", "videos": "Videos",
-                "personal_api": "Zugriff für Programme", "apps": "Apps"}
+                "personal_api": "Zugriff für Programme", "apps": "Apps", "live_location": "Live-Standort"}
 # Standardmäßig aus, bis ein Admin sie einschaltet oder CF_MODULES sie nennt: Integrationen öffnen den Verein nach
 # außen, der Google-Kalender-Abgleich gibt Termine an Google, Anwesenheit ist eine zusätzliche Erhebung über Personen,
 # Videos brauchen viel Rechenzeit und Speicher, Keys lassen Programme als eine Person handeln, Apps bekommen Angaben zu
-# Personen
-DEFAULT_OFF = ("integrations", "gcal", "attendance", "videos", "personal_api", "apps")
+# Personen, und der Live-Standort zeigt, wo jemand gerade ist
+DEFAULT_OFF = ("integrations", "gcal", "attendance", "videos", "personal_api", "apps", "live_location")
 # Commands je Modul (Präfix oder voller Name); Gäste prüft commitment.set selbst
 MODULE_COMMANDS = {"rides": ("ride.",), "polls": ("poll.",), "news": ("news.",),
                    "direct_messages": ("conversation.create_dm", "conversation.add_participants", "conversation.leave"),
@@ -124,6 +124,7 @@ class Modules(_Strict):
     integrations: bool | None = None
     gcal: bool | None = None
     link_previews: bool | None = None
+    live_location: bool | None = None
     attendance: bool | None = None
     personal_api: bool | None = None
     apps: bool | None = None
@@ -302,6 +303,12 @@ class Chats(_Strict):
     dm_history_for_new: bool | None = None
 
 
+class ReadReceipts(_Strict):
+    """Lesebestätigung (Migration 0092, `cf_receipts_from`), Standard an. Ein eigener Schlüssel statt eines Felds in
+    `chats`: Ältere Apps speichern `chats` als Ganzes und schalteten sie sonst wieder ein."""
+    enabled: bool
+
+
 class Members(_Strict):
     # Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen (`cf_hidden_until_login`, `member.listed`)
     # bzw. ohne Mails (Benachrichtigungen, Zusammenfassung); None = Standard aus
@@ -350,12 +357,34 @@ class Videos(_Strict):
     parallel: int | None = Field(default=None, ge=1, le=videoconv.MAX_PARALLEL)
 
 
+# Bundesländer nach ISO 3166-2 und die Feiertage, die nur in einem Teil davon gelten; gerechnet wird in der App
+# (packages/core/src/holidays.ts, beide gemeinsam ändern)
+Region = Literal["DE-BW", "DE-BY", "DE-BE", "DE-BB", "DE-HB", "DE-HH", "DE-HE", "DE-MV", "DE-NI", "DE-NW", "DE-RP",
+                 "DE-SL", "DE-SN", "DE-ST", "DE-SH", "DE-TH"]
+LOCAL_HOLIDAYS: dict[str, tuple[str, ...]] = {
+    "DE-BY": ("assumption", "peace_festival"), "DE-SN": ("corpus_christi",), "DE-TH": ("corpus_christi",)}
+
+
+class Calendar(_Strict):
+    # Gesetzliche Feiertage im Kalender; None = keine
+    holidays: Region | None = None
+    local_holidays: list[Literal["assumption", "peace_festival", "corpus_christi"]] = Field(default_factory=list,
+                                                                                            max_length=3)
+
+    @model_validator(mode="after")
+    def _known(self) -> "Calendar":
+        if set(self.local_holidays) - set(LOCAL_HOLIDAYS.get(self.holidays or "", ())):
+            raise ValueError("Diesen Feiertag gibt es in diesem Bundesland nicht")
+        return self
+
+
 CATALOG: dict[str, type[BaseModel]] = {
     "terms": Terms, "brand": Brand, "modules": Modules, "profile": Profile, "info_pages": InfoPages,
     "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
     "legal": Legal, "chats": Chats, "members": Members, "moderation": Moderation, "files": Files,
     "personal_api": PersonalApi,
-    "videos": Videos, "profile_fields": ProfileFields,
+    "videos": Videos, "profile_fields": ProfileFields, "calendar": Calendar,
+    "read_receipts": ReadReceipts,
 }
 
 
@@ -473,6 +502,10 @@ NO_S3, NO_VIDEO = "Kein Speicher für Dateien (S3) eingerichtet", "Der Dienst zu
 REASON_KEY = {NO_S3: "errors.no_s3", NO_VIDEO: "errors.no_video"}
 # Ein Modul, das ein anderes braucht: ist jenes aus, ist es auch aus
 REQUIRES = {"videos": "attachments"}
+
+
+def read_receipts(conn: Connection) -> bool:
+    return (load(conn).get("read_receipts") or {}).get("enabled") is not False
 
 
 def unavailable(s: Any = None) -> dict[str, str]:

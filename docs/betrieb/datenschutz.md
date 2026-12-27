@@ -121,6 +121,9 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Sitzungen (mit App-Version, Plattform und Hauptversion des Betriebssystems, je Sitzung nur der letzte Stand; dazu der Zeitpunkt der Anmeldung beim Anbieter, falls er ihn nennt) | 90 Tage nach Ablauf bzw. Abmeldung | `lifecycle.retention` |
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
 | Anwesenheit (`attendance`, nur mit eingeschaltetem Modul: Person, da oder nicht da, wer es wann eingetragen hat) | 24 Monate nach dem Termin gelöscht, bei der Anonymisierung und beim Löschen des ganzen Events sofort; es bleibt eine Zahl je Termin (`attendance_total`), nur für Verantwortliche und Vereins-Admins (nach dem Löschen des Events für niemanden) und nie auf Geräten | `lifecycle.retention`, `lifecycle.anonymize_due`, Trigger `event_attendance` |
+| Vorgemerkte späte Absagen (`late_decline`: Termin, Person, vorige Antwort, Zeitpunkt; nur auf dem Server), um sie den Verantwortlichen gebündelt zu melden | bis zum Beginn des Termins, höchstens 24 Stunden; bei der Anonymisierung sofort | `late_decline.report` (Worker, jede Minute), `lifecycle.OWN_ROWS` |
+| Lesestand (`conversation_participant`: Person, Unterhaltung, zuletzt gelesene Nachricht) und Schalter der Lesebestätigung (`read_receipt`). Wer eine Nachricht geschrieben hat, sieht die Namen der Lesenden, wenn Verein und beide Personen sie eingeschaltet haben; Standard an, ohne Uhrzeiten | solange die Person in der Unterhaltung ist, der Schalter bis zur Anonymisierung. Steht im Export | `cf_message_readers`, `lifecycle.OWN_ROWS` |
+| Live-Standort (`live_location`, nur mit eingeschaltetem Modul: Person, Chat, Beginn, Ende, letzter Punkt auf rund 11 m gerundet, Genauigkeit; kein Verlauf) | mit „Beenden“ und beim Abmelden sofort, beim Ablauf, nach Verlassen des Chats, Sperre, Austritt oder Ausschalten des Moduls binnen etwa einer Minute; sichtbar ist er dann schon nicht mehr. Nicht im Backup, im WAL oder in Protokollen. Steht im Export, solange er gilt | `live_location.sweep` (Worker, jede Minute), `cf_live_points`, `lifecycle.OWN_ROWS` |
 | Zurückgenommene Anwesenheit (`attendance_withdrawn`: Termin, Person, Zeitpunkt; nur auf dem Server) | 21 Tage nach dem Ende des Termins, bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
 | Teilnahme an geheimen Wahlen (`poll_ballot`: Person und Umfrage, ohne Zeitpunkt und ohne Wahl; `poll_tally`: Summen je Option) | mit der Nachricht der Umfrage; die Teilnahme auch bei der Anonymisierung, die Summe bleibt. Die Teilnahme steht im Export | `lifecycle.OWN_ROWS` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
@@ -138,7 +141,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Grenzen der Anmeldung (`login_attempt`: Adresse bzw. IP-Adresse, Zeitpunkt) | 1 Tag | `lifecycle.retention` |
 | Verknüpfte Anmeldekonten (`member_identity`: Anbieter, Kennung, Adresse beim Anbieter, letzte Nutzung) | bis die Person die Verknüpfung löst, der Anbieter gelöscht wird oder die Anonymisierung | `lifecycle.anonymize_due` |
 | Protokoll der Commands (`command_log`: Idempotency-Key, Person, Art der Änderung, Zeitpunkt, Antwort des Servers) | Antwort nach 30 Tagen auf Status und Fehlercode gekürzt; Eintrag nach 180 Tagen gelöscht (mindestens die längste Sitzung, `session_max_days`); bei der Anonymisierung sofort | `commands.housekeeping` (Worker, stündlich), `lifecycle.anonymize_due` |
-| Protokoll der Ereignisse (`domain_event`: Art der Änderung, betroffene Zeile, handelnde Person, Angaben für Benachrichtigungen und Integrationen) | 13 Monate, aber erst, wenn alle Verteiler im Worker es verarbeitet haben | `lifecycle.retention` |
+| Protokoll der Ereignisse (`domain_event`: Art der Änderung, betroffene Zeile, handelnde Person, Angaben für Benachrichtigungen und Integrationen; bei Terminen Zeit, Ort, Titel und Limit vor und nach einer Änderung. Daraus liest der Änderungsverlauf am Termin, sichtbar für alle, die ihn bearbeiten dürfen; Anonymisierte ohne Namen) | 13 Monate, aber erst, wenn alle Verteiler im Worker es verarbeitet haben | `lifecycle.retention` |
 | Festgelegte Adressen (`email_owner`: Adresse, Mitglied, wer es festgelegt hat und wann; lesbar für Vereins-Admins) | bis ein Admin die Festlegung aufhebt oder die Anonymisierung | `lifecycle.anonymize_due` |
 | Abgleich der Mitgliederquelle | hochgeladene CSV 7 Tage, Berichte 1 Jahr | `member_sync.cleanup` |
 | Konflikte der Mitgliederquelle | erledigte 30 Tage nach der Erledigung; abgelehnte Anmeldungen schließen nach 30 Tagen, also höchstens 60 Tage. Bei der Anonymisierung verlieren Konflikte Text und Adresse, Berichte die Einträge der Person | `member_sync.cleanup`, `member_sync.forget` |
@@ -163,6 +166,10 @@ ließe frische Änderungen ablehnen. Im Datenexport steht das Protokoll nicht: E
 dort schon (Profil, Zusagen, Nachrichten).
 
 Das gehört in die Datenschutzerklärung des Vereins (und in den Hinweis der App beim Einschalten selbstlöschender Nachrichten).
+
+**Live-Standort** (Modul, standardmäßig aus). Mitglieder teilen freiwillig und befristet, wo sie sind; es sehen alle, die den
+Chat lesen dürfen. Der Zweck (sich auf Ausfahrten oder Läufen finden) gehört vor dem Einschalten in die Datenschutzerklärung des
+Vereins, bei Minderjährigen auch die Frage der Einwilligung. „In der Karten-App öffnen“ gibt den Punkt an den Kartendienst des Geräts.
 
 **Anwesenheit** (Modul, standardmäßig aus). Wer es einschaltet, erhebt zusätzlich, wer bei welchem Termin war. Das
 sehen Verantwortliche des Termins, Vereins-Admins (nur bei Terminen, die sie selbst sehen) und die Person selbst (am Termin und im Datenexport), sonst niemand; es gibt
@@ -235,6 +242,12 @@ Nur mit den Rechten `stats:…`, die ein Vereins-Admin dem Plugin erteilt, und n
   den Verein kennt, erkennt manche Person. Erteilt das Recht nur, wenn die Zahlen nicht reichen.
 
 Termine privater Gruppen kommen in beiden nicht vor. Gespeichert wird dafür nichts zusätzlich.
+
+## Umfragen auswerten
+
+Wer eine Umfrage angelegt hat, sieht online, wer noch fehlt, und kann das Ergebnis mit Namen als CSV speichern (Eintrag im
+Audit-Log). Gespeichert wird dafür nichts Neues; die Datei liegt danach bei der Person. Bei anonymen Umfragen und geheimen
+Wahlen nennen Anzeige und Datei keine Namen, nur Summen.
 
 ## Geheime Wahl
 

@@ -493,8 +493,11 @@ def logout(request: Request, p: AnyPrincipal) -> Response:
     with tx() as conn:
         conn.execute(text("UPDATE session SET revoked_at = now(), revoked_reason = 'logout' WHERE id = :id"),
                      {"id": p.session_id})
+    from .live_location import end_all
     from .login_broker import end_session_url  # login_broker importiert auth
 
+    with tx(p.member_id) as conn:
+        end_all(conn, p.member_id)
     url = end_session_url(request.cookies.get(IDT_COOKIE))
     resp = JSONResponse({"end_session_url": url}) if url else Response(status_code=204)
     clear_session_cookies(resp)

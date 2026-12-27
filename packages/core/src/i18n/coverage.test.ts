@@ -16,6 +16,7 @@ import { AUTH_EMAIL_SOURCES, AUTH_PROVIDER_REASONS, AUTH_TEMPLATES } from '../au
 import { MODULE_TOPICS, MODULES, TERM_KEYS } from '../club-config';
 import { ADDRESS_STATES, CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, CONTACT_FIELDS, CSV_FIELDS, RUN_STATUSES } from '../member-source';
 import { GROUP_ICONS } from '../group-icons';
+import { HOLIDAY_REGIONS, HOLIDAYS, LOCAL_HOLIDAYS } from '../holidays';
 import { GROUP_SORTS } from '../group-sort';
 import { REPORT_REASONS } from '../moderation';
 import { RANGE_PRESETS } from '../search-filters';
@@ -91,6 +92,10 @@ describe('Katalog deckt den Code ab', () => {
       ...REMINDER_OPTIONS.flatMap((r) => [`notify.reminders.${r.min}`, `calendar.reminder.${r.min}`]),
       ...GROUP_SORTS.map((k) => `rudel.sort.${k}`),
       ...GROUP_ICONS.flatMap((k) => [`rudel.icons.${k}`, `rudel.iconWords.${k}`]),
+      ...['time', 'location', 'title', 'capacity'].flatMap((f) => [`calendar.history.field.${f}`, `calendar.history.none.${f}`]),
+      ...HOLIDAYS.map((k) => `calendar.holidays.${k}`),
+      ...HOLIDAY_REGIONS.map((k) => `admin.holidays.region.${k}`),
+      ...Object.values(LOCAL_HOLIDAYS).flat().map((k) => `admin.holidays.localHelp.${k}`),
       ...REPORT_REASONS.map((r) => `moderation.reason.${r}`),
       ...PROFILE_FIELDS.flatMap((f) => [`profile.field.${f}`, `admin.profileField.${f}`, `directory.field.${f}`]),
       ...PROFILE_VISIBILITIES.map((v) => `profile.visibility.${v}`),

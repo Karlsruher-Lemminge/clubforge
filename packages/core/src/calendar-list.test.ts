@@ -7,6 +7,13 @@ const p = (id: string, start_at: string, all_day = 0) => ({ id, start_at, all_da
 const ids = (e: { row: { id: string } }[]) => e.map((x) => x.row.id);
 
 describe('listDays', () => {
+  it('Feiertage ohne Termin stehen nur zwischen dem ersten und letzten Eintrag', () => {
+    const rows = [o('a', '2026-12-23T18:00:00.000Z'), o('b', '2026-12-28T18:00:00.000Z')];
+    const also = (k: string) => ['2026-12-25', '2027-01-01'].includes(k);
+    expect(listDays(rows, [], null, also).map((d) => d.key)).toEqual(['2026-12-23', '2026-12-25', '2026-12-28']);
+    expect(listDays([], [], null, also)).toEqual([]);
+  });
+
   it('lässt leere Tage weg und ordnet Vorschauen nach der Uhrzeit ein', () => {
     const days = listDays(
       [o('rad', '2026-12-26T08:00:00.000Z'), o('lauf', '2026-12-28T06:00:00.000Z')],

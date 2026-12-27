@@ -36,6 +36,8 @@ export function placeChats(prev: ChatPlaces | null, rows: readonly ChatPlaceRow[
 
 /** Adresse der archivierten Unterhaltungen. */
 export const CHATS_ARCHIVE = '/chats/archiv';
+/** Übersicht aller Umfragen (F-POLL-04) */
+export const CHATS_POLLS = '/chats/umfragen';
 
 /**
  * Zeigt die Liste neben der Unterhaltung die Archivierten? Eine offene Unterhaltung (`/chats/<id>`) sagt es nicht, dann bleibt

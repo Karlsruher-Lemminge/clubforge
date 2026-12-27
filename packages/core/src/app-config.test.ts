@@ -59,10 +59,20 @@ describe('app.config', () => {
     expect(c.ios.infoPlist).toEqual(c.locales.de.ios);
   });
 
-  it('verlangt unter Android keinen Zugriff auf den Kalender', async () => {
+  it('verlangt unter Android keinen Zugriff auf den Kalender und keinen Standort im Hintergrund', async () => {
     for (const env of [{}, { EXPO_PUBLIC_API_URL: 'https://bau.example.org' }]) {
-      expect((await build(env as Record<string, string>)).android.blockedPermissions).toEqual(['android.permission.READ_CALENDAR', 'android.permission.WRITE_CALENDAR']);
+      expect((await build(env as Record<string, string>)).android.blockedPermissions).toEqual([
+        'android.permission.READ_CALENDAR', 'android.permission.WRITE_CALENDAR', 'android.permission.ACCESS_BACKGROUND_LOCATION', 'android.permission.FOREGROUND_SERVICE_LOCATION',
+      ]);
     }
+  });
+
+  it('fragt den Standort nur beim Verwenden der App ab', async () => {
+    const c = await build({});
+    const keys = [...Object.keys(c.ios.infoPlist), ...Object.keys(c.locales.de.ios), ...Object.keys(c.locales.en.ios)];
+    expect(new Set(keys.filter((k) => k.startsWith('NSLocation')))).toEqual(new Set(['NSLocationWhenInUseUsageDescription']));
+    const plugin = (c as unknown as { plugins: unknown[] }).plugins.find((p) => Array.isArray(p) && p[0] === 'expo-location') as [string, Record<string, unknown>];
+    expect(plugin[1]).toMatchObject({ locationAlwaysAndWhenInUsePermission: false, locationAlwaysPermission: false, isIosBackgroundLocationEnabled: false, isAndroidBackgroundLocationEnabled: false });
   });
 
   it('maskiert Anführungszeichen im Vereinsnamen nur für InfoPlist.strings', async () => {
@@ -88,7 +98,7 @@ describe('app.config', () => {
     // Schreibweise nach Apples Liste, auch das kleine „or“ in PhotosorVideos
     expect([...types].sort()).toEqual([
       'CrashData', 'CustomerSupport', 'DeviceID', 'EmailAddress', 'EmailsOrTextMessages', 'Name', 'OtherDataTypes', 'OtherDiagnosticData',
-      'OtherUserContactInfo', 'OtherUserContent', 'PhoneNumber', 'PhotosorVideos', 'ProductInteraction', 'SearchHistory', 'UserID',
+      'OtherUserContactInfo', 'OtherUserContent', 'PhoneNumber', 'PhotosorVideos', 'PreciseLocation', 'ProductInteraction', 'SearchHistory', 'UserID',
     ]);
     // Die Liste zum Ausfüllen von „App Privacy“ muss dasselbe sagen
     const doc = readFileSync(fileURLToPath(new URL('../../../docs/app-store.md', import.meta.url)), 'utf8');

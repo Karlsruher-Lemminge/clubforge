@@ -4,6 +4,7 @@
  * gilt das Instanz-Manifest (Begriffe, Module), danach der neutrale Standard im Code.
  */
 import type { ClubManifest } from './clubs';
+import { type HolidayRegion, isHolidayRegion } from './holidays';
 import type { MatrixRow } from './notification-matrix';
 import type { OwnField, ProfileField } from './profile';
 import { DEFAULT_GROUP, type Gender, type GroupTerms, groupTerms, type TermLocale } from './terms';
@@ -50,20 +51,20 @@ export type AllTerms = Record<TermKey, GroupTerms>;
 
 // ---------------------------------------------------------------- Module
 
-export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal' | 'link_previews' | 'attendance' | 'videos' | 'personal_api' | 'apps';
+export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal' | 'link_previews' | 'attendance' | 'videos' | 'personal_api' | 'apps' | 'live_location';
 /** Reihenfolge der Verwaltung; Name und Erklärung `admin.modules.item.<key>.label|help` im Katalog. */
 export const MODULES: { key: ModuleKey }[] = (
-  ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews', 'attendance', 'videos', 'personal_api', 'apps'] as const
+  ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews', 'attendance', 'videos', 'personal_api', 'apps', 'live_location'] as const
 ).map((key) => ({ key }));
 /** Dieselben Module nach Thema; Überschrift `admin.modules.topic.<key>`. Jedes Modul steht in genau einem (Test). */
 export const MODULE_TOPICS: { key: 'events' | 'exchange' | 'members' | 'connect'; modules: ModuleKey[] }[] = [
   { key: 'events', modules: ['rides', 'guests', 'attendance', 'ical', 'gcal'] },
-  { key: 'exchange', modules: ['news', 'polls', 'direct_messages', 'attachments', 'videos', 'link_previews'] },
+  { key: 'exchange', modules: ['news', 'polls', 'direct_messages', 'attachments', 'videos', 'link_previews', 'live_location'] },
   { key: 'members', modules: ['directory'] },
   { key: 'connect', modules: ['apps', 'integrations', 'personal_api'] },
 ];
 /** Standardmäßig aus, bis ein Admin sie einschaltet (wie `club_config.DEFAULT_OFF` auf dem Server). */
-export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'attendance', 'videos', 'personal_api', 'apps'];
+export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'attendance', 'videos', 'personal_api', 'apps', 'live_location'];
 export const MODULE_KEYS = MODULES.map((m) => m.key);
 export type Modules = Record<ModuleKey, boolean>;
 
@@ -143,6 +144,8 @@ export interface ClubConfig {
   legal?: Legal;
   /** Gruppen-DM: `dm_history_for_new` zeigt Hinzukommenden die bisherigen Nachrichten (Standard: nein) */
   chats?: { dm_history_for_new?: boolean };
+  /** Lesebestätigung im Verein (Standard: an); durchgesetzt vom Server */
+  read_receipts?: { enabled?: boolean };
   /** Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen, ohne Mails (Standard: beides aus) */
   members?: { hidden_until_login?: boolean; no_mail_until_login?: boolean };
   /** Bilder erst nach Freigabe (Migration 0061, Standard: aus) */
@@ -153,9 +156,11 @@ export interface ClubConfig {
   personal_api?: { mcp?: boolean; assistants?: string[]; local_assistants?: boolean };
   /** Videos im Chat: Höchstdauer und wie viele der Server gleichzeitig umwandelt (Standard: `VIDEO_SECONDS`, `VIDEO_PARALLEL`) */
   videos?: { max_seconds?: number; parallel?: number };
+  /** Gesetzliche Feiertage im Kalender (holidays.ts): Bundesland, dazu Tage, die nur in einem Teil davon gelten (Standard: keine) */
+  calendar?: { holidays?: string | null; local_holidays?: string[] };
 }
 export type ConfigKey = keyof ClubConfig;
-export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files', 'videos', 'personal_api', 'profile_fields'];
+export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files', 'videos', 'personal_api', 'profile_fields', 'calendar'];
 
 /** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
 export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
@@ -308,6 +313,8 @@ export function profileFieldsOf<F extends string>(cfg: ClubConfig, all: readonly
   return all.filter((f) => (!on || on.includes(f)) && (f !== 'disciplines' || disciplinesOf(cfg).length > 0));
 }
 
+export const readReceiptsOn = (cfg: ClubConfig): boolean => cfg.read_receipts?.enabled !== false;
+
 /** Gruppen-DM: Sehen Hinzukommende die bisherigen Nachrichten? (Server: `cf_dm_history_for_new`, Standard nein) */
 export const dmHistoryForNew = (cfg: ClubConfig): boolean => cfg.chats?.dm_history_for_new === true;
 /** Mitglieder erst nach der ersten Anmeldung zeigen? (Server: `cf_hidden_until_login`, Standard nein) */
@@ -342,6 +349,10 @@ export const VIDEO_SECONDS = { default: 30, min: 10, max: 300 };
 export const VIDEO_PARALLEL = { default: 1, min: 1, max: 4 };
 export const videoSeconds = (cfg: ClubConfig): number => cfg.videos?.max_seconds ?? VIDEO_SECONDS.default;
 export const videoParallel = (cfg: ClubConfig): number => cfg.videos?.parallel ?? VIDEO_PARALLEL.default;
+
+/** Bundesland der Feiertage; `null` zeigt keine (auch bei einem Land, das diese App nicht kennt). */
+export const holidayRegion = (cfg: ClubConfig): HolidayRegion | null => (isHolidayRegion(cfg.calendar?.holidays) ? cfg.calendar.holidays : null);
+export const localHolidays = (cfg: ClubConfig): string[] => cfg.calendar?.local_holidays ?? [];
 
 export const DEFAULT_EVENT = { rsvp_deadline_min: null as number | null, waitlist: true, allow_guests: false, reminder_min: 120 };
 

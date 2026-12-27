@@ -64,5 +64,10 @@
     "noNews": "noch keine",
     "next": "Als Nächstes {when}"
   },
-  "hello": "Hallo {name}"
+  "hello": "Hallo {name}",
+  "receipts": {
+    "title": "Neu: Lesebestätigung",
+    "text": "Unter deinen Nachrichten steht jetzt, wer sie gelesen hat. Andere sehen das auch von dir. Du kannst es jederzeit ausschalten.",
+    "open": "Zum Schalter"
+  }
 }

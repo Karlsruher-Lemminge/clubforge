@@ -3,7 +3,7 @@
  * (Gruppe in ihrer Farbe, Personen rund, Termin und Fahrt als Symbol), Titel, letzte Nachricht, Zeit und Zähler; die
  * Vereinsfarbe steht nur dort, wo jemand die Person erwähnt. Gesucht wird über die Lupe im Kopf, sie findet auch Nachrichten.
  */
-import { attachmentPreview, cap, CHATS_ARCHIVE, type ChatPlaces, dateLocale, fmtDay, fmtTerms, fmtTime, lastReadChat, markdownToPlain, muteToggle, placeChats, setNotifyLevel, showsArchive, systemMessageText } from '@clubforge/core';
+import { attachmentPreview, cap, CHATS_ARCHIVE, CHATS_POLLS, type ChatPlaces, dateLocale, fmtDay, fmtTerms, fmtTime, lastReadChat, markdownToPlain, muteToggle, placeChats, setNotifyLevel, showsArchive, systemMessageText } from '@clubforge/core';
 import { usePowerSync, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef } from 'react';
@@ -12,7 +12,7 @@ import { Pressable, View } from 'react-native';
 import { useArchiveChat } from '../../src/archive-chat';
 import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
-import { type ChatRow, useArchivedChatCount, useChats } from '../../src/data';
+import { type ChatRow, useArchivedChatCount, useChats, usePolls } from '../../src/data';
 import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
@@ -20,7 +20,7 @@ import { leave } from '../../src/ui/back';
 import { conversationTitle } from '../../src/ui/chat';
 import { rowA11yActions, type RowSwipe, type SwipeAction, SwipeList, SwipeRow, useRowSwipe } from '../../src/ui/chat-row-swipe';
 import { FS } from '../../src/ui/fonts';
-import { Archive, CalendarDays, Car, ChevronLeft, ChevronRight, Hash, Newspaper, Plus, Users } from '../../src/ui/icons';
+import { Archive, CalendarDays, Car, ChevronLeft, ChevronRight, Hash, type IconType, ListChecks, Newspaper, Plus, Users } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
 import { Avatar, Badge, CONTROL_TEXT_MAX, EmptyState, HeaderBrand, IconButton, NavyHeader, Screen, ScreenHeader, Segmented, Text, useTextScale } from '../../src/ui/kit';
 import { ListPlaceholders, useFirstSync } from '../../src/ui/list-placeholders';
@@ -105,7 +105,7 @@ export function Resting() {
 
 /** Was in der Liste als gewählt gilt: die Unterhaltung aus der Adresse, sonst die ruhende rechts. */
 function useOpenChat(): { id: string | null; reading: string | null; selected: string | null } {
-  const selected = useSelectedId('/chats', ['neu', 'umfrage', 'archiv']);
+  const selected = useSelectedId('/chats', ['neu', 'umfrage', 'umfragen', 'archiv']);
   const [resting] = useStored<RestingChat | null>(CHAT_RESTING);
   const shown = useInListPane() ? (resting ?? null) : null;
   return { id: selected ?? shown?.id ?? null, reading: selected ?? (shown?.touched ? shown.id : null), selected };
@@ -132,17 +132,28 @@ function ArchiveHeader({ pane }: { pane: boolean }) {
   );
 }
 
-/** Ruhige Zeile unter der Liste, nur wenn etwas archiviert ist. */
-function ArchiveLink() {
-  const t = useTheme();
+/** Ruhige Zeilen unter der Liste: Umfragen und Archiviertes, jeweils nur, wenn es etwas gibt. */
+function ChatLinks() {
   const { t: tr } = useI18n();
-  const count = useArchivedChatCount();
-  if (!count) return null;
+  const archived = useArchivedChatCount();
+  const polls = usePolls().data;
+  const on = useModule('polls');
+  const open = polls.filter((p) => p.open).length;
+  return (
+    <View>
+      {on && polls.length ? <QuietLink testID="chats-polls" icon={ListChecks} label={open ? tr('polls.openCount', { count: open }) : tr('polls.all')} to={CHATS_POLLS} /> : null}
+      {archived ? <QuietLink testID="chats-archived" icon={Archive} label={tr('chat.archive.row', { count: archived })} to={CHATS_ARCHIVE} /> : null}
+    </View>
+  );
+}
+
+function QuietLink({ testID, icon: Icon, label, to }: { testID: string; icon: IconType; label: string; to: typeof CHATS_POLLS | typeof CHATS_ARCHIVE }) {
+  const t = useTheme();
   return (
     <Pressable
-      testID="chats-archived"
+      testID={testID}
       accessibilityRole="button"
-      onPress={() => leave(() => router.push(CHATS_ARCHIVE))}
+      onPress={() => leave(() => router.push(to))}
       style={({ pressed, ...st }) => [
         { maxWidth: 720, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
         (st as { focused?: boolean }).focused && focusRing(t),
@@ -150,10 +161,10 @@ function ArchiveLink() {
       ]}
     >
       <View style={{ width: 44, alignItems: 'center' }}>
-        <Archive size={20} color={t.muted} strokeWidth={2} />
+        <Icon size={20} color={t.muted} strokeWidth={2} />
       </View>
       <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ flex: 1, color: t.muted, fontSize: FS.md }}>
-        {tr('chat.archive.row', { count })}
+        {label}
       </Text>
       <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />
     </Pressable>
@@ -229,7 +240,7 @@ function ChatList({ archived }: { archived: boolean }) {
         </View>
         </SwipeList>
       ) : null}
-      {archived || waiting ? null : <ArchiveLink />}
+      {archived || waiting ? null : <ChatLinks />}
     </Screen>
     <UndoHint />
     </View>

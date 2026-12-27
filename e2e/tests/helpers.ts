@@ -503,3 +503,35 @@ export async function signInAgain(page: Page, panel: string, next: string | Loca
   }
   await expect(form).toBeVisible();
 }
+
+/**
+ * Einzeltermin der E2E-Gruppe, `hours` Stunden ab jetzt; verantwortlich ist `responsible`. Aufräumen: `deleted_at` setzen.
+ */
+export async function tempEvent(title: string, hours: number, responsible: Persona): Promise<{ event: string; occ: string }> {
+  const { randomUUID } = await import('node:crypto');
+  const event = randomUUID();
+  const occ = randomUUID();
+  await ownerSql(
+    `INSERT INTO event (id, title, local_start, duration_min, visibility, location, created_by)
+     SELECT $1, $2, date_trunc('minute', now() + make_interval(hours => $3) ) AT TIME ZONE 'Europe/Berlin', 60, 'rudel', 'Halle 1', e.created_by
+     FROM event e WHERE e.title LIKE 'E2E Latenz %' AND e.deleted_at IS NULL LIMIT 1`,
+    [event, title, hours],
+  );
+  await ownerSql(
+    `INSERT INTO event_rudel (id, event_id, rudel_id)
+     SELECT $1, $2, er.rudel_id FROM event e JOIN event_rudel er ON er.event_id = e.id WHERE e.title LIKE 'E2E Latenz %' AND e.deleted_at IS NULL LIMIT 1`,
+    [randomUUID(), event],
+  );
+  await ownerSql(
+    `INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at)
+     SELECT $1, id, local_start::date, local_start AT TIME ZONE 'Europe/Berlin', local_start AT TIME ZONE 'Europe/Berlin' + interval '1 hour' FROM event WHERE id = $2`,
+    [occ, event],
+  );
+  await ownerSql('INSERT INTO occurrence_stats (id) VALUES ($1)', [occ]);
+  await ownerSql(
+    `INSERT INTO event_responsible (id, event_id, member_id)
+     SELECT $1, $2, member_id FROM member_email WHERE email_normalized = $3 LIMIT 1`,
+    [randomUUID(), event, PERSONAS[responsible]],
+  );
+  return { event, occ };
+}

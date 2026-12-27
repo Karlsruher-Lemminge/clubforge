@@ -127,6 +127,7 @@ def build_manifest(s: Settings, methods: list[dict], cfg: dict | None = None,
         "attachments": s.s3.enabled,
         # Eigenes Bild je Gruppe (F-RUD-05 AK5): ältere Server lehnen es ab, die App bietet es nur mit dieser Angabe an
         "group_images": s.s3.enabled,
+        "read_receipts": True,  # der Server kennt sie (ab 0.8.15); ob sie an sind, steht in der Konfiguration
         "maps": _maps(s),
         # Semantische Suche (F-SRCH-02): Der Server hat einen Embedding-Dienst; ob der Verein ihn nutzt, steht in
         # der Vereinskonfiguration (`search.semantic`)

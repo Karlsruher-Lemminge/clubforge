@@ -18,6 +18,7 @@ import {
   ttlLabel,
   unblockMember,
   updateConversation,
+  LIVE_KINDS,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -35,7 +36,9 @@ import { useMe, useSession } from '../../src/session';
 import { useBackTarget } from '../../src/ui/back';
 import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
-import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
+import { useLive } from '../../src/live-location';
+import { LiveArea, ShareLocationSheet } from '../../src/ui/live-location';
+import { ChevronDown, ChevronLeft, ChevronRight, MapPin, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
 import { BlockDialog } from '../../src/ui/block';
 import { GroupAvatar } from '../../src/ui/group-icon';
 import { Avatar, Body, Button, CHROME_TEXT_MAX, HeaderSync, IconButton, KEYBOARD_SCROLL, Muted, Row, Segmented, Text, TextField, TextInput } from '../../src/ui/kit';
@@ -82,6 +85,9 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
   const { conversation: c } = useConversation(id);
   const { rudel } = useRudel(c?.rudel_id ?? '');
   const [menu, setMenu] = useState(false);
+  // Live-Standort nur in Termin-, Fahrt- und Direktchats; der Terminchat entsteht notfalls mit dem Teilen
+  const live = useLive(id, c ? LIVE_KINDS.includes(c.kind) : !!(occ || ride), c?.occurrence_id ?? occ, ride);
+  const [sharing, setSharing] = useState(false);
   const toggleMenu = () => {
     // Mit offener Tastatur bleibt am Handy kein Platz: Details und Eingabe lägen übereinander
     if (Platform.OS !== 'web') Keyboard.dismiss();
@@ -185,12 +191,15 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
         <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4, paddingRight: 8, paddingVertical: 8 }}>
           {backButton}
           {identity}
+          {live && !live.mine ? <IconButton testID="live-share" icon={MapPin} label={tr('chat.live.share')} onNavy onPress={() => setSharing(true)} /> : null}
           {menuButton}
           {sync}
         </View>
       </View>
       </PatchTheme>
       {menu && c ? <Details c={c} title={title} people={people} group={group} other={other} folds={folds} setFolds={setFolds} onClose={() => setMenu(false)} onLeave={back} /> : null}
+      {live ? <LiveArea live={live} onShare={() => setSharing(true)} /> : null}
+      {live && sharing ? <ShareLocationSheet live={live} onClose={() => setSharing(false)} /> : null}
       <Chat conversationId={id} occurrenceId={occ} rideId={ride} newsPostId={news} focusId={m} resting={resting} />
     </View>
   );

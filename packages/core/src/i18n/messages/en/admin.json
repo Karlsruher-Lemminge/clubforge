@@ -241,6 +241,11 @@
         "label": "Apps",
         "help": "Members sign in to the club’s apps with their club account. You choose which apps exist and who may use them under Administration › Apps",
         "off": "Nobody can sign in to an app any more. Anyone already signed in there stays signed in until the app’s session ends."
+      },
+      "live_location": {
+        "label": "Live location",
+        "help": "Members share where they are for a limited time in event, ride and direct chats. Only the latest point is stored, never the route (off by default)",
+        "off": "Running shares end and their points are deleted."
       }
     },
     "unavailableVideo": "Not available on this server: the video conversion service is not running. Your technical team can set it up.",
@@ -688,7 +693,8 @@
       "screen": "Screens",
       "meet": "Video meetings",
       "address_owner": "Shared addresses",
-      "rudel": "{^groups}"
+      "rudel": "{^groups}",
+      "poll": "Polls"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -821,7 +827,8 @@
       "meet_disconnect": "Google account for video meetings disconnected",
       "address_owner_set": "Shared address assigned",
       "address_owner_unset": "Address assignment removed",
-      "rudel_add_members": "Several people added"
+      "rudel_add_members": "Several people added",
+      "poll_export": "Poll result exported"
     },
     "field": {
       "name": "Name",
@@ -1090,7 +1097,13 @@
     "membersShortMail": "emails before that too",
     "membersShortNoMail": "emails only after that",
     "filesShort": "{count} GB per person",
-    "videosShort": "Up to {max} seconds, {count} at a time"
+    "videosShort": "Up to {max} seconds, {count} at a time",
+    "receipts": "Read receipts",
+    "receiptsShortOn": "Read receipts on",
+    "receiptsShortOff": "Read receipts off",
+    "receiptsHelp": "Applies to all chats. Whoever writes a message can see who has read it. Everyone can turn this off for themselves.",
+    "receiptsOn": "Read receipts are on and apply from now on.",
+    "receiptsOff": "Read receipts are off for everyone."
   },
   "gcal": {
     "subtitle": "Copy {events} into the club’s calendars automatically",
@@ -1909,5 +1922,35 @@
     "max": "At most {count}.",
     "moduleOn": "Turn on “{name}”",
     "selected": "{count} selected"
+  },
+  "holidays": {
+    "region": {
+      "DE-BW": "Baden-Württemberg",
+      "DE-BY": "Bavaria",
+      "DE-BE": "Berlin",
+      "DE-BB": "Brandenburg",
+      "DE-HB": "Bremen",
+      "DE-HH": "Hamburg",
+      "DE-HE": "Hesse",
+      "DE-MV": "Mecklenburg-Western Pomerania",
+      "DE-NI": "Lower Saxony",
+      "DE-NW": "North Rhine-Westphalia",
+      "DE-RP": "Rhineland-Palatinate",
+      "DE-SL": "Saarland",
+      "DE-SN": "Saxony",
+      "DE-ST": "Saxony-Anhalt",
+      "DE-SH": "Schleswig-Holstein",
+      "DE-TH": "Thuringia"
+    },
+    "title": "Public holidays in the calendar",
+    "help": "The calendar shows everyone the public holidays of the chosen German state.",
+    "label": "State",
+    "none": "No public holidays",
+    "localHelp": {
+      "assumption": "In Bavaria only in municipalities with a mainly Catholic population.",
+      "peace_festival": "8 August, only in the city of Augsburg.",
+      "corpus_christi": "Here only in some municipalities."
+    },
+    "saved": "Public holidays saved"
   }
 }

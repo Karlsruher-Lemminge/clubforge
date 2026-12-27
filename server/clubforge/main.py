@@ -19,6 +19,7 @@ from . import (
     club_font,
     commands,
     diagnose,
+    event_history,
     events,
     files,
     gcal,
@@ -26,6 +27,7 @@ from . import (
     image_approval,
     integrations,
     keys,
+    live_location,
     login_broker,
     login_email,
     mail,
@@ -35,10 +37,12 @@ from . import (
     moderation,
     news,
     participants,
+    poll_results,
     privacy,
     profile,
     push,
     push_gateway,
+    receipts,
     screens,
     search,
     service_events,
@@ -183,6 +187,10 @@ app.include_router(plugin_files.router)
 # Integrations-API: eigene Anwendung mit eigener OpenAPI-Beschreibung (/api/v1/integration/openapi.json)
 app.mount("/api/v1/integration", service_events.api)  # mit den Endpunkten aus service_events
 app.include_router(participants.router)
+app.include_router(event_history.router)
+app.include_router(receipts.router)
+app.include_router(live_location.router)  # Modul-Schalter je Route: Beenden geht immer
+app.include_router(poll_results.router, dependencies=[club_config.module_gate("polls")])
 app.include_router(gcal.router, dependencies=[club_config.module_gate("gcal")])
 app.include_router(news.router, dependencies=[club_config.module_gate("news")])
 # ohne S3 antwortet files selbst mit 503 `attachments_off`; der Schalter der Verwaltung gilt zusätzlich

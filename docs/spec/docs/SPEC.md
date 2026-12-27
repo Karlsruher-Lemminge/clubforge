@@ -67,7 +67,7 @@ easyVerein bleibt die **führende Quelle** dafür, wer Mitglied ist. Den Login �
 
 - Beitragsverwaltung, Buchhaltung und Mitgliedsanträge: das bleibt in easyVerein.
 - Mitfahrt-Gesuche („suche Platz“), Fahrten ohne Vereinstermin und Kostenteilung.
-- Sprachnachrichten, Videos in der App aufnehmen und schneiden (vorhandene lassen sich im Chat anhängen, F-CHAT-03 AK7), Standort teilen.
+- Sprachnachrichten, Videos in der App aufnehmen und schneiden (vorhandene lassen sich im Chat anhängen, F-CHAT-03 AK7), Standort im Hintergrund oder als Verlauf (Live-Standort bei offener App: F-CHAT-10).
 - Fragebögen mit Freitextfragen (es gibt nur Abstimmung und Terminfindung).
 - Öffentlicher, anonym einsehbarer Kalender und Widget für die Website.
 - Anwesenheitsstatistik je Person oder Rudel (die Anwesenheit selbst ist ein zuschaltbares Modul, F-RSVP-06).
@@ -267,7 +267,7 @@ Als Rudel-Admin lege ich fest, wer in meinem Rudel was darf.
 - AK3: Abschnitt Mitfahrten (F-RIDE-02).
 - AK4: Event-Chat (F-CHAT-05) als Vorschau mit den letzten drei Nachrichten, Tipp öffnet den Chat.
 - AK5: Aktionen je nach Recht: bearbeiten, absagen, löschen, duplizieren, in den Kalender exportieren (einzelne `.ics`), Link teilen (der Deep-Link funktioniert nur für Berechtigte).
-- AK6: Ein Änderungsverlauf ist für Verantwortliche und Admins einsehbar (wer hat wann was geändert).
+- AK6: Ein Änderungsverlauf ist für alle einsehbar, die den Termin bearbeiten dürfen: wer hat wann Zeit, Ort, Titel, Limit, Absage oder Rücknahme geändert, mit vorher und nachher. Er liegt nur auf dem Server (`GET /occurrences/{id}/history`), reicht 13 Monate zurück und folgt dem Termin über geteilte Serien. Anonymisierte stehen ohne Namen da.
 
 **F-EVT-03: Termin anlegen**
 Als Person mit `EVENT_CREATE` lege ich einen Termin oder eine Serie an.
@@ -501,7 +501,10 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 **F-CHAT-04: Lesestand**
 - AK1: Pro Person und Unterhaltung wird die zuletzt gelesene Nachricht gespeichert. Daraus ergeben sich Ungelesen-Zähler und die Markierung „Neu“.
 - AK2: Eine Unterhaltung gilt als gelesen, wenn sie geöffnet und bis unten gescrollt wurde.
-- AK3: Es gibt keine Lesebestätigungen pro Person (bewusst nicht, aus Datenschutzgründen und um Druck zu vermeiden).
+- AK3: **Lesebestätigung**: Wer eine Nachricht geschrieben hat, sieht darunter „Gelesen von n“ und auf Tipp die Namen, bei älteren eigenen Nachrichten über das Nachrichtenmenü. Keine Uhrzeiten. In der Direktnachricht zu zweit steht nur „Gelesen“. Zu fremden Nachrichten sieht niemand etwas, auch kein Admin.
+- AK4: Alle übrigen stehen als eine Zahl da („noch nicht gelesen oder ohne Angabe“). Ob jemand nicht gelesen, die Bestätigung ausgeschaltet oder eine Seite die andere blockiert hat, ist nicht zu erkennen. Wer nur über eine nicht sichtbare private Gruppe mitliest, fehlt ganz.
+- AK5: Zwei Schalter, beide Standard an: im Verein (Vereinskonfiguration `read_receipts`) und je Person (Ich). Wer sie für sich ausschaltet, erscheint nirgends und sieht selbst keine. Beides setzt der Server durch. Einschalten wirkt nur auf Nachrichten ab diesem Zeitpunkt, für beide Richtungen; beim Update gilt der Zeitpunkt der Migration.
+- AK6: Nur online auf Abruf (`GET /messages/{id}/readers`). Der Lesestand anderer liegt nie auf einem Gerät. Ein einmaliger Hinweis auf „Heute“ führt zum Schalter.
 
 **F-CHAT-05: Event-Chat**
 - AK1: Gehört zu einem einzelnen **Termin**, nicht zur ganzen Serie: Jedes Mittwochstraining hat seinen eigenen Chat.
@@ -571,6 +574,16 @@ Als Mitglied will ich festlegen können, dass Nachrichten in einer Unterhaltung 
   - In der Unterhaltung verschwindet die Nachricht trotzdem planmäßig.
 - AK7: **Grenzen**: Beim Einschalten weist die App kurz darauf hin, dass sich Inhalte vorher kopieren oder per Screenshot sichern lassen, dass bereits zugestellte Push-Benachrichtigungen auf Geräten stehen bleiben können und dass Backups abgelaufene Nachrichten noch bis zu 30 Tage enthalten (§ 10.4).
 
+**F-CHAT-10: Live-Standort (Modul `live_location`, standardmäßig aus)**
+Als Mitglied will ich bei einer Ausfahrt oder einem Lauf für begrenzte Zeit zeigen, wo ich bin, und sehen, wo die anderen sind.
+- AK1: Nur in Termin-, Fahrt- und Direktchats (auch mit mehreren), nicht in Kanälen und Themen. Teilen darf, wer dort schreiben darf.
+- AK2: Dauer: 15 Minuten, 1 Stunde oder bis zum Ende des Termins (nur im Terminchat, höchstens 8 Stunden). Ein Streifen oben im Chat zeigt die Restzeit und „Beenden“.
+- AK3: Gespeichert wird nur der letzte Punkt (auf rund 11 m gerundet), nie ein Verlauf, auch nicht in Protokollen, Ereignissen, Backups oder im Sync. Beenden löscht ihn sofort, der Ablauf spätestens nach etwa einer Minute.
+- AK4: Sehen kann ihn nur, wer den Chat gerade lesen darf. Wer den Chat verlässt, gesperrt oder deaktiviert wird oder sich abmeldet, teilt nicht mehr. Zwischen zwei Personen, von denen eine die andere blockiert hat, ist er in beiden Richtungen unsichtbar.
+- AK5: Die App sendet nur, solange sie offen ist, nur vom Gerät, auf dem das Teilen begann (der Server nimmt von anderen nichts an), höchstens alle 15 Sekunden und nur bei Bewegung. Ist der Punkt älter, steht sein Alter dabei.
+- AK6: Vor der Rückfrage des Systems erklärt die App, wofür. Ohne Erlaubnis steht da, wo man sie erteilt, und niemand gilt als „teilt“.
+- AK7: Ohne Kartenkacheln eine Liste mit Entfernung und einem Link zur Karten-App.
+
 ### 3.8 Umfragen und Terminfindung (`F-POLL`)
 
 **F-POLL-01: Abstimmung**
@@ -588,6 +601,12 @@ Als Mitglied will ich festlegen können, dass Nachrichten in einer Unterhaltung 
 
 **F-POLL-03: Erinnerung**
 - AK1: Optional erhalten alle, die noch nicht abgestimmt haben, 24 h vor der Frist eine Erinnerung.
+
+**F-POLL-04: Übersicht und Auswertung**
+- AK1: Eine Seite „Umfragen“ (`/chats/umfragen`) zeigt alle Umfragen, die ich sehe und die auf dem Gerät liegen (90 Tage), offene zuerst, dann beendete. Sie ist über die Chats und den Kasten auf „Heute“ erreichbar; ein Tipp führt zur Umfrage in ihrer Unterhaltung.
+- AK2: Wer die Umfrage angelegt hat, sieht „Wer fehlt noch?“ mit Namen: Personen, die die Unterhaltung lesen können und im Verein sichtbar sind. Wer nur über eine Gruppe dazugehört, die die fragende Person nicht sieht, fehlt in Namen und Zahl.
+- AK3: Wer sie angelegt hat, speichert das Ergebnis als CSV: Personen × Optionen mit Summen. Der Export steht im Audit-Log.
+- AK4: Anonyme Umfragen und geheime Wahlen nennen weder in der App noch in der API noch im Export Namen, nur Summen. Bei „nach Ende“ und bei geheimen Wahlen gibt es beides erst nach dem Ende, bei „nach eigener Stimme“ den Export erst nach der eigenen Stimme.
 
 ### 3.9 Neuigkeiten (`F-NEWS`)
 
@@ -688,7 +707,7 @@ lokalen Datenbank.
   Antwort sofort, ebenso beim Vereinswechsel und beim Abmelden. Abmelden sendet zuerst; geht das nicht, fragt die App nach,
   bevor sie Ungesendetes verwirft. Ist der Termin voll und hat eine Warteliste, heißt der Knopf „Warteliste“. „Alle offenen“ öffnet den Kalender mit dem Filter „Ohne Antwort“.
 - AK4: **Neu im Verein**: höchstens drei Neuigkeiten als Zeilen, angeheftete zuerst, sonst aus den letzten 30 Tagen.
-- AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe, unter den Antworten.
+- AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe, unter den Antworten; „Umfragen“ führt zu allen (F-POLL-04).
 - AK6: **Apps**: höchstens drei Karten aus Integrationen, und nur solche mit Knopf oder an mich persönlich; die übrigen unter „Verein“ › Apps.
 - AK7: Am Desktop (ab 1200 px Fensterbreite) zwei Spalten unter den Hinweisen: links AK2, AK3 und AK5, rechts AK4 und AK6; der Titel grüßt mit dem
   Anzeigenamen.
@@ -797,6 +816,7 @@ Legende: **P** = Push, **M** = Mail sofort, **D** = im Digest, **G** = Glocke. D
 | Nachgerückt von der Warteliste | Betroffene:r | ✓ | ✓ | – | ✓ | hoch |
 | Erinnerung vor Termin | Zusage dabei | ✓ | – | – | – | normal |
 | Mindestteilnehmer nicht erreicht (24 h vorher) | Verantwortliche | ✓ | – | – | ✓ | normal |
+| Späte Absage: von „Dabei“ auf „Nicht dabei“ in den letzten 24 h vor Beginn (gemeldet nach 2 min ohne weiteren Wechsel, je Termin gebündelt; nicht bei abgesagten Terminen, nicht an die absagende oder eintragende Person) | Verantwortliche | ✓ | – | – | ✓ | normal |
 | Zusage entfernt (Mitglied ausgetreten, § 10.4) | Verantwortliche | ✓ | – | – | ✓ | normal |
 | Zusage für mich gesetzt (durch andere) | Betroffene:r | ✓ | – | – | ✓ | normal |
 | Zusage hat nicht geklappt (voll, Frist abgelaufen, Termin abgesagt oder weg, Gäste passen nicht oder Warteliste statt „Dabei“), auch offline gesendet | Person selbst (nur eigene Zusage) | ✓ nach 2 min, wenn auf dem Gerät nicht gesehen | ✓ wenn < 48 h (ebenso nach 2 min, wenn nicht gesehen) | – | ✓ | hoch wenn < 12 h |
@@ -891,7 +911,6 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | `attendance_total` | `occurrence_id`, `present`, `absent` | Zahl gelöschter Einträge, nie auf Geräten |
 | `commitment_guest` | `occurrence_id`, `host_member_id`, `name`, `note` | |
 | `place` | `id`, `name`, `street`, `zip`, `city`, `lat`, `lon`, `is_club_place` | |
-| `event_change_log` | `event_id`, `occurrence_id`, `by`, `at`, `diff` (jsonb) | Änderungsverlauf |
 | `route` | `id`, `attachment_id` (unique), `name`, `status` (`pending`/`ok`/`failed`), `distance_m`, `ascent_m`, `descent_m`, `ele_min`, `ele_max`, `is_loop`, `bbox` (jsonb), `start_lat`/`start_lon`, `end_lat`/`end_lon`, `line` (jsonb, GeoJSON LineString, vereinfacht), `profile` (jsonb, [Distanz, Höhe]), `point_count`, `trimmed_m` (Start/Ziel ausgeblendet), `had_timestamps` | F-EVT-11; Rechte und Besitz über den Anhang (`attachment`), gespeicherte Datei ist die bereinigte Fassung |
 
 **Materialisierung:**

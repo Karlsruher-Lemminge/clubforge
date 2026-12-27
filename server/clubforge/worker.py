@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 import psycopg
 from sqlalchemy import Connection, text
 
-from . import embeddings, lifecycle, link_preview, member_sync, service_events, videos
+from . import embeddings, late_decline, lifecycle, link_preview, live_location, member_sync, service_events, videos
 from .commands import housekeeping as command_housekeeping
 from .db import engine
 from .delivery import deliver_once
@@ -60,6 +60,7 @@ CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": n
                                                               "webhooks": webhooks}
 CONSUMERS["link_previews"] = link_preview.consume  # nur vormerken, den Abruf machen eigene Fäden
 CONSUMERS["service_responsible"] = service_events.collect_responsible  # Dienste: gebündelt melden
+CONSUMERS["late_decline"] = late_decline.collect  # nur vormerken, gemeldet wird nach kurzer Ruhe
 CONSUMERS["gcal"] = gcal_consume  # Google-Kalender (F-CAL-02): Einzeltermine vormerken, nur wenn eingerichtet
 SLOW_CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"login_branding": login_branding}
 
@@ -281,6 +282,8 @@ def tick(last: dict[str, float]) -> bool:
         _guarded("dem Bündeln neuer Verantwortlicher", service_events.bundle_once)
         _guarded("dem Löschen von Dateien", purge_files)  # entfernte Anhänge, nie angehängte Uploads
         _guarded("den Termin-Erinnerungen", reminders_once)
+        _guarded("dem Löschen abgelaufener Standorte", live_location.sweep_once)
+        _guarded("den späten Absagen", late_decline.report_once)
         _guarded("den Zeitplänen der Plugins", schedules_once)
         _guarded("dem Anlegen der Mail-Zusammenfassungen", digest_once)  # täglich bzw. wöchentlich um 07:00 (F-NOT-01)
         _guarded("Eskalation oder Aufbewahrung der Meldungen", moderation_once)  # nach 24 h (F-CHAT-08)

@@ -13,6 +13,7 @@ import { useAllTerms } from '../club-config';
 import { useCalendarRange, useEarliestDay } from '../archive';
 import { dayColors, type UpcomingRow } from '../data';
 import { useGroupTone } from '../group-tones';
+import { useHoliday } from '../holidays';
 import { useI18n } from '../i18n';
 import type { OccurrenceFilter } from './calendar/parts';
 import { dayParts } from './dates';
@@ -97,6 +98,7 @@ export function WeekStrip({
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const E = useAllTerms().event;
+  const holidayOn = useHoliday();
   const reduce = useReduceMotion();
   const [width, setWidth] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
@@ -156,6 +158,8 @@ export function WeekStrip({
           const fg = today ? t.bg : past ? t.faint : t.text;
           let label = tr('calendar.home.dayA11y', { weekday: p.weekdayShort, day: p.day, month: p.month });
           if (today) label = tr('calendar.home.dayA11yToday', { label });
+          const holiday = holidayOn(key);
+          if (holiday) label = `${label}, ${holiday}`;
           if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
           return (
             <Pressable

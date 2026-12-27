@@ -7,6 +7,7 @@ import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { useCalendarRange } from '../../archive';
 import { eventGroups, occurrenceColors, type UpcomingRow, useCanCreateEvent, useNowIso } from '../../data';
 import { useGroupTone } from '../../group-tones';
+import { useHoliday } from '../../holidays';
 import { useI18n } from '../../i18n';
 import { dayParts, daysBetween } from '../dates';
 import { type PreviewRow, usePreviews } from '../event-preview';
@@ -152,6 +153,7 @@ function DayColumn({ day, todayKey, now, items, previews, focused }: { day: stri
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const canCreate = useCanCreateEvent();
+  const holiday = useHoliday()(day);
   const p = dayParts(`${day}T12:00:00.000Z`, fmtLocale);
   const today = day === todayKey;
   const past = day < todayKey;
@@ -178,6 +180,11 @@ function DayColumn({ day, todayKey, now, items, previews, focused }: { day: stri
           <IconButton testID={`week-new-${day}`} icon={Plus} size={18} label={tr('calendar.createOnDate', { date: fmtDateValue(day, fmtLocale) })} onPress={() => router.push(`/termin/neu?date=${day}` as never)} />
         ) : null}
       </View>
+      {holiday ? (
+        <Text testID={`holiday-${day}`} style={{ marginTop: -4, paddingLeft: 2, fontSize: FS.xs + 1, lineHeight: 16, color: t.muted }}>
+          {softHyphens(holiday)}
+        </Text>
+      ) : null}
       {dayEntries(items, previews).map((e) => (e.kind === 'occurrence' ? <Tile key={e.row.id} o={e.row} now={now} /> : <PreviewTile key={e.row.id} p={e.row} />))}
     </View>
   );

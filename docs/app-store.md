@@ -38,6 +38,7 @@ Vereins liegen und nicht beim Herausgeber, ändert daran nichts.
 | `EmailsOrTextMessages` | Emails or Text Messages | Nachrichten in Chats und Direktnachrichten |
 | `PhotosorVideos` | Photos or Videos | Profilbild, Bilder an Nachrichten und Terminen |
 | `OtherUserContent` | Other User Content | Termine, Zusagen, Kommentare, Umfragen, Dokumente, GPX-Strecken, Text „Über mich“ |
+| `PreciseLocation` | Precise Location | Live-Standort im Chat, nur während die Person teilt und die App offen ist (Modul, standardmäßig aus); nur der letzte Punkt, auf rund 11 m gerundet |
 | `CustomerSupport` | Customer Support | „Fehler melden“, Meldungen an die Moderation |
 | `SearchHistory` | Search History | Suchbegriffe stehen mit der IP-Adresse im Zugriffslog des Servers (rund 14 Tage) |
 | `UserID` | User ID | Mitglieds-ID, Kennung beim Anmeldedienst |
@@ -47,7 +48,7 @@ Vereins liegen und nicht beim Herausgeber, ändert daran nichts.
 | `OtherDiagnosticData` | Other Diagnostic Data | App-Version und Betriebssystem je Sitzung, technische Angaben im Fehlerbericht |
 | `OtherDataTypes` | Other Data Types | Geburtstag und Wohnort im Profil (freiwillig) |
 
-**Nicht** anzugeben: Standort (die App fragt ihn nicht ab; eine hochgeladene Strecke ist ein Inhalt der Person und trägt keine
+**Nicht** anzugeben: Standort im Hintergrund (gibt es nicht; eine hochgeladene Strecke ist ein Inhalt der Person und trägt keine
 Zeiten mehr), Kalender (die App liest ihn nicht; einen Termin trägt die Person im Dialog des Systems selbst ein, nur iOS 16 fragt
 dafür nach Zugriff), Kontakte, Gesundheit, Käufe, Werbedaten.
 

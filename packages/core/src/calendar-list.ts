@@ -28,9 +28,10 @@ export function dayEntries<O extends Timed, P extends Timed & { all_day?: number
 
 /**
  * Tage mit Einträgen, aufsteigend. `keep`: ein Tag, der auch leer dasteht, weil ihn jemand in der Wochenleiste angetippt
- * hat (die Liste scrollt dorthin und sagt „Nichts geplant“); ganz ohne Einträge bleibt die Liste leer.
+ * hat (die Liste scrollt dorthin und sagt „Nichts geplant“); ganz ohne Einträge bleibt die Liste leer. `also` nennt weitere
+ * Tage zwischen dem ersten und letzten Eintrag, die leer dastehen (Feiertage).
  */
-export function listDays<O extends Timed, P extends Timed & { all_day?: number }>(items: readonly O[], previews: readonly P[], keep: string | null = null): CalendarDay<O, P>[] {
+export function listDays<O extends Timed, P extends Timed & { all_day?: number }>(items: readonly O[], previews: readonly P[], keep: string | null = null, also?: (day: string) => boolean): CalendarDay<O, P>[] {
   const map = new Map<string, { items: O[]; previews: P[] }>();
   const at = (k: string) => {
     if (!map.has(k)) map.set(k, { items: [], previews: [] });
@@ -38,6 +39,10 @@ export function listDays<O extends Timed, P extends Timed & { all_day?: number }
   };
   for (const o of items) at(localDate(o.start_at)).items.push(o);
   for (const p of previews) at(localDate(p.start_at)).previews.push(p);
+  if (map.size && also) {
+    const keys = [...map.keys()].sort();
+    for (let k = keys[0]; k < keys[keys.length - 1]; k = addDays(k, 1)) if (also(k)) at(k);
+  }
   if (map.size && keep) at(keep);
   return [...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([key, d]) => ({ key, entries: dayEntries(d.items, d.previews) }));
 }

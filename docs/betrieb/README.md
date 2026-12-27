@@ -26,6 +26,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Anhänge](anhaenge.md) | Object Storage (S3) einrichten, optional; Hetzner, andere Anbieter, Testsystem |
 | [Karten](karten.md) | Kartenkacheln der Region laden, optional; Speicherbedarf, Aktualisieren, Namensnennung |
 | [Suche](suche.md) | Volltext und Synonyme; optional semantische Suche mit lokalem Modell |
+| [Feiertage im Kalender](feiertage.md) | Optional: gesetzliche Feiertage eines Bundeslands, Sonderfälle |
 | [Google-Kalender](google-kalender.md) | Optional: Termine automatisch in die Google-Kalender des Vereins |
 | [Videotreffen](videotreffen.md) | Optional: Google Meet direkt am Termin erstellen, mit einem Workspace-Konto des Vereins |
 | [Zugriff für Programme](../mcp/verwalten.md) | Optional: Mitglieder verbinden eigene Programme und Assistenten, mit persönlichen Keys oder über eine Anmeldeseite |

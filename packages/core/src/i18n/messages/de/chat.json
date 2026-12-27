@@ -266,5 +266,50 @@
     "gone": "Die Nachricht gibt es nicht mehr.",
     "offline": "Ältere Nachrichten brauchen eine Verbindung.",
     "latest": "Zu den neuesten Nachrichten"
+  },
+  "receipts": {
+    "read": "Gelesen",
+    "readBy": "Gelesen von {count}",
+    "title": "Lesebestätigung",
+    "menu": "Gelesen von …",
+    "others": "{count} weitere: noch nicht gelesen oder ohne Angabe",
+    "nobody": "Noch nicht gelesen oder ohne Angabe: {count}",
+    "before": "Diese Nachricht ist älter als die Lesebestätigung. Dazu gibt es keine Angaben.",
+    "off": "Du hast deine Lesebestätigungen ausgeschaltet. Deshalb siehst du auch die der anderen nicht. Der Schalter steht unter „Ich“.",
+    "offline": "Gerade nicht abrufbar. Dafür braucht es eine Verbindung."
+  },
+  "live": {
+    "share": "Standort teilen",
+    "shareMine": "Meinen Standort teilen",
+    "howLong": "Wie lange teilen?",
+    "who": "Alle in diesem Chat sehen, wo du bist, solange clubforge offen ist.",
+    "asks": "Dein Gerät fragt gleich, ob clubforge deinen Standort nutzen darf. Gebraucht wird er nur, während du teilst.",
+    "kept": "Gespeichert wird nur der letzte Punkt. Am Ende wird er gelöscht.",
+    "untilEnd": "Bis zum Ende des Termins ({time})",
+    "waiting": "Standort wird gesucht …",
+    "bar": "Du teilst deinen Standort, noch {time}",
+    "stop": "Beenden",
+    "elsewhere": "Dieses Gerät sendet nicht. Du hast auf einem anderen begonnen oder clubforge neu gestartet.",
+    "one": "{name} teilt den Standort",
+    "oneAndYou": "{name} und du teilen den Standort",
+    "many": "{count} Personen teilen den Standort",
+    "manyAndYou": "{count} Personen und du teilen den Standort",
+    "you": "Du teilst deinen Standort",
+    "me": "Du",
+    "over": "Live-Standort beendet",
+    "gone": "Es ist kein Punkt mehr gespeichert.",
+    "left": "noch {time}",
+    "fresh": "gerade aktualisiert",
+    "age": "Stand vor {time}",
+    "noPoint": "noch kein Punkt",
+    "distance": "{distance} entfernt",
+    "rough": "nur auf etwa {distance} genau",
+    "openMap": "In der Karten-App öffnen",
+    "error": {
+      "denied": "clubforge darf deinen Standort nicht nutzen. Erlauben kannst du es in den Einstellungen deines Geräts oder Browsers.",
+      "unavailable": "Dein Standort ist gerade nicht verfügbar. Ist die Ortung am Gerät eingeschaltet?"
+    },
+    "min15": "15 Minuten",
+    "hour1": "1 Stunde"
   }
 }

@@ -26,6 +26,8 @@ SLOTS: dict[str, dict[str, list[tuple[str, str]]]] = {
     "poll_new": {"title": [("notify.poll_started", "author")]},
     "reaction": {"title": [("notify.reacted", "name"), ("notify.reacted_two", "a"), ("notify.reacted_two", "b"),
                            ("notify.reacted_more", "name")]},
+    "late_decline": {"title": [("notify.late_decline", "name"), ("notify.late_decline_two", "a"),
+                               ("notify.late_decline_two", "b"), ("notify.late_decline_more", "name")]},
     "carpool_new": {"body": [("notify.ride_new_body", "driver")]},
     "carpool_joined": {"title": [("notify.ride_joined", "who"), ("notify.ride_left", "who")]},
     "carpool_changed": {"body": [("notify.ride_changed_body", "driver")]},

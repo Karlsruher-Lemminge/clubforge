@@ -64,5 +64,10 @@
     "noNews": "none yet",
     "next": "Next: {when}"
   },
-  "hello": "Hello {name}"
+  "hello": "Hello {name}",
+  "receipts": {
+    "title": "New: read receipts",
+    "text": "You can now see who has read your messages, and others can see it for theirs. You can turn this off at any time.",
+    "open": "Go to the switch"
+  }
 }
