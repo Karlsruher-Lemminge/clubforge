@@ -3,7 +3,7 @@
  * (Sitzungs-Cookie), in der App geht sie über „Teilen“ an eine andere App: unter iOS als Datei, unter Android als Text.
  *
  * Dazu „Teilen oder in den Kalender“ im Kopf des Termin-Details (Entwurf „Startblock“): Link auf den Termin teilen und,
- * im Web und unter iOS, den einen Termin als .ics-Datei für den eigenen Kalender. Das Abo aller Termine bleibt im Profil (iCal).
+ * den einen Termin in den eigenen Kalender übernehmen: im Web als .ics-Datei, in der App im Dialog des Systems. Das Abo aller Termine bleibt im Profil (iCal).
  */
 import { dateLocale, fmtDayLong, fmtTime, type IcsOccurrence, occurrenceIcs, Q_CAN_EXPORT_PARTICIPANTS } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 
 import { failure } from '../auth/types';
+import { addToCalendar } from '../calendar-entry';
 import { useClubs } from '../clubs/context';
 import { SAME_ORIGIN } from '../config';
 import { useErrorText, useI18n } from '../i18n';
@@ -79,13 +80,11 @@ function download(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/**
- * Knopf im Kopf des Termin-Details: Link teilen und den Termin als .ics-Datei. Android nicht: Die Dateifreigabe an andere
- * Apps braucht dort ein weiteres natives Paket.
- */
+/** Knopf im Kopf des Termin-Details: Link teilen und den Termin in den eigenen Kalender übernehmen. */
 export function ShareOccurrence({ o, onNavy }: { o: IcsOccurrence; onNavy?: boolean }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
+  const showError = useErrorText();
   const host = useClubs().active?.host ?? '';
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -116,15 +115,16 @@ export function ShareOccurrence({ o, onNavy }: { o: IcsOccurrence; onNavy?: bool
       }
     }
   };
-  const ics = () => {
-    const name = `${o.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'termin'}.ics`;
-    const body = occurrenceIcs(o, link);
+  const toCalendar = () => {
     if (!web) {
-      // Unser Blatt erst danach schließen: Es trägt das Teilen-Blatt und nähme es mit
-      shareText(body, name, () => setOpen(false)).catch(() => setNote(tr('attachments.fileUnavailable')));
+      // Unser Blatt erst danach schließen: Es trägt den Dialog des Systems und nähme ihn mit
+      setNote(null);
+      // Den Stand „abgesagt“ der .ics-Datei kennt der Dialog nicht
+      addToCalendar(o.cancelled_at ? { ...o, title: `${tr('calendar.cancelled')}: ${o.title}` } : o, link).then((added) => added && setOpen(false), (e: unknown) => setNote(showError(e)));
       return;
     }
-    download(name, new Blob([body], { type: 'text/calendar' }));
+    const name = `${o.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'termin'}.ics`;
+    download(name, new Blob([occurrenceIcs(o, link)], { type: 'text/calendar' }));
     setOpen(false);
   };
 
@@ -135,7 +135,7 @@ export function ShareOccurrence({ o, onNavy }: { o: IcsOccurrence; onNavy?: bool
         <Sheet testID="occ-share-sheet" onClose={() => setOpen(false)} title={o.title} background={t.bg}>
           <Group>
             <ListRow testID="occ-share-link" icon={ExternalLink} title={web && !canShare ? tr('calendar.detail.copyLink') : tr('calendar.detail.shareLink')} onPress={() => void shareLink()} chevron={false} />
-            {Platform.OS !== 'android' ? <ListRow testID="occ-ics" icon={CalendarDays} title={tr('calendar.detail.addToCalendar')} onPress={ics} chevron={false} /> : null}
+            <ListRow testID="occ-ics" icon={CalendarDays} title={tr(web ? 'calendar.detail.addToCalendar' : 'calendar.detail.addToCalendarApp')} onPress={toCalendar} chevron={false} />
           </Group>
           {note ? (
             <Text testID="occ-share-note" style={{ fontSize: FS.sm, color: t.muted }}>
