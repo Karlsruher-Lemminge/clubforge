@@ -507,5 +507,29 @@
     "repentance": "Buß- und Bettag",
     "christmas": "1. Weihnachtstag",
     "boxing_day": "2. Weihnachtstag"
+  },
+  "history": {
+    "title": "Änderungsverlauf",
+    "empty": "Noch keine Änderungen.",
+    "series": "ganze Serie",
+    "system": "Automatisch",
+    "cancelled": "Abgesagt",
+    "uncancelled": "Absage zurückgenommen",
+    "change": "{field}: {before} → {after}",
+    "changed": "{field} geändert",
+    "field": {
+      "time": "Zeit",
+      "location": "Ort",
+      "title": "Titel",
+      "capacity": "Limit"
+    },
+    "none": {
+      "time": "offen",
+      "location": "kein Ort",
+      "title": "ohne Titel",
+      "capacity": "kein Limit"
+    },
+    "note": "Sichtbar nur für alle, die hier bearbeiten dürfen. Einträge bleiben 13 Monate.",
+    "retry": "Noch einmal versuchen"
   }
 }

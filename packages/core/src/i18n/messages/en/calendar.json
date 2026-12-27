@@ -507,5 +507,29 @@
     "repentance": "Day of Repentance and Prayer",
     "christmas": "Christmas Day",
     "boxing_day": "Boxing Day"
+  },
+  "history": {
+    "title": "Change history",
+    "empty": "No changes yet.",
+    "series": "whole series",
+    "system": "Automatic",
+    "cancelled": "Cancelled",
+    "uncancelled": "Cancellation withdrawn",
+    "change": "{field}: {before} → {after}",
+    "changed": "{field} changed",
+    "field": {
+      "time": "Time",
+      "location": "Place",
+      "title": "Title",
+      "capacity": "Limit"
+    },
+    "none": {
+      "time": "open",
+      "location": "no place",
+      "title": "no title",
+      "capacity": "no limit"
+    },
+    "note": "Only visible to people who may edit here. Entries are kept for 13 months.",
+    "retry": "Try again"
   }
 }

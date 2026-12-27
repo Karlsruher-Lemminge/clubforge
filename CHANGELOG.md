@@ -29,6 +29,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   wo etwas wartet.
 - **Späte Absagen:** Sagt jemand in den letzten 24 Stunden vor Beginn ab, bekommen die Verantwortlichen eine Nachricht. Mehrere Absagen zum
   selben Termin werden gebündelt, „Rückgängig“ löst nichts aus. Abschalten lässt es sich unter Ich › Benachrichtigungen.
+- **Änderungsverlauf am Termin:** Wer einen Termin bearbeiten darf, sieht unten auf seiner Seite, wer wann Zeit, Ort, Titel oder Limit geändert,
+  abgesagt oder die Absage zurückgenommen hat, mit vorher und nachher. Er reicht 13 Monate zurück.
 - **Feiertage im Kalender:** Unter Verwaltung › Standardwerte wählt der Verein sein Bundesland. Dann stehen die gesetzlichen Feiertage dezent in
   Liste, Woche und Monat. Ohne Auswahl bleibt der Kalender wie bisher.
 

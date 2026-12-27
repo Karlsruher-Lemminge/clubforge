@@ -43,6 +43,7 @@ import { ExtSections } from '../../src/ui/extensions';
 import { MyGuests } from '../../src/ui/guests';
 import { OccurrenceAnswer, useStickyAnswer } from '../../src/ui/occurrence/answer';
 import { OccurrenceHero } from '../../src/ui/occurrence/hero';
+import { HistoryRow } from '../../src/ui/occurrence/history';
 import { PeopleSection, responsibleIds } from '../../src/ui/occurrence/people';
 import { MeetingRow, PlaceRow } from '../../src/ui/occurrence/rows';
 import { useDetailWidth } from '../../src/ui/split';
@@ -138,6 +139,7 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
     <>
       <OccurrenceAttachments occurrenceId={o.id} eventId={o.event_id} canEdit={canEdit} />
       <Reminders o={o} />
+      {canEdit ? <HistoryRow occurrenceId={o.id} allDay={!!o.all_day} /> : null}
     </>
   );
   return (

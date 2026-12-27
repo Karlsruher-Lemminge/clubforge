@@ -382,6 +382,9 @@ def apply_plan(conn: Connection, event_id: UUID, plan: Plan, actor: UUID | None)
         conn.execute(text("UPDATE occurrence SET cancelled_at = NULL, cancel_reason = NULL, updated_at = now() WHERE id = :o"),  # noqa: E501
                      {"o": oid})
         emit(conn, "OccurrenceUncancelled", "occurrence", oid, actor, {"event_id": str(event_id)})
+    was = {r.id: [r.start_at.isoformat(), r.end_at.isoformat()] for r in conn.execute(
+        text("SELECT id, start_at, end_at FROM occurrence WHERE id = ANY(:ids)"),
+        {"ids": [oid for oid, _ in plan.retime]})} if plan.retime else {}
     for oid, occ in plan.retime:
         conn.execute(text("""UPDATE occurrence SET original_local_date = :d, start_at = :s, end_at = :e,
                                updated_at = now(),
@@ -389,7 +392,8 @@ def apply_plan(conn: Connection, event_id: UUID, plan: Plan, actor: UUID | None)
                              WHERE id = :o"""),
                      {"o": oid, "d": occ.original_local_date, "s": occ.start_at, "e": occ.end_at})
         emit(conn, "OccurrenceRescheduled", "occurrence", oid, actor,
-             {"start_at": occ.start_at.isoformat(), "end_at": occ.end_at.isoformat(), "event_id": str(event_id)})
+             {"start_at": occ.start_at.isoformat(), "end_at": occ.end_at.isoformat(), "old": was.get(oid),
+              "event_id": str(event_id)})
     for occ in plan.insert:
         conn.execute(text("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at, in_window)
                              VALUES (:id, :e, :d, :s, :end,
@@ -453,6 +457,11 @@ def emit_responsible(conn: Connection, actor: UUID | None, event_id: UUID, membe
         if m != actor:
             emit(conn, "ResponsibleAssigned", "event", event_id, actor,
                  {"member_id": m, "event_id": str(event_id), "occurrence_id": occurrence_id and str(occurrence_id)})
+
+
+def _changes(**fields: tuple[Any, Any]) -> dict[str, list]:
+    """Vorher und nachher für den Änderungsverlauf (event_history.py), nur was sich unterscheidet"""
+    return {f: [old, new] for f, (old, new) in fields.items() if old != new}
 
 
 def _emit_location_change(conn: Connection, actor: UUID | None, event_id: UUID, old: str | None,
@@ -593,13 +602,15 @@ def _check_audience_change(conn: Connection, actor: UUID, ev, f: EventFields) ->
 
 
 def apply_fields(conn: Connection, actor: UUID | None, ev, f: EventFields, old, today: date) -> Plan:
-    """Stammdaten für das ganze Event setzen, mit allen Folgen; die Rechte prüft, wer aufruft. `old`: Ort und Limit
-    vorher."""
-    old_location, old_capacity = old.location, old.capacity
+    """Stammdaten für das ganze Event setzen, mit allen Folgen; die Rechte prüft, wer aufruft. `old`: Titel, Ort und
+    Limit vorher."""
+    old_title, old_location, old_capacity = old.title, old.location, old.capacity
     responsible = write_fields(conn, ev.id, f)
     conn.execute(text("UPDATE event SET generation = generation + 1 WHERE id = :e"), {"e": ev.id})
     plan = materialize(conn, ev.id, actor, today)
-    emit(conn, "EventUpdated", "event", ev.id, actor, {"scope": "all", **plan.summary()})
+    emit(conn, "EventUpdated", "event", ev.id, actor,
+         {"scope": "all", "changes": _changes(title=(old_title, f.title), capacity=(old_capacity, f.capacity)),
+          **plan.summary()})
     _emit_location_change(conn, actor, ev.id, old_location, f.location)
     emit_responsible(conn, actor, ev.id, responsible)
     if f.capacity != old_capacity:
@@ -656,7 +667,7 @@ def event_update(conn: Connection, actor: UUID, cmd: EventUpdate) -> dict:
         cmd = cmd.model_copy(update={"fields": cmd.fields.model_copy(update={"rrule": ev.rrule})})
     today = berlin_today()
     mode, plans = _plans_for_update(conn, ev, cmd, today)
-    before_row = conn.execute(text("SELECT location, capacity FROM event WHERE id = :e"), {"e": ev.id}).one()
+    before_row = conn.execute(text("SELECT title, location, capacity FROM event WHERE id = :e"), {"e": ev.id}).one()
     if mode == "all":
         plan = apply_fields(conn, actor, ev, cmd.fields, before_row, today)
         return {"event_id": str(ev.id), "mode": mode, **plan.summary()}
@@ -686,7 +697,10 @@ def event_update(conn: Connection, actor: UUID, cmd: EventUpdate) -> dict:
     _split_source(conn, ev.id, new_id, at)
     p_old = materialize(conn, ev.id, actor, today)
     p_new = materialize(conn, new_id, actor, today)
-    emit(conn, "EventSplit", "event", ev.id, actor, {"new_event_id": str(new_id), "at": at.isoformat()})
+    emit(conn, "EventSplit", "event", ev.id, actor,
+         {"new_event_id": str(new_id), "at": at.isoformat(),
+          "changes": _changes(title=(before_row.title, cmd.fields.title),
+                              capacity=(before_row.capacity, cmd.fields.capacity))})
     _emit_location_change(conn, actor, new_id, before_row.location, cmd.fields.location)
     emit_responsible(conn, actor, new_id, [m for m in responsible if m not in before])
     if cmd.fields.capacity != before_row.capacity:
@@ -735,6 +749,11 @@ def change_occurrence(conn: Connection, actor: UUID | None, ev, occurrence_id: U
     aufruft."""
     if not change:
         return []
+    now = text("""SELECT o.start_at, o.end_at, coalesce(o.title_override, e.title) AS title,
+                         coalesce(o.location_override, e.location) AS location,
+                         coalesce(o.capacity_override, e.capacity) AS capacity
+                  FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = :o""")
+    old = conn.execute(now, {"o": occurrence_id}).one()
     sets, params = ["modified = true", "updated_at = now()"], {"o": occurrence_id}
     for f, value in change.items():
         if f == "time":
@@ -746,7 +765,13 @@ def change_occurrence(conn: Connection, actor: UUID | None, ev, occurrence_id: U
             params[f] = value
     conn.execute(text(f"UPDATE occurrence SET {', '.join(sets)} WHERE id = :o"), params)
     changed = list(change)
-    emit(conn, "OccurrenceChanged", "occurrence", occurrence_id, actor, {"fields": changed, "event_id": str(ev.id)})
+    new = conn.execute(now, {"o": occurrence_id}).one()
+    diff = _changes(title=(old.title, new.title), location=(old.location, new.location),
+                    capacity=(old.capacity, new.capacity),
+                    time=([old.start_at.isoformat(), old.end_at.isoformat()],
+                          [new.start_at.isoformat(), new.end_at.isoformat()]))
+    emit(conn, "OccurrenceChanged", "occurrence", occurrence_id, actor,
+         {"fields": changed, "changes": diff, "event_id": str(ev.id)})
     if "capacity" in change:
         _promote_after_limit(conn, actor, occurrence_id=occurrence_id)
     return changed

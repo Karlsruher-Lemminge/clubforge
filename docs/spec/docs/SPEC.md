@@ -266,7 +266,7 @@ Als Rudel-Admin lege ich fest, wer in meinem Rudel was darf.
 - AK3: Abschnitt Mitfahrten (F-RIDE-02).
 - AK4: Event-Chat (F-CHAT-05) als Vorschau mit den letzten drei Nachrichten, Tipp öffnet den Chat.
 - AK5: Aktionen je nach Recht: bearbeiten, absagen, löschen, duplizieren, in den Kalender exportieren (einzelne `.ics`), Link teilen (der Deep-Link funktioniert nur für Berechtigte).
-- AK6: Ein Änderungsverlauf ist für Verantwortliche und Admins einsehbar (wer hat wann was geändert).
+- AK6: Ein Änderungsverlauf ist für alle einsehbar, die den Termin bearbeiten dürfen: wer hat wann Zeit, Ort, Titel, Limit, Absage oder Rücknahme geändert, mit vorher und nachher. Er liegt nur auf dem Server (`GET /occurrences/{id}/history`), reicht 13 Monate zurück und folgt dem Termin über geteilte Serien. Anonymisierte stehen ohne Namen da.
 
 **F-EVT-03: Termin anlegen**
 Als Person mit `EVENT_CREATE` lege ich einen Termin oder eine Serie an.
@@ -891,7 +891,6 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | `attendance_total` | `occurrence_id`, `present`, `absent` | Zahl gelöschter Einträge, nie auf Geräten |
 | `commitment_guest` | `occurrence_id`, `host_member_id`, `name`, `note` | |
 | `place` | `id`, `name`, `street`, `zip`, `city`, `lat`, `lon`, `is_club_place` | |
-| `event_change_log` | `event_id`, `occurrence_id`, `by`, `at`, `diff` (jsonb) | Änderungsverlauf |
 | `route` | `id`, `attachment_id` (unique), `name`, `status` (`pending`/`ok`/`failed`), `distance_m`, `ascent_m`, `descent_m`, `ele_min`, `ele_max`, `is_loop`, `bbox` (jsonb), `start_lat`/`start_lon`, `end_lat`/`end_lon`, `line` (jsonb, GeoJSON LineString, vereinfacht), `profile` (jsonb, [Distanz, Höhe]), `point_count`, `trimmed_m` (Start/Ziel ausgeblendet), `had_timestamps` | F-EVT-11; Rechte und Besitz über den Anhang (`attachment`), gespeicherte Datei ist die bereinigte Fassung |
 
 **Materialisierung:**

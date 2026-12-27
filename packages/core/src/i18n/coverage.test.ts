@@ -92,6 +92,7 @@ describe('Katalog deckt den Code ab', () => {
       ...REMINDER_OPTIONS.flatMap((r) => [`notify.reminders.${r.min}`, `calendar.reminder.${r.min}`]),
       ...GROUP_SORTS.map((k) => `rudel.sort.${k}`),
       ...GROUP_ICONS.flatMap((k) => [`rudel.icons.${k}`, `rudel.iconWords.${k}`]),
+      ...['time', 'location', 'title', 'capacity'].flatMap((f) => [`calendar.history.field.${f}`, `calendar.history.none.${f}`]),
       ...HOLIDAYS.map((k) => `calendar.holidays.${k}`),
       ...HOLIDAY_REGIONS.map((k) => `admin.holidays.region.${k}`),
       ...Object.values(LOCAL_HOLIDAYS).flat().map((k) => `admin.holidays.localHelp.${k}`),
