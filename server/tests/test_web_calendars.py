@@ -9,6 +9,7 @@ from uuid import UUID
 import pytest
 from icalendar import Calendar
 from sqlalchemy import text
+from starlette.testclient import TestClient
 
 from clubforge import main, web_calendars
 from clubforge.ids import stable, uuid7
@@ -26,8 +27,7 @@ KEYS = {"id", "title", "start_at", "end_at", "all_day", "tzid", "location", "mee
 
 
 @pytest.fixture(autouse=True)
-def _own(owner, monkeypatch):
-    monkeypatch.setattr(web_calendars, "PER_IP", RateLimit(1000, 60))
+def _own(owner):
     yield
     with owner.begin() as c:
         c.execute(text("DELETE FROM web_calendar WHERE name LIKE 'Web-%'"))
@@ -188,7 +188,7 @@ def test_einbetten_nur_hier(client):
         assert r.status_code == 422, bad
 
 
-def test_zwischenspeichern_und_grenze(client, monkeypatch):
+def test_zwischenspeichern(client):
     cal = make(client)
     for url in ("url", "ics_url"):
         r = client.get(path(cal[url]))
@@ -197,10 +197,16 @@ def test_zwischenspeichern_und_grenze(client, monkeypatch):
         assert (again.status_code, again.content) == (304, b"")
         assert again.headers["content-security-policy"] == r.headers["content-security-policy"]
     assert client.get("/embed/calendar/gibtesnicht").headers["cache-control"] == "no-store"
+
+
+def test_grenze_vor_dem_nachsehen(client, monkeypatch):
+    """Im Testprozess, weil die Grenze im Speicher der API steht: 429 kommt, ob es den Link gibt oder nicht"""
+    cal = make(client)
     monkeypatch.setattr(web_calendars, "PER_IP", RateLimit(1, 60))
-    assert client.get("/embed/calendar/gibtesnicht").status_code == 404
+    here = TestClient(main.app)
+    assert here.get("/embed/calendar/gibtesnicht").status_code == 404
     for p in (path(cal["url"]), path(cal["ics_url"]), "/embed/calendar/gibtesnicht"):
-        r = client.get(p)
+        r = here.get(p)
         assert r.status_code == 429 and 0 < int(r.headers["retry-after"]) <= 60
 
 
