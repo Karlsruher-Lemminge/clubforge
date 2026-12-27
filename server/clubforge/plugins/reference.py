@@ -59,7 +59,7 @@ _SURFACES = {
     "verwaltung": ("admin.py",),
 }
 # Aus `../files.py` nur, was beim Hochladen und Lesen einer Plugin-Datei vorkommt
-_UPLOAD = {"_need_s3", "process", "_image_variants", "_open_image", "_read_body", "_process_limited", "receive",
+_UPLOAD = {"_need_s3", "process", "_image_variants", "_open_image", "_read_body", "_process_limited", "_in_slot", "receive",
            "store"}
 # `records.py` und `registry.py` bedienen Seiten, App und Dienst; das hier bekommt ein Dienst nie, weil niemand handelt
 _NOT_SERVICE = {"plugin_forbidden", "consent_required", "identity_none", "no_subject", "online_only", "blocked_word",
