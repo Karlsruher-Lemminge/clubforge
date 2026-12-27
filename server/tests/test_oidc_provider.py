@@ -379,7 +379,7 @@ def test_post_request_continues_as_page(new_app, paula):
     BACK + "/", BACK + "?x=1", BACK + "#x", BACK.upper(), BACK.replace("https", "http"),
     BACK.replace(".org", ".org:443"), BACK.replace(".org", ".org:8443"), "https://kasse.example.org",
     "https://kasse.example.org@boese.example.net/anmelden/zurueck", "https://kasse.example.org\\@boese.example.net/",
-    BACK.replace("anmelden", "x/../anmelden"), BACK + " ", "//kasse.example.org/login/zurueck", ""])
+    BACK.replace("login", "x/../login"), BACK + " ", "//kasse.example.org/login/zurueck", ""])
 def test_other_redirect_never_leaves(new_app, paula, uri):
     a, b = new_app(), Browser(paula)
     stays(b.ask(a, redirect_uri=uri), 400, "nicht eingetragen")
