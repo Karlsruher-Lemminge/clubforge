@@ -8,6 +8,36 @@
   <updated>2026-12-27T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
+    <title>clubforge 0.8.14</title>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.14</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.14"/>
+    <updated>2026-12-27T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Gruppen mit Symbol und Beschreibung:&lt;/strong&gt; Die Liste der Gruppen zeigt das Symbol der Gruppe, ihre Beschreibung in höchstens zwei Zeilen und ein Schloss an privaten Gruppen. Dieselbe Kachel steht in den Chats, in der Suche und überall sonst, wo eine Gruppe erscheint.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Fast 250 Symbole mit Suche:&lt;/strong&gt; Statt sieben stehen im Formular der Gruppe 36 Symbole bereit, „Weitere Symbole“ durchsucht alle („Hund“, „Schach“, „Kasse“). Ohne Symbol bleiben die Anfangsbuchstaben. Dazu gibt es sechs weitere Farben.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Gruppen sortieren:&lt;/strong&gt; nach letzter Aktivität, Name, Mitgliederzahl oder Abteilung. Das Gerät merkt sich die Wahl.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Termine wischen (App):&lt;/strong&gt; Auf „Heute“ und in der Kalenderliste antwortet Wischen nach rechts mit „Dabei“ (voll: „Warteliste“), nach links mit „Nicht dabei“. Fünf Sekunden lang nimmt „Rückgängig“ die Antwort zurück.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Termine gedrückt halten (App):&lt;/strong&gt; Auf „Heute“, in Liste und Woche öffnet sich ein Blatt mit Antworten, Chat, Teilen und dem eigenen Kalender.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Monatsansicht (App):&lt;/strong&gt; Seitlich wischen blättert. Ein Tag, länger gedrückt, bietet „Neuer Termin an diesem Tag“ und „Diese Woche zeigen“.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Reiter noch einmal antippen (App):&lt;/strong&gt; Die Liste springt nach oben, der Kalender zurück zu heute.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Chats aufräumen (App):&lt;/strong&gt; Eine Zeile in den Chats nach links wischen zeigt „Stumm“ und „Archivieren“. Erst der Tipp darauf gilt, und „Rückgängig“ nimmt es kurz danach zurück.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Archivierte Chats wiederfinden:&lt;/strong&gt; Unter der Chat-Liste steht „Archiviert“ mit der Anzahl. Dort lassen sie sich öffnen und zurückholen, auch im Browser. Bisher waren sie nach dem Archivieren aus der Liste verschwunden.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Antworten durch Ziehen (App):&lt;/strong&gt; Eine Nachricht nach rechts ziehen, bis der Pfeil voll zu sehen ist, und loslassen: Das Zitat steht über der Eingabe.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Gemeinsame Mailadresse (Verwaltung):&lt;/strong&gt; Teilen sich mehrere Mitglieder eine Adresse, legt ein Vereins-Admin fest, wer sich damit anmeldet. Das gilt sofort und lässt sich aufheben.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Verwaltung mit Suche:&lt;/strong&gt; „Einstellung suchen“ findet jede Seite der Verwaltung. Das Menü hat Symbole, fünf Gruppen zum Aufklappen und zeigt, wo etwas wartet.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Geändert&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Google Meet erstellen:&lt;/strong&gt; Während Google arbeitet, siehst du einen Ladekreis, und „Anlegen“ wartet auf den Link. Danach steht statt des rohen Links eine Karte mit „Link kopieren“, „Ändern“ und „Entfernen“, auch bei eingefügten Links von Teams, Zoom und anderen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;„Das braucht dich“ in der Mitgliederquelle:&lt;/strong&gt; Je Problem steht da, was los ist und was hilft. Bei gemeinsamen Adressen siehst du für jede Person, ob und womit sie hineinkommt.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Mitgliederquelle wechseln:&lt;/strong&gt; Wer nach einem früheren Abgleich neu auf eine CSV-Datei umstellte, landete nach dem ersten Schritt nicht bei den Spalten, sondern in der fertigen Ansicht.&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
     <title>clubforge 0.8.13</title>
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.13</id>
     <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.13"/>
@@ -238,19 +268,6 @@
 &lt;li&gt;&lt;strong&gt;Webhooks zur Mitgliederliste:&lt;/strong&gt; Dienstkonten erfahren, wenn jemand in der Mitgliederliste erscheint oder daraus verschwindet (&lt;code&gt;MemberListed&lt;/code&gt;, &lt;code&gt;MemberUnlisted&lt;/code&gt;), etwa für einen Mailverteiler.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Webhooks ausprobieren und nachholen:&lt;/strong&gt; Vereins-Admins schicken eine Probemeldung und senden im Zustell-Log einzelne Meldungen noch einmal (docs/api).&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Plugins lesen Anwesenheit&lt;/strong&gt;, etwa für eine Aufwandsentschädigung: nur von Mitgliedern freigegebener Gruppen, die genau dem zugestimmt haben.&lt;/li&gt;
-&lt;/ul&gt;</content>
-  </entry>
-  <entry>
-    <title>clubforge 0.8.4</title>
-    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.4</id>
-    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.4"/>
-    <updated>2026-12-26T12:00:00Z</updated>
-    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Termine aus anderen Programmen:&lt;/strong&gt; Dienstkonten und Plugins können mit eigenem Recht Termine und Serien anlegen und pflegen, zum Beispiel die Wettkämpfe eines Verbands oder den Trainingsplan. Am Termin steht „über ‹Name›“. Was jemand im Verein daran ändert, bleibt, bis der Termin dem Programm wieder überlassen wird. Sagt ein Programm binnen einer Stunde sehr viele Termine ab oder verlegt sie, hält clubforge es an und fragt die Vereins-Admins. Beim Entfernen wählen sie, ob die Termine bleiben (docs/api). Wer eine eigene Sync-Konfiguration nutzt, muss die geänderten Abfragen für Termine übernehmen (&lt;code&gt;source_name&lt;/code&gt;).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Zusagen erst ab einem Zeitpunkt:&lt;/strong&gt; Im Formular lässt sich unter „Teilnahme“ festlegen, ab wann Zusagen möglich sind: 7 Tage vorher, sobald der Termin der Vorwoche endet, an einem Tag davor zu fester Uhrzeit (z. B. Sonntag 20:00, auch über die Zeitumstellung) oder Stunden vorher. Bis dahin steht am Termin „Zusagen möglich ab …“; absagen geht immer, und Verantwortliche tragen andere schon ein. Ältere Apps zeigen den Knopf weiter und nennen nach dem Antippen den Zeitpunkt. Wer eine eigene Sync-Konfiguration nutzt, muss die neuen Spalten an &lt;code&gt;event&lt;/code&gt; und &lt;code&gt;occurrence&lt;/code&gt; übernehmen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Apps des Vereins mit clubforge-Anmeldung&lt;/strong&gt; (Modul, standardmäßig aus): Eigene Apps, etwa eine Kasse, überlassen die Anmeldung clubforge (OpenID Connect). Vereins-Admins tragen sie unter Verwaltung › Apps ein, geben sie für alle, Rollen, Gruppen oder einzelne Personen frei, legen Rollen in der App fest und bestimmen, was die App erfährt. Mitglieder finden sie unter Ich › Apps und sehen beim ersten Öffnen, was hinausgeht. Wer austritt oder die Freigabe verliert, wird auch in der App abgemeldet. Anleitung mit Beispielen: docs/apps.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Einmalige Termine ganz bearbeiten:&lt;/strong&gt; Unter „Weitere Angaben“ lassen sich auch nach dem Anlegen Ort, Gruppen, Plätze, Anmeldeschluss und Beginn der Zusagen ändern. Bisher ging das nur bei Serien.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
 </feed>

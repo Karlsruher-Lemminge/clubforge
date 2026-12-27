@@ -405,7 +405,8 @@ def set_address_owner(body: OwnerIn, p: CurrentPrincipal) -> dict:
                 conn.execute(text("""UPDATE email_owner SET member_id = :m, set_by = :a, created_at = now()
                                      WHERE email_normalized = :e"""),
                              {"e": email, "m": body.member_id, "a": p.member_id})
-            conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolved_by = :a, resolution = 'festgelegt'
+            conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolved_by = :a,
+                                   resolution = 'festgelegt'
                                  WHERE kind = 'duplicate_email' AND key = :e AND resolved_at IS NULL"""),
                          {"e": email, "a": p.member_id})
         if before != body.member_id:

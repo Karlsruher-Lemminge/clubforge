@@ -139,7 +139,9 @@ test('Termine: Videotreffen aus einer eingefügten Einladung, teilnehmen vom Ter
   await t.getByTestId('ev-video').fill('Treffen am Dienstag');
   await expect(t.getByTestId('ev-block')).toContainText('fehlt der Link');
   await t.getByTestId('ev-video').fill('Orgatreffen\nLink zum Videoanruf: https://meet.google.com/abc-defg-hij\nOder wählen Sie: (DE) +49 30 555 0100 PIN: 555 010#\nWeitere Einwahlnummern: https://tel.meet/abc-defg-hij');
-  await t.getByTestId('ev-title').click();
+  // Erkannt: eine Karte statt des rohen Textes, „Ändern“ öffnet das Feld wieder
+  await expect(t.getByTestId('ev-video-card')).toContainText('+49 30 555 0100');
+  await t.getByTestId('ev-video-edit').click();
   await expect(t.getByTestId('ev-video')).toHaveValue('https://meet.google.com/abc-defg-hij\n+49 30 555 0100\nPIN: 555 010#');
   await t.getByTestId('ev-submit').click();
   await expect(t.getByTestId('calendar')).toBeVisible();
@@ -179,5 +181,54 @@ test('Termine: ohne EVENT_CREATE gibt es keinen Anlegen-Knopf (F-EVT-07 AK4)', a
   const { ctx, page } = await openApp(browser, 'eva');
   await gotoCalendar(page);
   await expect(page.getByTestId('event-new-btn')).toHaveCount(0);
+  await ctx.close();
+});
+
+test('Termine: Google Meet erstellen zeigt den Fortschritt, „Anlegen“ wartet auf den Link (F-EVT-19)', async ({ browser }, info) => {
+  const { ctx, page } = await openApp(browser, 'tom');
+  // Google selbst wird nie gerufen: Die Antwort des Servers hält der Test zurück
+  let answer: (ok: boolean) => void = () => undefined;
+  let calls = 0;
+  await ctx.route('**/api/v1/meet', async (r) => {
+    if (r.request().method() === 'GET') return r.fulfill({ json: { available: true } });
+    calls += 1;
+    const ok = await new Promise<boolean>((res) => (answer = res));
+    return ok
+      ? r.fulfill({ status: 201, json: { url: 'https://meet.google.com/abc-defg-hij' } })
+      : r.fulfill({ status: 502, contentType: 'application/problem+json', body: JSON.stringify({ status: 502, code: 'meet_unreachable', detail: 'Google antwortet gerade nicht.' }) });
+  });
+  const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+  await gotoCalendar(page);
+  await page.getByTestId('event-new-btn').click();
+  await page.getByTestId('ev-title').fill(`E2E Meet ${Date.now()}`);
+  await page.locator('[data-testid^="ev-rudel-"]', { hasText: 'Schwimmen' }).first().click();
+  await expect(page.getByTestId('ev-submit')).toBeEnabled();
+  await page.getByTestId('ev-video-create').scrollIntoViewIfNeeded();
+  await shot('1-leer');
+
+  await page.getByTestId('ev-video-create').click();
+  await expect(page.getByTestId('ev-video-creating')).toContainText('wird erstellt');
+  await expect(page.getByTestId('ev-submit')).toBeDisabled();
+  await expect(page.getByTestId('ev-block')).toContainText('wird erstellt');
+  await shot('2-laeuft');
+  await expect(page.getByTestId('ev-video-creating')).toContainText('etwas länger', { timeout: 8_000 });
+  answer(false);
+  await expect(page.getByTestId('ev-video-error')).toBeVisible();
+  await expect(page.getByTestId('ev-submit')).toBeEnabled();
+  await shot('3-fehler');
+
+  await page.getByTestId('ev-video-create').click();
+  await expect(page.getByTestId('ev-video-creating')).toBeVisible();
+  await expect.poll(() => calls).toBe(2);
+  answer(true);
+  await expect(page.getByTestId('ev-video-created')).toBeVisible();
+  await expect(page.getByTestId('ev-video-url')).toHaveText('meet.google.com/abc-defg-hij');
+  await expect(page.getByTestId('ev-submit')).toBeEnabled();
+  await shot('4-fertig');
+
+  await page.getByTestId('ev-video-remove').click();
+  await expect(page.getByTestId('ev-video-create')).toBeVisible();
+  await expect(page.getByTestId('ev-video')).toHaveValue('');
+  expect(calls).toBe(2);
   await ctx.close();
 });

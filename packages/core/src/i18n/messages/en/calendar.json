@@ -482,7 +482,20 @@
     "withPhone": "phone dial-in",
     "withPin": "PIN or passcode",
     "noLink": "The link to the video meeting is missing. It starts with https://",
-    "create": "Create Google Meet"
+    "create": "Create Google Meet",
+    "createHelp": "The link is created right away and filled in here.",
+    "creating": "Creating Google Meet …",
+    "creatingHelp": "This usually takes just a few seconds.",
+    "creatingSlow": "Google is taking a little longer. One moment, please.",
+    "created": "Created. Anyone with the link can join without asking.",
+    "retry": "Try again",
+    "paste": "Link or invitation",
+    "orPaste": "Or paste a link",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "copyFailed": "Could not copy",
+    "edit": "Change",
+    "remove": "Remove"
   },
   "holidays": {
     "new_year": "New Year’s Day",

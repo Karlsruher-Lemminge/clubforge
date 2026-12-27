@@ -482,7 +482,20 @@
     "withPhone": "Telefon-Einwahl",
     "withPin": "PIN oder Kenncode",
     "noLink": "Hier fehlt der Link zum Videotreffen. Er beginnt mit https://",
-    "create": "Google Meet erstellen"
+    "create": "Google Meet erstellen",
+    "createHelp": "Der Link entsteht sofort und wird hier eingetragen.",
+    "creating": "Google Meet wird erstellt …",
+    "creatingHelp": "Das dauert meist nur ein paar Sekunden.",
+    "creatingSlow": "Google braucht gerade etwas länger. Bitte noch einen Moment.",
+    "created": "Erstellt. Wer den Link hat, kommt ohne Anklopfen hinein.",
+    "retry": "Noch einmal versuchen",
+    "paste": "Link oder Einladung",
+    "orPaste": "Oder einen Link einfügen",
+    "copy": "Link kopieren",
+    "copied": "Kopiert",
+    "copyFailed": "Kopieren ging nicht",
+    "edit": "Ändern",
+    "remove": "Entfernen"
   },
   "holidays": {
     "new_year": "Neujahr",
