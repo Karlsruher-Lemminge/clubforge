@@ -311,7 +311,7 @@ export async function openChat(page: Page, needle: string | RegExp) {
   await expect(page.getByTestId('conversation-page')).toBeVisible();
 }
 
-/** „Neuer Chat“ über das „+“: Gibt es Gruppen zum Beitreten, fragt erst ein Blatt, was man vorhat. */
+/** „Neuer Chat“ über das „+“: Geht dort mehr als das, fragt erst ein Blatt, was man vorhat. */
 export async function newDirect(page: Page) {
   await page.getByTestId('chat-new').click();
   const direct = page.getByTestId('chat-new-direct');

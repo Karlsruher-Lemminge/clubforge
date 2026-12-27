@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 
 import { canArchiveChat, CHATS_ARCHIVE, showsArchive } from './chat-list';
-import { Q_CHATS, Q_CHATS_ARCHIVED, Q_CHATS_ARCHIVED_COUNT, Q_CONVERSATION, Q_POLLS, Q_UNREAD_TOTAL, Q_UNSENT } from './queries';
+import { Q_CHATS, Q_CHATS_ARCHIVED, Q_CHATS_ARCHIVED_COUNT, Q_CONVERSATION, Q_POLLS, Q_TOPIC_GROUPS, Q_UNREAD_TOTAL, Q_UNSENT } from './queries';
 import { AppSchema } from './schema';
 
 const ME = 'ich';
@@ -50,6 +50,27 @@ describe('Q_CHATS: wer mich erwähnt', () => {
     add('member_block', { id: 'b', member_id: ME, blocked_member_id: 'tom' });
     say('m1', 'tom', 1, 'hallo', [ME]);
     expect(row().mention_blocked).toBe(1);
+  });
+});
+
+describe('Q_TOPIC_GROUPS', () => {
+  it('nur eigene, nicht archivierte Gruppen mit dem Recht: Admin, alle, Rolle oder Person', () => {
+    const { add, db } = setup();
+    const group = (id: string, grant?: [string, string | null], more: Record<string, string> = {}, role = 'member') => {
+      add('rudel', { id, name: id, ...more });
+      add('rudel_membership', { id: `m-${id}`, rudel_id: id, member_id: ME, role });
+      if (grant) add('rudel_capability_grant', { id: `g-${id}`, rudel_id: id, capability: 'TOPIC_CREATE', subject_type: grant[0], subject_id: grant[1] });
+    };
+    add('member_role', { id: 'mr', member_id: ME, club_role_id: 'trainer' });
+    group('admin', undefined, {}, 'admin');
+    group('alle', ['all_members', null]);
+    group('rolle', ['role', 'trainer']);
+    group('person', ['member', ME]);
+    group('andere', ['member', 'tom']);
+    group('nur-admins', ['admins', null]);
+    group('archiv', ['all_members', null], { archived_at: NOW });
+    const ids = () => (db.prepare(Q_TOPIC_GROUPS).all(ME) as { rudel_id: string }[]).map((r) => r.rudel_id).sort();
+    expect(ids()).toEqual(['admin', 'alle', 'person', 'rolle']);
   });
 });
 

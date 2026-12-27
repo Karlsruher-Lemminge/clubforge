@@ -105,6 +105,12 @@ describe('quietGroups', () => {
     expect(quiet(g('x', { last_message_at: null, last_read_at: null }))).toBe('abc');
   });
 
+  it('ein frischer Beitritt hält auch eine lange stille Gruppe sichtbar, Lesen nicht', () => {
+    expect(quiet(g('x', { last_read_at: NEW }))).toBe('abc'); // beigetreten nach der letzten Nachricht
+    expect(quiet(g('x', { created_at: '2026-01-01T10:00:00.000Z', last_read_at: OLD }))).toBe('abcx'); // gelesen: Zeit der Nachricht
+    expect(quiet(g('x', { last_read_at: null }))).toBe('abcx');
+  });
+
   it('nie Ungelesenes und nie Themen, Direktnachrichten oder Termin-Chats', () => {
     expect(quiet(g('x', { unread: 1 }), ...['topic', 'dm', 'event', 'ride'].map((kind) => g(kind, { kind })))).toBe('abc');
   });

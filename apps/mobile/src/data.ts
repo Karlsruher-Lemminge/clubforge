@@ -29,6 +29,7 @@ import {
   Q_DIRECTORY,
   Q_RUDEL_NEXT,
   Q_RUDEL_NEXT_EVENT,
+  Q_TOPIC_GROUPS,
   Q_DIRECTORY_RUDEL,
   Q_DISCOVER_RUDEL,
   Q_JOIN_REQUESTS,
@@ -855,6 +856,12 @@ export function useOpenPolls() {
 export function useCanCreatePoll(rudelId: string | null | undefined): boolean {
   const me = useMe();
   return !!useQuery<{ allowed: number }>(Q_CAN_CREATE_POLL, [rudelId ?? '', me]).data[0]?.allowed;
+}
+
+/** Eigene Gruppen, in denen ich Themen anlegen darf */
+export function useTopicGroups(): ReadonlySet<string> {
+  const { data } = useQuery<{ rudel_id: string }>(Q_TOPIC_GROUPS, [useMe()]);
+  return useMemo(() => new Set(data.map((r) => r.rudel_id)), [data]);
 }
 
 // ---- Moderation (F-CHAT-08)

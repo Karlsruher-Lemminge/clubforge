@@ -719,6 +719,15 @@ export const Q_CAN_CREATE_POLL = `
                           OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?2)))))
          AS allowed`;
 
+/** Eigene Gruppen, in denen ich Themen anlegen darf (F-RUD-06; verbindlich entscheidet der Server). ?1 = ich. */
+export const Q_TOPIC_GROUPS = `
+  SELECT rm.rudel_id FROM rudel_membership rm JOIN rudel r ON r.id = rm.rudel_id
+  WHERE rm.member_id = ?1 AND r.archived_at IS NULL
+    AND (rm.role = 'admin' OR coalesce((SELECT is_club_admin FROM member WHERE id = ?1), 0) = 1
+         OR EXISTS (SELECT 1 FROM rudel_capability_grant g WHERE g.rudel_id = rm.rudel_id AND g.capability = 'TOPIC_CREATE'
+                    AND (g.subject_type = 'all_members' OR (g.subject_type = 'member' AND g.subject_id = ?1)
+                         OR (g.subject_type = 'role' AND g.subject_id IN (SELECT club_role_id FROM member_role WHERE member_id = ?1)))))`;
+
 // ---- Moderation (F-CHAT-08)
 
 /** Eigene Meldungen mit Ziel und Ergebnis (Profil → Meine Meldungen); Text des Ziels, soweit lokal vorhanden. */

@@ -2,17 +2,18 @@
  * Neuer Chat (F-CHAT-06, Entwurf „Startblock“): ein bis neun Personen auswählen; mit einer Person wird die bestehende
  * Unterhaltung geöffnet. Ohne Suche stehen oben die Personen, mit denen ich am meisten direkt schreibe, darunter die
  * eigenen Gruppen: Dort startet die Auswahl ein neues Thema (F-CHAT-01, dieselbe Funktion wie auf der Gruppen-Seite).
+ * Mit `?thema=1` („Thema starten“) stehen nur die Gruppen da.
  */
 import { cap, createTopic, dateLocale, fmtStamp, fmtTerms, startDirect } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { StepHeading } from '../../src/ui/event-form';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
-import { type RudelRow, useMemberSearch, useMyRudel } from '../../src/data';
+import { type RudelRow, useMemberSearch, useMyRudel, useTopicGroups } from '../../src/data';
 import { type FrequentContact, useFrequentContacts } from '../../src/frequent-contacts';
 import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
@@ -38,6 +39,7 @@ function contextLine(c: FrequentContact | undefined, tr: Tr): string | undefined
 const firstName = (name: string) => name.split(/\s+/)[0] || name;
 
 export default function NewChat() {
+  const topic = useLocalSearchParams<{ thema?: string }>().thema === '1';
   const t = useTheme();
   const stack = useTextScale() >= 1.5;
   const tone = useGroupTone();
@@ -65,7 +67,8 @@ export default function NewChat() {
   const people = searching
     ? found.data.map((m) => ({ id: m.id, display_name: m.display_name, avatar_color: m.avatar_color, blocked: m.blocked > 0 }))
     : frequent.data.filter((c) => matches(c.display_name)).slice(0, FREQUENT_SHOWN);
-  const groups = myRudel.data.filter((r) => !r.archived_at && matches(r.name));
+  const mayTopic = useTopicGroups();
+  const groups = myRudel.data.filter((r) => mayTopic.has(r.id) && matches(r.name));
   const full = chosen.length >= MAX_OTHERS;
 
   const toggle = (id: string, name: string) => {
@@ -106,8 +109,12 @@ export default function NewChat() {
         placeholder={tr('chat.new.topicSubjectPlaceholder')}
       />
     );
+  } else if (topic) {
+    note = fmtTerms(tr('chat.new.noteTopicPick'), g);
+    cta = fmtTerms(tr('chat.new.startTopic'), g, terms);
+    disabled = true;
   } else if (chosen.length === 0) {
-    note = groups.length || myRudel.data.length ? fmtTerms(tr('chat.new.notePick'), g, terms) : tr('chat.new.subtitle');
+    note = mayTopic.size ? fmtTerms(tr('chat.new.notePick'), g, terms) : tr('chat.new.subtitle');
     disabled = true;
   } else if (chosen.length === 1) {
     const name = firstName(chosen[0].name);
@@ -131,7 +138,7 @@ export default function NewChat() {
   }
 
   const tokens = rudel ? [{ id: rudel.id, name: rudel.name, testID: `dm-chosen-rudel-${rudel.id}`, remove: () => setRudel(null) }] : chosen.map((c) => ({ ...c, testID: `dm-chosen-${c.id}`, remove: () => toggle(c.id, c.name) }));
-  const searchLabel = fmtTerms(tr('chat.new.searchAny'), g, terms);
+  const searchLabel = fmtTerms(tr(topic ? 'chat.new.searchGroup' : 'chat.new.searchAny'), g, terms);
 
   const hint = note ? (
     <Text testID="dm-note" style={{ color: t.muted, fontSize: FS.md - 1, lineHeight: 20 }}>
@@ -141,10 +148,10 @@ export default function NewChat() {
 
   return (
     <KeyboardSafe testID="chat-new-page" style={{ backgroundColor: t.bg }}>
-      <NavyHeader title={tr('chat.newChat')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/chats'))} />
+      <NavyHeader title={topic ? fmtTerms(tr('chat.new.startTopic'), g, terms) : tr('chat.newChat')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/chats'))} />
       <View style={[styles.band, { paddingTop: 18 }]}>
-        <StepHeading>{tr('chat.new.heading')}</StepHeading>
-        <SearchField t={t} label={searchLabel} placeholder={fmtTerms(tr('chat.new.placeholderAny'), g, terms)} value={search} onChange={setSearch} />
+        <StepHeading>{tr(topic ? 'chat.new.headingTopic' : 'chat.new.heading')}</StepHeading>
+        <SearchField t={t} label={searchLabel} placeholder={topic ? tr('chat.new.placeholder') : fmtTerms(tr('chat.new.placeholderAny'), g, terms)} value={search} onChange={setSearch} />
         {tokens.length ? (
           <View accessibilityLabel={tr('chat.new.chosenList')} style={styles.tokens}>
             {tokens.map((c) => (
@@ -166,7 +173,7 @@ export default function NewChat() {
         ) : null}
       </View>
       <Screen>
-        <View style={{ gap: 4 }}>
+        {topic ? null : <View style={{ gap: 4 }}>
           <Head t={t}>{searching ? tr('chat.new.people') : tr('chat.new.frequent')}</Head>
           {!searching && !frequent.isLoading && frequent.data.length === 0 ? (
             <Text testID="dm-frequent-empty" style={{ color: t.muted, fontSize: FS.md, paddingVertical: 6 }}>
@@ -195,10 +202,10 @@ export default function NewChat() {
               />
             );
           })}
-        </View>
+        </View>}
         {groups.length ? (
           <View testID="dm-groups" style={{ gap: 4 }}>
-            <Head t={t}>{searching ? cap(g.other) : fmtTerms(tr('chat.new.topicsHead'), g, terms)}</Head>
+            <Head t={t}>{searching || topic ? cap(g.other) : fmtTerms(tr('chat.new.topicsHead'), g, terms)}</Head>
             {groups.map((r) => {
               const on = rudel?.id === r.id;
               const color = tone(r.id, r.color) ?? t.primary;
@@ -219,9 +226,9 @@ export default function NewChat() {
             })}
           </View>
         ) : null}
-        {searching && !found.isLoading && people.length === 0 && groups.length === 0 ? (
+        {(topic ? !!q : searching && !found.isLoading && people.length === 0) && groups.length === 0 ? (
           <Text testID="dm-none-found" style={{ color: t.muted, fontSize: FS.md }}>
-            {tr('chat.new.noneFound')}
+            {topic ? fmtTerms(tr('chat.new.noGroup'), g) : tr('chat.new.noneFound')}
           </Text>
         ) : null}
         {/* Bei großer Schrift nähme der Hinweis in der Fußleiste der Liste den Platz */}

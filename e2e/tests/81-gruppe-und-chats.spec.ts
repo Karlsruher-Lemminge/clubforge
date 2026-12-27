@@ -99,33 +99,64 @@ test('Weitere Gruppen: über „+“ und am Ende des Filters „Gruppen“ zu �
   await ctx.close();
 });
 
-test('Ruhige Gruppen: zugeklappt am Ende, eine neue Nachricht holt die Gruppe zurück', async ({ browser }) => {
-  const mine = `FROM rudel_membership rm JOIN member m ON m.id = rm.member_id WHERE m.email = $1`;
-  const rows = await ownerSql<{ id: string; name: string; at: string | null }>(
-    `SELECT c.id, r.name, c.last_message_at::text AS at FROM conversation c JOIN rudel r ON r.id = c.rudel_id
-     WHERE c.kind = 'channel' AND r.archived_at IS NULL AND r.name <> $2 AND c.rudel_id IN (SELECT rm.rudel_id ${mine}) ORDER BY r.name LIMIT 3`,
-    [PERSONAS.mia, TITLE],
-  );
-  expect(rows).toHaveLength(3);
-  const ids = rows.map((r) => r.id);
-  await ownerSql(`UPDATE conversation SET last_message_at = now() - interval '100 days' WHERE id = ANY($1::uuid[])`, [ids]);
-  await ownerSql(`UPDATE conversation_participant SET last_read_at = now() WHERE conversation_id = ANY($1::uuid[]) AND member_id = (SELECT id FROM member WHERE email = $2)`, [ids, PERSONAS.mia]);
+test('„Thema starten“ im „+“: Gruppe wählen, Betreff, los', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'tom');
+  await openChats(page);
+  await page.getByTestId('chat-new').click();
+  await page.getByTestId('chat-new-topic').click();
+  await expect(page.getByTestId('dm-start')).toBeDisabled();
+  await expect(page.locator('[data-testid^="dm-person-"]')).toHaveCount(0);
+  await page.getByTestId('dm-groups').getByText(TITLE, { exact: true }).click();
+  const subject = `E2E Plus ${Date.now()}`;
+  await page.getByTestId('dm-topic-subject').fill(subject);
+  await page.getByTestId('dm-start').click();
+  await expect(page.getByTestId('topic-group')).toContainText(TITLE);
+  await expect(page.getByTestId('conversation-page')).toContainText(subject);
+  await ctx.close();
+});
+
+test('Ruhige Gruppen: zugeklappt am Ende; Beitritt und neue Nachricht halten eine Gruppe sichtbar', async ({ browser }) => {
+  // Eigene private Gruppen ohne Nachricht: Im Kanal des Testvereins stünden sonst echte Nachrichten im Weg
+  const run = Date.now();
+  const groups: { rudel: string; chat: string }[] = [];
+  const add = async (n: number) => {
+    const [r] = await ownerSql<{ id: string }>(`INSERT INTO rudel (id, name, slug, visibility) VALUES (gen_random_uuid(), $1, $2, 'private') RETURNING id`, [`E2E Ruhig ${n} ${run}`, `e2e-ruhig-${n}-${run}`]);
+    await ownerSql(`INSERT INTO rudel_membership (id, rudel_id, member_id) SELECT gen_random_uuid(), $1, id FROM member WHERE email = $2`, [r.id, PERSONAS.mia]);
+    const [c] = await ownerSql<{ id: string }>(`INSERT INTO conversation (id, kind, rudel_id, created_at) VALUES (gen_random_uuid(), 'channel', $1, now() - interval '200 days') RETURNING id`, [r.id]);
+    await ownerSql('SELECT cf_default_grants($1)', [r.id]);
+    groups.push({ rudel: r.id, chat: c.id });
+  };
+  const joined = (chat: string, days: number) =>
+    ownerSql(`UPDATE conversation_participant SET last_read_at = now() - make_interval(days => $2), updated_at = now() WHERE conversation_id = $1`, [chat, days]);
   const { ctx, page } = await openApp(browser, 'mia');
   try {
+    for (const n of [1, 2, 3, 4]) await add(n);
+    for (const x of groups) await joined(x.chat, 100);
+    const [a, b, c, d] = groups.map((x) => x.chat);
     await openChats(page);
     const fold = page.getByTestId('chats-quiet');
+    const quiet = page.getByTestId('chats-quiet-list');
     await expect(fold).toContainText('ruhige Gruppen', { timeout: 60_000 });
-    await expect(page.getByTestId(`chat-${ids[0]}`)).toHaveCount(0);
+    await expect(page.getByTestId(`chat-${a}`)).toHaveCount(0, { timeout: 30_000 });
     await fold.click();
-    for (const id of ids) await expect(page.getByTestId('chats-quiet-list').getByTestId(`chat-${id}`)).toBeVisible();
+    for (const id of [a, b, c, d]) await expect(quiet.getByTestId(`chat-${id}`)).toBeVisible();
     await page.getByTestId('chip-dm').click();
     await expect(fold).toHaveCount(0);
     await page.getByTestId('chip-all').click();
 
-    await ownerSql('UPDATE conversation SET last_message_at = now() WHERE id = $1', [ids[0]]);
-    await expect(page.getByTestId('chats-read').getByTestId(`chat-${ids[0]}`)).toBeVisible({ timeout: 60_000 });
+    // Frisch beigetreten: sichtbar, auch wenn dort lange nichts war
+    await joined(a, 1);
+    await expect(page.getByTestId('chats-read').getByTestId(`chat-${a}`)).toBeVisible({ timeout: 60_000 });
+    // Eine neue Nachricht holt die nächste zurück
+    await quiet.getByTestId(`chat-${b}`).click();
+    await say(page, 'Wieder da');
+    await openChats(page);
+    await expect(page.getByTestId('chats-read').getByTestId(`chat-${b}`)).toBeVisible();
   } finally {
-    for (const r of rows) await ownerSql('UPDATE conversation SET last_message_at = $2::timestamptz WHERE id = $1', [r.id, r.at]);
     await ctx.close();
+    const ids = [groups.map((x) => x.rudel)];
+    await ownerSql('DELETE FROM message WHERE conversation_id IN (SELECT id FROM conversation WHERE rudel_id = ANY($1::uuid[]))', ids);
+    for (const t of ['conversation', 'rudel_membership', 'rudel_capability_grant']) await ownerSql(`DELETE FROM ${t} WHERE rudel_id = ANY($1::uuid[])`, ids);
+    await ownerSql('DELETE FROM rudel WHERE id = ANY($1::uuid[])', ids);
   }
 });

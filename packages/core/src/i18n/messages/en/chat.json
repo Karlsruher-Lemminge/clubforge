@@ -98,7 +98,11 @@
     "startMany": "Start conversation with {count} people",
     "topicSubject": "What is it about?",
     "topicSubjectPlaceholder": "e.g. gear for Saturday",
-    "startTopic": "Start {topic.one}"
+    "startTopic": "Start {topic.one}",
+    "headingTopic": "Where?",
+    "searchGroup": "Search for {a.acc}",
+    "noteTopicPick": "Choose {a.acc} first.",
+    "noGroup": "{^none.nom} found"
   },
   "menu": {
     "more": "More actions",
@@ -333,7 +337,8 @@
     "more": {
       "one": "{count} more {one} to choose from",
       "other": "{count} more {other} to choose from"
-    }
+    },
+    "topic": "To everyone in {a.dat}"
   },
   "quiet": {
     "title": "{count} quiet {other}",

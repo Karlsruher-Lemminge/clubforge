@@ -478,8 +478,8 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 - AK1: Alle Unterhaltungen mit Ungelesenem stehen oben, danach alle anderen nach letzter Aktivität. Filter-Chips: Alle, Ungelesen, Direkt, Rudel, Termine, Fahrten.
 - AK2: Jede Zeile zeigt Icon bzw. Avatar, Titel (Rudel-Name bei Kanälen, Betreff bei Themen, „Termin · Datum“ bei Event-Chats), die letzte Nachricht gekürzt mit Autor, Zeit, Ungelesen-Zähler und eine @-Markierung, wenn ich erwähnt wurde.
 - AK3: Wisch-Aktionen: als gelesen markieren, stummschalten, archivieren (nur für mich).
-- AK4: Ruhige Gruppen stehen in einer aufklappbaren Zeile am Ende von „Alle“ und „Rudel“: Kanäle ohne neue Nachricht seit drei Monaten (92 Tage). Gab es nie eine Nachricht, zählt der spätere Zeitpunkt aus Beitritt und Anlegen. Ungelesenes klappt nie zu, die Zeile erscheint erst ab drei solchen Gruppen, und eine neue Nachricht holt die Gruppe sofort zurück (`quietGroups`).
-- AK5: Unter dem Filter „Rudel“ führt eine Zeile am Ende zu „Entdecken“, „+“ bietet Direktnachricht und Beitreten an. Beides fehlt, wenn es nichts beizutreten gibt.
+- AK4: Ruhige Gruppen stehen in einer aufklappbaren Zeile am Ende von „Alle“ und „Rudel“: Kanäle, in denen seit drei Monaten (92 Tage) nichts war. Es zählt der späteste Zeitpunkt aus letzter Nachricht, Beitritt und Anlegen. Ungelesenes klappt nie zu, die Zeile erscheint erst ab drei solchen Gruppen, und eine neue Nachricht holt die Gruppe sofort zurück (`quietGroups`).
+- AK5: Unter dem Filter „Rudel“ führt eine Zeile am Ende zu „Entdecken“, sofern es etwas beizutreten gibt. „+“ bietet an, was davon geht: Direktnachricht, Thema starten (mit `TOPIC_CREATE` in mindestens einem Rudel) und Beitreten; bei nur einer Möglichkeit öffnet es sie direkt.
 - AK6: Ein Thema bleibt ein eigenes Gespräch; eine Zeile unter seinem Kopf führt zum Rudel.
 
 **F-CHAT-03: Nachrichten**

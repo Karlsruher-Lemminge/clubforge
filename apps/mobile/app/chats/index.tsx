@@ -13,7 +13,7 @@ import { useArchiveChat } from '../../src/archive-chat';
 import { lastMessageLine } from '../../src/chat-preview';
 import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
-import { type ChatRow, useArchivedChatCount, useChats, useNowIso, usePolls } from '../../src/data';
+import { type ChatRow, useArchivedChatCount, useChats, useNowIso, usePolls, useTopicGroups } from '../../src/data';
 import { useDisplay } from '../../src/display';
 import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
@@ -182,19 +182,33 @@ function QuietLink({ testID, icon: Icon, label, help, open, onPress }: { testID:
   );
 }
 
-/** „+“ in den Chats: jemandem schreiben oder einer Gruppe beitreten. */
-function NewSheet({ joinable, onDirect, onJoin, onClose }: { joinable: number; onDirect: () => void; onJoin: () => void; onClose: () => void }) {
+interface NewOption {
+  testID: string;
+  icon: IconType;
+  title: string;
+  help: string;
+  go: () => void;
+}
+
+/** „+“ in den Chats: jemandem schreiben, ein Thema starten oder einer Gruppe beitreten, je nachdem, was geht. */
+function NewSheet({ options, onClose }: { options: NewOption[]; onClose: () => void }) {
   const { t: tr } = useI18n();
-  const g = useTerms();
-  const go = (to: () => void) => () => {
-    onClose();
-    leaveFromSheet(to);
-  };
   return (
     <Sheet testID="chat-new-sheet" title={tr('chat.start.title')} onClose={onClose}>
       <Group>
-        <ListRow testID="chat-new-direct" icon={MessageCircle} title={tr('chat.kind.dm')} subtitle={tr('chat.start.direct')} onPress={go(onDirect)} />
-        <ListRow testID="chat-new-join" icon={Users} title={fmtTerms(tr('chat.start.join'), g)} subtitle={fmtTerms(tr('chat.start.more', { count: joinable }), g)} onPress={go(onJoin)} />
+        {options.map((o) => (
+          <ListRow
+            key={o.testID}
+            testID={o.testID}
+            icon={o.icon}
+            title={o.title}
+            subtitle={o.help}
+            onPress={() => {
+              onClose();
+              leaveFromSheet(o.go);
+            }}
+          />
+        ))}
       </Group>
     </Sheet>
   );
@@ -261,8 +275,15 @@ function ChatList({ archived }: { archived: boolean }) {
     router.push('/rudel');
   };
   const create = () => leave(direct);
+  const mayTopic = useTopicGroups().size > 0;
+  const options: NewOption[] = [
+    ...(dm ? [{ testID: 'chat-new-direct', icon: MessageCircle, title: tr('chat.kind.dm'), help: tr('chat.start.direct'), go: direct }] : []),
+    ...(mayTopic ? [{ testID: 'chat-new-topic', icon: Hash, title: fmtTerms(tr('chat.new.startTopic'), g, terms), help: fmtTerms(tr('chat.start.topic'), g), go: () => router.push('/chats/neu?thema=1') }] : []),
+    ...(joinable ? [{ testID: 'chat-new-join', icon: Users, title: fmtTerms(tr('chat.start.join'), g), help: fmtTerms(tr('chat.start.more', { count: joinable }), g), go: discover }] : []),
+  ];
   // Nur eine Möglichkeit: gleich dorthin, ohne Blatt
-  const plus = dm ? (joinable ? () => setStarting(true) : create) : joinable ? () => leave(discover) : null;
+  const only = options.length === 1 ? options[0] : null;
+  const plus = only ? () => leave(only.go) : () => setStarting(true);
   const some = sections.unread.length + sections.read.length + sections.quiet.length > 0;
   const swipe = useRowSwipe();
   const line: LineGesture = { swipe, selected: open.selected };
@@ -276,9 +297,9 @@ function ChatList({ archived }: { archived: boolean }) {
         <>
           <ScreenHeader
             title={tr('nav.chats')}
-            actions={plus ? <IconButton testID="chat-new" icon={Plus} label={dm ? (joinable ? tr('chat.start.title') : tr('chat.newChat')) : fmtTerms(tr('chat.start.join'), g)} filled={pane} onPress={plus} /> : undefined}
+            actions={options.length ? <IconButton testID="chat-new" icon={Plus} label={!only ? tr('chat.start.title') : dm ? tr('chat.newChat') : only.title} filled={pane} onPress={plus} /> : undefined}
           />
-          {starting ? <NewSheet joinable={joinable} onDirect={direct} onJoin={discover} onClose={() => setStarting(false)} /> : null}
+          {starting ? <NewSheet options={options} onClose={() => setStarting(false)} /> : null}
           <View style={{ maxWidth: 720, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
             <Segmented value={filter} onChange={setFilter} options={filters.map((key) => ({ key, label: label[key], testID: `chip-${key}` }))} />
             {data.length > 3 ? <IconButton testID="chat-sort" icon={ArrowUpDown} label={tr('chat.sort.title')} onPress={() => setSorting(true)} /> : null}
