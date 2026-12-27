@@ -1462,7 +1462,8 @@ export async function extDelete(db: AbstractPowerSyncDatabase, input: CommandPay
 /**
  * Hochgeladene Dateien an einen Besitzer hängen: je Datei ein `attachment.add` in der Reihenfolge der Liste. Wer zuvor
  * eine Nachricht sendet, ruft das danach auf, damit die Queue Nachricht vor Anhang abarbeitet. Lokal erscheinen die
- * Anhänge sofort (ohne Strecke; die kommt mit dem Sync). Ein Profilbild (`member`) ersetzt das bisherige.
+ * Anhänge sofort (ohne Strecke; die kommt mit dem Sync). Ein Profil- oder Gruppenbild (`member`, `rudel`) ersetzt das
+ * bisherige.
  */
 export async function addAttachments(
   db: AbstractPowerSyncDatabase,
@@ -1473,8 +1474,8 @@ export async function addAttachments(
 ): Promise<string[]> {
   const ids: string[] = [];
   await db.writeTransaction(async (tx) => {
-    if (ownerType === 'member' && files.length) {
-      await tx.execute("DELETE FROM attachment WHERE owner_type = 'member' AND owner_id = ?", [ownerId]);
+    if ((ownerType === 'member' || ownerType === 'rudel') && files.length) {
+      await tx.execute('DELETE FROM attachment WHERE owner_type = ? AND owner_id = ?', [ownerType, ownerId]);
     }
     for (const a of await insertAttachments(tx, me, ownerType, ownerId, files)) {
       await enqueue(tx, 'attachment.add', { id: a.id, file_id: a.file_id, owner_type: ownerType, owner_id: ownerId }, a.id);
@@ -1505,6 +1506,14 @@ async function insertAttachments(
     out.push({ id, file_id: f.file_id });
   }
   return out;
+}
+
+/** Anhang entfernen, auch offline: lokal sofort weg, der Command wartet in der Queue. */
+export async function removeAttachment(db: AbstractPowerSyncDatabase, attachmentId: string): Promise<string> {
+  return db.writeTransaction(async (tx) => {
+    await tx.execute('DELETE FROM attachment WHERE id = ?', [attachmentId]);
+    return enqueue(tx, 'attachment.remove', { attachment_id: attachmentId }, attachmentId);
+  });
 }
 
 /** Nach `attachment.remove` (online): den Anhang auch lokal entfernen, bis der Sync es bestätigt. */

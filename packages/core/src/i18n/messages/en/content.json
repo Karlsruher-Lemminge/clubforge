@@ -29,7 +29,8 @@
       "news_post": "News",
       "event": "{^event}",
       "occurrence": "{^event}",
-      "member": "Profile photo"
+      "member": "Profile photo",
+      "rudel": "{^compound} image"
     },
     "setting": "Show images and videos only after approval",
     "settingHelp": "Applies to channels, topics, news, {events} and profile photos. The text appears immediately, the image or video only after approval. Direct messages and ride chats are excluded.",

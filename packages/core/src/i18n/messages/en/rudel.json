@@ -533,6 +533,21 @@
   "iconLess": "Fewer icons",
   "iconSearch": "Search icons",
   "iconNone": "No icon found. Try another word.",
+  "image": {
+    "title": "Custom image",
+    "without": "Shown instead of the icon or letters wherever {the} appears.",
+    "with": "Shown wherever {the} appears.",
+    "new": "Shown wherever {the} appears once you save.",
+    "fallback": "The icon and color show while the image is loading or missing.",
+    "choose": "Choose image",
+    "change": "Choose another image",
+    "remove": "Remove image",
+    "crop": "Crop image",
+    "onlyImage": "This needs to be an image (JPEG, PNG, WebP, or GIF).",
+    "held": "This image was reported and is under review. Until that's decided, it's hidden and can't be changed.",
+    "report": "Report image",
+    "reportLabel": "Image of “{name}”"
+  },
   "visibility": {
     "open": "Open",
     "request": "On request",

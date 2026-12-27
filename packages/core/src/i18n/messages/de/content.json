@@ -29,7 +29,8 @@
       "news_post": "Neuigkeit",
       "event": "{^event}",
       "occurrence": "{^event}",
-      "member": "Profilbild"
+      "member": "Profilbild",
+      "rudel": "{^compound}-Bild"
     },
     "setting": "Bilder und Videos erst nach Freigabe zeigen",
     "settingHelp": "Gilt für Kanäle, Themen, Neuigkeiten, {events} und Profilbilder. Der Text erscheint sofort, das Bild oder Video erst nach der Freigabe. Direktnachrichten und Fahrt-Chats sind ausgenommen.",

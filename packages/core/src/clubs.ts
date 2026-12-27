@@ -95,6 +95,8 @@ export interface ClubManifest {
   maps: ClubMaps | false;
   /** Server hat einen Embedding-Dienst für die semantische Suche (F-SRCH-02); fehlt bei älteren Servern. */
   semantic_search?: boolean;
+  /** Der Server nimmt eigene Bilder für Gruppen an (F-RUD-05 AK5); ältere kennen sie nicht */
+  group_images?: boolean;
   /** Datenschutz, Impressum, Kontolöschung (SPEC-plattform § 5.1); fehlt bei älteren Servern und gespeicherten Manifesten. */
   legal?: ClubLegal;
 }
@@ -419,6 +421,7 @@ export function parseManifest(raw: unknown, appVersion: string, host?: string): 
     unavailable: Array.isArray(raw.unavailable) ? raw.unavailable.filter((m): m is string => typeof m === 'string') : [],
     maps: maps(raw.maps),
     semantic_search: raw.semantic_search === true,
+    group_images: raw.group_images === true,
     legal: legal(raw.legal),
   };
 }

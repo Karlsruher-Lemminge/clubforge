@@ -102,5 +102,13 @@
     "loading": "Loading older images …",
     "offline": "Older images need a connection.",
     "retry": "Try again"
+  },
+  "crop": {
+    "help": "Drag the image into place and zoom in if you like.",
+    "frame": "Image section",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "use": "Use this",
+    "unreadable": "This image can't be opened. Please pick another one (JPEG, PNG, WebP, or GIF)."
   }
 }
