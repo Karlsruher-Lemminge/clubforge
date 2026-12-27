@@ -146,6 +146,7 @@ export interface ClubConfig {
   chats?: { dm_history_for_new?: boolean };
   /** Lesebestätigung im Verein (Standard: an); durchgesetzt vom Server */
   read_receipts?: { enabled?: boolean };
+  real_names?: { enabled?: boolean };
   /** Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen, ohne Mails (Standard: beides aus) */
   members?: { hidden_until_login?: boolean; no_mail_until_login?: boolean };
   /** Bilder erst nach Freigabe (Migration 0061, Standard: aus) */
@@ -160,7 +161,11 @@ export interface ClubConfig {
   calendar?: { holidays?: string | null; local_holidays?: string[] };
 }
 export type ConfigKey = keyof ClubConfig;
-export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files', 'videos', 'personal_api', 'profile_fields', 'calendar'];
+// Als Record, damit der Compiler einen fehlenden Schlüssel meldet: Ein vergessener käme nie in der App an
+const KNOWN: Record<ConfigKey, true> = {
+  terms: true, brand: true, modules: true, profile: true, info_pages: true, menu_links: true, event_defaults: true, notify_defaults: true, search: true, legal: true, chats: true, members: true, moderation: true, files: true, videos: true, personal_api: true, profile_fields: true, calendar: true, read_receipts: true, real_names: true,
+};
+export const CONFIG_KEYS = Object.keys(KNOWN) as ConfigKey[];
 
 /** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
 export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
@@ -314,6 +319,13 @@ export function profileFieldsOf<F extends string>(cfg: ClubConfig, all: readonly
 }
 
 export const readReceiptsOn = (cfg: ClubConfig): boolean => cfg.read_receipts?.enabled !== false;
+
+/** Klarnamen: Der Anzeigename folgt Vor- und Nachname aus der Mitgliederverwaltung (Server: `cf_real_names`, Standard nein) */
+export const realNamesOn = (cfg: ClubConfig): boolean => cfg.real_names?.enabled === true;
+
+/** Steht mein Name fest? Ohne Vor- oder Nachnamen bleibt er auch bei Klarnamen wählbar (`profile_set_display_name`). */
+export const nameIsFixed = (cfg: ClubConfig, m: { first_name?: string | null; last_name?: string | null } | undefined): boolean =>
+  realNamesOn(cfg) && !!m?.first_name?.trim() && !!m.last_name?.trim();
 
 /** Gruppen-DM: Sehen Hinzukommende die bisherigen Nachrichten? (Server: `cf_dm_history_for_new`, Standard nein) */
 export const dmHistoryForNew = (cfg: ClubConfig): boolean => cfg.chats?.dm_history_for_new === true;

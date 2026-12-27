@@ -30,7 +30,7 @@ from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
               "search", "legal", "chats", "members", "moderation", "files", "videos", "personal_api",
-              "profile_fields", "calendar", "read_receipts"]
+              "profile_fields", "calendar", "read_receipts", "real_names"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -309,6 +309,12 @@ class ReadReceipts(_Strict):
     enabled: bool
 
 
+class RealNames(_Strict):
+    """Klarnamen aus der Mitgliederverwaltung (Migration 0100, `cf_real_names`), Standard aus. Eigener Schlüssel aus
+    demselben Grund wie bei `ReadReceipts`."""
+    enabled: bool
+
+
 class Members(_Strict):
     # Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen (`cf_hidden_until_login`, `member.listed`)
     # bzw. ohne Mails (Benachrichtigungen, Zusammenfassung); None = Standard aus
@@ -384,7 +390,7 @@ CATALOG: dict[str, type[BaseModel]] = {
     "legal": Legal, "chats": Chats, "members": Members, "moderation": Moderation, "files": Files,
     "personal_api": PersonalApi,
     "videos": Videos, "profile_fields": ProfileFields, "calendar": Calendar,
-    "read_receipts": ReadReceipts,
+    "read_receipts": ReadReceipts, "real_names": RealNames,
 }
 
 
@@ -502,6 +508,10 @@ NO_S3, NO_VIDEO = "Kein Speicher für Dateien (S3) eingerichtet", "Der Dienst zu
 REASON_KEY = {NO_S3: "errors.no_s3", NO_VIDEO: "errors.no_video"}
 # Ein Modul, das ein anderes braucht: ist jenes aus, ist es auch aus
 REQUIRES = {"videos": "attachments"}
+
+
+def real_names(conn: Connection) -> bool:
+    return (load(conn).get("real_names") or {}).get("enabled") is True
 
 
 def read_receipts(conn: Connection) -> bool:

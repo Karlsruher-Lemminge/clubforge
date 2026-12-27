@@ -21,7 +21,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 
-from . import authz, conduct, wordfilter
+from . import authz, club_config, conduct, wordfilter
 from .auth import CurrentPrincipal
 from .db import tx
 from .errors import Problem, say
@@ -233,6 +233,12 @@ def profile_clear_field(conn: Connection, actor: UUID, cmd: ClearField) -> dict:
 
 def profile_set_display_name(conn: Connection, actor: UUID, cmd: SetDisplayName) -> dict:
     conduct.check_can_write(conn, actor, None)
+    if club_config.real_names(conn):
+        me = conn.execute(text("SELECT first_name, last_name FROM member WHERE id = :id"), {"id": actor}).one()
+        # Ohne Vor- oder Nachnamen gibt es keinen Klarnamen, dann bleibt der Anzeigename wählbar
+        if (me.first_name or "").strip() and (me.last_name or "").strip():
+            raise Problem(409, "real_names", "Der Name kommt aus der Mitgliederverwaltung und lässt sich hier nicht "
+                                             "ändern")
     wordfilter.check(conn, cmd.display_name)
     # member hat keine RLS; der Command ändert nur die eigene Zeile
     conn.execute(text("UPDATE member SET display_name = :n, updated_at = now() WHERE id = :id"),
