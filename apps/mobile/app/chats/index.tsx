@@ -6,7 +6,7 @@
 import { attachmentPreview, cap, type ChatPlaces, dateLocale, fmtDay, fmtTerms, fmtTime, lastReadChat, markdownToPlain, placeChats, systemMessageText } from '@clubforge/core';
 import { useStatus } from '@powersync/react';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../../src/club-config';
@@ -20,7 +20,7 @@ import { FS } from '../../src/ui/fonts';
 import { CalendarDays, Car, Hash, Newspaper, Plus, Users } from '../../src/ui/icons';
 import { Avatar, Badge, CONTROL_TEXT_MAX, EmptyState, IconButton, Screen, ScreenHeader, Segmented, Text } from '../../src/ui/kit';
 import { ListPlaceholders, useFirstSync } from '../../src/ui/list-placeholders';
-import { CHAT_OPENED, CHAT_RESTING, type RestingChat, useStored } from '../../src/ui/remember';
+import { CHAT_OPENED, CHAT_RESTING, type RestingChat, useRemembered, useStored } from '../../src/ui/remember';
 import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { accentText, focusRing, useTheme } from '../../src/ui/theme';
 import { ConversationPage } from './[id]';
@@ -117,8 +117,9 @@ export function ChatsList() {
   const firstSync = useFirstSync();
   const waiting = (isLoading || firstSync) && !data.length;
   const pane = useInListPane();
+  const me = useMe();
   const open = useOpenChat();
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useRemembered<Filter>(`chats.filter.${me}`, 'all');
   // Steht rechts eine Unterhaltung, bleibt jede Zeile an ihrem Platz, bis man die Chats neu öffnet (`placeChats`). Vor dem
   // ersten Sync nicht: da kommen die Unterhaltungen erst nach und nach
   const places = useRef<ChatPlaces | null>(null);
@@ -139,7 +140,7 @@ export function ChatsList() {
   const filters = FILTERS.filter((f) => f !== 'ride' || rides || data.some((c) => c.kind === 'ride'));
   const create = () => router.push('/chats/neu');
   return (
-    <Screen testID="chats">
+    <Screen testID="chats" remember={`chats.${me}`}>
       <ScreenHeader
         title={tr('nav.chats')}
         actions={dm ? <IconButton testID="chat-new" icon={Plus} label={tr('chat.newChat')} filled={pane} onPress={create} /> : undefined}

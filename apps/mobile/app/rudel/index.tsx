@@ -5,7 +5,7 @@
 import { cap, dateLocale, fmtDay, fmtTerms, fmtTime, forAll, joinRudel } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { RudelView } from './[id]';
@@ -17,6 +17,7 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Avatar, Button, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Segmented, Tag, Text } from '../../src/ui/kit';
+import { useRemembered } from '../../src/ui/remember';
 import { VISIBILITY } from '../../src/ui/rudel-meta';
 import { RestingPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
@@ -141,7 +142,7 @@ export function RudelList() {
   const hidden = mine.data.filter((r) => r.hidden && !r.archived_at);
   const archived = mine.data.filter((r) => r.archived_at);
   const loc = dateLocale(locale);
-  const [picked, setTab] = useState<'mine' | 'discover' | null>(null);
+  const [picked, setTab] = useRemembered<'mine' | 'discover' | null>(`rudel.tab.${me}`, null);
   const loading = mine.isLoading || discover.isLoading;
   const tab = picked ?? (!loading && !mine.data.length && discover.data.length ? 'discover' : 'mine');
 
@@ -176,7 +177,7 @@ export function RudelList() {
   );
 
   return (
-    <Screen testID="rudel-list">
+    <Screen testID="rudel-list" remember={`rudel.${me}`}>
       <ScreenHeader
         title={cap(g.other)}
         actions={isAdmin ? <PrimaryAction compact testID="rudel-create" label={tr('rudel.create', { one: g.one })} onPress={() => router.push('/rudel/neu')} /> : undefined}

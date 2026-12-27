@@ -13,9 +13,11 @@ import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useDepartments, useDirectory, useDirectoryRudel, useProfileRoles } from '../../src/data';
 import { useI18n } from '../../src/i18n';
+import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, Search } from '../../src/ui/icons';
 import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, ScreenScroll, Tag, Text, TextInput } from '../../src/ui/kit';
+import { scrollMemory, useRemembered } from '../../src/ui/remember';
 import { RestingPane, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { CARD_RADIUS, choiceLook, focusRing, INPUT_RADIUS, markInk, useTheme } from '../../src/ui/theme';
 
@@ -144,10 +146,12 @@ export function Directory() {
   const terms = useAllTerms();
   const selected = useSelectedId('/verzeichnis');
   const pane = useInListPane();
-  const [search, setSearch] = useState('');
-  const [rudel, setRudel] = useState('');
-  const [department, setDepartment] = useState('');
-  const [role, setRole] = useState('');
+  // Suche, Filter und Scrollstand bleiben, wenn man aus einem Profil zurückkommt; je Person, die IDs gelten nur in ihrem Verein
+  const me = useMe();
+  const [search, setSearch] = useRemembered(`directory.search.${me}`, '');
+  const [rudel, setRudel] = useRemembered(`directory.rudel.${me}`, '');
+  const [department, setDepartment] = useRemembered(`directory.department.${me}`, '');
+  const [role, setRole] = useRemembered(`directory.role.${me}`, '');
   const [open, setOpen] = useState<string | null>(null);
   const list = useDirectory(search.trim(), rudel, department, role);
   const rudelOptions = useDirectoryRudel();
@@ -155,7 +159,8 @@ export function Directory() {
   const roles = useProfileRoles();
   const filtered = !!(search.trim() || rudel || department || role);
   const sections = useMemo(() => memberSections(list.data), [list.data]);
-  const [all, setAll] = useState(false);
+  // Zurück weit unten in der Liste: gleich alle Zeilen, sonst stünde sie kurz am Anfang
+  const [all, setAll] = useState(() => (scrollMemory.get(`directory.${me}`) ?? 0) > 2000);
   useEffect(() => {
     if (list.isLoading) return;
     const timer = setTimeout(() => setAll(true), 250);
@@ -179,7 +184,7 @@ export function Directory() {
 
   return (
     <View style={{ flex: 1 }}>
-    <Screen testID="directory">
+    <Screen testID="directory" remember={`directory.${me}`}>
       <ScreenScroll.Consumer>{(to) => ((scroll.current = to), null)}</ScreenScroll.Consumer>
       <ScreenHeader title={cap(terms.member.other)} />
       <View style={{ gap: 10 }}>

@@ -15,7 +15,7 @@
  * Überschriften stehen in Textfarbe.
  * Farben, Schrift und hell/dunkel kommen aus der Marke des Vereins, nie aus diesem Code.
  */
-import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, ensureContrast, GRID_MAX, mixHex, statusLabel, textScaleFromRootPx } from '@clubforge/core';
+import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, ensureContrast, GRID_MAX, mixHex, restoreOffset, statusLabel, textScaleFromRootPx } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Children, createContext, Fragment, isValidElement, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import {
@@ -401,9 +401,10 @@ export function Screen({ children, scroll = true, testID, wide, remember }: { ch
     const timer = setTimeout(() => (restore.current = 0), 2000);
     return () => clearTimeout(timer);
   }, []);
-  const onContentSize = (_w: number, h: number) => {
-    const y = restore.current;
-    if (!y || !viewport.current || h < y + viewport.current) return;
+  const content = useRef(0);
+  const tryRestore = () => {
+    const y = restoreOffset(restore.current, content.current, viewport.current);
+    if (y === null) return;
     restore.current = 0;
     ref.current?.scrollTo({ y, animated: false });
   };
@@ -414,8 +415,14 @@ export function Screen({ children, scroll = true, testID, wide, remember }: { ch
           if (!restore.current) scrollMemory.set(remember, e.nativeEvent.contentOffset.y);
         },
         onScrollBeginDrag: () => (restore.current = 0),
-        onLayout: (e: { nativeEvent: { layout: { height: number } } }) => (viewport.current = e.nativeEvent.layout.height),
-        onContentSizeChange: onContentSize,
+        onLayout: (e: { nativeEvent: { layout: { height: number } } }) => {
+          viewport.current = e.nativeEvent.layout.height;
+          tryRestore();
+        },
+        onContentSizeChange: (_w: number, h: number) => {
+          content.current = h;
+          tryRestore();
+        },
       }
     : {};
   const scrollTo = useCallback((node: View | null) => {
