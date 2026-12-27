@@ -311,7 +311,7 @@ describe('parseManifest', () => {
 
   it('gibt unbekannte Felder nicht weiter', () => {
     const m = parseManifest({ ...raw(), extra: 1, legal: { privacy: {}, extra: 'x' } }, '0.1.0');
-    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'legal', 'maps', 'min_app_version', 'modules',
+    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'group_images', 'legal', 'maps', 'min_app_version', 'modules',
       'push_gateway_transports', 'schema', 'semantic_search', 'server_version', 'terms', 'theme', 'unavailable']);
     expect(m.legal).toEqual({ privacy: null, imprint: null, account_deletion: null });
   });
@@ -320,6 +320,11 @@ describe('parseManifest', () => {
     expect(parseManifest(raw(), '0.1.0').semantic_search).toBe(false);
     expect(parseManifest({ ...raw(), semantic_search: true }, '0.1.0').semantic_search).toBe(true);
     expect(parseManifest({ ...raw(), semantic_search: 'ja' }, '0.1.0').semantic_search).toBe(false);
+  });
+
+  it('meldet Gruppenbilder nur bei true; ältere Server nennen sie nicht', () => {
+    expect(parseManifest(raw(), '0.1.0').group_images).toBe(false);
+    expect(parseManifest({ ...raw(), group_images: true }, '0.1.0').group_images).toBe(true);
   });
 
   it('liest technisch nicht verfügbare Module (z. B. Anhänge ohne S3); fehlt die Angabe, keine', () => {

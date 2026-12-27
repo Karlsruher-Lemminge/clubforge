@@ -22,7 +22,7 @@ import { rowA11yActions, type RowSwipe, type SwipeAction, SwipeList, SwipeRow, u
 import { FS } from '../../src/ui/fonts';
 import { Archive, CalendarDays, Car, ChevronLeft, ChevronRight, Hash, Newspaper, Plus, Users } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
-import { Avatar, Badge, CONTROL_TEXT_MAX, EmptyState, HeaderBrand, IconButton, NavyHeader, Screen, ScreenHeader, Segmented, Text } from '../../src/ui/kit';
+import { Avatar, Badge, CONTROL_TEXT_MAX, EmptyState, HeaderBrand, IconButton, NavyHeader, Screen, ScreenHeader, Segmented, Text, useTextScale } from '../../src/ui/kit';
 import { ListPlaceholders, useFirstSync } from '../../src/ui/list-placeholders';
 import { CHAT_OPENED, CHAT_RESTING, type RestingChat, useRemembered, useStored } from '../../src/ui/remember';
 import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
@@ -344,6 +344,8 @@ function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture 
       },
     },
   ];
+  // Große Schrift: Datum und Uhrzeit neben dem Namen ließen von ihm nur „Sc…“ übrig
+  const stack = useTextScale() >= 1.5;
   return (
     <SwipeRow actions={actions}>
     <Pressable
@@ -367,9 +369,9 @@ function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture 
         {leading}
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} testID="chat-title" numberOfLines={1} style={{ color: t.text, fontSize: FS.lg - 1, fontWeight: unread ? '900' : '700', flexShrink: 1 }}>
+        <View style={stack ? { gap: 2 } : { flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          <View style={stack ? { gap: 2 } : { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+            <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} testID="chat-title" numberOfLines={stack ? 2 : 1} style={{ color: t.text, fontSize: FS.lg - 1, fontWeight: unread ? '900' : '700', flexShrink: 1 }}>
               {title}
             </Text>
             {dated ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: t.muted, fontSize: FS.sm, flexShrink: 0 }}>{day}</Text> : null}

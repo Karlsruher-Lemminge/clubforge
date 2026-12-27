@@ -45,6 +45,7 @@ from clubforge.worker import expire_messages
 from .conftest import PERSONAS, token_for
 from .test_chats import (  # noqa: F401
     EVENTS,
+    RUDEL,
     _cleanup,
     auth,
     channel_of,
@@ -864,6 +865,119 @@ def test_avatar_replaces_previous(client, owner):
     ok(cmd(client, PIA, "attachment.remove", {"attachment_id": str(a2)}))
 
 
+
+# ---------------------------------------------------------------- Gruppenbild (F-RUD-05 AK5, ohne S3)
+
+
+@pytest.fixture
+def group(client):
+    """Eigene Gruppe je Test: Ada legt sie an, Tom wird Admin, Mia Mitglied; Eva ist nicht dabei."""
+    def make(visibility: str = "open") -> UUID:
+        rid = uuid7()
+        RUDEL.append(rid)
+        ok(cmd(client, ADA, "rudel.create", {"id": str(rid), "name": f"Pytest Bild {str(rid)[-6:]}",
+                                             "visibility": visibility}))
+        for m in (TOM, MIA):
+            ok(cmd(client, ADA, "rudel.add_member", {"rudel_id": str(rid), "member_id": str(m)}))
+        ok(cmd(client, ADA, "rudel.set_role", {"rudel_id": str(rid), "member_id": str(TOM), "role": "admin"}))
+        return rid
+    return make
+
+
+def group_image(client, owner, rid: UUID, who: UUID = TOM) -> tuple[UUID, UUID]:
+    fid, aid = fake_file(owner, who, "image", "avatar"), uuid7()
+    ok(add(client, who, fid, "rudel", rid, aid))
+    return fid, aid
+
+
+def remove(client, who: UUID, aid: UUID):
+    return cmd(client, who, "attachment.remove", {"attachment_id": str(aid)})
+
+
+def file_url(client, who: UUID, fid: UUID, variant: str = "128"):
+    return client.get(f"/api/v1/files/{fid}/url", params={"variant": variant},
+                      headers={"Authorization": f"Bearer {token_for(who)}"})
+
+
+def test_group_image_rights_replace_and_remove(client, owner, api_engine, group):
+    """Ändern dürfen es Gruppen-Admins und Vereins-Admins, sonst niemand; ein neues Bild ersetzt das alte."""
+    rid = group()
+    assert add(client, MIA, fake_file(owner, MIA, "image", "avatar"), "rudel", rid).status_code == 403
+    assert add(client, EVA, fake_file(owner, EVA, "image", "avatar"), "rudel", rid).status_code == 403
+    assert add(client, TOM, fake_file(owner, TOM, "image", "avatar"), "rudel", uuid7()).status_code == 404
+    # nur quadratisch verarbeitete Bilder, keine Dateien
+    assert code(add(client, TOM, fake_file(owner, TOM, "image"), "rudel", rid)) == "invalid_command"
+    assert code(add(client, TOM, fake_file(owner, TOM), "rudel", rid)) == "invalid_command"
+    f1, a1 = group_image(client, owner, rid)
+    a = attachment(owner, a1)
+    assert (a.kind, a.has_preview, a.aud_club, a.aud_rudel, a.review_state) == ("image", True, True, [], "ok")
+    assert visible_to(api_engine, EVA, "attachment", [a1]) == {a1}
+    f2, a2 = group_image(client, owner, rid, ADA)
+    assert attachment(owner, a1) is None and purge_after(owner, f1) <= datetime.now(UTC)
+    assert one(owner, "SELECT count(*) AS n FROM attachment WHERE owner_type = 'rudel' AND owner_id = :r",
+               r=rid).n == 1
+    assert remove(client, MIA, a2).status_code == 403
+    ok(remove(client, TOM, a2))  # fremd hochgeladen, aber Admin der Gruppe
+    assert attachment(owner, a2) is None and purge_after(owner, f2) <= datetime.now(UTC)
+
+
+def test_group_image_needs_the_right_of_today(client, owner, group):
+    """Wer die Gruppe nicht mehr verwaltet, entfernt und ersetzt auch das selbst hochgeladene Bild nicht."""
+    rid = group()
+    _, aid = group_image(client, owner, rid)
+    ok(cmd(client, ADA, "rudel.set_role", {"rudel_id": str(rid), "member_id": str(TOM), "role": "member"}))
+    assert remove(client, TOM, aid).status_code == 403
+    assert add(client, TOM, fake_file(owner, TOM, "image", "avatar"), "rudel", rid).status_code == 403
+    assert attachment(owner, aid) is not None
+
+
+def test_private_group_image_only_for_members(client, owner, api_engine, group):
+    """Privat: nur an Mitglieder, auch die Datei; wird die Gruppe offen oder wieder privat, zieht das Bild nach."""
+    rid = group("private")
+    fid, aid = group_image(client, owner, rid)
+
+    def scope():
+        a = attachment(owner, aid)
+        return a.aud_club, a.aud_rudel
+
+    assert scope() == (False, [str(rid)])
+    assert visible_to(api_engine, MIA, "attachment", [aid]) == {aid}
+    assert visible_to(api_engine, EVA, "attachment", [aid]) == set()
+    # private Gruppe: für Fremde nicht einmal bekannt, auch für Vereins-Admins (Pia ist nicht dabei)
+    assert add(client, EVA, fake_file(owner, EVA, "image", "avatar"), "rudel", rid).status_code == 404
+    assert ok(remove(client, EVA, aid))["duplicate"] is True and attachment(owner, aid) is not None
+    assert file_url(client, EVA, fid).status_code == (404 if settings.s3.enabled else 503)
+    ok(cmd(client, ADA, "rudel.update", {"rudel_id": str(rid), "visibility": "request"}))
+    assert scope() == (True, []) and visible_to(api_engine, EVA, "attachment", [aid]) == {aid}
+    ok(cmd(client, ADA, "rudel.update", {"rudel_id": str(rid), "visibility": "private"}))
+    assert scope() == (False, [str(rid)]) and visible_to(api_engine, EVA, "attachment", [aid]) == set()
+
+
+def test_group_image_goes_with_archive_and_deletion(client, owner, group):
+    rid = group()
+    fid, aid = group_image(client, owner, rid)
+    ok(cmd(client, ADA, "rudel.archive", {"rudel_id": str(rid)}))
+    assert attachment(owner, aid) is None and purge_after(owner, fid) <= datetime.now(UTC)
+    assert code(add(client, ADA, fake_file(owner, ADA, "image", "avatar"), "rudel", rid)) == "rudel_archived"
+    # Löschen (nur Datenbank, z. B. beim Aufräumen); eine Gruppe ohne abhängige Zeilen genügt
+    bare, fid, aid = uuid7(), fake_file(owner, TOM, "image", "avatar"), uuid7()
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO rudel (id, slug, name) VALUES (:r, :s, 'Pytest Leer')"),
+                  {"r": bare, "s": f"pytest-{bare.hex[-8:]}"})
+        c.execute(text("""INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name, created_by)
+                          VALUES (:a, :f, 'rudel', :r, 'image', 'image/webp', 1, 'x.webp', :m)"""),
+                  {"a": aid, "f": fid, "r": bare, "m": TOM})
+        c.execute(text("DELETE FROM rudel WHERE id = :r"), {"r": bare})
+    assert attachment(owner, aid) is None and purge_after(owner, fid) <= datetime.now(UTC)
+
+
+def test_discard_unused_group_image(client, owner):
+    """Zugeschnitten, dann abgebrochen: Der Upload lässt sich sofort verwerfen."""
+    fid = fake_file(owner, TOM, "image", "avatar")
+    r = client.delete(f"/api/v1/files/uploads/{fid}", headers={"Authorization": f"Bearer {token_for(TOM)}"})
+    assert r.json() == {"discarded": True} and purge_after(owner, fid) is not None
+
+
 # ---------------------------------------------------------------- Melden (ohne S3)
 
 
@@ -951,6 +1065,42 @@ def test_attachment_report_and_removal(client, owner, rudel, reporter):
         c.execute(text("DELETE FROM notification WHERE member_id = :m AND type = 'moderation_action' "
                        "AND body LIKE 'Dein Anhang wurde entfernt%' AND created_at > now() - interval '5 minutes'"),
                   {"m": OLE})
+
+
+def test_group_image_report_and_removal(client, owner, api_engine, group, reporter):
+    """Gemeldet ist das Bild für alle ausgeblendet. Lud es ein Admin der Gruppe hoch, prüft der Verein; bis dahin
+    ersetzt oder entfernt es niemand sonst."""
+    rid = group("private")
+    ok(cmd(client, ADA, "rudel.add_member", {"rudel_id": str(rid), "member_id": str(reporter)}))
+    fid, aid = group_image(client, owner, rid)
+    assert report(client, EVA, aid).status_code == 404  # privat: für Fremde gibt es das Bild nicht
+    ok(report(client, reporter, aid))
+    rep = report_id("attachment", aid, reporter)
+    r = one(owner, "SELECT scope, target_author_id, snapshot FROM report WHERE id = :r", r=rep)
+    assert (r.scope, r.target_author_id, r.snapshot["owner_type"]) == ("club", TOM, "rudel")
+    assert attachment(owner, aid).review_state == "reported"
+    assert visible_to(api_engine, MIA, "attachment", [aid]) == set()
+    assert code(remove(client, ADA, aid)) == "image_in_review"
+    assert code(add(client, ADA, fake_file(owner, ADA, "image", "avatar"), "rudel", rid)) == "image_in_review"
+    view = client.get(f"/api/v1/reports/{rep}", headers={"Authorization": f"Bearer {token_for(ADA)}"}).json()
+    assert view["current"]["kind"] == "image" and (view["current"]["url"] is not None) == settings.s3.enabled
+    ok(cmd(client, ADA, "report.decide", {"report_id": str(rep), "remove": {"reason": "Foto ohne Einwilligung"}}))
+    assert attachment(owner, aid) is None and purge_after(owner, fid) <= datetime.now(UTC)
+    wait_dispatched(owner, aid)
+    with owner.begin() as c:  # nur die eigene Mitteilung, wie oben
+        c.execute(text("DELETE FROM notification WHERE member_id = :m AND type = 'moderation_action' "
+                       "AND body LIKE 'Dein Anhang wurde entfernt%' AND created_at > now() - interval '5 minutes'"),
+                  {"m": TOM})
+    group_image(client, owner, rid, ADA)  # danach ist der Platz wieder frei
+
+
+def test_group_image_of_a_former_admin_goes_to_the_group(client, owner, group, reporter):
+    rid = group()
+    _, aid = group_image(client, owner, rid)
+    ok(cmd(client, ADA, "rudel.set_role", {"rudel_id": str(rid), "member_id": str(TOM), "role": "member"}))
+    ok(report(client, reporter, aid))
+    r = one(owner, "SELECT scope, rudel_id FROM report WHERE id = :r", r=report_id("attachment", aid, reporter))
+    assert (r.scope, r.rudel_id) == ("rudel", rid)
 
 
 def test_news_removal_takes_its_attachments(client, owner, reporter):

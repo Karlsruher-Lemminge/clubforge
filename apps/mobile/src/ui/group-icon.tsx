@@ -1,11 +1,13 @@
 /**
- * Kachel einer Gruppe: ihr Symbol auf ihrer Farbe, ohne Symbol die Anfangsbuchstaben (`GROUP_ICONS` in core). Die Symbole
+ * Kachel einer Gruppe: ihr eigenes Bild (F-RUD-05 AK5), sonst ihr Symbol auf ihrer Farbe, ohne Symbol die
+ * Anfangsbuchstaben (`GROUP_ICONS` in core); die bleiben auch, solange das Bild lädt oder fehlt. Die Symbole
  * kommen aus lucide, das die App ohnehin ganz mitbringt (`icons.tsx`); Sportarten, die dort fehlen, sind hier gezeichnet,
  * im selben Raster (24 × 24, runde Linien).
  */
 import { GROUP_ICONS, NO_GROUP_ICON } from '@clubforge/core';
 import * as L from 'lucide-react-native';
 
+import { useGroupImage } from '../attachment-context';
 import { useGroupIconKey } from '../group-tones';
 import type { IconType } from './icons';
 import { Avatar } from './kit';
@@ -52,8 +54,19 @@ export function groupIcon(key: string | null | undefined): IconType | null {
   return DRAWN[key] ?? (L as unknown as Record<string, IconType | undefined>)[pascal(NAMES[key] ?? key)] ?? null;
 }
 
-/** `icon` nur im Formular, wo das gewählte Symbol noch nicht gespeichert ist. */
-export function GroupAvatar({ id, name, color, icon, size }: { id?: string | null; name: string | null | undefined; color: string | null | undefined; icon?: string; size: number }) {
+interface GroupAvatarProps {
+  id?: string | null;
+  name: string | null | undefined;
+  color: string | null | undefined;
+  size: number;
+  /** Nur im Formular, wo das gewählte Symbol noch nicht gespeichert ist */
+  icon?: string;
+  /** Ebenso das eigene Bild: `uri` auf dem Gerät, `hidden` nach dem Entfernen */
+  image?: { uri: string | null; hidden: boolean };
+}
+
+export function GroupAvatar({ id, name, color, icon, size, image }: GroupAvatarProps) {
   const saved = useGroupIconKey(id);
-  return <Avatar name={name} color={color} icon={groupIcon(icon ?? saved) ?? undefined} iconScale={0.56} size={size} />;
+  const own = useGroupImage(id);
+  return <Avatar name={name} color={color} icon={groupIcon(icon ?? saved) ?? undefined} iconScale={0.56} size={size} imageId={image?.hidden ? null : own} imageUri={image?.uri} />;
 }

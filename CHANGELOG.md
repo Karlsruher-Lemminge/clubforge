@@ -19,6 +19,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Info-Seiten mit Knöpfen** für fett, Liste und Link.
 - **Protokoll:** Filter nach Person; gleiche Einträge hintereinander stehen als eine Zeile mit Anzahl.
 - **Wartung:** Schnellwahl „Heute Abend“ und „Morgen früh“.
+- **Eigenes Bild für Gruppen:** Statt eines Symbols lässt sich beim Anlegen und Bearbeiten einer Gruppe ein Bild hochladen und passend
+  zuschneiden. Es erscheint überall, wo die Gruppe steht: in der Liste, in den Chats, in der Suche. Ändern können es Gruppen-Admins und
+  Vereins-Admins; das Bild einer privaten Gruppe sehen nur ihre Mitglieder. Unter „Infos“ lässt sich ein unpassendes Bild melden.
 
 ### Geändert
 
@@ -29,6 +32,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Standardwerte, Verein und Marke, Meldungen:** kurze Zeilen statt langer Formulare; „Ändern“ klappt nur das eine Thema auf. Bei den Meldungen
   sind Prüfen und Regeln getrennt.
 - **Datenschutz:** Oben steht, welche Pflichtangaben auf der öffentlichen Seite noch fehlen.
+
+### Behoben
+
+- **Chatliste bei großer Schrift:** Der Name des Chats hat eine eigene Zeile und bleibt lesbar, Datum und Uhrzeit stehen darunter.
 
 ## [0.8.14] - 2026-12-27
 

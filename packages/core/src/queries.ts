@@ -911,6 +911,11 @@ export const Q_MEMBER_PHOTOS = `
   SELECT owner_id AS member_id, id FROM attachment
   WHERE owner_type = 'member' AND kind = 'image' AND (coalesce(review_state, 'ok') = 'ok' OR created_by = ?1) ORDER BY created_at`;
 
+/** Eigene Bilder der Gruppen (F-RUD-05 AK5), eine Abfrage für alle Kacheln; ?1 = ich. Ausgeblendete sieht nur, wer sie hochgeladen hat. */
+export const Q_GROUP_IMAGES = `
+  SELECT owner_id AS rudel_id, id FROM attachment
+  WHERE owner_type = 'rudel' AND kind = 'image' AND (coalesce(review_state, 'ok') = 'ok' OR created_by = ?1) ORDER BY created_at`;
+
 /** Erstes Bild je Neuigkeit für das Vorschaubild auf Karten; ?1 = ich. Eigene ausgeblendete bleiben (deren Zeile kommt ohne `has_preview`), sonst verriete die Lücke die Meldung. */
 export const Q_NEWS_THUMBS = `
   SELECT owner_id AS news_post_id, id FROM attachment

@@ -4,7 +4,7 @@
  */
 import { type Locale, type Msg, msg, translate } from './i18n';
 
-export type AttachmentOwner = 'event' | 'occurrence' | 'message' | 'news_post' | 'member';
+export type AttachmentOwner = 'event' | 'occurrence' | 'message' | 'news_post' | 'member' | 'rudel';
 export type AttachmentKind = 'image' | 'file' | 'gpx' | 'video';
 /** Stand eines Videos: Der Server wandelt es nach dem Senden um, vorher lässt es sich nicht abrufen. */
 export type VideoStatus = 'pending' | 'ok' | 'failed' | 'too_long';

@@ -248,7 +248,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 
 - Die Datei liegt in S3 (`files/{yyyy}/{mm}/{file_id}/{variant}`, Jahr und Monat aus der UUIDv7; Testverein unter
   `files/seed/`), nie in Postgres. `file` kennt nur der Server (RLS: nur wer hochgeladen hat, kein Sync); `attachment`
-  hängt sie an einen Besitzer (`owner_type`: `event`, `occurrence`, `message`, `news_post`, `member`) und kopiert die
+  hängt sie an einen Besitzer (`owner_type`: `event`, `occurrence`, `message`, `news_post`, `member`, `rudel`) und kopiert die
   Metadaten, damit nur diese Tabelle aufs Gerät muss. `route` ist die ausgewertete Strecke einer GPX-Datei.
 - Hochladen geht nur online (`POST /api/v1/files`, Rohdaten im Body); `attachment.add` hängt die Datei danach an, auch aus
   der Offline-Warteschlange. Der Server prüft den Inhalt per Magic Bytes, kodiert Bilder als WebP neu (EXIF und GPS weg)
@@ -301,6 +301,10 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   (`NewsTarget.remove`, Dateien nach 30 Tagen); entfernte Nachrichten nehmen ihre Anhänge über den Lösch-Trigger mit,
   entfernte Profile ihr Profilbild (`cf_moderate_profile`, in `0022` ersetzt).
 - Profilbilder nur aktiver Mitglieder (`aud_club` folgt `member.status`, Trigger `member_attachments`).
+- Gruppenbild (`owner_type = 'rudel'`, Migration `0098`): wie das Profilbild `purpose = avatar` (512/128 px, eines je Besitzer,
+  `files.AVATAR_OWNERS`), sichtbar wie die Gruppe (`aud_club`, privat `aud_rudel`), daher ohne eigene Stream-Abfrage. Ändern
+  prüft `files._owner_check` wie `rudel.ADMIN_FIELDS`, auch für die Person, die es hochgeladen hat. Archivieren löscht es per
+  Trigger. Die App schneidet vor dem Hochladen zu (`ui/image-crop.tsx`) und bietet es nur bei `group_images` im Manifest an.
 - Aufrufbare DEFINER-Funktionen: `REVOKE ALL … FROM PUBLIC, cf_api, cf_worker` (die Standardrechte aus initdb geben
   sonst allen alles), dann `GRANT EXECUTE` nur an cf_api für das, was die API aufruft.
 - Allgemein (Härtung in `0029`): Keine DEFINER-Funktion in public darf PUBLIC oder einer anderen Rolle als Eigentümer,

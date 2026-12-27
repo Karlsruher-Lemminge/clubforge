@@ -442,7 +442,7 @@ const news_reaction = new Table(
 );
 
 /**
- * Anhänge (F-CHAT-03 AK7, F-EVT-10, F-NEWS-01, F-MEM-04). `owner_type`: event | occurrence | message | news_post | member;
+ * Anhänge (F-CHAT-03 AK7, F-EVT-10, F-NEWS-01, F-MEM-04). `owner_type`: event | occurrence | message | news_post | member | rudel;
  * `kind`: image | file | gpx. Die Datei selbst liegt nur auf dem Server (Abruf über eine kurzlebige URL).
  */
 const attachment = new Table(

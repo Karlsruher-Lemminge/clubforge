@@ -102,5 +102,13 @@
     "loading": "Ältere Bilder werden geladen …",
     "offline": "Ältere Bilder brauchen eine Verbindung.",
     "retry": "Noch einmal versuchen"
+  },
+  "crop": {
+    "help": "Zieh das Bild an die richtige Stelle und vergrößere es bei Bedarf.",
+    "frame": "Bildausschnitt",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "use": "Übernehmen",
+    "unreadable": "Dieses Bild lässt sich nicht öffnen. Bitte nimm ein anderes (JPEG, PNG, WebP oder GIF)."
   }
 }

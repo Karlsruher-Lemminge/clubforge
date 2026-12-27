@@ -1,5 +1,5 @@
 /**
- * Gemeinsamer Zustand für Anhänge: ob der Server sie annimmt, Profilbilder und Neuigkeiten-Vorschaubilder als Karten
+ * Gemeinsamer Zustand für Anhänge: ob der Server sie annimmt, Profil-, Gruppen- und Neuigkeiten-Vorschaubilder als Karten
  * (eine Abfrage für alle Avatare in Listen) und die Abruf-URLs. Ohne Provider (z. B. vor der Anmeldung) gibt es keine
  * Bilder; `Avatar` fällt dann auf die Initialen zurück (F-MEM-04 AK2).
  */
@@ -11,6 +11,8 @@ export interface AttachmentsCtx {
   enabled: boolean;
   /** Mitglied → Anhang-ID des Profilbilds */
   avatars: ReadonlyMap<string, string>;
+  /** Gruppe → Anhang-ID ihres eigenen Bildes */
+  groupImages: ReadonlyMap<string, string>;
   /** Neuigkeit → Anhang-ID des ersten Bildes */
   thumbs: ReadonlyMap<string, string>;
   getUrl(attachmentId: string, variant: FileVariant, download?: boolean): Promise<string>;
@@ -26,6 +28,11 @@ export const useAttachmentsEnabled = (): boolean => useContext(AttachmentsContex
 export const useMemberPhoto = (memberId?: string | null): string | null => {
   const ctx = useContext(AttachmentsContext);
   return (memberId && ctx?.avatars.get(memberId)) || null;
+};
+
+export const useGroupImage = (rudelId?: string | null): string | null => {
+  const ctx = useContext(AttachmentsContext);
+  return (rudelId && ctx?.groupImages.get(rudelId)) || null;
 };
 
 export const useNewsThumb = (postId: string): string | null => useContext(AttachmentsContext)?.thumbs.get(postId) ?? null;

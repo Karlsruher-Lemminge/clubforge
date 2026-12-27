@@ -1,4 +1,4 @@
-/** Formular zum Anlegen und Bearbeiten einer Gruppe (F-RUD-05). Gruppen-Admins ändern Beschreibung, Icon und Farbe,
+/** Formular zum Anlegen und Bearbeiten einer Gruppe (F-RUD-05). Gruppen-Admins ändern Beschreibung, Bild, Icon und Farbe,
  *  Vereins-Admins zusätzlich Name, Sichtbarkeit und Abteilung (`full`). */
 import { cap, findGroupIcons, forAll, GROUP_ICONS_FIRST, type RudelVisibility } from '@clubforge/core';
 import { useState } from 'react';
@@ -11,6 +11,7 @@ import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { Check } from './icons';
 import { GroupAvatar } from './group-icon';
+import { type GroupImageChange, GroupImageField, useGroupImageEdit } from './group-image';
 import { Button, Chip, CONTROL_TEXT_MAX, readableOn, Text, TextField } from './kit';
 import { iconLabel, iconWords, PALETTE, VISIBILITY } from './rudel-meta';
 import { CARD_RADIUS, focusRing, RADIUS, useTheme } from './theme';
@@ -106,6 +107,7 @@ export function RudelForm({
   initial,
   full,
   submitLabel,
+  rudelId,
   onSubmit,
   onCancel,
   memberCount = 1,
@@ -114,7 +116,9 @@ export function RudelForm({
   initial: RudelFormValues;
   full: boolean;
   submitLabel: string;
-  onSubmit: (v: RudelFormValues) => void;
+  /** Fehlt beim Anlegen */
+  rudelId?: string;
+  onSubmit: (v: RudelFormValues, image: GroupImageChange) => void;
   onCancel?: () => void;
   /** Für die Vorschau; beim Anlegen ist man selbst das erste Mitglied. */
   memberCount?: number;
@@ -122,6 +126,8 @@ export function RudelForm({
   hint?: string;
 }) {
   const [v, setV] = useState(initial);
+  const image = useGroupImageEdit(rudelId);
+  const [uploading, setUploading] = useState(false);
   const t = useTheme();
   const { t: tr } = useI18n();
   const g = useTerms();
@@ -135,7 +141,7 @@ export function RudelForm({
   return (
     <View testID="rudel-form" style={{ gap: 18 }}>
       <View testID="rudel-form-preview" style={[styles.preview, { backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }]}>
-        <GroupAvatar name={v.name.trim() || g.new} color={v.color} icon={v.icon} size={48} />
+        <GroupAvatar id={rudelId} name={v.name.trim() || g.new} color={v.color} icon={v.icon} size={48} image={image} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text numberOfLines={1} style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
             {v.name.trim() || g.new}
@@ -147,8 +153,11 @@ export function RudelForm({
       {full ? <Field label={tr('rudel.name')} value={v.name} onChange={(x) => set('name', x)} testID="rudel-name" /> : null}
       <Field label={tr('rudel.description')} value={v.description} onChange={(x) => set('description', x)} testID="rudel-desc" multiline />
 
+      <GroupImageField rudelId={rudelId} edit={image} onBusy={setUploading} />
+
       <View style={styles.block}>
         <Label>{tr('rudel.icon')}</Label>
+        {image.has ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('rudel.image.fallback')}</Text> : null}
         <IconPicker value={v.icon} name={v.name.trim() || g.new} color={v.color} onChange={(x) => set('icon', x)} />
       </View>
 
@@ -226,9 +235,12 @@ export function RudelForm({
         <Button
           testID="rudel-save"
           label={submitLabel}
-          disabled={!valid}
+          disabled={!valid || uploading}
           style={{ flex: 1 }}
-          onPress={() => onSubmit({ ...v, name: v.name.trim(), description: v.description.trim() })}
+          onPress={() => {
+            image.keep();
+            onSubmit({ ...v, name: v.name.trim(), description: v.description.trim() }, image.change);
+          }}
         />
       </View>
     </View>

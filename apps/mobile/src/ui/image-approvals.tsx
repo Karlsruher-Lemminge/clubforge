@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { Image, View } from 'react-native';
 
 import { useAllTerms } from '../club-config';
+import { useTerms } from '../clubs/branding';
 import { useI18n } from '../i18n';
 import { useSession } from '../session';
 import { useAdminAction } from './admin';
@@ -18,7 +19,7 @@ interface PendingImage {
   kind: 'image' | 'video';
   /** Nur bei Videos; ansehen und freigeben lassen sie sich erst nach dem Umwandeln */
   status: VideoStatus | null;
-  owner_type: 'message' | 'news_post' | 'event' | 'occurrence' | 'member';
+  owner_type: 'message' | 'news_post' | 'event' | 'occurrence' | 'member' | 'rudel';
   name: string;
   author_name: string | null;
   rudel_name: string | null;
@@ -32,6 +33,7 @@ export function ImageApprovals({ rudelId, onCount }: { rudelId?: string; /** Zah
   const { t: tr } = useI18n();
   const { auth } = useSession();
   const terms = useAllTerms();
+  const g = useTerms();
   const a = useAdminAction();
   const [images, setImages] = useState<PendingImage[]>([]);
   const [rejecting, setRejecting] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export function ImageApprovals({ rudelId, onCount }: { rudelId?: string; /** Zah
             ) : i.url ? <Image source={{ uri: i.url }} style={{ width: '100%', maxWidth: 360, aspectRatio: 4 / 3, backgroundColor: t.surface2 }} resizeMode="contain" accessibilityLabel={i.name} /> : null}
             <View style={{ gap: 2 }}>
               <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{i.author_name ?? tr('moderation.unknown')}</Text>
-              <Text style={{ fontSize: FS.sm, color: t.muted }}>{[tr(`content.approval.owner.${i.owner_type}`, { event: terms.event.one }), i.rudel_name].filter(Boolean).join(' · ')}</Text>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{[tr(`content.approval.owner.${i.owner_type}`, { event: terms.event.one, compound: g.compound }), i.rudel_name].filter(Boolean).join(' · ')}</Text>
             </View>
             {rejecting === i.id ? <TextField testID="approval-reason" label={tr('moderation.reasonRequired')} value={reason} onChangeText={setReason} maxLength={300} /> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

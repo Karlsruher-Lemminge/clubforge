@@ -533,6 +533,21 @@
   "iconLess": "Weniger Symbole",
   "iconSearch": "Symbol suchen",
   "iconNone": "Kein Symbol gefunden. Versuche ein anderes Wort.",
+  "image": {
+    "title": "Eigenes Bild",
+    "without": "Erscheint statt Symbol oder Buchstaben überall, wo {the} steht.",
+    "with": "Erscheint überall, wo {the} steht.",
+    "new": "Erscheint mit dem Speichern überall, wo {the} steht.",
+    "fallback": "Symbol und Farbe erscheinen, solange das Bild lädt oder fehlt.",
+    "choose": "Bild wählen",
+    "change": "Anderes Bild wählen",
+    "remove": "Bild entfernen",
+    "crop": "Bild zuschneiden",
+    "onlyImage": "Das geht nur mit einem Bild (JPEG, PNG, WebP oder GIF).",
+    "held": "Das Bild wurde gemeldet und wird geprüft. Bis zur Entscheidung ist es ausgeblendet und lässt sich nicht ändern.",
+    "report": "Bild melden",
+    "reportLabel": "Bild von „{name}“"
+  },
   "visibility": {
     "open": "Offen",
     "request": "Auf Anfrage",

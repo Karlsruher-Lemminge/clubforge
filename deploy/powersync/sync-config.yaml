@@ -175,7 +175,7 @@ streams:
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_club = true AND revealed = true AND auth.user_id() IN me_ok
       # Erweiterungsdaten von Integrationen (SPEC-plattform § 4.4, Migration 0026): Zielgruppe vom Besitzer auf der Zeile
       - SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender, created_at, updated_at FROM extension_record WHERE in_window = true AND aud_club = true AND deleted_at IS NULL AND auth.user_id() IN me_ok
-      # Anhänge und Strecken (Migration 0022): Bucket-Spalten des Besitzers (Event, Termin, Nachricht, Neuigkeit, Profilbild)
+      # Anhänge und Strecken (Migration 0022): Bucket-Spalten des Besitzers (Event, Termin, Nachricht, Neuigkeit, Profil- und Gruppenbild)
       - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at, video_status, duration_ms FROM attachment WHERE aud_club = true AND in_window = true AND review_state = 'ok' AND auth.user_id() IN me_ok
       # gemeldete oder nicht freigegebene Bilder (0061): nur ein Platzhalter ohne Angaben zur Datei, in jedem Stream
       - SELECT id, owner_type, owner_id, kind, sort, created_by, created_at, review_state, video_status, duration_ms, iif(kind = 'video', width, NULL) AS width, iif(kind = 'video', height, NULL) AS height FROM attachment WHERE aud_club = true AND in_window = true AND review_state != 'ok' AND auth.user_id() IN me_ok

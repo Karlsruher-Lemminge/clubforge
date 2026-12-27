@@ -8,12 +8,14 @@ import { useTerms } from '../../src/clubs/branding';
 import { useIsClubAdmin } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { DetailScreen, EmptyState, Tag } from '../../src/ui/kit';
+import { useSaveGroupImage } from '../../src/ui/group-image';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { PALETTE } from '../../src/ui/rudel-meta';
 
 export default function RudelNew() {
   const db = usePowerSync();
   const isAdmin = useIsClubAdmin();
+  const saveImage = useSaveGroupImage();
   const g = useTerms();
   const { t: tr } = useI18n();
   const title = tr('rudel.create', { one: g.one });
@@ -39,8 +41,10 @@ export default function RudelNew() {
         submitLabel={title}
         initial={{ name: '', description: '', department_id: null, icon: NO_GROUP_ICON, color: PALETTE[0], visibility: 'open' }}
         hint={tr('rudel.createHint', { compound: g.compound })}
-        onSubmit={(v) => {
-          void createRudel(db, { ...v, description: v.description || null }).then(() => router.replace('/rudel'));
+        onSubmit={(v, image) => {
+          void createRudel(db, { ...v, description: v.description || null })
+            .then((id) => saveImage(id, image, null))
+            .then(() => router.replace('/rudel'));
         }}
         onCancel={() => router.replace('/rudel')}
       />
