@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { openApp } from './helpers';
+import { openApp, ownerSql, PERSONAS } from './helpers';
 
 /**
  * Kalender-Filter „Meine Termine“: zeigt nur Termine mit eigener Zusage (Dabei, Vielleicht, Warteliste) oder eigener
@@ -25,7 +25,11 @@ test('Kalender: „Meine Termine“ zeigt nur Zusagen und Fahrten und bleibt nac
     const row = page.getByTestId(id);
     const said = row.locator('[data-testid="pill-going"], [data-testid="pill-maybe"], [data-testid="pill-waitlist"]');
     const ride = page.getByTestId(`occ-ride-${id.slice(4)}`);
-    expect((await said.count()) + (await ride.count()), `${id} gehört nicht zu „Meine Termine“`).toBeGreaterThan(0);
+    // Abgesagte zeigen „Abgesagt“ statt der Antwort: Dort sagt die Datenbank, ob es Mias Termin ist
+    const cancelled = (await row.getByTestId('pill-cancelled').count())
+      ? (await ownerSql(`SELECT 1 FROM commitment c JOIN member_email me ON me.member_id = c.member_id WHERE c.occurrence_id = $1 AND me.email_normalized = $2 AND c.status <> 'declined'`, [id.slice(4), PERSONAS.mia])).length
+      : 0;
+    expect((await said.count()) + (await ride.count()) + cancelled, `${id} gehört nicht zu „Meine Termine“`).toBeGreaterThan(0);
   }
 
   await page.reload();

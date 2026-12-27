@@ -20,7 +20,8 @@ import { useMe } from '../session';
 import { NotVisibleEvent } from './calendar-groups';
 import { FS } from './fonts';
 import { GroupAvatar } from './group-icon';
-import { Button, CONTROL_TEXT_MAX, Group, ListRow, Loading, NavyHeader, Screen, SwitchRow, Tag, Text } from './kit';
+import { Button, Group, ListRow, Loading, NavyHeader, Screen, SwitchRow, Tag, Text } from './kit';
+import { HeaderWhen } from './occurrence/hero';
 import { CARD_RADIUS, statusFill, useTheme } from './theme';
 
 export interface PreviewRow {
@@ -123,9 +124,9 @@ export function PreviewScreen({ id }: { id: string }) {
         title={p.title}
         titleStyle={{ textDecorationLine: struck }}
         subtitle={
-          <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, color: t.mutedOnNavy, fontVariant: ['tabular-nums'], textDecorationLine: struck }}>
+          <HeaderWhen struck={!!p.cancelled_at}>
             {`${from}${p.all_day ? `, ${tr('calendar.allDay')}` : ` ${tr('calendar.home.until', { time: fmtTime(p.end_at, fmtLocale) })}`}`}
-          </Text>
+          </HeaderWhen>
         }
       />
       <Screen>

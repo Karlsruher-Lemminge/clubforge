@@ -7,8 +7,17 @@ import { FS } from '../fonts';
 import { CONTROL_TEXT_MAX, Text } from '../kit';
 import { useTheme } from '../theme';
 
-export function OccurrenceWhen({ o }: { o: OccurrenceRow }) {
+/** Zeile unter dem Titel; eigene Komponente, weil die Farben des Kopfs (`NavyHeader`) erst innerhalb gelten. */
+export function HeaderWhen({ children, struck, testID }: { children: string; struck?: boolean; testID?: string }) {
   const t = useTheme();
+  return (
+    <Text testID={testID} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, color: t.mutedOnNavy, fontVariant: ['tabular-nums'], textDecorationLine: struck ? 'line-through' : 'none' }}>
+      {children}
+    </Text>
+  );
+}
+
+export function OccurrenceWhen({ o }: { o: OccurrenceRow }) {
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
   const now = useNowIso(60_000);
@@ -17,8 +26,8 @@ export function OccurrenceWhen({ o }: { o: OccurrenceRow }) {
   const state = now >= o.end_at ? tr('calendar.detail.past') : now >= o.start_at ? tr('calendar.detail.running') : null;
   const when = o.all_day ? [fmtNear(o.start_at, dl, at), lastDayOf(o) ? tr('calendar.detail.untilOnly', { day: fmtNear(o.end_at, dl, at) }) : tr('calendar.allDay')].join(', ') : `${fmtWhen(o.start_at, dl, at)} ${until}`;
   return (
-    <Text testID="occ-when" maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, color: t.mutedOnNavy, fontVariant: ['tabular-nums'], textDecorationLine: o.cancelled_at ? 'line-through' : 'none' }}>
+    <HeaderWhen testID="occ-when" struck={!!o.cancelled_at}>
       {[when, state].filter(Boolean).join(', ')}
-    </Text>
+    </HeaderWhen>
   );
 }

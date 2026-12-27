@@ -15,7 +15,8 @@ import { NotVisibleEvent } from './calendar-groups';
 import { FS } from './fonts';
 import { History, MapPin, Users, WifiOff } from './icons';
 import { PersonRow } from './guests';
-import { Avatar, Body, CONTROL_TEXT_MAX, EmptyState, Group, GroupChips, Loading, NavyHeader, Screen, StatusPill, Tag, Text } from './kit';
+import { Avatar, Body, EmptyState, Group, GroupChips, Loading, NavyHeader, Screen, StatusPill, Tag, Text } from './kit';
+import { HeaderWhen } from './occurrence/hero';
 import { CardRow } from './occurrence/rows';
 import { useTheme } from './theme';
 
@@ -54,11 +55,11 @@ export function ArchivedOccurrenceView({ id, onBack }: { id: string; onBack: () 
         backLabel={tr('common.back')}
         title={o.title}
         titleStyle={{ textDecorationLine: struck }}
+        // Im Archiv immer mit Jahr
         subtitle={
-          <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, color: t.mutedOnNavy, fontVariant: ['tabular-nums'], textDecorationLine: struck }}>
-            {/* Im Archiv immer mit Jahr */}
+          <HeaderWhen struck={!!o.cancelled_at}>
             {`${fmtDayLong(o.start_at, dl, 'always')}, ${fmtTime(o.start_at, dl)} ${until}`}
-          </Text>
+          </HeaderWhen>
         }
       />
       <Screen>
