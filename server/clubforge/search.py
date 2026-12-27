@@ -344,10 +344,10 @@ def _semantic_tx(member_id, vec: list[float], limit: int, on: dict[str, bool], f
 
 
 def _files(conn, plain: str, limit: int, f: Filters) -> list:
-    """Dateien (F-SRCH-01 AK2): Name des Anhangs, dazu der Besitzer als Kontext und Sprungziel. Profilbilder nicht;
-    Strecken zählen zum Termin und kommen hier als GPX-Datei. Gesucht wird nach Wortteilen („plan“ findet
-    „Lageplan.png“), ohne BM25: Die RLS von `attachment` (ODER-Zweige je Besitzer) lässt keinen ParadeDB-Scan zu,
-    und als reiner Filter war `|||` hier zehnmal langsamer als alle übrigen Abfragen zusammen."""
+    """Dateien (F-SRCH-01 AK2): Name des Anhangs, dazu der Besitzer als Kontext und Sprungziel. Profil- und
+    Gruppenbilder nicht; Strecken zählen zum Termin und kommen hier als GPX-Datei. Gesucht wird nach Wortteilen („plan“
+    findet „Lageplan.png“), ohne BM25: Die RLS von `attachment` (ODER-Zweige je Besitzer) lässt keinen ParadeDB-Scan
+    zu, und als reiner Filter war `|||` hier zehnmal langsamer als alle übrigen Abfragen zusammen."""
     like = ["%" + w.replace("_", "\\_") + "%" for w in plain.split()]
     return conn.execute(text(f"""
         SELECT x.id, x.name, x.kind, x.owner_type, x.conversation_id,
@@ -356,7 +356,7 @@ def _files(conn, plain: str, limit: int, f: Filters) -> list:
                     WHEN 'event' THEN {NEXT_OCCURRENCE.format(event="x.owner_id")} END AS occ,
                coalesce(e.title, coalesce(o.title_override, oe.title), n.title, m.body, '') AS ctx FROM (
           SELECT x.id, x.name, x.kind, x.owner_type, x.owner_id, x.conversation_id, x.created_at FROM attachment x
-          WHERE x.name ILIKE ALL (CAST(:like AS text[])) AND x.owner_type <> 'member'{_where("file", f)}
+          WHERE x.name ILIKE ALL (CAST(:like AS text[])) AND x.owner_type NOT IN ('member', 'rudel'){_where("file", f)}
           ORDER BY x.created_at DESC LIMIT :n) x
         LEFT JOIN event e ON x.owner_type = 'event' AND e.id = x.owner_id
         LEFT JOIN occurrence o ON x.owner_type = 'occurrence' AND o.id = x.owner_id

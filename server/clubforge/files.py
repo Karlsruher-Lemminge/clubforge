@@ -7,7 +7,8 @@ hochladende Person). `attachment.add` hängt sie danach an einen Besitzer, auch 
 - Bilder: EXIF und GPS weg durch Neukodieren als WebP, gedreht nach EXIF, `full` ≤ 2048 px und `preview` ≤ 512 px.
   Auf Wunsch zusätzlich `original` in voller Auflösung und im Format der Quelle, ebenfalls neu kodiert (`_original`);
   das gibt es nur als Download.
-  Profilbilder quadratisch aus der Mitte zugeschnitten, 512 und 128 px (F-MEM-04; Zuschneiden in der App fehlt noch).
+  Profilbilder quadratisch aus der Mitte zugeschnitten, 512 und 128 px (F-MEM-04), ebenso das
+  Bild einer Gruppe (F-RUD-05 AK4), das die App schon quadratisch zugeschnitten schickt.
 - GPX: bereinigt und beim Upload ausgewertet (`gpx.py`); bösartige Dateien (DTD, Entitäten), Dateien, die kein GPX
   sind, und Strecken über 100.000 Punkte werden abgelehnt. GPX ohne Strecke bleibt als Anhang mit
   `route.status = failed` (F-EVT-11 AK6), neu geschrieben: Gespeichert wird nie, was hochgeladen wurde.
@@ -55,6 +56,7 @@ from starlette.concurrency import run_in_threadpool
 
 from . import authz, club_config, gpx, pdfrender, wordfilter
 from . import events as event_cmds
+from . import rudel as rudel_cmds
 from .auth import CurrentPrincipal
 from .chats import _check_can_post, _conversation, _is_moderator
 from .config import settings
@@ -94,7 +96,7 @@ INLINE = ("image/webp", "video/mp4")  # erzeugt der Server selbst; alles andere 
 RANGE = re.compile(r"^bytes=(\d+-\d*|-\d+)$")
 
 # Grenzen je Besitzer (SPEC.md F-CHAT-03 AK7, F-EVT-10 AK1, F-EVT-11 AK1, F-NEWS-01 AK1)
-LIMITS = {"message": 10, "event": 10, "occurrence": 10, "news_post": 20, "member": 1}
+LIMITS = {"message": 10, "event": 10, "occurrence": 10, "news_post": 20, "member": 1, "rudel": 1}
 MAX_ROUTES, MAX_NEWS_IMAGES = 5, 10
 
 OFFICE = {
@@ -111,7 +113,9 @@ JPEG = ("JPEG", "MPO")  # MPO: JPEG mit mehreren Bildern (manche Handykameras), 
 IMAGE_FORMATS = {*JPEG, "PNG", "WEBP", "GIF"}
 ORIENTATION = 0x0112  # EXIF
 
-OwnerType = Literal["event", "occurrence", "message", "news_post", "member"]
+OwnerType = Literal["event", "occurrence", "message", "news_post", "member", "rudel"]
+# Besitzer mit einem einzigen, quadratischen Bild (`purpose = avatar`): ein neues ersetzt das alte
+AVATAR_OWNERS = ("member", "rudel")
 
 
 def enabled() -> bool:
@@ -531,7 +535,8 @@ def discard(file_id: UUID, p: CurrentPrincipal) -> dict:
     etwas, das die Person nicht mehr sieht, lässt `purge_files` sie stehen."""
     with tx(p.member_id) as conn:
         n = conn.execute(text("""UPDATE file SET purge_after = now()
-                                 WHERE id = :f AND uploaded_by = :m AND purpose = 'attachment' AND purge_after IS NULL
+                                 WHERE id = :f AND uploaded_by = :m AND purpose IN ('attachment', 'avatar')
+                                   AND purge_after IS NULL
                                    AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = file.id)"""),
                          {"f": file_id, "m": p.member_id}).rowcount
     return {"discarded": n == 1}
@@ -573,7 +578,7 @@ def _variants(a) -> tuple[str, ...]:
     if a.kind == "video":  # bis zum Umwandeln gibt es nichts abzurufen, auch die Quelle nicht
         return ("full", "preview") if a.video_status == "ok" else ()
     if a.kind == "image":
-        return ("512", "128") if a.owner_type == "member" else ("full", "preview")
+        return ("512", "128") if a.owner_type in AVATAR_OWNERS else ("full", "preview")
     # PDF mit Vorschau der ersten Seite; Zeilen ohne die Spalte (Prüfansicht der Moderation) nur das Original
     return ("full", "preview") if getattr(a, "has_preview", False) else ("full",)
 
@@ -745,6 +750,14 @@ def _owner_check(conn: Connection, actor: UUID, owner_type: str, owner_id: UUID,
             if n is None:
                 raise Problem(404, "not_found", "Neuigkeit nicht gefunden")
             ok = n.author_id == actor or (not adding and authz.db_is_club_admin(conn, actor))
+        case "rudel":  # Gruppenbild: wer auch Symbol und Farbe ändert (rudel.ADMIN_FIELDS)
+            rudel_cmds._rudel(conn, owner_id)
+            rudel_cmds._require_admin(conn, actor, owner_id)
+            if adding:  # gesperrt: gleichzeitige Uploads ergeben ein Bild, und Archivieren überholt keinen
+                rudel_cmds._require_open(rudel_cmds._rudel(conn, owner_id, lock=True))
+                if conn.execute(text("SELECT cf_group_image_held(:r)"), {"r": owner_id}).scalar_one():
+                    raise Problem(409, "image_in_review", IMAGE_IN_REVIEW)
+            ok = True
         case _:  # Profilbild: die Person selbst; entfernen auch Vereins-Admins (F-ADM)
             ok = owner_id == actor or (not adding and authz.db_is_club_admin(conn, actor))
     if not ok:
@@ -771,8 +784,9 @@ def attachment_add(conn: Connection, actor: UUID, cmd: AttachmentAdd) -> dict:
         raise Problem(404, "not_found", "Datei nicht gefunden (hochgeladen von jemand anderem oder abgelaufen)")
     if conn.execute(text("SELECT 1 FROM attachment WHERE file_id = :f"), {"f": f.id}).first():
         raise Problem(409, "conflict", "Die Datei ist schon angehängt")
-    if (f.purpose == "avatar") != (cmd.owner_type == "member"):
-        raise Problem(422, "invalid_command", "Profilbilder gehören zum Mitglied, andere Dateien nicht")
+    if (f.purpose == "avatar") != (cmd.owner_type in AVATAR_OWNERS):
+        raise Problem(422, "invalid_command", "Profil- und Gruppenbilder gehen nur an Mitglied oder Gruppe, andere "
+                                              "Dateien nicht")
     if f.kind == "video" and cmd.owner_type != "message":
         raise Problem(422, "invalid_command", "Videos gibt es nur im Chat")
     _owner_check(conn, actor, cmd.owner_type, cmd.owner_id, adding=True)
@@ -780,9 +794,9 @@ def attachment_add(conn: Connection, actor: UUID, cmd: AttachmentAdd) -> dict:
                                        count(*) FILTER (WHERE kind = 'image') AS img
                                 FROM attachment WHERE owner_type = :t AND owner_id = :o"""),
                         {"t": cmd.owner_type, "o": cmd.owner_id}).one()
-    if cmd.owner_type == "member":
-        conn.execute(text("SELECT cf_drop_attachments('member', ARRAY[CAST(:o AS uuid)], interval '0')"),
-                     {"o": cmd.owner_id})  # neues Profilbild ersetzt das alte
+    if cmd.owner_type in AVATAR_OWNERS:
+        conn.execute(text("SELECT cf_drop_attachments(:t, ARRAY[CAST(:o AS uuid)], interval '0')"),
+                     {"t": cmd.owner_type, "o": cmd.owner_id})  # neues Bild ersetzt das alte
     elif have.n >= LIMITS[cmd.owner_type]:
         raise Problem(422, "too_many_attachments",
                       say("detail.max_attachments", "Höchstens {max} Anhänge", max=LIMITS[cmd.owner_type]))
@@ -828,7 +842,9 @@ def _insert_route(conn: Connection, rid: UUID, aid: UUID, owner_type: str, owner
 
 
 OWNER_TABLES = {"message": "message", "news_post": "news_post", "event": "event", "occurrence": "occurrence",
-                "member": "member"}
+                "member": "member", "rudel": "rudel"}
+IMAGE_IN_REVIEW = ("Das Bild ist ausgeblendet und wird geprüft. Entfernen lässt es sich nur in der Prüfansicht unter "
+                   "„Meldungen“.")
 
 
 def held_image(conn: Connection, attachment_id: UUID):
@@ -848,11 +864,11 @@ def attachment_remove(conn: Connection, actor: UUID, cmd: AttachmentRef) -> dict
         if held.kind == "video":
             raise Problem(409, "image_in_review", "Das Video ist ausgeblendet und wird geprüft. Entfernen lässt es "
                                                   "sich nur in der Prüfansicht unter „Meldungen“.")
-        raise Problem(409, "image_in_review", "Das Bild ist ausgeblendet und wird geprüft. Entfernen lässt es sich nur "
-                                              "in der Prüfansicht unter „Meldungen“.")
+        raise Problem(409, "image_in_review", IMAGE_IN_REVIEW)
     if a is None:
         return {"attachment_id": str(cmd.attachment_id), "duplicate": True}  # schon entfernt (oder nie sichtbar)
-    if a.created_by != actor:
+    # Das Gruppenbild gehört der Gruppe: Wer sie nicht mehr verwaltet, nimmt auch das selbst hochgeladene nicht weg
+    if a.created_by != actor or a.owner_type == "rudel":
         _owner_check(conn, actor, a.owner_type, a.owner_id, adding=False)
     conn.execute(text("SELECT cf_remove_attachment(:a)"), {"a": a.id})
     return {"attachment_id": str(a.id)}

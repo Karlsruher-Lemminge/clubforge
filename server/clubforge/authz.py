@@ -521,7 +521,8 @@ class Visibility:
         return self.attachment_owner(m, aid)
 
     def attachment_owner(self, m: UUID, aid: UUID) -> bool:
-        """F-EVT-10, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04: sichtbar, wer den Besitzer sieht; Profilbilder alle."""
+        """F-EVT-10, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04: sichtbar, wer den Besitzer sieht; Profilbilder alle,
+        das Bild einer Gruppe (F-RUD-05 AK4), wer die Gruppe sieht."""
         a = self.ds.rows["attachment"][aid]
         o = a["owner_id"]
         match a["owner_type"]:
@@ -533,12 +534,14 @@ class Visibility:
                 return self.message(m, o)
             case "news_post":
                 return self.news(m, o)
+            case "rudel":
+                return self.rudel(m, o)
         x = self.ds.rows["member"][o]  # Profilbild: wie das Verzeichnis, nicht nach Austritt oder in der Bedenkzeit
         return o == m or (x["status"] == "active" and x["app_deletion_at"] is None)
 
     def attachment_synced(self, m: UUID, aid: UUID, occs: set, msgs: set) -> bool:
         """Im Sync wie der Besitzer: Events ohne Fenster, Termine im Fenster oder mit eigener Zusage, Nachrichten im
-        Fenster, Neuigkeiten und Profilbilder immer. Ausgeblendete Bilder und Videos kommen für alle als
+        Fenster, Neuigkeiten, Profil- und Gruppenbilder immer. Ausgeblendete Bilder und Videos kommen für alle als
         Platzhalter an (HELD_COLUMNS), auch für die hochladende Person."""
         a = self.ds.rows["attachment"][aid]
         match a["owner_type"]:

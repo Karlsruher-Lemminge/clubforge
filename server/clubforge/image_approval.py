@@ -81,7 +81,7 @@ def pending(p: CurrentPrincipal, rudel_id: UUID | None = None) -> dict:
     out = []
     for a in rows:
         video = a.kind == "video"
-        variant = "full" if video else "512" if a.owner_type == "member" else "preview"
+        variant = "full" if video else "512" if a.owner_type in files.AVATAR_OWNERS else "preview"
         show = files.enabled() and (not video or a.video_status == "ok")
         out.append({"id": str(a.id), "kind": a.kind, "status": a.video_status, "owner_type": a.owner_type,
                     "name": a.name, "author_id": str(a.created_by),

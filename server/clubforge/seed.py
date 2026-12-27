@@ -1361,8 +1361,9 @@ def attachments_fixture() -> None:
     """Anhänge (F-EVT-10/11, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04): Bilder in einem Thema und einer
     Direktnachricht, ein PDF in einer Gruppe ohne Mia, Bild und PDF an Neuigkeiten (auch am Entwurf, den nur Tom
     sieht), eine Strecke am Koppeltraining, PDF am Vereinsabend, Bild am privaten Termin, Profilbilder von Tom und
-    Ada. Jede Regel soll im Contract-Test unterscheidbar sein. Die Metadaten entstehen immer, die Dateien nur, wenn
-    S3 eingerichtet und erreichbar ist (sonst zeigt die App „Datei nicht verfügbar“). Idempotent."""
+    Ada, eigene Bilder an einer offenen und einer privaten Gruppe (nur Standard-Datensatz). Jede
+    Regel soll im Contract-Test unterscheidbar sein. Die Metadaten entstehen immer, die Dateien nur, wenn S3
+    eingerichtet und erreichbar ist (sonst zeigt die App „Datei nicht verfügbar“). Idempotent."""
     import httpx
 
     from . import files
@@ -1394,7 +1395,7 @@ def attachments_fixture() -> None:
                    sort: int = 0) -> None:
             if not exists(table, owner_id):
                 return
-            purpose = "avatar" if owner_type == "member" else "attachment"
+            purpose = "avatar" if owner_type in files.AVATAR_OWNERS else "attachment"
             fid, aid = stable("seed-file", key), stable("seed-attachment", key)
             info = files.process(data, name, purpose)
             if store is not None:
@@ -1448,6 +1449,11 @@ def attachments_fixture() -> None:
                "Lageplan.png", _seed_image(5, 900, 600, warm, "PNG"))
         attach("avatar-tom", "member", "member", tom, tom, "tom.jpg", _seed_image(6, 800, 600, blue))
         attach("avatar-ada", "member", "member", ada, ada, "ada.jpg", _seed_image(7, 600, 800, warm))
+        if THEME != "triathlon":  # Vorführinstanzen behalten die Symbole
+            attach("gruppe-wettkampf", "rudel", "rudel", stable("rudel", "wettkampf"), tom, "Startblock.jpg",
+                   _seed_image(10, 700, 700, blue))
+            attach("gruppe-kasse", "rudel", "rudel", stable("rudel", "kasse"), ada, "Kassenbuch.jpg",
+                   _seed_image(11, 700, 700, warm))
         # Prüfzustand (Migration 0061): ein gemeldetes Bild im Thema (Ole meldet Toms Bild, Vereins-Admins prüfen) und
         # eines, das am Vereinsabend auf Freigabe wartet. Hochladende, Prüfende und Mitglieder sehen Verschiedenes
         held, waits = stable("seed-attachment", "lager-gemeldet"), stable("seed-attachment", "abend-wartet")

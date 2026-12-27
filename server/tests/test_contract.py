@@ -181,9 +181,11 @@ def test_search_rides_respect_visibility(vis, sample_members, client):
 
 
 def test_search_files_respect_visibility(vis, sample_members, client):
-    """Dateien (F-SRCH-01 AK2): genau die sichtbaren Anhänge mit dem Namen, Profilbilder nie. Ohne S3 ist das Modul
+    """Dateien (F-SRCH-01 AK2): genau die sichtbaren Anhänge mit dem Namen, Profil- und
+    Gruppenbilder nie. Ohne S3 ist das Modul
     „Anhänge“ aus und die Suche findet keine Dateien."""
-    names = ["Tagesordnung", "Trainingslager", "Lageplan", "Speiseplan", "Ersatzschlauch", "Jugendherberge"]
+    names = ["Tagesordnung", "Trainingslager", "Lageplan", "Speiseplan", "Ersatzschlauch", "Jugendherberge",
+             "Startblock", "Kassenbuch"]
     atts = vis.ds.rows["attachment"]
     s3 = "attachments" not in club_config.unavailable()
     for m in sample_members:
@@ -193,12 +195,13 @@ def test_search_files_respect_visibility(vis, sample_members, client):
                 assert actual == set(), (m, name)
                 continue
             expected = {i for i in vis.visible(m)["attachment"]
-                        if atts[i]["owner_type"] != "member" and name.lower() in atts[i]["name"].lower()}
+                        if atts[i]["owner_type"] not in ("member", "rudel") and name.lower() in atts[i]["name"].lower()}
             assert actual == expected, _diff(f"{m} {name}", expected, actual)
     if s3:
         tom = PERSONAS["tom"]
         assert _search_ids(client, tom, "Trainingslager", "file"), "Tom sieht den Anhang seines Entwurfs"
         assert not _search_ids(client, tom, "tom", "file"), "Profilbilder sind keine Dateien der Suche"
+        assert not _search_ids(client, tom, "Startblock", "file"), "Gruppenbilder auch nicht"
 
 
 PUBLIC_COLUMNS = ["display_name", "first_name", "last_name", "avatar_color", "joined_year", "department_ids",

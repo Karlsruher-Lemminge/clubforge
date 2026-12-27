@@ -193,7 +193,8 @@ class NewsTarget:
 
 class AttachmentTarget:
     """Anhänge (Bild, Datei, Strecke): zuständig wie für den Besitzer – Nachricht in Kanal oder Thema das Rudel,
-    Termin, Event und Neuigkeit genau eines Rudels dessen Admins, sonst und bei Profilbildern die Vereins-Admins.
+    Termin, Event und Neuigkeit genau eines Rudels dessen Admins, sonst und bei Profilbildern die Vereins-Admins. Das
+    Bild einer Gruppe prüfen deren Admins; lud es eine:r von ihnen hoch, eskaliert `_scope` an den Verein.
     Gemeldet wird, wer angehängt hat. Auch ein schon ausgeblendetes Bild lässt sich melden (offline, jemand war
     schneller): Grund und Kommentar gehen nicht verloren. Entfernen löscht den Anhang
     (`cf_remove_attachment`, Datei sofort vorgemerkt)."""
@@ -221,6 +222,8 @@ class AttachmentTarget:
                 rudel = a.conversation_rudel
             elif a.conversation_kind in ("event", "news") and not a.aud_club and len(a.aud_rudel) == 1:
                 rudel = UUID(str(a.aud_rudel[0]))
+        elif a.owner_type == "rudel":
+            rudel = a.owner_id
         elif a.owner_type != "member" and not a.aud_club and len(a.aud_rudel) == 1:
             rudel = UUID(str(a.aud_rudel[0]))
         scope, rudel = _scope(conn, a.created_by, rudel)
@@ -589,7 +592,7 @@ def _attachment_view(a) -> dict:
             view["url"] = files.file_url(a, "full", False, held=True)[0]
     elif files.enabled():
         image = a.kind == "image"
-        variant = ("512" if a.owner_type == "member" else "preview") if image else "full"
+        variant = ("512" if a.owner_type in files.AVATAR_OWNERS else "preview") if image else "full"
         view["url"] = files.file_url(a, variant, not image, held=True)[0]
     return view
 
