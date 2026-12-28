@@ -79,6 +79,17 @@ def load_all(conn: Connection) -> list[Plugin]:
     return _select(conn)
 
 
+def own_group(conn: Connection, p: Plugin) -> dict | None:
+    """Die Gruppe eines Plugins mit `private_group`; genutzt wird es ohnehin nur von ihren Mitgliedern"""
+    if not p.manifest.private_group:
+        return None
+    r = conn.execute(text("""SELECT r.id, r.name, cf_is_club_admin() OR EXISTS (
+                                 SELECT 1 FROM rudel_membership rm
+                                 WHERE rm.rudel_id = r.id AND rm.member_id = cf_member() AND rm.role = 'admin') AS admin
+                             FROM rudel r WHERE r.id = cf_plugin_own_group(:p)"""), {"p": p.id}).one_or_none()
+    return r and {"id": str(r.id), "name": r.name, "admin": r.admin}
+
+
 def not_found() -> Problem:
     return Problem(404, "plugin_not_found", "Dieses Plugin gibt es nicht oder es ist abgeschaltet")
 

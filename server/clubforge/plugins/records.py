@@ -556,7 +556,9 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
             _attach(conn, who, c, id, data)
     _emit(conn, who, "ExtensionSubmitted", c, collection, id, from_form)
     now = conn.execute(text("SELECT now()")).scalar_one()
-    return Record(id, collection, owner, who.member_id, data, 1, now, now, from_form), True
+    record = Record(id, collection, owner, who.member_id, data, 1, now, now, from_form)
+    _linked(conn, who, collection, c, record, None)
+    return record, True
 
 
 def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *, owner: Owner | None = None,
@@ -594,8 +596,17 @@ def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *
         _attach(conn, who, c, id_, data)  # auch ohne `files`: Eine neue Fassung hat das Feld vielleicht gestrichen
     # über eine Seite ohne Zustimmung angelegt (`unnamed`): Auch das Formular sagt nicht nachträglich, wer das war
     _emit(conn, who, "ExtensionSubmitted", c, collection, id_, named if form else from_form)
-    return replace(old, data=data, version=old.version + 1, from_form=named,
-                   updated_at=conn.execute(text("SELECT now()")).scalar_one())
+    record = replace(old, data=data, version=old.version + 1, from_form=named,
+                     updated_at=conn.execute(text("SELECT now()")).scalar_one())
+    _linked(conn, who, collection, c, record, old.data)
+    return record
+
+
+def _linked(conn: Connection, who: Who, name: str, c: Collection, record: Record, before: dict | None) -> None:
+    if c.link is not None:
+        from . import linked  # importiert über events die halbe API
+
+        linked.written(conn, who, name, c, record, before)
 
 
 def _attach(conn: Connection, who: Who, c: Collection, id_: UUID, data: dict) -> None:
@@ -616,6 +627,10 @@ def delete(conn: Connection, who: Who, collection: str, id_: UUID, *, version: i
         raise _forbidden()
     if version is not None and version != old.version:
         raise _stale()
+    if c.link is not None:
+        from . import linked
+
+        linked.deleting(conn, who, c, old)
     if c.sync:
         _submit(conn, who, collection, id_, old.owner, None, old.version)
     elif not conn.execute(text("SELECT cf_plugin_record_delete(:p, :i)"), {"p": who.plugin.id, "i": id_}).scalar_one():
@@ -682,6 +697,11 @@ def outgoing(conn: Connection, who: Who, records: list[Record], ids: Ids) -> lis
     synced = {n for n, c in who.plugin.manifest.collections.items() if c.sync}
     with_files = {n for n, c in who.plugin.manifest.collections.items() if c.files is not None}
     files = _files(conn, [r.id for r in records if r.collection in with_files])
+    more: dict[UUID, dict] = {}
+    if any(c.link is not None for c in who.plugin.manifest.collections.values()):
+        from . import linked
+
+        more = linked.facts(conn, who.plugin.manifest, records)
     out = []
     for r in records:
         own = r.author == who.member_id
@@ -691,7 +711,8 @@ def outgoing(conn: Connection, who: Who, records: list[Record], ids: Ids) -> lis
                     "owner": {"type": r.owner.type} | ({} if r.owner.type == "club" else {"id": str(r.owner.id)}),
                     "author": author and str(author), "mine": None if unnamed else own, "data": r.data,
                     "version": r.version, "created_at": _iso(r.created_at), "updated_at": _iso(r.updated_at)}
-                   | ({"files": files.get(r.id, [])} if r.collection in with_files else {}))
+                   | ({"files": files.get(r.id, [])} if r.collection in with_files else {})
+                   | more.get(r.id, {}))
     if ids == "member":
         return out
     return hide_members(conn, who.plugin.id, out,

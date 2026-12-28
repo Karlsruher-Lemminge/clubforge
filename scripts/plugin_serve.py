@@ -420,7 +420,16 @@ class Club:
     def scopes(self) -> list[str]:
         return [*self.m.get("scopes", []), *(s for s in self.m.get("optional_scopes", []) if s in self.optional)]
 
+    def group(self, me: str) -> dict | None:
+        """`private_group`: hier immer Schwimmen, damit es drinnen, draußen und Leitung (Ada) gibt"""
+        if not self.m.get("private_group") or SCHWIMMEN not in PEOPLE[me]["groups"]:
+            return None
+        return {"id": SCHWIMMEN, "name": GROUPS[SCHWIMMEN],
+                "admin": PEOPLE[me]["admin"] or SCHWIMMEN in PEOPLE[me]["leads"]}
+
     def pages(self, me: str) -> list[dict]:
+        if self.m.get("private_group") and not self.group(me):
+            return []
         placed = [s for s in self.m.get("slots", []) if s.get("page")]
         roles = self.plugin_roles(me)
         shown = {s["page"] for s in placed if s.get("visible_to") is None or roles & set(s["visible_to"])}
@@ -457,6 +466,8 @@ class Club:
             return owner is None and not bound
         if kind == "member":
             return owner in PEOPLE
+        if self.m.get("private_group"):
+            return owner == SCHWIMMEN
         if kind == "rudel":
             return owner in GROUPS and (not bound or owner == LAUFEN)
         t = self.target(kind, owner)
@@ -524,8 +535,57 @@ class Club:
         author = r["author"] if r["author"] == me or not c.get("sync") else None
         return {"id": r["id"], "collection": r["collection"], "owner": owner, "author": self.shown(author),
                 "mine": r["author"] == me if self.consent[me] else None, "data": data, "version": r["version"],
-                "created_at": r["created_at"], "updated_at": r["updated_at"],
+                "created_at": r["created_at"], "updated_at": r["updated_at"], **self.linked(r, c.get("link")),
                 **({"files": [f["info"] for f in self.files.values() if f["record"] == r["id"]]} if "files" in c else {})}
+
+    # Verknüpfte Sammlungen (server/clubforge/plugins/linked.py). Den Termin selbst und seine Zusagen gibt es hier nicht.
+
+    def linked(self, r: dict, link: dict | None) -> dict:
+        if link and link["kind"] == "signup":
+            return {"name": PEOPLE[r["author"]]["name"]}
+        if link and r["data"].get(link["start_date"]):
+            return {"event": {"path": f"/events/{r['id']}", "cancelled": False}}
+        return {}
+
+    def check_link(self, name: str, link: dict | None, author: str, data: dict, old: dict | None) -> None:
+        if link and link["kind"] == "event":
+            day, clock = ([data.get(link.get(f"{x}_{y}")) for x in ("start", "end")] for y in ("date", "time"))
+            for v in filter(None, clock):
+                if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+                    raise rejected("invalid_period", "Eine Uhrzeit hat die Form 18:30")
+            last = day[1] or day[0]
+            if (clock[1] and not clock[0]) or (day[1] and (not day[0] or last < day[0])) or (
+                    day[0] and clock[1] and (last, clock[1]) <= (day[0], clock[0])) or (
+                    day[0] and last > day[0] and bool(clock[0]) != bool(clock[1])):
+                raise rejected("invalid_period", "Ende ohne Beginn oder davor")
+        elif link:
+            if old and old["data"][link["record"]] != data[link["record"]]:
+                raise rejected("unknown_event", "Eine Eintragung wechselt nicht zu einer anderen Veranstaltung")
+            target = next((r for r in self.records
+                           if (r["collection"], r["id"]) == (link["collection"], data[link["record"]])), None)
+            if target is None:
+                raise rejected("unknown_event")
+            others = [r for r in self.records if r["collection"] == name and r is not old
+                      and r["data"][link["record"]] == target["id"]]
+            if any(r["author"] == author for r in others):
+                raise rejected("limit_reached", "schon eingetragen")
+            role = data.get(link.get("role"))
+            most = target["data"].get((link.get("max_by_role") or {}).get(role))
+            if most is not None and sum(r["data"].get(link["role"]) == role for r in others) >= most:
+                raise rejected("limit_reached", f"Aufgabe {role}: {most} von {most} belegt")
+
+    def unlink(self, me: str, r: dict, link: dict | None) -> None:
+        if link and link["kind"] == "event":
+            names = {n: c["link"] for n, c in self.m["collections"].items() if (c.get("link") or {}).get("kind") == "signup"}
+            self.records = [x for x in self.records if x["collection"] not in names
+                            or x["data"][names[x["collection"]]["record"]] != r["id"]]
+        elif link:
+            other = self.m["collections"][link["collection"]]["link"]
+            target = next((x for x in self.records if x["id"] == r["data"][link["record"]]), None)
+            day, days = target and target["data"].get(other["start_date"]), other.get("decline_until_days")
+            if day and days is not None and not self.group(me)["admin"] and (
+                    datetime.now().date() > datetime.fromisoformat(day).date() - timedelta(days=days)):
+                raise rejected("decline_closed", f"Austragen geht nur bis {days} Tage vorher")
 
     def by_subject(self, v) -> str | None:
         return next((p for p in PEOPLE if self.subject(p) == v), None)
@@ -631,6 +691,7 @@ class Club:
             raise Fail("consent_required")
         self.check(c, data)
         self.check_limits(p["collection"], c, old["owner"] if old else owner, old["author"] if old else me, data, old)
+        self.check_link(p["collection"], c.get("link"), old["author"] if old else me, data, old)
         now = iso(datetime.now(UTC))
         files = file_ids(c["schema"], data)
         if len(files) > MAX_FILES:
@@ -780,6 +841,7 @@ class Club:
             raise Fail("forbidden")
         if p.get("version", r["version"]) != r["version"]:
             raise Fail("conflict")
+        self.unlink(me, r, c.get("link"))
         self.records.remove(r)
         self.link(r["id"], set())
         if c.get("sync"):
@@ -994,6 +1056,7 @@ class Club:
             "identity": self.m.get("identity", "required"), "frame": FRAME, "limits": self.bridge["limits"],
             "people": [{"id": k, "name": v["name"], "consent": self.consent[k], "roles": sorted(self.roles[k]),
                         "groups": [GROUPS[g] for g in sorted(v["groups"], key=GROUPS.get)],
+                        "group": self.group(k),
                         "pages": [{"id": p["id"], "title": p["title"]["de"], "kind": p["kind"], "path": p.get("path")}
                                   for p in self.pages(k)]} for k, v in PEOPLE.items()],
             "roles": [{"id": r["id"], "label": r["label"]["de"]} for r in self.m.get("roles", [])],

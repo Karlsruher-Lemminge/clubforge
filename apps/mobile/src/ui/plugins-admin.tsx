@@ -453,6 +453,21 @@ function usePeople(access: PluginChoice['access'] | null): number | null {
   return people;
 }
 
+/** Ein Plugin für eine einzelne Gruppe; zur Wahl stehen auch private, soweit der Admin selbst dabei ist */
+function OwnGroup({ value, onChange, slug }: { value: string | null; onChange: (id: string | null) => void; slug: string }) {
+  const { t: tr } = useI18n();
+  const g = useTerms();
+  const { data, isLoading } = useQuery<{ id: string; name: string }>("SELECT id, name FROM rudel WHERE kind <> 'all_members' AND archived_at IS NULL ORDER BY name");
+  return (
+    <View style={{ gap: 10 }}>
+      <SubHead>{tr('admin.plugins.ownGroup')}</SubHead>
+      <Hint>{tr('admin.plugins.ownGroupHelp', { group: g.the.gen, the: g.the.nom, groups: g.other })}</Hint>
+      {!isLoading && value && !data.some((r) => r.id === value) ? <Hint testID={`plugin-own-group-hidden-${slug}`}>{tr('admin.plugins.ownGroupHidden')}</Hint> : null}
+      <GroupPicker single testID={`plugin-own-group-${slug}`} itemTestID={`plugin-own-group-${slug}`} groups={data} value={value ? [value] : []} onChange={(ids) => onChange(ids[0] ?? null)} />
+    </View>
+  );
+}
+
 /** Freigabe, Rechte, Verbindungen, Rollen, Gruppen und Adresse: beim Freigeben und später dieselben Felder */
 function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m: PluginManifest; data: PluginOverview; choice: PluginChoice; onChange: (c: PluginChoice) => void; slug: string }) {
   const t = useTheme();
@@ -470,7 +485,7 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
   const people = usePeople(m.identity === 'none' ? choice.access : null);
   return (
     <>
-      <View style={{ gap: 10 }}>
+      {m.private_group ? <OwnGroup value={choice.private_group ?? null} onChange={(private_group) => onChange({ ...choice, private_group })} slug={slug} /> : <View style={{ gap: 10 }}>
         <SubHead>{tr('admin.plugins.access')}</SubHead>
         <AccessPicker testID={`plugin-access-${slug}`} value={choice.access} onChange={(access) => onChange({ ...choice, access })} />
         {pluginAccessHints(m, choice.access, people).map((h) => (
@@ -478,7 +493,7 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
             {tr(`admin.plugins.accessHelp.${h}`, { count: people ?? 0 })}
           </Hint>
         ))}
-      </View>
+      </View>}
       <View style={{ gap: 10 }}>
         <SubHead>{tr('admin.plugins.rights')}</SubHead>
         <View testID={`plugin-forward-${slug}`} style={[styles.forward, { borderColor: t.signal, backgroundColor: t.surface }]}>

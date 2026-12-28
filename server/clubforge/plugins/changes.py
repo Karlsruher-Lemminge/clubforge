@@ -30,6 +30,7 @@ def _collection(name: str, old: Collection | None, new: Collection) -> list[str]
     out = [f"{at}/owner"] if new.owner != old.owner else []  # `viewers` und `editors` meinen dann andere Personen
     out += [f"{at}/{part}/{r}" for part, a, b in (("read", old.read, new.read), ("write", old.write, new.write))
             for r in sorted(set(b) - set(a))]
+    out += [f"{at}/link"] if new.link is not None and new.link != old.link else []
     return out + ([f"{at}/sync"] if new.sync and not old.sync else [])
 
 
@@ -37,6 +38,8 @@ def widened(old: Manifest, new: Manifest) -> list[str]:
     """Stellen, an denen `new` mehr darf, mehr Leuten zeigt oder sonst eine Entscheidung braucht; leer heißt: ohne
     Rückfrage aktivierbar."""
     out = ["identity"] if (old.identity, new.identity) == ("none", "required") else []
+    if new.private_group != old.private_group:  # welche Gruppe, sagt nur der Admin; ohne sie gilt es für mehr Leute
+        out.append("private_group")
     # beide stehen in den Dialogen, denen Mitglieder zustimmen
     out += [k for k in ("name", "publisher") if getattr(new, k) != getattr(old, k)]
     if new.has_package and not old.has_package:  # erstmals ausführbarer Code, und WebRTC umgeht die CSP

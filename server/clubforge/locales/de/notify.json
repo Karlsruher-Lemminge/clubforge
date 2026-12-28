@@ -36,6 +36,8 @@
   "status_declined": "Nicht dabei",
   "status_waitlist": "Warteliste",
   "late_decline": "{name} hat kurzfristig abgesagt",
+  "helpers_missing": "{count} Personen fehlen noch: {title}",
+  "helpers_missing_one": "Eine Person fehlt noch: {title}",
   "late_decline_two": "{a} und {b} haben kurzfristig abgesagt",
   "late_decline_more": "{name} und {count} weitere haben kurzfristig abgesagt",
   "late_decline_body": "{title}, {when}: noch {going} dabei.",

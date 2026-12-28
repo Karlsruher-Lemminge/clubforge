@@ -64,6 +64,8 @@
     "too_many_participants": "Eine Unterhaltung hat höchstens 10 Personen.",
     "message_deleted": "Die Nachricht wurde gelöscht.",
     "not_a_group": "Das geht nur in Unterhaltungen mit mehreren Personen.",
-    "server_error": "Der Server konnte das nicht ausführen."
-  }
+    "server_error": "Der Server konnte das nicht ausführen.",
+    "google_managed": "Diese Mitgliedschaft kommt aus einer Google-Gruppe des Vereins und lässt sich nur dort ändern."
+  },
+  "google_managed": "Diese Mitgliedschaft kommt aus einer Google-Gruppe des Vereins und lässt sich nur dort ändern."
 }

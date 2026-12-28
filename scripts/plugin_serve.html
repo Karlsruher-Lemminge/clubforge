@@ -163,6 +163,7 @@ function makeContext() {
   const target = new URLSearchParams(location.search).get('target');
   const dark = $('dark').checked;
   const all = { plugin: { id: state.plugin.id, version: state.plugin.version }, locale: $('en').checked ? 'en' : 'de', theme: { dark, colors: COLORS[dark ? 'dark' : 'light'] }, settings: Object.fromEntries(state.fields.filter((f) => f.page && f.key in state.settings).map((f) => [f.key, state.settings[f.key]])) };
+  if (who().group) all.group = who().group;
   if (state.identity === 'none') return all;
   return { ...all, page: $('page').value, ...(target && /^[A-Za-z0-9_-]{1,100}$/.test(target) ? { target } : {}) };
 }

@@ -156,6 +156,7 @@
   "reminder": "Erinnerung vor {event.the.dat}",
   "min_participants": "Mindestteilnehmer nicht erreicht (24 h vorher)",
   "late_decline": "Absage in den letzten 24 Stunden vor Beginn",
+  "helpers_missing": "Für {event.a.acc} im Helferplan fehlt noch jemand",
   "commitment_removed": "Zusage entfernt ({member.one} ausgetreten)",
   "track_changed": "Strecke an {event.a.dat} hinzugefügt oder geändert",
   "chat_message": "Neue Nachricht in abonnierter Unterhaltung",

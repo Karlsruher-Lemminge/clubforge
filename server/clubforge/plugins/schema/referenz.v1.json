@@ -666,6 +666,8 @@
         "code": "forbidden",
         "texts": [
           "In diese Sammlung darfst du hier nicht schreiben",
+          "Du darfst diesen Termin nicht bearbeiten",
+          "Du darfst diesen Termin nicht absagen",
           "Das darfst du hier nicht"
         ]
       },
@@ -756,6 +758,13 @@
       },
       {
         "status": 409,
+        "code": "decline_closed",
+        "texts": [
+          "Weniger als … Tage vorher trägt dich nur noch ein Admin aus"
+        ]
+      },
+      {
+        "status": 409,
         "code": "identity_none",
         "texts": [
           "Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt"
@@ -772,7 +781,9 @@
         "status": 409,
         "code": "limit_reached",
         "texts": [
-          "Hier ist nichts mehr frei oder es gibt den Eintrag schon"
+          "Hier ist nichts mehr frei oder es gibt den Eintrag schon",
+          "Du bist hier schon eingetragen",
+          "Mehr als … gehen für diese Aufgabe nicht"
         ]
       },
       {
@@ -866,6 +877,11 @@
       },
       {
         "status": 422,
+        "code": "invalid_period",
+        "texts": []
+      },
+      {
+        "status": 422,
         "code": "invalid_query",
         "texts": [
           "Diese Fortsetzung gibt es nicht",
@@ -918,6 +934,14 @@
           "Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit), oder bitte einen Vereins-Admin um eine Rolle im Plugin.",
           "Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit).",
           "Der Platz für Dateien in diesem Plugin ist aufgebraucht"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "unknown_event",
+        "texts": [
+          "Diese Veranstaltung gibt es nicht mehr",
+          "Eine Eintragung wechselt nicht zu einer anderen Veranstaltung"
         ]
       },
       {
@@ -1350,6 +1374,13 @@
       },
       {
         "status": 409,
+        "code": "private_group_used",
+        "texts": [
+          "Das Plugin hat dort schon Daten. Für einen Wechsel neu installieren"
+        ]
+      },
+      {
+        "status": 409,
         "code": "scope_conflict",
         "texts": [
           "Diese Rechte schließen sich mit früher erteilten aus: …"
@@ -1458,7 +1489,9 @@
         "status": 422,
         "code": "invalid_rudel",
         "texts": [
-          "Private und archivierte Gruppen lassen sich nicht freigeben"
+          "Private und archivierte Gruppen lassen sich nicht freigeben",
+          "Dieses Plugin gehört nicht zu einer einzelnen Gruppe",
+          "Bitte wähle etwas, bei dem du selbst Mitglied bist"
         ]
       },
       {
@@ -1503,6 +1536,13 @@
         "code": "package_required",
         "texts": [
           "Dieses Plugin hat eigene Seiten und muss als ZIP-Datei hochgeladen werden"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "private_group_required",
+        "texts": [
+          "Bitte die Gruppe wählen, zu der das Plugin gehört"
         ]
       },
       {

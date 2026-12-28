@@ -47,11 +47,20 @@
   <div class="wrap">
     <h1>Versionen</h1>
     <p class="lead">Was sich mit jeder Version geändert hat, aus Sicht der Mitglieder und Admins. Hinweise für die Server-Betreuung stehen bei jedem Update in der Betriebsanleitung; welche App zu welchem Server passt, steht unter <a href="../betrieb/#versionen">Betrieb</a>.</p>
-    <p class="meta-row"><a href="#v0.8.18">0.8.18</a> · <a href="#v0.8.17">0.8.17</a> · <a href="#v0.8.16">0.8.16</a> · <a href="#v0.8.15">0.8.15</a> · <a href="#v0.8.14">0.8.14</a> · <a href="#v0.8.13">0.8.13</a> · <a href="#v0.8.12">0.8.12</a> · <a href="#v0.8.11">0.8.11</a> · <a href="#v0.8.10">0.8.10</a> · <a href="#v0.8.9">0.8.9</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
+    <p class="meta-row"><a href="#v0.8.19">0.8.19</a> · <a href="#v0.8.18">0.8.18</a> · <a href="#v0.8.17">0.8.17</a> · <a href="#v0.8.16">0.8.16</a> · <a href="#v0.8.15">0.8.15</a> · <a href="#v0.8.14">0.8.14</a> · <a href="#v0.8.13">0.8.13</a> · <a href="#v0.8.12">0.8.12</a> · <a href="#v0.8.11">0.8.11</a> · <a href="#v0.8.10">0.8.10</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
   </div>
 </section>
 <section class="prose-sec">
   <div class="wrap prose">
+<article class="release" id="v0.8.19">
+<h2>Version 0.8.19 <small>28.12.2026</small></h2>
+<h3>Neu</h3>
+<ul>
+<li><strong>Plugins für eine einzelne Gruppe:</strong> Ein Plugin kann jetzt genau einer Gruppe gehören, auch einer privaten. Ein Vereins-Admin wählt sie, und nur ihre Mitglieder sehen es.</li>
+<li><strong>Beispiel-Plugin „Helferplan“:</strong> Eine Gruppe plant die Veranstaltungen des Jahres, auch wenn Tag oder Uhrzeit noch offen sind, und trägt sich als Hauptverantwortliche, Helfer oder Lehrlinge ein. Zu jeder Veranstaltung mit festem Tag führt clubforge einen Termin in der Gruppe; Eintragung und Zusage sind dasselbe. Fehlt noch jemand, erinnert clubforge sechs und zwei Wochen vorher.</li>
+<li><strong>Google-Gruppen:</strong> Wer in einer Google-Gruppe eures Workspace ist, kommt automatisch in die zugeordnete Gruppe der App, auch in eine private, und verlässt sie wieder, wenn die Mitgliedschaft in Google endet. Von Hand Aufgenommene bleiben. Einrichten unter Verwaltung › Mitglieder › Google-Gruppen (Standard aus).</li>
+</ul>
+</article>
 <article class="release" id="v0.8.18">
 <h2>Version 0.8.18 <small>28.12.2026</small></h2>
 <h3>Neu</h3>
@@ -313,43 +322,6 @@
 <li><strong>iPhone, Termine:</strong> Beim Einstellen der Uhrzeit sind die Minuten wieder ganz zu sehen, ein Gast lässt sich mit der Eingabetaste hinzufügen, der Kopf des Kalenders bleibt in einer Zeile.</li>
 <li><strong>Suche nach Zeitraum:</strong> Die Tage stehen in der App wieder unter dem richtigen Wochentag.</li>
 <li><strong>Verwaltung und Neuigkeiten am iPhone:</strong> keine gequetschten Zeilen und abgeschnittenen Marken mehr, auch bei großer Schrift.</li>
-</ul>
-</article>
-<article class="release" id="v0.8.9">
-<h2>Version 0.8.9 <small>26.12.2026</small></h2>
-<h3>Neu</h3>
-<ul>
-<li><strong>Mitglieder aus jedem Verwaltungsprogramm:</strong> Ein Plugin oder Skript kann die Mitgliederliste liefern (Recht <code>members:sync</code>). Ein Admin wählt es als Quelle aus, prüft die Vorschau und schaltet es ein.</li>
-<li><strong>Prüfen, ob eine Adresse funktioniert:</strong> Die Verwaltung zeigt, ob sich jemand mit einer Adresse anmelden kann und warum nicht.</li>
-</ul>
-<h3>Geändert</h3>
-<ul>
-<li><strong>Belegung auf einen Blick:</strong> Begrenzte Plätze und eine Mindestzahl zeigt ein Balken in Kalender, „Heute“ und Termin, etwa „10 von 12, noch 2 frei“, „Voll, 3 warten“ oder „4 dabei, noch 2 nötig“. „0 dabei“ entfällt.</li>
-<li><strong>Mitgliederquelle einrichten in vier Schritten:</strong> clubforge liest Adressfelder und Gruppen aus easyVerein und schlägt sie vor, statt dass man Feldnamen abtippt. Die Vorschau zeigt, wie viele sich danach anmelden können.</li>
-<li><strong>CSV mit eigenen Überschriften:</strong> übliche Spaltennamen erkennt clubforge, den Rest ordnest du zu.</li>
-<li><strong>Gmail:</strong> <code>gmail.com</code> und <code>googlemail.com</code> gelten bei der Anmeldung als dasselbe Postfach, mit und ohne Punkte.</li>
-</ul>
-<h3>Behoben</h3>
-<ul>
-<li><strong>Tastatur auf Android:</strong> Das Eingabefeld im Chat und der Senden-Knopf bleiben über der Tastatur, ebenso die Felder in Formularen und Dialogen (Termin anlegen, Mitfahrt, Melden, Anmeldung …). Bisher verdeckte sie die Tastatur.</li>
-<li><strong>Plugin im Chat ansprechen:</strong> Das Plugin erfährt davon und kann antworten. Bisher kam die Meldung nie an.</li>
-<li><strong>Tippen auf einen Termin</strong> öffnet ihn auch, wenn sich im selben Moment die Zusagen ändern.</li>
-<li><strong>Zahl der Zusagen:</strong> Nach dem Zusagen oder Absagen stimmt „… dabei“ sofort, auch ohne Netz.</li>
-<li><strong>Symbol im Browser-Tab:</strong> Auch Safari zeigt das Symbol des Vereins statt des alten oder gar keinem.</li>
-<li><strong>Geplante Neuigkeiten</strong> erscheinen nicht mehr, wenn die Person inzwischen gesperrt ist oder nicht schreiben darf.</li>
-<li><strong>Backup:</strong> Daten eines Plugin-Dienstes, die sich nicht lesen lassen, verhindern das Backup des Vereins nicht mehr. Je Dienst sichert es bis 2 GB (<code>BACKUP_PLUGIN_MAX_MB</code>); fehlt etwas, meldet es <code>check.sh</code>.</li>
-</ul>
-<h3>Sicherheit</h3>
-<p>Ergebnis einer Prüfung des gesamten Quelltexts. Wir empfehlen das Update allen, die clubforge betreiben.</p>
-<ul>
-<li>Eine präparierte Push-Adresse, Strecke (GPX) oder ein präpariertes JPEG eines Mitglieds konnte Mitteilungen oder Uploads für alle aufhalten.</li>
-<li>Eine Gruppenunterhaltung ließ sich so anlegen, dass man bei einer späteren Einzelunterhaltung anderer mitlesen konnte.</li>
-<li>Einen Anmeldeweg verknüpft nur noch die Sitzung, die das angefangen hat. In der App geht das erst mit Version 0.8.9.</li>
-<li>Die Grenzen für Anmelde-Mails und Codes gelten je Postfach, nicht je Schreibweise einer Gmail-Adresse.</li>
-<li>In der App für mehrere Vereine konnte ein bösartiger Server auf die lokale Datei eines anderen Vereins zielen.</li>
-<li>Private Gruppen, an die ein Termin oder eine Neuigkeit auch geht, nennt der Server nur noch ihren Mitgliedern.</li>
-<li>Auf eine Gruppe beschränkte Dienstkonten beschriften keine Vereinstermine mehr und liefern keine Mitgliederliste.</li>
-<li><strong>Für Betreiber:</strong> Steht ein eigener Reverse-Proxy vor Caddy, tragt dessen Adresse als <code>CF_TRUSTED_PROXIES</code> ein (Anleitung). <code>CONSOLE_ALLOW</code> prüft dann die echte Adresse. Das Push-Gateway nimmt nur noch kleine Anfragen an.</li>
 </ul>
 </article>
   </div>

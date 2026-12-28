@@ -240,9 +240,16 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
             "previous": prev.status if prev else None}
 
 
+def commitment_command(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
+    from .plugins import linked
+
+    linked.check_decline(conn, actor, cmd.occurrence_id, cmd.member_id or actor, cmd.status)
+    return commitment_set(conn, actor, cmd)
+
+
 # Ablehnungen, von denen die Person auch erfährt, wenn sie beim Senden nicht hinschaut (Issue #7, SPEC.md § 5)
 REJECTION_NOTICE = ("capacity_full", "rsvp_closed", "rsvp_not_open", "occurrence_cancelled", "not_found", "guests_full",
-                    "guests_not_allowed", "maybe_not_allowed")
+                    "guests_not_allowed", "maybe_not_allowed", "decline_closed")
 
 
 def commitment_outcome(conn: Connection, actor: UUID, cmd: CommitmentSet, key: UUID, result: dict | None,
@@ -304,7 +311,7 @@ def reaction_set(conn: Connection, actor: UUID, cmd: ReactionSet) -> dict:
 # ---------------------------------------------------------------- Endpunkt
 
 HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel], dict]]] = {
-    "commitment.set": (CommitmentSet, commitment_set),  # type: ignore[dict-item]
+    "commitment.set": (CommitmentSet, commitment_command),  # type: ignore[dict-item]
     "reaction.set": (ReactionSet, reaction_set),  # type: ignore[dict-item]
     # Unterhaltungen (F-CHAT)
     **chat_cmds.HANDLERS,  # type: ignore[dict-item]

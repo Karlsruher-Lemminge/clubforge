@@ -227,6 +227,8 @@ const record = s.object({
     updated_at: iso,
 }, {
     files: s.array(file, 20),
+    name: s.string(200),
+    event: s.object({ path: s.string(200), cancelled: s.boolean() }),
 });
 const someone = s.object({ person: s.nullable(uuid), display_name: s.string(200) });
 const occurrence = s.object({
@@ -292,6 +294,7 @@ const context = s.object({
     slot: s.string(40),
     viewport: s.object({ width: s.integer(0, 100_000), height: s.integer(0, 100_000) }),
     subject: owner,
+    group: s.object({ id: uuid, name: s.string(200), admin: s.boolean() }),
     target: s.string(100, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }),
     settings: s.data(),
 });

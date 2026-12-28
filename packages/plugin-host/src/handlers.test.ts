@@ -363,6 +363,8 @@ describe('Fehler der API', () => {
     [403, 'limited_to_groups', 'rejected'],
     [403, 'open_to_everyone', 'rejected'],
     [409, 'limit_reached', 'rejected'],
+    [409, 'decline_closed', 'rejected'],
+    [422, 'invalid_period', 'rejected'],
     [422, 'blocked_word', 'rejected'],
     [403, 'muted', 'rejected'],
     [403, 'rules_not_accepted', 'rejected'],

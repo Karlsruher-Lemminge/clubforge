@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import Connection, text
 
-from . import account_block
+from . import account_block, google_groups
 from .account_block import Block
 from .auth import end_login_tickets
 from .config import settings
@@ -389,7 +389,8 @@ def deactivate_access(conn: Connection, member_id: UUID) -> None:
 def sync_department_rudel(conn: Connection) -> tuple[int, int]:
     """Abteilungs-Rudel (F-RUD-04 AK2): aktive Mitglieder der Abteilung automatisch aufnehmen (source `auto`), bei
     Wechsel oder Austritt entfernen. Rudel-Admins bleiben (sonst stünde das Rudel ohne Admin da). Wer sein App-Konto
-    gelöscht hat (Migration 0050), wird in der Bedenkzeit nicht neu aufgenommen, bleibt aber drin."""
+    gelöscht hat (Migration 0050), wird in der Bedenkzeit nicht neu aufgenommen, bleibt aber drin. Führt auch Google die
+    Gruppe, geht niemand hier hinaus, sondern wechselt die Herkunft (`google_groups.hand_over`)."""
     want = set(conn.execute(text("""
         SELECT r.id, md.member_id FROM rudel r
         JOIN member_department md ON md.department_id = r.department_id
@@ -408,6 +409,14 @@ def sync_department_rudel(conn: Connection) -> tuple[int, int]:
                              VALUES (:id, :r, :m, 'member', 'auto') ON CONFLICT (rudel_id, member_id) DO NOTHING"""),
                      {"id": stable("rudel_membership", rid, mid), "r": rid, "m": mid})
         emit(conn, "RudelMemberJoined", "rudel", rid, None, {"member_id": mid, "source": "auto"})
+    google = google_groups.hand_over(conn) if removed else set()
+    handed = [(r, m) for r, m in removed if r in google]
+    for rid, mid in handed:
+        conn.execute(text("""UPDATE rudel_membership SET source = 'google', updated_at = now()
+                             WHERE rudel_id = :r AND member_id = :m"""), {"r": rid, "m": mid})
+    if handed:
+        google_groups.soon(conn)
+    removed = [x for x in removed if x[0] not in google]
     for rid, mid in removed:
         conn.execute(text("DELETE FROM rudel_membership WHERE rudel_id = :r AND member_id = :m"), {"r": rid, "m": mid})
         emit(conn, "RudelMemberLeft", "rudel", rid, None, {"member_id": mid, "removed_by": None, "source": "auto"})

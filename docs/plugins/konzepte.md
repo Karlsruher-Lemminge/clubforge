@@ -93,6 +93,20 @@ gilt als unbekannt. Löschhinweise zu ihr kommen weiter. Mit der Freigabe gilt a
 **Karten sind davon ausgenommen.** Was der Dienst als [Anzeige-Baustein](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) schreibt, und Sammlungen mit `sync: true`
 liegen auf den Geräten aller, die den Besitzer sehen. Die App blendet sie ohne Freigabe nur aus. Schreibe dort nichts hinein, was nur Freigegebene wissen dürfen.
 
+## Plugin für eine einzelne Gruppe
+
+Mit `"private_group": true` im Manifest gehört das Plugin zu genau einer Gruppe, die auch privat sein darf. Der Admin wählt sie bei der Freigabe; zur Wahl stehen nur
+Gruppen, in denen der Admin selbst ist. Danach gilt:
+
+- Nur Mitglieder der Gruppe sehen und öffnen das Plugin. Wer sie verlässt, verliert den Zugang.
+- Alle Sammlungen haben `owner: "rudel"`, sind nur online verfügbar und hängen an dieser Gruppe. Eine andere erreicht das Plugin nicht.
+- Die Seite erfährt die Gruppe in [`context.get`](referenz/bruecke.md#contextget) als `group`, mit `admin` für ihre Admins und die Vereins-Admins.
+- Einen Dienst, öffentliche Formulare, Werkzeuge für Assistenten und Statistik gibt es damit nicht, und als Recht nur `identity:name`: So verlässt nichts aus der Gruppe clubforge.
+- Wechseln lässt sich die Gruppe nur, solange das Plugin keine Daten hat.
+
+Dazu passen [verknüpfte Sammlungen](referenz/sammlungen.md#verknüpfte-sammlungen): Sie halten zu jeder Veranstaltung einen Termin in der Gruppe aktuell. Ein ganzes Plugin dafür
+ist der [Helferplan](../../plugins/beispiele/helferplan/README.md).
+
 ## Rollen des Plugins
 
 Unter `roles` erfindet dein Plugin eigene Rollen, etwa „Kasse“. Wer sie hat, bestimmt der Admin bei der Freigabe über Vereinsrollen oder Personen. Verwenden kannst du sie:

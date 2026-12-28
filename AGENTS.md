@@ -755,6 +755,13 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
 - Bildschirm im Vereinsheim (Migration `0081`, `screens.py`): `/screen/<token>` ohne Anmeldung. Die Daten wählt allein `cf_screen`
   (DEFINER, Prüfsumme des Links): Vereinstermine und die ausgesuchter, nicht privater Gruppen, nie Personen oder Texte. Ein neues
   Feld dort steht öffentlich an der Wand; `test_screens.py` hält die Liste fest. Verwaltet nur über REST, nie als Command.
+- Google-Gruppen (`google_groups.py`, Migration `0108`): eigener Faden `google-groups`, Google nie in einer Transaktion (`collect`
+  lesen, `apply` prüft Konfiguration und Zuordnung erneut). `apply` und `member_sync` teilen das Advisory Lock `cf_member_sync`:
+  Der Abgleich beendet nur `rudel_membership.source = 'google'`; wer die Abteilung verlässt, aber in einer von Google geführten
+  Gruppe steht, wird an Google übergeben (`hand_over`), nicht gelöscht. Zuordnung der Personen nur über `cf_match_identity` wie bei
+  der Anmeldung. Entfernt wird nie nach Fehler, Lücke oder über der Bremse (`too_many`). Die Anmeldung stößt nichts selbst an: Der
+  Worker sieht neue `session`-Zeilen. Im Stack bleibt `google_groups_config.enabled` in Tests aus, damit der Worker nie Google
+  anspricht; `test_google_groups.py` nutzt eine Wegwerf-Datenbank und einen Fake.
 - Google-Kalender (`gcal.py`, Migration `0029`): Tabellen `gcal_*` nur für Vereins-Admins (RLS), nicht im Sync. Der Consumer
   `gcal` stellt Einzeltermine in `gcal_queue`, `gcal_once` überträgt sie (Google-ID = Einzeltermin-ID in Hex, idempotent
   über `gcal_mapping`). Die API sieht unter RLS nicht alle Termine; Änderungen an der Konfiguration setzen deshalb

@@ -176,6 +176,30 @@
               "type"
             ]
           },
+          "group": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 36,
+                "minLength": 36,
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 0
+              },
+              "admin": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "admin"
+            ]
+          },
           "target": {
             "type": "string",
             "maxLength": 100,
@@ -450,6 +474,28 @@
                     ]
                   },
                   "maxItems": 20
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 0
+                },
+                "event": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "minLength": 0
+                    },
+                    "cancelled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "cancelled"
+                  ]
                 }
               },
               "required": [
@@ -635,6 +681,28 @@
               ]
             },
             "maxItems": 20
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "event": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 0
+              },
+              "cancelled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "path",
+              "cancelled"
+            ]
           }
         },
         "required": [
@@ -846,6 +914,28 @@
               ]
             },
             "maxItems": 20
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "event": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 0
+              },
+              "cancelled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "path",
+              "cancelled"
+            ]
           }
         },
         "required": [
@@ -2047,6 +2137,11 @@
     },
     {
       "status": 409,
+      "problem": "decline_closed",
+      "code": "rejected"
+    },
+    {
+      "status": 409,
       "problem": "identity_none",
       "code": "identity_none"
     },
@@ -2122,6 +2217,11 @@
     },
     {
       "status": 422,
+      "problem": "invalid_period",
+      "code": "rejected"
+    },
+    {
+      "status": 422,
       "problem": "invalid_query",
       "code": "rejected"
     },
@@ -2149,6 +2249,11 @@
       "status": 422,
       "problem": "quota_exceeded",
       "code": "quota_exceeded"
+    },
+    {
+      "status": 422,
+      "problem": "unknown_event",
+      "code": "rejected"
     },
     {
       "status": 422,

@@ -55,7 +55,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | Code des Servers | Status | Bei der Seite kommt an | Anlass |
 | --- | --- | --- | --- |
 | `consent_required` | 403 | `consent_required` | „Dafür fehlt noch deine Zustimmung“ |
-| `forbidden` | 403 | `forbidden` | „In diese Sammlung darfst du hier nicht schreiben“, „Das darfst du hier nicht“ |
+| `forbidden` | 403 | `forbidden` | „In diese Sammlung darfst du hier nicht schreiben“, „Du darfst diesen Termin nicht bearbeiten“, „Du darfst diesen Termin nicht absagen“, „Das darfst du hier nicht“ |
 | `limited_to_groups` | 403 | `rejected` mit `details.problem` | „Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern“ |
 | `missing_scope` | 403 | `missing_scope` | „Dem Plugin fehlt das Recht …“ |
 | `muted` | 403 | `rejected` mit `details.problem` | „In dieser Gruppe hast du bis … eine Schreibsperre oder Im Verein hast du bis … eine Schreibsperre“ |
@@ -68,9 +68,10 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `notice_not_found` | 404 | `not_found` | „Diese Vorlage gibt es im Plugin nicht“ |
 | `page_not_found` | 404 | `unavailable` | „Diese Seite gibt es im Plugin nicht“ |
 | `plugin_not_found` | 404 | `unavailable` | „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
+| `decline_closed` | 409 | `rejected` mit `details.problem` | „Weniger als … Tage vorher trägt dich nur noch ein Admin aus“ |
 | `identity_none` | 409 | `identity_none` | „Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt“ |
 | `identity_required` | 409 | `unavailable` | „Dieses Plugin arbeitet mit deiner Anmeldung“ |
-| `limit_reached` | 409 | `rejected` mit `details.problem` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
+| `limit_reached` | 409 | `rejected` mit `details.problem` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“, „Du bist hier schon eingetragen“, „Mehr als … gehen für diese Aufgabe nicht“ |
 | `no_subject` | 409 | `conflict` | „Für diese Person gibt es bei diesem Plugin keine Kennung“ |
 | `record_id_taken` | 409 | `rejected` mit `details.problem` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
@@ -83,12 +84,14 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `invalid_cursor` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gilt hier nicht“ |
 | `invalid_file` | 422 | `rejected` mit `details.problem` | „Die Datei ist leer“, „Das Bild lässt sich nicht lesen“ |
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
+| `invalid_period` | 422 | `rejected` mit `details.problem` | – |
 | `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“, „from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026“, „Der Zeitraum darf höchstens 36 Monate lang sein“, „Diese Gruppe gibt es nicht“, „Zu viele Serien für einen Aufruf, bitte den Zeitraum verkürzen“ |
 | `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
 | `invalid_target` | 422 | `rejected` mit `details.problem` | „Ein Ziel braucht eine Vorlage mit page“ |
 | `no_files` | 422 | `rejected` mit `details.problem` | „Diese Sammlung nimmt keine Dateien an“ |
 | `period_open` | 422 | `rejected` mit `details.problem` | „Statistik gibt es nur für abgeschlossene Zeiträume“ |
 | `quota_exceeded` | 422 | `quota_exceeded` | [Grenze](grenzwerte.md) des Plugins, der Person, des Besitzers oder der Seiten ohne Zustimmung |
+| `unknown_event` | 422 | `rejected` mit `details.problem` | „Diese Veranstaltung gibt es nicht mehr“, „Eine Eintragung wechselt nicht zu einer anderen Veranstaltung“ |
 | `unknown_file` | 422 | `rejected` mit `details.problem` | „Eine Datei gibt es nicht mehr, oder jemand anders hat sie hochgeladen“ |
 | `unknown_person` | 422 | `rejected` mit `details.problem` | „Eine genannte Person gibt es nicht“ |
 | `notify_limit` | 429 | `rate_limited` | – |
@@ -194,6 +197,7 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen. Beim Hole
 | 409 | `no_update_url` | „Dieses Plugin nennt keine Adresse für Updates“ |
 | 409 | `not_approved` | „Bitte das Plugin zuerst freigeben“ |
 | 409 | `nothing_to_approve` | „Es wartet keine Fassung auf eine Freigabe“ |
+| 409 | `private_group_used` | „Das Plugin hat dort schon Daten. Für einen Wechsel neu installieren“ |
 | 409 | `scope_conflict` | „Diese Rechte schließen sich mit früher erteilten aus: …“ |
 | 409 | `stale` | „Das Plugin wurde inzwischen geändert. Bitte neu ansehen“ |
 | 409 | `sync_fixed` | „Diese Sammlungen sind schon auf den Geräten der Mitglieder und lassen sich nicht auf sync: false umstellen: …. Bitte dafür eine neue Sammlung anlegen“ |
@@ -209,13 +213,14 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen. Beim Hole
 | 422 | `invalid_manifest` | „Das Manifest ist ungültig“ |
 | 422 | `invalid_restriction` | „Eine Auswahl gibt es nur mit Beschränkung“ |
 | 422 | `invalid_role` | „Diese Rolle gibt es im Plugin nicht“, „Eine Vereinsrolle oder Person gibt es nicht mehr“ |
-| 422 | `invalid_rudel` | „Private und archivierte Gruppen lassen sich nicht freigeben“ |
+| 422 | `invalid_rudel` | „Private und archivierte Gruppen lassen sich nicht freigeben“, „Dieses Plugin gehört nicht zu einer einzelnen Gruppe“, „Bitte wähle etwas, bei dem du selbst Mitglied bist“ |
 | 422 | `invalid_scope` | „Das Manifest verlangt diese Rechte nicht: …“ |
 | 422 | `invalid_setting` | „Diese Einstellung gibt es nicht“, „Der Wert passt nicht zu dieser Einstellung“ |
 | 422 | `invalid_url` | „Ein Container neben clubforge hat keine eigene Adresse“, „Ungültige Adresse“ |
 | 422 | `no_service` | „Dieses Plugin hat keinen Dienst“ |
 | 422 | `own_host` | „Die eigene Adresse von clubforge ist als Ziel nicht erlaubt“ |
 | 422 | `package_required` | „Dieses Plugin hat eigene Seiten und muss als ZIP-Datei hochgeladen werden“ |
+| 422 | `private_group_required` | „Bitte die Gruppe wählen, zu der das Plugin gehört“ |
 | 422 | `public_restricted` | „Öffentlich und nur für ausgewählte Personen geht nicht zusammen“ |
 | 422 | `restriction_choice` | „Bitte wählen: Das Plugin darf im ganzen Verein etwas anlegen und ändern oder nur für ausgewählte Gruppen“ |
 | 422 | `restriction_required` | „Mit den erteilten Rechten geht es nicht ohne Beschränkung“ |

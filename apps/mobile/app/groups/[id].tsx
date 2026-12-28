@@ -226,7 +226,7 @@ function Membership({ rudel, home, onClose }: { rudel: RudelRow; home: '/groups'
   const db = usePowerSync();
   const me = useMe();
   const [armed, setArmed] = useState(false);
-  const canLeave = rudel.kind === 'normal' && rudel.my_source !== 'auto' && rudel.archived_at === null;
+  const canLeave = rudel.kind === 'normal' && rudel.my_source !== 'auto' && rudel.my_source !== 'google' && rudel.archived_at === null;
   return (
     <>
       <Group>
@@ -256,7 +256,7 @@ function Membership({ rudel, home, onClose }: { rudel: RudelRow; home: '/groups'
           />
         </Group>
       ) : rudel.archived_at === null ? (
-        <Text style={{ fontSize: FS.sm, lineHeight: 19, color: t.muted }}>{tr('errors.cannot_leave', { thisGroup: g.this.dat })}</Text>
+        <Text style={{ fontSize: FS.sm, lineHeight: 19, color: t.muted }}>{rudel.my_source === 'google' ? tr('rudel.leaveGoogle') : tr('errors.cannot_leave', { thisGroup: g.this.dat })}</Text>
       ) : null}
     </>
   );

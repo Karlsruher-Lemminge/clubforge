@@ -48,6 +48,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
         colors: { bg: t.bg, surface: t.surface, text: t.text, muted: t.muted, border: t.border, primary: t.primary, onPrimary: t.onPrimary, danger: t.danger },
         target,
         settings: plugin.settings,
+        group: plugin.group,
       }),
     [plugin, page.id, locale, t, target],
   );

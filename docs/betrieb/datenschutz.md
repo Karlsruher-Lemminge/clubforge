@@ -120,6 +120,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Sitzungen von Plugin-Seiten im System-Browser (Hash, Person, Plugin) | gültig 60 Minuten, längstens bis zum Abmelden, Widerruf oder Abschalten des Plugins; gelöscht einen Tag nach Ablauf | `lifecycle.retention` |
 | Entfernte Plugins (Dienstkonto, letzte Zustellung) | Daten sofort; Konto nach der letzten Zustellung `PluginUninstalled`, spätestens nach 8 Tagen. Was der Dienst selbst gespeichert hat, muss er löschen; clubforge kann das nicht prüfen | `plugins/jobs.py` (Worker, stündlich) |
 | Webhook-Zustell-Log | 30 Tage (offene Zustellungen bis zum Abschluss) | `webhooks.housekeeping` (Worker, stündlich) |
+| Google-Gruppen: Mitgliedschaften aus Google (`rudel_membership.source = google`), Zuordnungen und Zahlen des letzten Laufs (`google_group_map`, ohne Personen) | Mitgliedschaft bis zum nächsten Abgleich nach dem Verlassen der Google-Gruppe, spätestens bis zur Anonymisierung; Zuordnung und Schlüssel, bis ein Vereins-Admin sie löscht | `google_groups.apply` (eigener Faden im Worker), `lifecycle.py` |
 | Google-Kalender: übertragene Termine und ihre Zuordnung (`gcal_mapping`) | was nicht mehr übertragen werden soll, beim nächsten Abgleich in Google und in der Zuordnung gelöscht; „Alles aus Google entfernen“ löscht alle übertragenen Termine in Google und alle Zuordnungen | `gcal.sync_occurrence` und `gcal.purge_once` (eigener Faden `gcal.loop` im Worker) |
 | Sitzungen (mit App-Version, Plattform und Hauptversion des Betriebssystems, je Sitzung nur der letzte Stand; dazu der Zeitpunkt der Anmeldung beim Anbieter, falls er ihn nennt) | 90 Tage nach Ablauf bzw. Abmeldung | `lifecycle.retention` |
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
@@ -242,6 +243,14 @@ erfährt clubforge nicht.
 
 Mit [verbundenem Google-Konto](videotreffen.md) legt der Server Treffen bei Google an. Dabei geht nichts über den Termin oder die Person an
 Google. Wer wann eines angelegt hat, merkt sich der Server zwei Tage lang, für das Tageslimit.
+
+## Google-Gruppen
+
+Mit [Google-Gruppen](google-gruppen.md) liest der Server stündlich, wer in den zugeordneten Google-Gruppen ist. Standard ist aus.
+Namen, Adressen und Kennungen aus der Antwort speichert er nicht, auch nicht von Personen, die kein Mitglied sind. An Google
+gehen nur die Adressen der Google-Gruppen. Das Audit-Log nennt je Lauf nur Zahlen, und der Datenexport einer Person zeigt bei
+ihren Gruppen, dass die Mitgliedschaft aus Google stammt. In der Datenschutzerklärung gehört dazu, dass die Mitgliedschaft in
+Google-Gruppen des Vereins über Gruppen in der App entscheidet.
 
 ## Kalender für die Website
 

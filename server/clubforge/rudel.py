@@ -12,7 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import Connection, text
 
-from . import audit, authz
+from . import audit, authz, google_groups
 from .authz import CAPABILITIES
 from .errors import Problem, say, say_group
 from .ids import stable
@@ -211,6 +211,7 @@ def rudel_leave(conn: Connection, actor: UUID, cmd: RudelRef) -> dict:
     if r.kind != "normal" or ms.source == "auto":  # F-RUD-04: kein Austritt aus automatischen Rudeln
         raise Problem(409, "cannot_leave",
                       say_group("detail.cannot_leave_group", "Aus {this.dat} kann man nicht austreten"))
+    google_groups.refuse_if_managed(conn, r.id, ms.source)
     if ms.role == "admin" and _admin_count(conn, r.id) <= 1:
         raise Problem(409, "last_admin",
                       say_group("detail.last_admin_self",
@@ -302,6 +303,7 @@ def rudel_remove_member(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
     if r.kind == "all_members":
         raise Problem(409, "cannot_leave",
                       say_group("detail.cannot_remove_group", "Aus {this.dat} kann niemand entfernt werden"))
+    google_groups.refuse_if_managed(conn, r.id, ms.source)
     if ms.role == "admin" and _admin_count(conn, r.id) <= 1:
         raise Problem(409, "last_admin", say_group("detail.last_admin", "Das ist die letzte Admin {the.gen}"))
     conn.execute(text("DELETE FROM rudel_membership WHERE id = :id"), {"id": ms.id})

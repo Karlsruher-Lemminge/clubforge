@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 370.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 380.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -378,6 +378,20 @@ gilt als unbekannt. Löschhinweise zu ihr kommen weiter. Mit der Freigabe gilt a
 
 **Karten sind davon ausgenommen.** Was der Dienst als [Anzeige-Baustein](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) schreibt, und Sammlungen mit `sync: true`
 liegen auf den Geräten aller, die den Besitzer sehen. Die App blendet sie ohne Freigabe nur aus. Schreibe dort nichts hinein, was nur Freigegebene wissen dürfen.
+
+## Plugin für eine einzelne Gruppe
+
+Mit `"private_group": true` im Manifest gehört das Plugin zu genau einer Gruppe, die auch privat sein darf. Der Admin wählt sie bei der Freigabe; zur Wahl stehen nur
+Gruppen, in denen der Admin selbst ist. Danach gilt:
+
+- Nur Mitglieder der Gruppe sehen und öffnen das Plugin. Wer sie verlässt, verliert den Zugang.
+- Alle Sammlungen haben `owner: "rudel"`, sind nur online verfügbar und hängen an dieser Gruppe. Eine andere erreicht das Plugin nicht.
+- Die Seite erfährt die Gruppe in [`context.get`](referenz/bruecke.md#contextget) als `group`, mit `admin` für ihre Admins und die Vereins-Admins.
+- Einen Dienst, öffentliche Formulare, Werkzeuge für Assistenten und Statistik gibt es damit nicht, und als Recht nur `identity:name`: So verlässt nichts aus der Gruppe clubforge.
+- Wechseln lässt sich die Gruppe nur, solange das Plugin keine Daten hat.
+
+Dazu passen [verknüpfte Sammlungen](referenz/sammlungen.md#verknüpfte-sammlungen): Sie halten zu jeder Veranstaltung einen Termin in der Gruppe aktuell. Ein ganzes Plugin dafür
+ist der [Helferplan](../../plugins/beispiele/helferplan/README.md).
 
 ## Rollen des Plugins
 
@@ -3470,6 +3484,7 @@ Die Felder heißen wie bei [`events.list`](#eventslist), Pflicht sind `title`, `
 | Der Dienst fehlt: keine Webhooks, keine Karten. Tokens tragen keine gültige Unterschrift, dein Dienst muss sie ablehnen | echte Tokens |
 | `events.list` liefert höchstens 3 Termine je Seite, damit fehlendes Blättern auffällt | höchstens 500 |
 | `sync: true` verhält sich wie der Zugriff über die Brücke | Datensätze liegen auch auf den Geräten |
+| Mit [`private_group`](konzepte.md#plugin-für-eine-einzelne-gruppe) ist es immer die Gruppe Schwimmen: Ada leitet, Otto gehört dazu, Mia nicht. Verknüpfte Datensätze bekommen einen erfundenen Pfad | die gewählte Gruppe, mit echten Terminen und Zusagen |
 | Freigabe für einzelne Personen, private Gruppen und Updates fehlen | siehe [Konzepte](konzepte.md) |
 | Das Manifest prüft nur `--quick` | voller Prüfer |
 
@@ -3549,6 +3564,10 @@ Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
 | `slot` | nein | Text, höchstens 40 Zeichen | Stelle; fehlt heute immer |
 | `viewport` | nein | Objekt | Größe; fehlt heute immer |
 | `subject` | nein | Objekt | Objekt der Stelle; fehlt heute immer |
+| `group` | nein | Objekt | Gruppe des Plugins, nur mit `private_group` |
+| `group.id` | ja | UUID | Für `owner: { type: 'rudel', id }` |
+| `group.name` | ja | Text, höchstens 200 Zeichen | Name der Gruppe |
+| `group.admin` | ja | `true` \| `false` | Die Person ist Admin der Gruppe oder des Vereins |
 | `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Wert aus `?target=` in der Adresse der Seite |
 | `settings` | nein | Objekt | Einstellungen mit `page: true`, Schlüssel → Wert |
 
@@ -3655,6 +3674,10 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `records[].files[].size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
 | `records[].files[].width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
 | `records[].files[].height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
+| `records[].name` | nein | Text, höchstens 200 Zeichen | Name |
+| `records[].event` | nein | Objekt | Termin zur Veranstaltung, sobald ihr Tag feststeht; nur mit `link.kind` = `event` |
+| `records[].event.path` | ja | Text, höchstens 200 Zeichen | Für `ui.navigate` |
+| `records[].event.cancelled` | ja | `true` \| `false` | Der Termin ist abgesagt |
 | `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
 
 Besondere Fehler: `consent_required` beim Filter `mine`, bei `{ type: 'member' }` ohne `id` und bei Sammlungen, die die Person nur als sie selbst liest; `not_found` (Sammlung unbekannt).
@@ -3704,6 +3727,10 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `files[].size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
 | `files[].width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
 | `files[].height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
+| `name` | nein | Text, höchstens 200 Zeichen | Name |
+| `event` | nein | Objekt | Termin zur Veranstaltung, sobald ihr Tag feststeht; nur mit `link.kind` = `event` |
+| `event.path` | ja | Text, höchstens 200 Zeichen | Für `ui.navigate` |
+| `event.cancelled` | ja | `true` \| `false` | Der Termin ist abgesagt |
 
 Besondere Fehler: `not_found` (gibt es nicht, oder die Person darf ihn nicht lesen), `consent_required` wie bei `records.list`.
 
@@ -4708,7 +4735,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | Code des Servers | Status | Bei der Seite kommt an | Anlass |
 | --- | --- | --- | --- |
 | `consent_required` | 403 | `consent_required` | „Dafür fehlt noch deine Zustimmung“ |
-| `forbidden` | 403 | `forbidden` | „In diese Sammlung darfst du hier nicht schreiben“, „Das darfst du hier nicht“ |
+| `forbidden` | 403 | `forbidden` | „In diese Sammlung darfst du hier nicht schreiben“, „Du darfst diesen Termin nicht bearbeiten“, „Du darfst diesen Termin nicht absagen“, „Das darfst du hier nicht“ |
 | `limited_to_groups` | 403 | `rejected` mit `details.problem` | „Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern“ |
 | `missing_scope` | 403 | `missing_scope` | „Dem Plugin fehlt das Recht …“ |
 | `muted` | 403 | `rejected` mit `details.problem` | „In dieser Gruppe hast du bis … eine Schreibsperre oder Im Verein hast du bis … eine Schreibsperre“ |
@@ -4721,9 +4748,10 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `notice_not_found` | 404 | `not_found` | „Diese Vorlage gibt es im Plugin nicht“ |
 | `page_not_found` | 404 | `unavailable` | „Diese Seite gibt es im Plugin nicht“ |
 | `plugin_not_found` | 404 | `unavailable` | „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
+| `decline_closed` | 409 | `rejected` mit `details.problem` | „Weniger als … Tage vorher trägt dich nur noch ein Admin aus“ |
 | `identity_none` | 409 | `identity_none` | „Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt“ |
 | `identity_required` | 409 | `unavailable` | „Dieses Plugin arbeitet mit deiner Anmeldung“ |
-| `limit_reached` | 409 | `rejected` mit `details.problem` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
+| `limit_reached` | 409 | `rejected` mit `details.problem` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“, „Du bist hier schon eingetragen“, „Mehr als … gehen für diese Aufgabe nicht“ |
 | `no_subject` | 409 | `conflict` | „Für diese Person gibt es bei diesem Plugin keine Kennung“ |
 | `record_id_taken` | 409 | `rejected` mit `details.problem` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
@@ -4736,12 +4764,14 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `invalid_cursor` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gilt hier nicht“ |
 | `invalid_file` | 422 | `rejected` mit `details.problem` | „Die Datei ist leer“, „Das Bild lässt sich nicht lesen“ |
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
+| `invalid_period` | 422 | `rejected` mit `details.problem` | – |
 | `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“, „from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026“, „Der Zeitraum darf höchstens 36 Monate lang sein“, „Diese Gruppe gibt es nicht“, „Zu viele Serien für einen Aufruf, bitte den Zeitraum verkürzen“ |
 | `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
 | `invalid_target` | 422 | `rejected` mit `details.problem` | „Ein Ziel braucht eine Vorlage mit page“ |
 | `no_files` | 422 | `rejected` mit `details.problem` | „Diese Sammlung nimmt keine Dateien an“ |
 | `period_open` | 422 | `rejected` mit `details.problem` | „Statistik gibt es nur für abgeschlossene Zeiträume“ |
 | `quota_exceeded` | 422 | `quota_exceeded` | [Grenze](referenz/grenzwerte.md) des Plugins, der Person, des Besitzers oder der Seiten ohne Zustimmung |
+| `unknown_event` | 422 | `rejected` mit `details.problem` | „Diese Veranstaltung gibt es nicht mehr“, „Eine Eintragung wechselt nicht zu einer anderen Veranstaltung“ |
 | `unknown_file` | 422 | `rejected` mit `details.problem` | „Eine Datei gibt es nicht mehr, oder jemand anders hat sie hochgeladen“ |
 | `unknown_person` | 422 | `rejected` mit `details.problem` | „Eine genannte Person gibt es nicht“ |
 | `notify_limit` | 429 | `rate_limited` | – |
@@ -4843,6 +4873,7 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen. Beim Hole
 | 409 | `no_update_url` | „Dieses Plugin nennt keine Adresse für Updates“ |
 | 409 | `not_approved` | „Bitte das Plugin zuerst freigeben“ |
 | 409 | `nothing_to_approve` | „Es wartet keine Fassung auf eine Freigabe“ |
+| 409 | `private_group_used` | „Das Plugin hat dort schon Daten. Für einen Wechsel neu installieren“ |
 | 409 | `scope_conflict` | „Diese Rechte schließen sich mit früher erteilten aus: …“ |
 | 409 | `stale` | „Das Plugin wurde inzwischen geändert. Bitte neu ansehen“ |
 | 409 | `sync_fixed` | „Diese Sammlungen sind schon auf den Geräten der Mitglieder und lassen sich nicht auf sync: false umstellen: …. Bitte dafür eine neue Sammlung anlegen“ |
@@ -4858,13 +4889,14 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen. Beim Hole
 | 422 | `invalid_manifest` | „Das Manifest ist ungültig“ |
 | 422 | `invalid_restriction` | „Eine Auswahl gibt es nur mit Beschränkung“ |
 | 422 | `invalid_role` | „Diese Rolle gibt es im Plugin nicht“, „Eine Vereinsrolle oder Person gibt es nicht mehr“ |
-| 422 | `invalid_rudel` | „Private und archivierte Gruppen lassen sich nicht freigeben“ |
+| 422 | `invalid_rudel` | „Private und archivierte Gruppen lassen sich nicht freigeben“, „Dieses Plugin gehört nicht zu einer einzelnen Gruppe“, „Bitte wähle etwas, bei dem du selbst Mitglied bist“ |
 | 422 | `invalid_scope` | „Das Manifest verlangt diese Rechte nicht: …“ |
 | 422 | `invalid_setting` | „Diese Einstellung gibt es nicht“, „Der Wert passt nicht zu dieser Einstellung“ |
 | 422 | `invalid_url` | „Ein Container neben clubforge hat keine eigene Adresse“, „Ungültige Adresse“ |
 | 422 | `no_service` | „Dieses Plugin hat keinen Dienst“ |
 | 422 | `own_host` | „Die eigene Adresse von clubforge ist als Ziel nicht erlaubt“ |
 | 422 | `package_required` | „Dieses Plugin hat eigene Seiten und muss als ZIP-Datei hochgeladen werden“ |
+| 422 | `private_group_required` | „Bitte die Gruppe wählen, zu der das Plugin gehört“ |
 | 422 | `public_restricted` | „Öffentlich und nur für ausgewählte Personen geht nicht zusammen“ |
 | 422 | `restriction_choice` | „Bitte wählen: Das Plugin darf im ganzen Verein etwas anlegen und ändern oder nur für ausgewählte Gruppen“ |
 | 422 | `restriction_required` | „Mit den erteilten Rechten geht es nicht ohne Beschränkung“ |
@@ -5049,6 +5081,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `description` | ja | [Text](referenz/manifest.md#text), höchstens 1.000 Zeichen | Was das Plugin tut, in ein bis zwei Sätzen |
 | `publisher` | ja | [Publisher](referenz/manifest.md#publisher) | Wer das Plugin herausgibt |
 | `identity` | nein, sonst `"required"` | `required` \| `none` | `required`: Das Plugin erkennt Personen nach ihrer Zustimmung an einer Kennung. `none`: nie |
+| `private_group` | nein, sonst `false` | `true` \| `false` | Das Plugin gehört zu genau einer Gruppe, auch einer privaten. Ein Vereins-Admin wählt sie; nur ihre Mitglieder können es nutzen, und alle Sammlungen hängen an ihr |
 | `scopes` | nein | Liste aus Text, höchstens 80 Zeichen, höchstens 40 | Rechte, ohne die das Plugin nicht läuft: [Rechte](referenz/rechte.md) |
 | `optional_scopes` | nein | Liste aus Text, höchstens 80 Zeichen, höchstens 40 | Rechte, die der Admin auch ablehnen darf; das Plugin muss ohne sie auskommen |
 | `settings` | nein | Liste aus [Setting](referenz/manifest.md#setting), höchstens 40 | Einstellungen für die Verwaltung |
@@ -5140,6 +5173,7 @@ Schlüssel ist der Name der Sammlung, nach demselben Muster wie `id`. Mehr dazu 
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
 | `limits` | nein | Liste aus [Limit](referenz/sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
 | `files` | nein | [Files](referenz/sammlungen.md#dateien) | genau dann, wenn ein Feld `format: file` hat; nur online |
+| `link` | nein | [EventLink](referenz/sammlungen.md#veranstaltung) oder [SignupLink](referenz/sammlungen.md#eintragung) | Verknüpfung mit Terminen der Gruppe; nur mit `private_group` |
 
 ## Seiten
 
@@ -5598,6 +5632,7 @@ Seiten greifen über die [Brücke](referenz/bruecke.md#recordslist) zu, der Dien
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
 | `limits` | nein | Liste aus [Limit](referenz/sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
 | `files` | nein | [Files](referenz/sammlungen.md#dateien) | genau dann, wenn ein Feld `format: file` hat; nur online |
+| `link` | nein | [EventLink](referenz/sammlungen.md#veranstaltung) oder [SignupLink](referenz/sammlungen.md#eintragung) | Verknüpfung mit Terminen der Gruppe; nur mit `private_group` |
 
 ## Besitzer
 
@@ -5839,6 +5874,93 @@ Fotos, PDFs und Office-Dateien gehören zu einem Datensatz: ein Beleg zur Abrech
 - Beim [Export](betrieb.md#daten-sichern-und-einlesen) stehen nur die `id`s in der Datei. Einlesen lassen sich Datensätze mit Dateien nur, solange diese noch daran hängen.
 - Videos, GPX-Strecken und ZIP-Archive nimmt clubforge hier nicht an. Weitere [Grenzen](referenz/grenzwerte.md#dateien-an-datensätzen).
 - Ältere clubforge kennen `files` nicht und lehnen das Manifest ab. Setze `min_clubforge` auf `0.8.6`.
+
+## Verknüpfte Sammlungen
+
+Eine Gruppe plant ihre Veranstaltungen, und wer hilft, trägt sich ein. Mit `link` hält clubforge dazu selbst einen Termin in der Gruppe aktuell, ohne [Dienst](referenz/dienst.md). Das geht nur in Plugins mit [`private_group`](konzepte.md#plugin-für-eine-einzelne-gruppe) und nur online.
+
+```json
+"private_group": true,
+"collections": {
+  "veranstaltungen": {
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["titel", "helfer"],
+      "properties": {
+        "titel": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tag": { "type": "string", "format": "date" },
+        "beginn": { "type": "string", "maxLength": 5 },
+        "helfer": { "type": "integer", "minimum": 1, "maximum": 99 }
+      }
+    },
+    "owner": "rudel",
+    "read": ["viewers"],
+    "write": ["editors"],
+    "link": {
+      "kind": "event",
+      "title": "titel",
+      "start_date": "tag",
+      "start_time": "beginn",
+      "minimum": "helfer",
+      "decline_until_days": 14,
+      "remind_days": [42, 14]
+    }
+  },
+  "eintragungen": {
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["veranstaltung"],
+      "properties": { "veranstaltung": { "type": "string", "format": "uuid" } }
+    },
+    "owner": "rudel",
+    "read": ["viewers"],
+    "write": ["author", "editors"],
+    "link": { "kind": "signup", "collection": "veranstaltungen", "record": "veranstaltung" }
+  }
+}
+```
+
+### Veranstaltung
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `kind` | ja | `"event"` | `event`: Die Sammlung enthält Veranstaltungen |
+| `title` | ja | Text, 1 bis 60 Zeichen | Feld mit dem Titel des Termins |
+| `place` | nein | Text, 1 bis 60 Zeichen | Feld mit dem Ort |
+| `start_date` | ja | Text, 1 bis 60 Zeichen | `format: date`; fehlt der Wert, ist der Tag noch offen |
+| `start_time` | nein | Text, 1 bis 60 Zeichen | `HH:MM`; ohne Wert ganztägig |
+| `end_date` | nein | Text, 1 bis 60 Zeichen | `format: date`; ohne Wert endet es am selben Tag |
+| `end_time` | nein | Text, 1 bis 60 Zeichen | `HH:MM` |
+| `minimum` | nein | Text, 1 bis 60 Zeichen | ganze Zahl: so viele werden gebraucht |
+| `decline_until_days` | nein | Ganzzahl, höchstens 365 | so viele Tage vorher trägt sich zuletzt jemand selbst aus |
+| `remind_days` | nein | Liste aus Ganzzahl, 1 bis 365, höchstens 5 | so viele Tage vorher erinnert clubforge die ganze Gruppe, wenn noch jemand fehlt |
+
+- **Tag offen:** Ohne Wert in `start_date` gibt es noch keinen Termin. Kommt der Tag dazu, entsteht er, und wer schon eingetragen ist, hat zugesagt.
+- **Uhrzeiten** haben die Form `09:30` und meinen die Ortszeit. Ohne Beginn ist der Termin ganztägig, ohne Ende dauert er zwei Stunden. Passt etwas nicht zusammen, kommt `invalid_period`.
+- **Änderungen gehen in beide Richtungen:** Wer den Termin in der App verschiebt oder umbenennt, ändert auch den Datensatz.
+- **Tag wieder offen** oder Datensatz gelöscht: Der Termin wird abgesagt. Löscht jemand den Termin selbst, kommt er nicht von allein zurück.
+- Der Datensatz trägt `event` mit `path` für [`ui.navigate`](referenz/bruecke.md#uinavigate) und `cancelled`.
+
+### Eintragung
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `kind` | ja | `"signup"` | `signup`: Die Sammlung enthält Eintragungen |
+| `collection` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Sammlung mit `link.kind: event` |
+| `record` | ja | Text, 1 bis 60 Zeichen | Feld mit der `id` der Veranstaltung |
+| `role` | nein | Text, 1 bis 60 Zeichen | Feld mit der Aufgabe (`enum`) |
+| `default_role` | nein | Text, höchstens 40 Zeichen | Aufgabe nach einer Zusage in der App |
+| `max_by_role` | nein | Objekt: Name → Text, 1 bis 60 Zeichen, höchstens 10 | Aufgabe und das Zahlenfeld der Veranstaltung, das nennt, wie viele sie höchstens haben |
+
+- **Eintragung und Zusage sind dasselbe:** Wer sich auf der Seite einträgt, sagt im Termin zu, und umgekehrt. Austragen sagt ab.
+- Jede Person trägt sich je Veranstaltung **einmal** ein. Sonst, und wenn eine Aufgabe aus `max_by_role` besetzt ist, kommt `limit_reached`, mit `details.limit` = `signup` oder `role`.
+- Nach der Frist aus `decline_until_days` kommt `decline_closed`, auf der Seite und beim Absagen in der App. Admins der Gruppe können jemanden weiter austragen.
+- Wer die Gruppe verlässt, verliert seine Eintragungen zu künftigen Veranstaltungen.
+- Der Datensatz trägt den Namen in `name`, auch ohne Zustimmung: Dieselben Leute sehen ihn am Termin. Welche Eintragung die eigene ist (`mine`), erfährt die Seite erst mit Zustimmung.
+
+Ältere clubforge kennen `link` nicht und lehnen das Manifest ab. Setze `min_clubforge` auf `0.8.19`.
 
 ## Was Sammlungen nicht können
 
@@ -6607,6 +6729,7 @@ Löschwünsche beantwortet und wer das übernimmt, wenn jemand aufhört.
 | nichts | solange die Person nicht zustimmt und kein Recht etwas anderes sagt |
 | **Kennung**: eine zufällige Nummer, bei jedem Plugin eine andere | Zustimmung der Person, oder sie schickt dem Dienst selbst ein Formular oder drückt einen seiner Knöpfe |
 | Name | Recht `identity:name` und Zustimmung |
+| Name bei einer Eintragung | nur in Plugins für eine einzelne Gruppe mit [verknüpften Sammlungen](referenz/sammlungen.md#verknüpfte-sammlungen), **ohne** Zustimmung: Wer das Plugin öffnen kann, sieht die Namen auch am Termin der Gruppe |
 | Rollen im Plugin, nicht private Gruppen | Recht `identity:roles` und Zustimmung |
 | Mitgliederliste: Namen, Mitglieds-ID, Eintrittsjahr und Profilfelder, die jemand für „alle Mitglieder“ freigegeben hat | Recht `members:read`. Der **Dienst** liest sie nach der Freigabe durch den Verein **ohne** Zustimmung der einzelnen Personen |
 | Adressen für die Anmeldung | gibt clubforge Plugins nicht |

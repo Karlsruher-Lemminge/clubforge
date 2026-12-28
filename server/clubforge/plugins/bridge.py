@@ -242,6 +242,7 @@ class SessionOut(BaseModel):
     scopes: list[str]
     page: str
     target: str | None
+    group: dict | None = None  # wie in `GET /plugins`, nur bei `private_group`
     pages: list[PageOut]
     settings: dict
 
@@ -286,7 +287,7 @@ def redeem(slug: str, body: SessionIn, response: Response) -> SessionOut:
             token=value, expires_at=expires, display_name=who.display_name,
             listed_as=who.listed if who.listed != who.display_name else None, slug=plugin.slug, version=plugin.version,
             name=plugin.name, publisher=plugin.manifest.publisher.name, scopes=sorted(plugin.scopes), page=page.id,
-            target=parts[3] if len(parts) == 4 else None,
+            target=parts[3] if len(parts) == 4 else None, group=registry.own_group(conn, plugin),
             pages=[PageOut(id=x.id, title=x.title, path=x.path)
                    for x in registry.visible_pages(plugin.manifest, roles) if isinstance(x, AppPage)],
             settings=registry.page_settings(conn, plugin.id))

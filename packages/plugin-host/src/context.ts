@@ -15,6 +15,8 @@ export interface PageContext {
   target?: unknown;
   /** Nur, was der Server mit `page: true` herausgibt */
   settings: Record<string, unknown>;
+  /** Nur bei `private_group`; ein älterer Server nennt sie nicht */
+  group?: Context['group'] | null;
 }
 
 export function pageContext(c: PageContext): Context {
@@ -26,6 +28,7 @@ export function pageContext(c: PageContext): Context {
     theme: { dark: c.dark, colors },
     settings: c.settings as Context['settings'],
   };
+  if (c.group) out.group = c.group;
   if (typeof c.target === 'string' && TARGET.test(c.target)) out.target = c.target;
   return out;
 }

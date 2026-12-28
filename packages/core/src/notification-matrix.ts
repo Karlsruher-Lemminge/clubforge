@@ -39,6 +39,7 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('occurrence_cancelled', 'events', 'PMG', true),
   row('occurrence_uncancelled', 'events', 'PG'),
   row('responsible_assigned', 'events', 'PMG'),
+  row('helpers_missing', 'events', 'PMG'),
   row('waitlist_promoted', 'commitments', 'PMG', true),
   row('commitment_set_for_me', 'commitments', 'PG'),
   row('commitment_rejected', 'commitments', 'PMG', true),

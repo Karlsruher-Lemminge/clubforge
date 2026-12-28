@@ -65,7 +65,8 @@
       "search": "rebuild index",
       "audit-log": "audit history who changed",
       "roles": "role club role board coach rights permission contacts help club admin appoint",
-      "web-calendar": "homepage iframe embed ical subscription events"
+      "web-calendar": "homepage iframe embed ical subscription events",
+      "google-groups": "workspace google groups automatic membership service account"
     }
   },
   "home": {
@@ -162,7 +163,9 @@
     "roles": "Roles and admins",
     "rolesSub": "Who has which role, what it allows, and who helps with the app",
     "webcal": "Calendar for the website",
-    "webcalSub": "Show upcoming {events} on your own website"
+    "webcalSub": "Show upcoming {events} on your own website",
+    "ggroups": "Google groups",
+    "ggroupsSub": "Members of a Google group join {groups} in the club automatically"
   },
   "modules": {
     "unavailableNote": "Not available on this server: no file storage (S3) is set up. Your technical team can add it.",
@@ -689,7 +692,8 @@
       "address_owner": "Shared addresses",
       "rudel": "{^groups}",
       "poll": "Polls",
-      "web_calendar": "Calendar for the website"
+      "web_calendar": "Calendar for the website",
+      "google_groups": "Google groups"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -833,7 +837,13 @@
       "web_calendar_link": "New links for website calendar",
       "web_calendar_enable": "Calendar for the website turned on",
       "web_calendar_disable": "Calendar for the website turned off",
-      "web_calendar_delete": "Calendar for the website removed"
+      "web_calendar_delete": "Calendar for the website removed",
+      "google_groups_config": "Google groups configured",
+      "google_groups_map": "Google group assigned",
+      "google_groups_unmap": "Google group assignment removed",
+      "google_groups_confirm": "Removal from Google group confirmed",
+      "google_groups_sync": "Google groups synced again",
+      "google_groups_applied": "Members taken over from Google group"
     },
     "field": {
       "name": "Name",
@@ -1166,6 +1176,99 @@
     "meetingLinksHelp": "Off: the calendar only says that there is a video meeting and the link is in the app. On: everyone who can read the calendar can also join.",
     "meetingLinksSaved": "Saved. The calendar is being synced again.",
     "assignNew": "Assign a calendar"
+  },
+  "ggroups": {
+    "intro": "Anyone in a Google group of your Workspace automatically joins {group} you assign here, even a private one. When someone leaves the Google group, this membership ends too. People added by hand stay, and the sync never appoints admins of {groupGen}.",
+    "access": "Access to Google",
+    "step": {
+      "api": "In the Google Cloud Console, pick a project and enable the “Admin SDK API”.",
+      "account": "There, under “IAM & Admin” › “Service Accounts”, create a service account and a JSON key.",
+      "role": "In the Google Admin console, under “Account” › “Admin roles”, assign the service account to “Groups Reader”. Only a super admin can do this. Domain-wide delegation is not needed.",
+      "key": "Paste the contents of the JSON file below and switch the sync on. Then delete the file.",
+      "map": "Enter the address of the Google group and choose {group} for it."
+    },
+    "stepsMore": "The operating manual has the details under “Google-Gruppen”.",
+    "stepsShow": "Show setup at Google",
+    "stepsHide": "Hide setup",
+    "syncHelp": "Every hour and shortly after someone signs in. Switching it off removes nobody.",
+    "disabled": "Sync switched off. All memberships stay as they are.",
+    "keyRemove": "Delete key",
+    "keyRemoveConfirm": "Delete and switch off",
+    "keyRemoved": "Key deleted. All memberships stay as they are.",
+    "maps": "Assignments",
+    "sync": "Sync now",
+    "running": "Syncing …",
+    "syncDone": "The sync is running.",
+    "last": "Last synced: {when}",
+    "lastOk": "Last attempt: {when} · last complete: {ok}",
+    "none": "Nothing assigned yet.",
+    "add": "Assign Google group",
+    "email": "Address of the Google group",
+    "emailHelp": "The email address of the group, not its name.",
+    "private": "private",
+    "pickHelp": "You can choose {groups} you can see yourself. For a private one you have to be a member.",
+    "added": "Assigned. The sync starts in a moment.",
+    "addedOff": "Assigned. Now switch the sync on.",
+    "hiddenGroup": "Private {group}",
+    "archived": "archived",
+    "status": {
+      "pending": "not synced yet",
+      "ok": "synced",
+      "incomplete": "incomplete",
+      "held": "waiting for you",
+      "error": "error"
+    },
+    "matched": "{matched} of {total} recognised",
+    "addedCount": {
+      "one": "{count} added",
+      "other": "{count} added"
+    },
+    "removedCount": {
+      "one": "{count} removed",
+      "other": "{count} removed"
+    },
+    "unmatched": {
+      "one": "{count} address does not belong to an active member.",
+      "other": "{count} addresses do not belong to an active member."
+    },
+    "ambiguous": {
+      "one": "{count} person is ambiguous: their address fits several members, or another Google account is linked. They were skipped.",
+      "other": "{count} people are ambiguous: their address fits several members, or another Google account is linked. They were skipped."
+    },
+    "keptAdmins": {
+      "one": "{count} person is missing in Google but stays because they are an admin of {groupGen}.",
+      "other": "{count} people are missing in Google but stay because they are admins of {groupGen}."
+    },
+    "nobodyRemoved": "Nobody was removed.",
+    "held": {
+      "one": "{count} person would have to leave {groupAcc} because they are no longer in Google. That is unusual, so nothing has happened yet.",
+      "other": "{count} people would have to leave {groupAcc} because they are no longer in Google. That is unusually many, so nothing has happened yet."
+    },
+    "heldRemove": "Remove anyway",
+    "heldConfirm": {
+      "one": "Remove {count} person",
+      "other": "Remove {count} people"
+    },
+    "approved": "Confirmed. The next sync removes them.",
+    "unmapAsk": "What happens to the members who came from Google? Those removed also lose access to the chats of {groupGen}.",
+    "unmapKeep": "They stay",
+    "unmapRemove": "Remove them",
+    "detail": "Answer from Google: {detail}",
+    "error": {
+      "access": "Google rejects the key. It may have been deleted, or the service account suspended. Add a new one.",
+      "unreachable": "Google cannot be reached right now. The next attempt follows in about ten minutes.",
+      "key_unreadable": "The stored key can no longer be read. Add it again.",
+      "api_disabled": "The “Admin SDK API” is not enabled in the Google project.",
+      "forbidden": "The service account may not read this group. Check the “Groups Reader” role in the Admin console and the address.",
+      "not_found": "This Google group does not exist. Check the address.",
+      "refused": "Google rejected the request.",
+      "bad_response": "The answer from Google was incomplete.",
+      "too_large": "The Google group is too large: at most 10,000 people and 100 nested groups.",
+      "nested_unreadable": "A nested group cannot be read, for example because it belongs to another domain. So nobody is removed.",
+      "whole_domain": "The Google group contains “everyone in the organisation”. Google does not say here who that is. Add individual people or groups instead.",
+      "unknown_member": "An entry in the Google group could not be read. So nobody is removed.",
+      "internal": "Something went wrong during the sync. The next attempt follows in an hour."
+    }
   },
   "integrations": {
     "eventsBlocked": "This program may not change events for now: too many cancellations, moves or deletions within an hour. Check first what it changed.",
@@ -1813,7 +1916,10 @@
       "write": "“{name}” can also be written by: {who}.",
       "name": "The plugin is now called “{name}”.",
       "publisher": "The publisher is now {name}.",
-      "serviceRemoved": "The plugin no longer has a service. The previous one keeps the data it already has. It still receives pending deletion notices, but no later ones. Please ask its operator yourself to delete the data."
+      "serviceRemoved": "The plugin no longer has a service. The previous one keeps the data it already has. It still receives pending deletion notices, but no later ones. Please ask its operator yourself to delete the data.",
+      "privateGroup": "Only the members you release it for below can still use the plugin.",
+      "privateGroupGone": "The plugin is no longer limited to a fixed circle. Everyone you choose below can then use it.",
+      "link": "“{name}” now creates events or enters replies."
     },
     "who": {
       "author": "whoever entered it",
@@ -1835,7 +1941,8 @@
       "collection": "Stores “{name}”. Read: {read}. Write: {write}.",
       "stats": "Statistics are visible to: {who}.",
       "identityNamed": "Recognises members by an ID that only this plugin has. With its permissions it can also learn their names.",
-      "always": "So that the service deletes data in time, it is always told about: {events}."
+      "always": "So that the service deletes data in time, it is always told about: {events}.",
+      "link": "Creates events and keeps replies and sign-ups in step."
     },
     "activeOff": "{name} {version} has been applied, but the plugin stays switched off.",
     "reject": "Decline",
@@ -1865,7 +1972,10 @@
       "other": "Anything not reviewed is deleted after {count} days."
     },
     "formBound": "As long as the plugin is limited to {other}, no form can be opened.",
-    "moduleOff": "Plugins need the “Integrations” module. It is turned off."
+    "moduleOff": "Plugins need the “Integrations” module. It is turned off.",
+    "ownGroup": "Who is it for?",
+    "ownGroupHelp": "Only members of {the} see this plugin, even if it is private. Private {groups} are only listed if you are a member yourself.",
+    "ownGroupHidden": "It is assigned to one you are not a member of. That stays unless you choose another."
   },
   "access": {
     "target": {

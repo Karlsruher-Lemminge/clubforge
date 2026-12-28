@@ -1,0 +1,75 @@
+{
+  "manifest": 1,
+  "id": "helferplan",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.19",
+  "name": { "de": "Helferplan", "en": "Helper plan" },
+  "description": {
+    "de": "Wer hilft bei welcher Veranstaltung? Eine Gruppe plant ihr Jahr, trägt sich ein und sieht, wo noch jemand fehlt. Steht der Tag fest, führt clubforge dazu einen Termin in der Gruppe.",
+    "en": "Who helps at which event? A group plans its year, signs up and sees where people are missing. Once the day is fixed, clubforge keeps an event in the group."
+  },
+  "publisher": { "name": "Beispielverein" },
+  "private_group": true,
+  "pages": [{ "id": "start", "title": { "de": "Helferplan", "en": "Helper plan" }, "kind": "app", "path": "index.html" }],
+  "slots": [{ "slot": "nav.more", "page": "start", "icon": "clipboard" }],
+  "collections": {
+    "veranstaltungen": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["titel", "jahr", "art", "helfer", "haupt"],
+        "properties": {
+          "titel": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "jahr": { "type": "integer", "minimum": 2000, "maximum": 2100 },
+          "art": { "type": "string", "enum": ["intern", "oeffentlich"] },
+          "ort": { "type": "string", "maxLength": 200 },
+          "zeitraum": { "type": "string", "maxLength": 40 },
+          "tag": { "type": "string", "format": "date" },
+          "bis_tag": { "type": "string", "format": "date" },
+          "beginn": { "type": "string", "maxLength": 5 },
+          "ende": { "type": "string", "maxLength": 5 },
+          "helfer": { "type": "integer", "minimum": 1, "maximum": 99 },
+          "haupt": { "type": "integer", "minimum": 1, "maximum": 9 }
+        }
+      },
+      "owner": "rudel",
+      "read": ["viewers"],
+      "write": ["editors"],
+      "link": {
+        "kind": "event",
+        "title": "titel",
+        "place": "ort",
+        "start_date": "tag",
+        "end_date": "bis_tag",
+        "start_time": "beginn",
+        "end_time": "ende",
+        "minimum": "helfer",
+        "decline_until_days": 14,
+        "remind_days": [42, 14]
+      }
+    },
+    "eintragungen": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["veranstaltung", "aufgabe"],
+        "properties": {
+          "veranstaltung": { "type": "string", "format": "uuid" },
+          "aufgabe": { "type": "string", "enum": ["haupt", "helfer", "lehrling"] },
+          "startet": { "type": "boolean" }
+        }
+      },
+      "owner": "rudel",
+      "read": ["viewers"],
+      "write": ["author", "editors"],
+      "link": {
+        "kind": "signup",
+        "collection": "veranstaltungen",
+        "record": "veranstaltung",
+        "role": "aufgabe",
+        "default_role": "helfer",
+        "max_by_role": { "haupt": "haupt" }
+      }
+    }
+  }
+}

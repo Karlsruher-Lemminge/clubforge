@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Helferplan</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <div id="meldung" role="alert" hidden><p></p><button id="nochmal"></button></div>
+    <main>
+      <div id="kopf">
+        <div id="ansichten" role="group"></div>
+        <div id="jahre" role="group"></div>
+      </div>
+      <div id="inhalt"></div>
+    </main>
+
+    <dialog id="eintragen" aria-labelledby="eintragen-titel">
+      <form>
+        <h2 id="eintragen-titel"></h2>
+        <div id="aufgaben" role="radiogroup" aria-labelledby="eintragen-titel"></div>
+        <label class="haken"><input type="checkbox" name="startet"> <span data-t="startsToo"></span></label>
+        <p class="fehler" role="alert"></p>
+        <div class="knoepfe"><button id="eintragen-ok"></button><button type="button" class="leise zu" data-t="close"></button></div>
+        <button type="button" id="austragen" class="leise gefahr" data-t="leave"></button>
+        <p id="zuspaet" class="klein" data-t="tooLate"></p>
+      </form>
+    </dialog>
+
+    <dialog id="bearbeiten" aria-labelledby="bearbeiten-titel">
+      <form>
+        <h2 id="bearbeiten-titel"></h2>
+        <label><span data-t="name"></span><input name="titel" required maxlength="100" autocomplete="off"></label>
+        <fieldset><legend data-t="kind"></legend><div class="wahl">
+          <label><input type="radio" name="art" value="intern"><span data-t="intern"></span></label>
+          <label><input type="radio" name="art" value="oeffentlich"><span data-t="oeffentlich"></span></label>
+        </div></fieldset>
+        <label><span data-t="place"></span><input name="ort" maxlength="200" autocomplete="off"></label>
+        <div class="zwei">
+          <label><span data-t="first"></span><input name="tag" type="date"></label>
+          <label id="ungefaehr"><span data-t="about"></span><input name="zeitraum" maxlength="40" autocomplete="off"></label>
+          <label class="mit-tag"><span data-t="last"></span><input name="bis_tag" type="date"></label>
+          <label><span data-t="from"></span><input name="beginn" type="time"></label>
+          <label><span data-t="to"></span><input name="ende" type="time"></label>
+        </div>
+        <p class="klein" data-t="dayHelp"></p>
+        <div class="paar"><label for="helfer" data-t="min"></label><div class="zaehler"><button type="button" class="leise" data-step="-1">−</button><input id="helfer" name="helfer" type="number" inputmode="numeric" min="1" max="99" required><button type="button" class="leise" data-step="1">+</button></div></div>
+        <div class="paar"><label for="haupt" data-t="leads"></label><div class="zaehler"><button type="button" class="leise" data-step="-1">−</button><input id="haupt" name="haupt" type="number" inputmode="numeric" min="1" max="9" required><button type="button" class="leise" data-step="1">+</button></div></div>
+        <div id="personen"><h3 data-t="people"></h3><ul></ul></div>
+        <p class="fehler" role="alert"></p>
+        <div class="knoepfe"><button data-t="save"></button><button type="button" class="leise zu" data-t="close"></button></div>
+        <button type="button" id="loeschen" class="leise gefahr"></button>
+      </form>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

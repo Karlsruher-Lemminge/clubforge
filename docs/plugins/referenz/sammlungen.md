@@ -38,6 +38,7 @@ Seiten greifen über die [Brücke](bruecke.md#recordslist) zu, der Dienst über 
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
 | `limits` | nein | Liste aus [Limit](sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
 | `files` | nein | [Files](sammlungen.md#dateien) | genau dann, wenn ein Feld `format: file` hat; nur online |
+| `link` | nein | [EventLink](sammlungen.md#veranstaltung) oder [SignupLink](sammlungen.md#eintragung) | Verknüpfung mit Terminen der Gruppe; nur mit `private_group` |
 <!-- Ende erzeugt -->
 
 ## Besitzer
@@ -290,6 +291,97 @@ Fotos, PDFs und Office-Dateien gehören zu einem Datensatz: ein Beleg zur Abrech
 - Beim [Export](../betrieb.md#daten-sichern-und-einlesen) stehen nur die `id`s in der Datei. Einlesen lassen sich Datensätze mit Dateien nur, solange diese noch daran hängen.
 - Videos, GPX-Strecken und ZIP-Archive nimmt clubforge hier nicht an. Weitere [Grenzen](grenzwerte.md#dateien-an-datensätzen).
 - Ältere clubforge kennen `files` nicht und lehnen das Manifest ab. Setze `min_clubforge` auf `0.8.6`.
+
+## Verknüpfte Sammlungen
+
+Eine Gruppe plant ihre Veranstaltungen, und wer hilft, trägt sich ein. Mit `link` hält clubforge dazu selbst einen Termin in der Gruppe aktuell, ohne [Dienst](dienst.md). Das geht nur in Plugins mit [`private_group`](../konzepte.md#plugin-für-eine-einzelne-gruppe) und nur online.
+
+```json
+"private_group": true,
+"collections": {
+  "veranstaltungen": {
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["titel", "helfer"],
+      "properties": {
+        "titel": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tag": { "type": "string", "format": "date" },
+        "beginn": { "type": "string", "maxLength": 5 },
+        "helfer": { "type": "integer", "minimum": 1, "maximum": 99 }
+      }
+    },
+    "owner": "rudel",
+    "read": ["viewers"],
+    "write": ["editors"],
+    "link": {
+      "kind": "event",
+      "title": "titel",
+      "start_date": "tag",
+      "start_time": "beginn",
+      "minimum": "helfer",
+      "decline_until_days": 14,
+      "remind_days": [42, 14]
+    }
+  },
+  "eintragungen": {
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["veranstaltung"],
+      "properties": { "veranstaltung": { "type": "string", "format": "uuid" } }
+    },
+    "owner": "rudel",
+    "read": ["viewers"],
+    "write": ["author", "editors"],
+    "link": { "kind": "signup", "collection": "veranstaltungen", "record": "veranstaltung" }
+  }
+}
+```
+
+### Veranstaltung
+
+<!-- erzeugt: manifest EventLink -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `kind` | ja | `"event"` | `event`: Die Sammlung enthält Veranstaltungen |
+| `title` | ja | Text, 1 bis 60 Zeichen | Feld mit dem Titel des Termins |
+| `place` | nein | Text, 1 bis 60 Zeichen | Feld mit dem Ort |
+| `start_date` | ja | Text, 1 bis 60 Zeichen | `format: date`; fehlt der Wert, ist der Tag noch offen |
+| `start_time` | nein | Text, 1 bis 60 Zeichen | `HH:MM`; ohne Wert ganztägig |
+| `end_date` | nein | Text, 1 bis 60 Zeichen | `format: date`; ohne Wert endet es am selben Tag |
+| `end_time` | nein | Text, 1 bis 60 Zeichen | `HH:MM` |
+| `minimum` | nein | Text, 1 bis 60 Zeichen | ganze Zahl: so viele werden gebraucht |
+| `decline_until_days` | nein | Ganzzahl, höchstens 365 | so viele Tage vorher trägt sich zuletzt jemand selbst aus |
+| `remind_days` | nein | Liste aus Ganzzahl, 1 bis 365, höchstens 5 | so viele Tage vorher erinnert clubforge die ganze Gruppe, wenn noch jemand fehlt |
+<!-- Ende erzeugt -->
+
+- **Tag offen:** Ohne Wert in `start_date` gibt es noch keinen Termin. Kommt der Tag dazu, entsteht er, und wer schon eingetragen ist, hat zugesagt.
+- **Uhrzeiten** haben die Form `09:30` und meinen die Ortszeit. Ohne Beginn ist der Termin ganztägig, ohne Ende dauert er zwei Stunden. Passt etwas nicht zusammen, kommt `invalid_period`.
+- **Änderungen gehen in beide Richtungen:** Wer den Termin in der App verschiebt oder umbenennt, ändert auch den Datensatz.
+- **Tag wieder offen** oder Datensatz gelöscht: Der Termin wird abgesagt. Löscht jemand den Termin selbst, kommt er nicht von allein zurück.
+- Der Datensatz trägt `event` mit `path` für [`ui.navigate`](bruecke.md#uinavigate) und `cancelled`.
+
+### Eintragung
+
+<!-- erzeugt: manifest SignupLink -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `kind` | ja | `"signup"` | `signup`: Die Sammlung enthält Eintragungen |
+| `collection` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Sammlung mit `link.kind: event` |
+| `record` | ja | Text, 1 bis 60 Zeichen | Feld mit der `id` der Veranstaltung |
+| `role` | nein | Text, 1 bis 60 Zeichen | Feld mit der Aufgabe (`enum`) |
+| `default_role` | nein | Text, höchstens 40 Zeichen | Aufgabe nach einer Zusage in der App |
+| `max_by_role` | nein | Objekt: Name → Text, 1 bis 60 Zeichen, höchstens 10 | Aufgabe und das Zahlenfeld der Veranstaltung, das nennt, wie viele sie höchstens haben |
+<!-- Ende erzeugt -->
+
+- **Eintragung und Zusage sind dasselbe:** Wer sich auf der Seite einträgt, sagt im Termin zu, und umgekehrt. Austragen sagt ab.
+- Jede Person trägt sich je Veranstaltung **einmal** ein. Sonst, und wenn eine Aufgabe aus `max_by_role` besetzt ist, kommt `limit_reached`, mit `details.limit` = `signup` oder `role`.
+- Nach der Frist aus `decline_until_days` kommt `decline_closed`, auf der Seite und beim Absagen in der App. Admins der Gruppe können jemanden weiter austragen.
+- Wer die Gruppe verlässt, verliert seine Eintragungen zu künftigen Veranstaltungen.
+- Der Datensatz trägt den Namen in `name`, auch ohne Zustimmung: Dieselben Leute sehen ihn am Termin. Welche Eintragung die eigene ist (`mine`), erfährt die Seite erst mit Zustimmung.
+
+Ältere clubforge kennen `link` nicht und lehnen das Manifest ab. Setze `min_clubforge` auf `0.8.19`.
 
 ## Was Sammlungen nicht können
 

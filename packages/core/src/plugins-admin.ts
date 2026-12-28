@@ -30,13 +30,15 @@ export interface PluginManifest {
   description: ManifestText;
   publisher: { name: string; url?: string };
   identity: 'required' | 'none';
+  /** Gehört zu genau einer Gruppe, auch einer privaten */
+  private_group?: boolean;
   scopes: string[];
   optional_scopes: string[];
   settings: PluginSettingDef[];
   roles: { id: string; label: ManifestText }[];
   /** Sammlungen, die ein Assistent (MCP) lesen kann; ältere Server kennen das nicht */
   tools?: { id: string; description: ManifestText; collection: string }[];
-  collections: Record<string, { owner: string; read: string[]; write: string[]; sync?: boolean }>;
+  collections: Record<string, { owner: string; read: string[]; write: string[]; sync?: boolean; link?: { kind: 'event' | 'signup' } }>;
   pages: { id: string; title: ManifestText; kind: 'app' | 'blocks' | 'external_app' | 'link'; url?: string }[];
   slots?: { slot: string; page?: string; block?: string; icon?: string; visible_to?: string[] }[];
   blocks?: unknown[];
@@ -84,6 +86,8 @@ export interface AdminPlugin {
   group_ids: string[];
   /** Auf Gruppen beschränkt; ohne ausgewählte Gruppe heißt das nirgends. Endet nur, wenn ein Admin es aufhebt. */
   groups_bound: boolean;
+  /** Nur mit `private_group` im Manifest */
+  private_group?: string | null;
   /** Wer es nutzen darf */
   access: Access;
   /** Stand der Angaben; geht beim Speichern mit zurück, damit niemand einen neueren überschreibt */
@@ -127,6 +131,8 @@ export interface PluginChoice {
   group_ids: string[];
   /** `null`: noch nicht gewählt (erste Freigabe) */
   groups_bound: boolean | null;
+  /** Fehlt, wenn das Manifest keine verlangt; `null`: noch nicht gewählt */
+  private_group?: string | null;
   service_url: string;
   access: Access;
 }
@@ -189,6 +195,8 @@ export function pluginWidened(code: string, m: PluginManifest, { scopes, events 
     case 'identity':
     case 'package':
       return say(area);
+    case 'private_group':
+      return say(m.private_group ? 'privateGroup' : 'privateGroupGone');
     case 'service':
       return say(name === 'removed' ? 'serviceRemoved' : 'service');
     case 'name':
@@ -213,7 +221,7 @@ export function pluginWidened(code: string, m: PluginManifest, { scopes, events 
       return say('tool', { name, text: manifestText(m.tools?.find((x) => x.id === name)?.description, locale) });
     case 'collections':
       if (part === undefined) return say('collection', { name });
-      if (part === 'owner' || part === 'sync') return say(part, { name });
+      if (part === 'owner' || part === 'sync' || part === 'link') return say(part, { name });
       if (part === 'read' || part === 'write') return say(part, { name, who: who(ref, m, locale) });
   }
   return code;
@@ -241,6 +249,7 @@ export function pluginFacts(m: PluginManifest, events: PluginEventInfo[], locale
   if (named.length) out.push(say('webhooks', { events: named.map((w) => eventName(w, events)).join(', ') }));
   if (m.service && always.length) out.push(say('always', { events: always.map((e) => e.label).join(', ') }));
   for (const [name, c] of Object.entries(m.collections)) out.push(say('collection', { name, read: list(c.read), write: list(c.write) }));
+  if (Object.values(m.collections).some((c) => c.link)) out.push(say('link'));
   for (const x of m.tools ?? []) out.push(say('tool', { name: x.id, text: manifestText(x.description, locale) }));
   if (m.stats) out.push(say('stats', { who: list(m.stats.visible_to) }));
   return out;
@@ -288,6 +297,7 @@ export function pluginChoice(p: AdminPlugin, m: PluginManifest): PluginChoice {
     roles,
     group_ids: p.group_ids,
     groups_bound: p.version ? p.groups_bound : null,
+    ...(m.private_group ? { private_group: p.private_group ?? null } : {}),
     service_url: m.service?.mode !== 'external' || pluginServiceChoice(p, m) ? '' : ((p.manifest?.service?.mode === 'external' ? p.service_url : null) ?? m.service.url ?? ''),
     access: p.access,
   };
@@ -319,9 +329,11 @@ const CLUB_WIDE = ['events:read', 'events:read:club', 'members:read', 'news:read
  * Was die Beschränkung auf Gruppen bewirkt (Regel: `cf_plugin_groups` und `cf_plugin_may`), Schlüssel unter
  * `admin.plugins.groupsHelp`. Leer: Das Plugin hat nichts, das sich auf Gruppen beschränken lässt. `club` nennt die Sammlungen
  * am ganzen Verein. `fixed`: Ein gewähltes Recht verlangt die Beschränkung, sie lässt sich nicht aufheben. `bound` ist
- * `null`, solange die Wahl fehlt (`open`, Server: `422 restriction_choice`).
+ * `null`, solange die Wahl fehlt (`open`, Server: `422 restriction_choice`). Gehört es zu einer Gruppe (`private_group`), fehlt
+ * nur deren Auswahl.
  */
 export function pluginGroupHints(m: PluginManifest, c: PluginChoice, infos: PluginScopeInfo[]): { hints: PluginGroupHint[]; club: string[]; fixed: boolean; bound: boolean | null; open: boolean } {
+  if (m.private_group) return { hints: [], club: [], fixed: false, bound: null, open: !c.private_group };
   const fixed = infos.some((i) => i.groups && c.scopes.includes(i.scope));
   const bound = fixed || c.group_ids.length > 0 || c.groups_bound;
   const all = Object.entries(m.collections);

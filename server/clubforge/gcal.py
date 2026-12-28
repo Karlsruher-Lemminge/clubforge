@@ -149,6 +149,8 @@ def load_config(conn: Connection) -> Config | None:
 class Client:
     """Calendar-API v3 mit Service Account (JWT-Bearer-Grant, RFC 7523). `token_url`/`api_base`: nur Tests."""
 
+    scope = SCOPE  # die Google-Gruppen nehmen denselben Ablauf mit eigenem Recht
+
     def __init__(self, sa: dict, token_url: str = TOKEN_URL, api_base: str = API_BASE,
                  http: httpx.Client | None = None) -> None:
         self.sa, self.token_url, self.api_base = sa, token_url, api_base.rstrip("/")
@@ -162,7 +164,7 @@ class Client:
         if self._token and self._token[1] > time.time() + 60:
             return self._token[0]
         now = int(time.time())
-        assertion = jwt.encode({"iss": self.sa["client_email"], "scope": SCOPE, "aud": self.token_url, "iat": now,
+        assertion = jwt.encode({"iss": self.sa["client_email"], "scope": self.scope, "aud": self.token_url, "iat": now,
                                 "exp": now + 3600}, self.sa["private_key"], algorithm="RS256",
                                headers={"kid": self.sa["private_key_id"]} if self.sa.get("private_key_id") else None)
         try:

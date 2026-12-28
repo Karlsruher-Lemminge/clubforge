@@ -390,6 +390,7 @@ class ApproveIn(BaseModel):
     connect_hosts: list[str] = Field(default_factory=list, max_length=10)
     roles: dict[str, RoleIn] | None = None
     group_ids: list[UUID] | None = Field(default=None, max_length=500)
+    private_group: UUID | None = None  # genau dann, wenn das Manifest `private_group` verlangt
     groups_bound: bool | None = None  # nur `false` hebt die Beschränkung auf Gruppen auf, nie eine leere Auswahl
     service_url: str | None = None
     access: Access | None = None  # wer es nutzen darf; ohne Angabe bleibt es, neu installiert sind es alle
@@ -403,6 +404,7 @@ class PatchIn(BaseModel):
     connect_hosts: list[str] | None = Field(default=None, max_length=10)
     roles: dict[str, RoleIn] | None = None
     group_ids: list[UUID] | None = Field(default=None, max_length=500)
+    private_group: UUID | None = None  # genau dann, wenn das Manifest `private_group` verlangt
     groups_bound: bool | None = None  # nur `false` hebt die Beschränkung auf Gruppen auf, nie eine leere Auswahl
     service_url: str | None = None
     public: bool | None = None
@@ -515,6 +517,32 @@ def _set_groups(conn: Connection, plugin: UUID, ids: list[UUID]) -> None:
                      [{"p": plugin, "r": r} for r in keep])
 
 
+def _set_private(conn: Connection, plugin: UUID, m: Manifest, group: UUID | None) -> None:
+    """Die eine Gruppe eines Plugins mit `private_group`; ohne Angabe bleibt sie."""
+    now = conn.execute(text("SELECT private_group FROM plugin WHERE id = :p"), {"p": plugin}).scalar()
+    if not m.private_group:
+        if group is not None:
+            raise Problem(422, "invalid_rudel", say_group("detail.plugin_no_private_group",
+                                                          "Dieses Plugin gehört nicht zu einer einzelnen {one}"))
+        if now is not None:
+            conn.execute(text("UPDATE plugin SET private_group = NULL WHERE id = :p"), {"p": plugin})
+        return
+    if group is None and now is None:
+        raise Problem(422, "private_group_required", say_group("detail.plugin_private_group_required",
+                                                               "Bitte {the.acc} wählen, zu der das Plugin gehört"))
+    if group is None or group == now:
+        return
+    if not conn.execute(text("""SELECT 1 FROM rudel
+                                WHERE id = :r AND archived_at IS NULL AND kind <> 'all_members'"""),
+                        {"r": group}).first():
+        raise Problem(422, "invalid_rudel", "Bitte wähle etwas, bei dem du selbst Mitglied bist")
+    if now is not None and conn.execute(text("""SELECT 1 FROM plugin_record
+                                                WHERE plugin_id = :p AND owner_id = :g LIMIT 1"""),
+                                        {"p": plugin, "g": now}).first():
+        raise Problem(409, "private_group_used", "Das Plugin hat dort schon Daten. Für einen Wechsel neu installieren")
+    conn.execute(text("UPDATE plugin SET private_group = :g WHERE id = :p"), {"g": group, "p": plugin})
+
+
 def _set_bound(conn: Connection, plugin: UUID, body: ApproveIn | PatchIn, scopes: frozenset[str]) -> None:
     """Beschränkung auf Gruppen setzen oder ausdrücklich aufheben; ohne Angabe bleibt sie. Dass sie nie von selbst
     endet, sichern Trigger (0054): Sie ließen ein unerlaubtes Aufheben still liegen, deshalb hier der Fehler."""
@@ -556,6 +584,8 @@ def _check_choice(body: ApproveIn, m: Manifest) -> None:
     """Erste Freigabe: ganzer Verein oder nur ausgewählte Gruppen sagt der Admin selbst, sobald es etwas ausmacht: bei
     Rechten mit Freigabe, Sammlungen und jedem Dienst, denn der darf Karten schreiben (`ext:write:<ns>`). Eine
     Auswahl allein reicht nicht, und nach dem Entfernen lebt die alte Freigabe nicht wieder auf."""
+    if m.private_group:  # dort gibt es nur die eine
+        return
     if body.groups_bound is None and (m.collections or m.service or any(SCOPES[s].groups for s in body.scopes)):
         raise Problem(422, "restriction_choice", say_group(
             "detail.plugin_restriction_choice",
@@ -565,7 +595,7 @@ def _check_choice(body: ApproveIn, m: Manifest) -> None:
 def _snapshot(conn: Connection, plugin: UUID) -> dict:
     """Stand fürs Audit-Log: alles, was der Admin entscheidet, keine Geheimnisse"""
     r = conn.execute(text("""SELECT p.status, p.scopes, p.connect_hosts, p.service_url, p.public, p.groups_bound,
-                               p.show_entries, p.update_check, p.assistant,
+                               p.private_group, p.show_entries, p.update_check, p.assistant,
                                ARRAY(SELECT jsonb_object_keys(p.public_forms) ORDER BY 1) AS public_forms,
                                ARRAY(SELECT rudel_id FROM plugin_group g WHERE g.plugin_id = p.id ORDER BY 1)
                                  AS group_ids
@@ -613,6 +643,7 @@ def approve(slug: str, body: ApproveIn, p: CurrentPrincipal) -> dict:
             _set_roles(conn, row.id, m, body.roles)
         if body.group_ids is not None:
             _set_groups(conn, row.id, body.group_ids)
+        _set_private(conn, row.id, m, body.private_group)
         _set_bound(conn, row.id, body, effective_scopes(body.scopes, m))
         _set_access(conn, p.member_id, row.id, body.access, m)
         audit.write(conn, p.member_id, "plugin.approve", "plugin", row.id, note=slug, before=before,
@@ -659,6 +690,7 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
             _set_roles(conn, row.id, m, body.roles)
         if body.group_ids is not None:
             _set_groups(conn, row.id, body.group_ids)
+        _set_private(conn, row.id, m, body.private_group)
         _set_bound(conn, row.id, body, effective_scopes(row.scopes if body.scopes is None else body.scopes, m))
         if body.public is not None and body.public != row.public:
             if body.public and m.identity != "none":
@@ -936,7 +968,7 @@ def _out(conn: Connection, r, roles: dict) -> dict:
                     "error": r.update_error and phrase(r.update_error)}
         if active and active.update_url else None,
         "roles": roles, "group_ids": [str(g) for g in r.group_ids],
-        "groups_bound": r.groups_bound,
+        "groups_bound": r.groups_bound, "private_group": r.private_group and str(r.private_group),
         "access": access.read(conn, access.PLUGIN, r.id).model_dump(mode="json"),
         "settings_missing": [s["key"] for s in _settings(conn, r.id, active) if s.get("required") and not s["set"]]
         if active else [],

@@ -96,9 +96,14 @@ def test_vorlage_laesst_sich_installieren(client, slug, name):  # noqa: F811
 
 
 @pytest.mark.parametrize("path", sorted((ROOT / "plugins/beispiele").glob("*/plugin")), ids=lambda p: p.parent.name)
-def test_beispiel_laesst_sich_installieren(client, slug, path):  # noqa: F811
-    files = folder(path)
-    assert install(client, slug, files)["state"] == "active"
+def test_beispiel_laesst_sich_installieren(client, owner, slug, path):  # noqa: F811
+    files, body = folder(path), {}
+    if json.loads(files[MANIFEST]).get("private_group"):  # der Admin wählt eine Gruppe, in der er selbst ist
+        body = {"groups_bound": None, "private_group": str(one(owner, """
+            SELECT rm.rudel_id FROM rudel_membership rm JOIN member m ON m.id = rm.member_id
+            JOIN rudel r ON r.id = rm.rudel_id WHERE m.email = 'ada.admin@example.org' AND r.kind <> 'all_members'
+              AND r.archived_at IS NULL LIMIT 1""")[0])}
+    assert install(client, slug, files, **body)["state"] == "active"
     assert files["clubforge-plugin.js"] == (DOCS / "sdk/clubforge-plugin.js").read_text(), "SDK neu hineinkopieren"
     assert files["farben.js"] == (TEMPLATES / "web-app/farben.js").read_text()
 

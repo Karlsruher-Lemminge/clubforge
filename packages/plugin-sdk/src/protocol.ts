@@ -98,6 +98,9 @@ const record = s.object({
 }, {
   /** Dateien aus den Feldern mit `format: file`; fehlt bei Sammlungen ohne solche Felder */
   files: s.array(file, 20),
+  /** Nur in Sammlungen mit `link`: wer eingetragen ist, und der Termin zur Veranstaltung, sobald ihr Tag feststeht */
+  name: s.string(200),
+  event: s.object({ path: s.string(200), cancelled: s.boolean() }),
 });
 const someone = s.object({ person: s.nullable(uuid), display_name: s.string(200) });
 const occurrence = s.object({
@@ -182,6 +185,8 @@ const context = s.object(
     viewport: s.object({ width: s.integer(0, 100_000), height: s.integer(0, 100_000) }),
     /** Objekt, an dem die Stelle hängt (Termin, Gruppe) */
     subject: owner,
+    /** Die Gruppe eines Plugins mit `private_group`; `admin`: Die Person verwaltet sie */
+    group: s.object({ id: uuid, name: s.string(200), admin: s.boolean() }),
     /** Was die Seite zeigen soll, aus `?target=` ihrer Adresse in der App (etwa der Beleg hinter einer Benachrichtigung).
      * Kommt aus einem Link, also prüfen wie jede Eingabe. */
     target: s.string(100, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }),

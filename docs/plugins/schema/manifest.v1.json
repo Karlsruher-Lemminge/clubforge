@@ -277,6 +277,33 @@
           ],
           "default": null,
           "description": "genau dann, wenn ein Feld `format: file` hat; nur online"
+        },
+        "link": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "event": "#/$defs/EventLink",
+                  "signup": "#/$defs/SignupLink"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/EventLink"
+                },
+                {
+                  "$ref": "#/$defs/SignupLink"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Verknüpfung mit Terminen der Gruppe; nur mit `private_group`",
+          "title": "Link"
         }
       },
       "required": [
@@ -306,6 +333,137 @@
         "label"
       ],
       "title": "Column",
+      "type": "object"
+    },
+    "EventLink": {
+      "additionalProperties": false,
+      "description": "Jeder Datensatz ist eine Veranstaltung der Gruppe. Steht der Tag fest, hält clubforge dazu einen Termin aktuell;\nwas dort geändert wird, kommt zurück. Genannt sind Felder des Schemas.",
+      "properties": {
+        "kind": {
+          "const": "event",
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "place": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Place"
+        },
+        "start_date": {
+          "description": "`format: date`; fehlt der Wert, ist der Tag noch offen",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Start Date",
+          "type": "string"
+        },
+        "start_time": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`HH:MM`; ohne Wert ganztägig",
+          "title": "Start Time"
+        },
+        "end_date": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`format: date`; ohne Wert endet es am selben Tag",
+          "title": "End Date"
+        },
+        "end_time": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`HH:MM`",
+          "title": "End Time"
+        },
+        "minimum": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ganze Zahl: so viele werden gebraucht",
+          "title": "Minimum"
+        },
+        "decline_until_days": {
+          "anyOf": [
+            {
+              "maximum": 365,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "so viele Tage vorher trägt sich zuletzt jemand selbst aus",
+          "title": "Decline Until Days"
+        },
+        "remind_days": {
+          "description": "so viele Tage vorher erinnert clubforge die ganze Gruppe, wenn noch jemand fehlt",
+          "items": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxItems": 5,
+          "title": "Remind Days",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "start_date"
+      ],
+      "title": "EventLink",
       "type": "object"
     },
     "ExternalPage": {
@@ -1117,6 +1275,80 @@
       "title": "Setting",
       "type": "object"
     },
+    "SignupLink": {
+      "additionalProperties": false,
+      "description": "Jeder Datensatz ist die Eintragung der Person, die ihn anlegt, und zugleich ihre Zusage zum Termin.",
+      "properties": {
+        "kind": {
+          "const": "signup",
+          "title": "Kind",
+          "type": "string"
+        },
+        "collection": {
+          "description": "Sammlung mit `link.kind: event`",
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Collection",
+          "type": "string"
+        },
+        "record": {
+          "description": "Feld mit der `id` der Veranstaltung",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Record",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Feld mit der Aufgabe (`enum`)",
+          "title": "Role"
+        },
+        "default_role": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Aufgabe nach einer Zusage in der App",
+          "title": "Default Role"
+        },
+        "max_by_role": {
+          "additionalProperties": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": "Aufgabe und das Zahlenfeld der Veranstaltung, das nennt, wie viele sie höchstens haben",
+          "maxProperties": 10,
+          "propertyNames": {
+            "maxLength": 40
+          },
+          "title": "Max By Role",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "collection",
+        "record"
+      ],
+      "title": "SignupLink",
+      "type": "object"
+    },
     "Slot": {
       "additionalProperties": false,
       "description": "Wo eine Seite oder ein Block erscheint. `visible_to` blendet nur aus; Daten schützt der Server.",
@@ -1391,6 +1623,12 @@
       ],
       "title": "Identity",
       "type": "string"
+    },
+    "private_group": {
+      "default": false,
+      "description": "Das Plugin gehört zu genau einer Gruppe, auch einer privaten. Ein Vereins-Admin wählt sie; nur ihre Mitglieder können es nutzen, und alle Sammlungen hängen an ihr",
+      "title": "Private Group",
+      "type": "boolean"
     },
     "scopes": {
       "items": {

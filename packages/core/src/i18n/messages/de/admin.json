@@ -65,7 +65,8 @@
       "search": "index neu aufbauen",
       "audit-log": "audit verlauf wer hat geändert",
       "roles": "rolle vereinsrolle vorstand trainer rechte berechtigung ansprechpersonen hilfe vereins-admin ernennen",
-      "web-calendar": "homepage iframe einbetten ical abo termine"
+      "web-calendar": "homepage iframe einbetten ical abo termine",
+      "google-groups": "workspace google groups automatisch aufnehmen dienstkonto timer"
     }
   },
   "home": {
@@ -162,7 +163,9 @@
     "roles": "Rollen und Admins",
     "rolesSub": "Wer welche Rolle hat, was sie darf und wer bei der App hilft",
     "webcal": "Kalender für die Website",
-    "webcalSub": "Kommende {events} auf der eigenen Website zeigen"
+    "webcalSub": "Kommende {events} auf der eigenen Website zeigen",
+    "ggroups": "Google-Gruppen",
+    "ggroupsSub": "Wer in einer Google-Gruppe ist, kommt automatisch in {groups} des Vereins"
   },
   "modules": {
     "unavailableNote": "Auf diesem Server nicht verfügbar: Es ist kein Speicher für Dateien (S3) eingerichtet. Die Technik kann ihn nachrüsten.",
@@ -689,7 +692,8 @@
       "address_owner": "Geteilte Adressen",
       "rudel": "{^groups}",
       "poll": "Umfragen",
-      "web_calendar": "Kalender für die Website"
+      "web_calendar": "Kalender für die Website",
+      "google_groups": "Google-Gruppen"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -833,7 +837,13 @@
       "web_calendar_link": "Neue Links für Kalender der Website",
       "web_calendar_enable": "Kalender für die Website eingeschaltet",
       "web_calendar_disable": "Kalender für die Website abgeschaltet",
-      "web_calendar_delete": "Kalender für die Website entfernt"
+      "web_calendar_delete": "Kalender für die Website entfernt",
+      "google_groups_config": "Google-Gruppen eingestellt",
+      "google_groups_map": "Google-Gruppe zugeordnet",
+      "google_groups_unmap": "Zuordnung einer Google-Gruppe entfernt",
+      "google_groups_confirm": "Entfernen aus Google-Gruppe bestätigt",
+      "google_groups_sync": "Google-Gruppen neu abgeglichen",
+      "google_groups_applied": "Mitglieder aus Google-Gruppe übernommen"
     },
     "field": {
       "name": "Name",
@@ -1166,6 +1176,99 @@
     "meetingLinksHelp": "Aus: Im Kalender steht nur „Videotreffen, Link in der App“. An: Wer den Kalender lesen darf, kann auch teilnehmen.",
     "meetingLinksSaved": "Gespeichert. Der Kalender wird neu abgeglichen.",
     "assignNew": "Kalender zuordnen"
+  },
+  "ggroups": {
+    "intro": "Wer in einer Google-Gruppe eures Workspace ist, kommt automatisch in {group}, die du hier zuordnest, auch in eine private. Verlässt jemand die Google-Gruppe, endet auch diese Mitgliedschaft. Wer von Hand aufgenommen wurde, bleibt, und Admins {groupGen} ernennt der Abgleich nie.",
+    "access": "Zugang zu Google",
+    "step": {
+      "api": "In der Google Cloud Console ein Projekt wählen und die „Admin SDK API“ aktivieren.",
+      "account": "Dort unter „IAM und Verwaltung“ › „Dienstkonten“ ein Dienstkonto anlegen und einen JSON-Schlüssel erstellen.",
+      "role": "In der Admin-Konsole von Google unter „Konto“ › „Administratorrollen“ bei „Groups Reader“ das Dienstkonto zuweisen. Das kann nur ein Super Admin. Domainweite Delegierung braucht es nicht.",
+      "key": "Den Inhalt der JSON-Datei unten einfügen und den Abgleich einschalten. Die Datei danach löschen.",
+      "map": "Die Adresse der Google-Gruppe eintragen und {group} dazu wählen."
+    },
+    "stepsMore": "Ausführlich steht es in der Betriebsanleitung unter „Google-Gruppen“.",
+    "stepsShow": "Einrichtung bei Google zeigen",
+    "stepsHide": "Einrichtung ausblenden",
+    "syncHelp": "Stündlich und kurz nachdem sich jemand anmeldet. Ausschalten entfernt niemanden.",
+    "disabled": "Abgleich ausgeschaltet. Alle Mitgliedschaften bleiben, wie sie sind.",
+    "keyRemove": "Schlüssel löschen",
+    "keyRemoveConfirm": "Löschen und ausschalten",
+    "keyRemoved": "Schlüssel gelöscht. Alle Mitgliedschaften bleiben, wie sie sind.",
+    "maps": "Zuordnungen",
+    "sync": "Jetzt abgleichen",
+    "running": "Wird abgeglichen …",
+    "syncDone": "Der Abgleich läuft.",
+    "last": "Zuletzt abgeglichen: {when}",
+    "lastOk": "Letzter Versuch: {when} · zuletzt vollständig: {ok}",
+    "none": "Noch nichts zugeordnet.",
+    "add": "Google-Gruppe zuordnen",
+    "email": "Adresse der Google-Gruppe",
+    "emailHelp": "Die Mailadresse der Gruppe, nicht ihr Name.",
+    "private": "privat",
+    "pickHelp": "Zur Auswahl stehen {groups}, die du selbst siehst. Bei einer privaten musst du Mitglied sein.",
+    "added": "Zugeordnet. Der Abgleich läuft gleich.",
+    "addedOff": "Zugeordnet. Schalte jetzt den Abgleich ein.",
+    "hiddenGroup": "Private {group}",
+    "archived": "archiviert",
+    "status": {
+      "pending": "noch nicht abgeglichen",
+      "ok": "abgeglichen",
+      "incomplete": "unvollständig",
+      "held": "wartet auf dich",
+      "error": "Fehler"
+    },
+    "matched": "{matched} von {total} erkannt",
+    "addedCount": {
+      "one": "{count} aufgenommen",
+      "other": "{count} aufgenommen"
+    },
+    "removedCount": {
+      "one": "{count} entfernt",
+      "other": "{count} entfernt"
+    },
+    "unmatched": {
+      "one": "{count} Adresse gehört zu keinem aktiven Mitglied.",
+      "other": "{count} Adressen gehören zu keinem aktiven Mitglied."
+    },
+    "ambiguous": {
+      "one": "{count} Person ist nicht eindeutig: Ihre Adresse passt zu mehreren Mitgliedern, oder es ist ein anderes Google-Konto verknüpft. Sie wurde übersprungen.",
+      "other": "{count} Personen sind nicht eindeutig: Ihre Adresse passt zu mehreren Mitgliedern, oder es ist ein anderes Google-Konto verknüpft. Sie wurden übersprungen."
+    },
+    "keptAdmins": {
+      "one": "{count} Person fehlt in Google, bleibt aber, weil sie Admin {groupGen} ist.",
+      "other": "{count} Personen fehlen in Google, bleiben aber, weil sie Admins {groupGen} sind."
+    },
+    "nobodyRemoved": "Es wurde niemand entfernt.",
+    "held": {
+      "one": "{count} Person müsste {groupAcc} verlassen, denn in Google ist sie nicht mehr. Das ist ungewöhnlich, deshalb ist noch nichts passiert.",
+      "other": "{count} Personen müssten {groupAcc} verlassen, denn in Google sind sie nicht mehr. Das ist ungewöhnlich viel, deshalb ist noch nichts passiert."
+    },
+    "heldRemove": "Trotzdem entfernen",
+    "heldConfirm": {
+      "one": "{count} Person entfernen",
+      "other": "{count} Personen entfernen"
+    },
+    "approved": "Bestätigt. Der nächste Abgleich entfernt sie.",
+    "unmapAsk": "Was passiert mit den Mitgliedern, die aus Google kamen? Entfernte verlieren auch den Zugang zu den Chats {groupGen}.",
+    "unmapKeep": "Bleiben Mitglied",
+    "unmapRemove": "Entfernen",
+    "detail": "Antwort von Google: {detail}",
+    "error": {
+      "access": "Google lehnt den Schlüssel ab. Vielleicht wurde er gelöscht oder das Dienstkonto gesperrt. Hinterlege einen neuen.",
+      "unreachable": "Google ist gerade nicht erreichbar. Der nächste Versuch folgt in etwa zehn Minuten.",
+      "key_unreadable": "Der gespeicherte Schlüssel ist nicht mehr lesbar. Hinterlege ihn neu.",
+      "api_disabled": "Die „Admin SDK API“ ist im Projekt bei Google nicht aktiviert.",
+      "forbidden": "Das Dienstkonto darf diese Gruppe nicht lesen. Prüfe die Rolle „Groups Reader“ in der Admin-Konsole und die Adresse.",
+      "not_found": "Diese Google-Gruppe gibt es nicht. Prüfe die Adresse.",
+      "refused": "Google hat die Anfrage abgelehnt.",
+      "bad_response": "Die Antwort von Google war unvollständig.",
+      "too_large": "Die Google-Gruppe ist zu groß: höchstens 10.000 Personen und 100 Untergruppen.",
+      "nested_unreadable": "Eine Untergruppe lässt sich nicht lesen, etwa weil sie zu einer fremden Domain gehört. Deshalb wird niemand entfernt.",
+      "whole_domain": "Die Google-Gruppe enthält „alle in der Organisation“. Wer das ist, verrät Google hier nicht. Nimm stattdessen einzelne Personen oder Gruppen auf.",
+      "unknown_member": "Ein Eintrag der Google-Gruppe ließ sich nicht lesen. Deshalb wird niemand entfernt.",
+      "internal": "Beim Abgleich ist etwas schiefgegangen. Der nächste Versuch folgt in einer Stunde."
+    }
   },
   "integrations": {
     "eventsBlocked": "Dieses Programm darf vorerst keine Termine ändern: In einer Stunde kamen zu viele Absagen, Verschiebungen oder Löschungen. Prüfe erst, was es geändert hat.",
@@ -1813,7 +1916,10 @@
       "write": "„{name}“ schreiben dürfen auch: {who}.",
       "name": "Das Plugin heißt jetzt „{name}“.",
       "publisher": "Der Herausgeber ist jetzt {name}.",
-      "serviceRemoved": "Das Plugin hat keinen Dienst mehr. Der bisherige behält die Daten, die er schon hat. Offene Löschhinweise bekommt er noch, spätere nicht. Bitte den Betreiber selbst, die Daten zu löschen."
+      "serviceRemoved": "Das Plugin hat keinen Dienst mehr. Der bisherige behält die Daten, die er schon hat. Offene Löschhinweise bekommt er noch, spätere nicht. Bitte den Betreiber selbst, die Daten zu löschen.",
+      "privateGroup": "Das Plugin nutzen nur noch die Mitglieder, für die du es unten freigibst.",
+      "privateGroupGone": "Das Plugin ist nicht mehr auf einen festen Kreis beschränkt. Nutzen dürfen es dann alle, die du unten auswählst.",
+      "link": "„{name}“ legt jetzt Termine an oder trägt Zusagen ein."
     },
     "who": {
       "author": "wer es eingetragen hat",
@@ -1835,7 +1941,8 @@
       "collection": "Speichert „{name}“. Lesen: {read}. Schreiben: {write}.",
       "stats": "Statistik sehen: {who}.",
       "identityNamed": "Erkennt Mitglieder an einer Kennung, die nur dieses Plugin hat. Mit seinen Rechten kann es auch ihre Namen erfahren.",
-      "always": "Damit der Dienst Daten rechtzeitig löscht, erfährt er immer: {events}."
+      "always": "Damit der Dienst Daten rechtzeitig löscht, erfährt er immer: {events}.",
+      "link": "Legt Termine an und hält Zusagen und Eintragungen auf demselben Stand."
     },
     "activeOff": "{name} {version} ist übernommen, das Plugin bleibt aber abgeschaltet.",
     "reject": "Nicht übernehmen",
@@ -1865,7 +1972,10 @@
       "other": "Ungeprüftes wird nach {count} Tagen gelöscht."
     },
     "formBound": "Solange das Plugin auf {other} beschränkt ist, lässt sich kein Formular öffnen.",
-    "moduleOff": "Plugins brauchen das Modul „Integrationen“. Es ist ausgeschaltet."
+    "moduleOff": "Plugins brauchen das Modul „Integrationen“. Es ist ausgeschaltet.",
+    "ownGroup": "Für wen ist es?",
+    "ownGroupHelp": "Nur Mitglieder {group} sehen dieses Plugin, auch wenn sie privat ist. Private {groups} stehen nur zur Wahl, wenn du selbst Mitglied bist.",
+    "ownGroupHidden": "Zugeordnet ist etwas, in dem du nicht Mitglied bist. Die Zuordnung bleibt, solange du nichts anderes wählst."
   },
   "access": {
     "target": {

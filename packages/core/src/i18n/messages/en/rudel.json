@@ -635,5 +635,6 @@
   "emptyDiscoverTitle": "Nothing to discover",
   "createOnlyAdminsTitle": "Club admins only",
   "notFoundTitle": "{^this.nom} does not exist for you",
-  "noNext": "{count}, {none.nom} planned"
+  "noNext": "{count}, {none.nom} planned",
+  "leaveGoogle": "You are here through one of the club's Google groups. You can only leave there; a club admin can help you."
 }

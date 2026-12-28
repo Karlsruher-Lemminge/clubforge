@@ -228,6 +228,38 @@ class Files(_Strict):
         default=["image", "pdf"], min_length=1, max_length=3, description="was sich hochladen lässt")
 
 
+class EventLink(_Strict):
+    """Jeder Datensatz ist eine Veranstaltung der Gruppe. Steht der Tag fest, hält clubforge dazu einen Termin aktuell;
+    was dort geändert wird, kommt zurück. Genannt sind Felder des Schemas."""
+
+    kind: Literal["event"]
+    title: Field_
+    place: Field_ | None = None
+    start_date: Field_ = Field(description="`format: date`; fehlt der Wert, ist der Tag noch offen")
+    start_time: Field_ | None = Field(default=None, description="`HH:MM`; ohne Wert ganztägig")
+    end_date: Field_ | None = Field(default=None, description="`format: date`; ohne Wert endet es am selben Tag")
+    end_time: Field_ | None = Field(default=None, description="`HH:MM`")
+    minimum: Field_ | None = Field(default=None, description="ganze Zahl: so viele werden gebraucht")
+    decline_until_days: int | None = Field(
+        default=None, ge=0, le=365, description="so viele Tage vorher trägt sich zuletzt jemand selbst aus")
+    remind_days: Annotated[list[Annotated[int, Field(ge=1, le=365)]], AfterValidator(_unique)] = Field(
+        default_factory=list, max_length=5,
+        description="so viele Tage vorher erinnert clubforge die ganze Gruppe, wenn noch jemand fehlt")
+
+
+class SignupLink(_Strict):
+    """Jeder Datensatz ist die Eintragung der Person, die ihn anlegt, und zugleich ihre Zusage zum Termin."""
+
+    kind: Literal["signup"]
+    collection: Id = Field(description="Sammlung mit `link.kind: event`")
+    record: Field_ = Field(description="Feld mit der `id` der Veranstaltung")
+    role: Field_ | None = Field(default=None, description="Feld mit der Aufgabe (`enum`)")
+    default_role: str | None = Field(default=None, max_length=40, description="Aufgabe nach einer Zusage in der App")
+    max_by_role: dict[Annotated[str, StringConstraints(max_length=40)], Field_] = Field(
+        default_factory=dict, max_length=10,
+        description="Aufgabe und das Zahlenfeld der Veranstaltung, das nennt, wie viele sie höchstens haben")
+
+
 class Collection(_Strict):
     """Datensätze des Plugins. `read` und `write` nennen, wer sie sieht und schreibt: `author`, `viewers` (wer den
     Besitzer sieht), `editors` (wer ihn bearbeiten darf), `role:<rolle>`, `plugin` (der Dienst)."""
@@ -241,6 +273,8 @@ class Collection(_Strict):
         "Sammlung anlegen"))
     limits: list[Limit] = Field(default_factory=list, max_length=10, description="Obergrenzen, die der Server einhält")
     files: Files | None = Field(default=None, description="genau dann, wenn ein Feld `format: file` hat; nur online")
+    link: Annotated[EventLink | SignupLink, Field(discriminator="kind")] | None = Field(
+        default=None, description="Verknüpfung mit Terminen der Gruppe; nur mit `private_group`")
 
 
 # ---------------------------------------------------------------- Blöcke und Seiten
@@ -443,6 +477,9 @@ class Manifest(_Strict):
     publisher: Publisher
     identity: Literal["required", "none"] = Field(
         default="required", description="`none`: das ganze Plugin erfährt nie, wer es benutzt")
+    private_group: bool = Field(default=False, description=(
+        "Das Plugin gehört zu genau einer Gruppe, auch einer privaten. Ein Vereins-Admin wählt sie; nur ihre "
+        "Mitglieder können es nutzen, und alle Sammlungen hängen an ihr"))
     scopes: Annotated[list[ScopeKey], AfterValidator(_unique)] = Field(default_factory=list, max_length=40)
     optional_scopes: Annotated[list[ScopeKey], AfterValidator(_unique)] = Field(default_factory=list, max_length=40)
     settings: list[Setting] = Field(default_factory=list, max_length=40)
@@ -521,6 +558,54 @@ def _limits(m: Manifest, c: Collection) -> Iterator[tuple[str, str]]:
 
 # Empfänger einer Vorlage → Recht
 NOTIFY = {"self": "notify:member", "role": "notify:roles"}
+
+
+def _link(m: Manifest, c: Collection) -> Iterator[tuple[str, str]]:
+    """Fehler in `link` als (Pfad, Meldung)"""
+    if c.link is None:
+        return
+    if not m.private_group:
+        yield "", "Verknüpfte Sammlungen gibt es nur mit private_group"
+
+    def kind(col: Collection, field: str | None, want: str, fmt: str | None = None) -> bool:
+        props = col.schema_.get("properties")
+        sub = props.get(field) if field is not None and isinstance(props, dict) else None
+        return isinstance(sub, dict) and split_type(sub)[0] == want and (fmt is None or sub.get("format") == fmt)
+
+    wrong = "Dieses Feld fehlt im Schema oder hat die falsche Art"
+    x = c.link
+    if isinstance(x, EventLink):
+        if _single(c, x.title) is None or not kind(c, x.title, "string"):
+            yield "/title", wrong
+        for part, want, fmt in (("place", "string", None), ("start_date", "string", "date"),
+                                ("end_date", "string", "date"), ("start_time", "string", None),
+                                ("end_time", "string", None), ("minimum", "integer", None)):
+            field = getattr(x, part)
+            if field is None:
+                continue
+            if not kind(c, field, want, fmt):
+                yield f"/{part}", wrong
+            elif field in (c.schema_.get("required") or []) and part not in ("place", "minimum"):
+                yield f"/{part}", "Dieses Feld darf nicht Pflicht sein"
+        return
+    target = m.collections.get(x.collection)
+    if target is None or not isinstance(target.link, EventLink):
+        yield "/collection", "Diese Sammlung ist mit keinem Termin verknüpft"
+        return
+    if (_single(c, x.record) or {}).get("format") != "uuid":
+        yield "/record", wrong
+    roles = (_single(c, x.role) or {}).get("enum") if x.role is not None else []
+    if not isinstance(roles, list):
+        yield "/role", wrong
+        return
+    if (x.role is None) != (x.default_role is None) or (x.role is not None and x.default_role not in roles):
+        yield "/default_role", "Diese Aufgabe steht nicht zur Auswahl"
+    for role, field in x.max_by_role.items():
+        if role not in roles or not kind(target, field, "integer"):
+            yield f"/max_by_role/{role}", wrong
+    # Eine Zusage in der App legt den Datensatz ohne weitere Angaben an
+    if set(c.schema_.get("required") or []) - {x.record, x.role}:
+        yield "", "Außer Veranstaltung und Aufgabe darf kein Feld Pflicht sein"
 
 
 def _cross(m: Manifest) -> list[Issue]:
@@ -660,6 +745,19 @@ def _cross(m: Manifest) -> list[Issue]:
             bad(f"{path}/files", "Dateien gibt es nur in Sammlungen ohne sync")
         for at, message in _limits(m, c):
             bad(f"{path}/limits{at}", message)
+
+        for at, message in _link(m, c):
+            bad(f"{path}/link{at}", message)
+    if m.private_group:
+        for part, there in (("identity", anonymous), ("service", m.service), ("public_forms", m.public_forms),
+                            ("tools", m.tools), ("stats", m.stats)):
+            if there:
+                bad(f"/{part}", "Das geht nicht zusammen mit private_group")
+        if wanted - {"identity:name"}:
+            bad("/scopes", "Mit private_group gibt es nur das Recht identity:name")
+        for name, c in m.collections.items():
+            if c.owner != "rudel" or c.sync:
+                bad(f"/collections/{name}", "Mit private_group hängt jede Sammlung an der Gruppe, ohne sync")
 
     # Blöcke
     blocks = {b.id: b for b in m.blocks}

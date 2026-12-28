@@ -36,6 +36,8 @@
   "status_declined": "Not going",
   "status_waitlist": "Waitlist",
   "late_decline": "{name} cancelled at short notice",
+  "helpers_missing": "{count} people still needed: {title}",
+  "helpers_missing_one": "One person still needed: {title}",
   "late_decline_two": "{a} and {b} cancelled at short notice",
   "late_decline_more": "{name} and {count} others cancelled at short notice",
   "late_decline_body": "{title}, {when}: {going} still going.",

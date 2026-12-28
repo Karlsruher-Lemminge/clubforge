@@ -172,6 +172,11 @@ declare const record: Schema<{
         width: number | null;
         height: number | null;
     } & Partial<{}>)[];
+    name: string;
+    event: {
+        path: string;
+        cancelled: boolean;
+    } & Partial<{}>;
 }>>;
 /** Ohne Identität liefert der Host nur `plugin`, `locale`, `theme` und `settings`; die sind für alle gleich. */
 declare const context: Schema<{
@@ -205,6 +210,11 @@ declare const context: Schema<{
     } & Partial<{
         id: string;
     }>;
+    group: {
+        id: string;
+        name: string;
+        admin: boolean;
+    } & Partial<{}>;
     target: string;
     settings: {
         [key: string]: Json;
@@ -262,6 +272,11 @@ export declare const METHODS: {
         } & Partial<{
             id: string;
         }>;
+        group: {
+            id: string;
+            name: string;
+            admin: boolean;
+        } & Partial<{}>;
         target: string;
         settings: {
             [key: string]: Json;
@@ -313,6 +328,11 @@ export declare const METHODS: {
                 width: number | null;
                 height: number | null;
             } & Partial<{}>)[];
+            name: string;
+            event: {
+                path: string;
+                cancelled: boolean;
+            } & Partial<{}>;
         }>)[];
         next_cursor: string | null;
     } & Partial<{}>>;
@@ -345,6 +365,11 @@ export declare const METHODS: {
             width: number | null;
             height: number | null;
         } & Partial<{}>)[];
+        name: string;
+        event: {
+            path: string;
+            cancelled: boolean;
+        } & Partial<{}>;
     }>>;
     'records.put': Method<{
         collection: string;
@@ -386,6 +411,11 @@ export declare const METHODS: {
             width: number | null;
             height: number | null;
         } & Partial<{}>)[];
+        name: string;
+        event: {
+            path: string;
+            cancelled: boolean;
+        } & Partial<{}>;
     }>>;
     'records.delete': Method<{
         collection: string;
@@ -595,6 +625,11 @@ export declare const EVENTS: {
         } & Partial<{
             id: string;
         }>;
+        group: {
+            id: string;
+            name: string;
+            admin: boolean;
+        } & Partial<{}>;
         target: string;
         settings: {
             [key: string]: Json;

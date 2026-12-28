@@ -24,6 +24,7 @@ from . import (
     events,
     files,
     gcal,
+    google_groups,
     ical,
     image_approval,
     integrations,
@@ -199,6 +200,7 @@ app.include_router(event_history.router)
 app.include_router(receipts.router)
 app.include_router(live_location.router)  # Modul-Schalter je Route: Beenden geht immer
 app.include_router(poll_results.router, dependencies=[club_config.module_gate("polls")])
+app.include_router(google_groups.router)
 app.include_router(gcal.router, dependencies=[club_config.module_gate("gcal")])
 app.include_router(news.router, dependencies=[club_config.module_gate("news")])
 # ohne S3 antwortet files selbst mit 503 `attachments_off`; der Schalter der Verwaltung gilt zusätzlich

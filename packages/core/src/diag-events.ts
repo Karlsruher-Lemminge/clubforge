@@ -97,7 +97,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'invalid_grant', 'invalid_host', 'invalid_id_token', 'invalid_input', 'invalid_key', 'invalid_keys', 'invalid_manifest',
   'invalid_mention', 'invalid_owner', 'invalid_query', 'invalid_range', 'invalid_record', 'invalid_redirect', 'invalid_rudel',
   'invalid_rule', 'invalid_service_account', 'invalid_session', 'invalid_state', 'invalid_target', 'invalid_token', 'invalid_url',
-  'invalid_variant', 'is_poll', 'last_admin', 'last_app_help', 'last_method', 'length_required', 'limited_to_groups', 'link_expired', 'locked', 'login_required', 'maintenance_cancelled', 'maybe_not_allowed',
+  'invalid_variant', 'is_poll', 'google_group_taken', 'google_managed', 'last_admin', 'last_app_help', 'last_method', 'length_required', 'limited_to_groups', 'link_expired', 'locked', 'login_required', 'maintenance_cancelled', 'maybe_not_allowed',
   'member_blocked', 'meet_client_missing', 'meet_denied', 'meet_disconnected', 'meet_limit', 'meet_refused', 'meet_scope_missing', 'meet_unavailable', 'meet_unreachable', 'member_conflict', 'member_inactive', 'member_is_admin', 'message_deleted', 'message_moderated', 'message_not_found',
   'method_unavailable', 'missing_scope', 'moderated', 'module_disabled', 'muted', 'name_taken', 'namespace_full', 'network',
   'no_occurrences', 'not_a_candidate', 'not_a_group', 'not_club_admin', 'not_configured', 'not_found', 'not_in_audience', 'not_member', 'not_resolvable', 'not_scheduled',
@@ -122,7 +122,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
 
 /** Routen als Vorlage, nie mit IDs (`/events/[id]`); diag-log.test.ts vergleicht sie mit den Dateien unter app/. */
 export const ROUTES: ReadonlySet<string> = new Set([
-  '/', '/admin', '/admin/sign-in', '/admin/privacy', '/admin/problem-reports', '/admin/google-calendar', '/admin/content',
+  '/', '/admin', '/admin/sign-in', '/admin/privacy', '/admin/problem-reports', '/admin/google-calendar', '/admin/google-groups', '/admin/content',
   '/admin/integrations', '/admin/deletion-requests', '/admin/reports', '/admin/members', '/admin/member-source', '/admin/modules',
   '/admin/screens', '/admin/places', '/admin/plugins', '/admin/profile', '/admin/apps', '/admin/programs', '/admin/audit-log', '/admin/roles', '/admin/roles/[id]', '/admin/roles/club-admin', '/admin/defaults', '/admin/structure', '/admin/search', '/admin/system', '/admin/video-meetings',
   '/admin/club', '/admin/maintenance', '/admin/web-calendar', '/login', '/chats', '/chats/[id]', '/chats/archive', '/chats/new', '/chats/poll', '/chats/polls', '/contacts', '/submissions/[slug]', '/plugin/[slug]/[seite]', '/notifications', '/info/[id]',

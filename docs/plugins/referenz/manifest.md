@@ -37,6 +37,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `description` | ja | [Text](manifest.md#text), höchstens 1.000 Zeichen | Was das Plugin tut, in ein bis zwei Sätzen |
 | `publisher` | ja | [Publisher](manifest.md#publisher) | Wer das Plugin herausgibt |
 | `identity` | nein, sonst `"required"` | `required` \| `none` | `required`: Das Plugin erkennt Personen nach ihrer Zustimmung an einer Kennung. `none`: nie |
+| `private_group` | nein, sonst `false` | `true` \| `false` | Das Plugin gehört zu genau einer Gruppe, auch einer privaten. Ein Vereins-Admin wählt sie; nur ihre Mitglieder können es nutzen, und alle Sammlungen hängen an ihr |
 | `scopes` | nein | Liste aus Text, höchstens 80 Zeichen, höchstens 40 | Rechte, ohne die das Plugin nicht läuft: [Rechte](rechte.md) |
 | `optional_scopes` | nein | Liste aus Text, höchstens 80 Zeichen, höchstens 40 | Rechte, die der Admin auch ablehnen darf; das Plugin muss ohne sie auskommen |
 | `settings` | nein | Liste aus [Setting](manifest.md#setting), höchstens 40 | Einstellungen für die Verwaltung |
@@ -138,6 +139,7 @@ Schlüssel ist der Name der Sammlung, nach demselben Muster wie `id`. Mehr dazu 
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
 | `limits` | nein | Liste aus [Limit](sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
 | `files` | nein | [Files](sammlungen.md#dateien) | genau dann, wenn ein Feld `format: file` hat; nur online |
+| `link` | nein | [EventLink](sammlungen.md#veranstaltung) oder [SignupLink](sammlungen.md#eintragung) | Verknüpfung mit Terminen der Gruppe; nur mit `private_group` |
 <!-- Ende erzeugt -->
 
 ## Seiten

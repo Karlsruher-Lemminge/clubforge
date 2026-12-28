@@ -15,8 +15,9 @@ type Files = Record<string, string>;
 const MANIFEST = 'clubforge-plugin.json';
 const SERVICE = 'https://dienst.example.org';
 
-const template = (name: string): Files =>
-  Object.fromEntries(readdirSync(`plugins/vorlagen/${name}`, { withFileTypes: true }).filter((f) => f.isFile()).map((f) => [f.name, readFileSync(`plugins/vorlagen/${name}/${f.name}`, 'utf8')]));
+const folder = (path: string): Files =>
+  Object.fromEntries(readdirSync(path, { withFileTypes: true }).filter((f) => f.isFile()).map((f) => [f.name, readFileSync(`${path}/${f.name}`, 'utf8')]));
+const template = (name: string): Files => folder(`plugins/vorlagen/${name}`);
 
 /** Vorlage, in der die Dateien aus dem Rezept die gleichnamigen ersetzen */
 function recipe(name: string, base?: string): Files {
@@ -62,6 +63,8 @@ const installed: string[] = [];
 interface Options {
   /** „Im ganzen Verein“ fragt die Freigabe nur bei Datensätzen oder einem Dienst */
   wide?: boolean;
+  /** Gruppe eines Plugins mit `private_group` */
+  group?: string;
   /** Rolle des Plugins → Name der Person, die sie bekommt */
   role?: [string, string];
   /** Freiwillige Rechte, die der Verein erteilt, mit ihrer Beschriftung */
@@ -69,7 +72,7 @@ interface Options {
 }
 
 /** Hochladen und freigeben, Schritt für Schritt wie im Schnellstart */
-async function install(page: Page, files: Files, { wide = true, role, rights = [] }: Options = {}): Promise<{ slug: string; card: Locator }> {
+async function install(page: Page, files: Files, { group, wide = !group, role, rights = [] }: Options = {}): Promise<{ slug: string; card: Locator }> {
   const doc = JSON.parse(files[MANIFEST]);
   const slug = `${doc.id.slice(0, 18)}-${Date.now().toString(36)}${count++}`;
   await page.goto('/admin/plugins');
@@ -95,6 +98,11 @@ async function install(page: Page, files: Files, { wide = true, role, rights = [
   if (wide) {
     await expect(approve).toBeDisabled();
     await card.getByRole('radio', { name: 'Im ganzen Verein' }).click();
+  }
+  if (group) {
+    await expect(approve).toBeDisabled();
+    await card.getByRole('radio', { name: group }).click();
+    await page.screenshot({ path: 'reports/plugin-gruppe-waehlen.png', fullPage: true });
   }
   await approve.click();
   await expect(page.getByText(`${doc.name.de} ist aktiv.`)).toBeVisible();
@@ -805,4 +813,53 @@ test('Rezept „Formular ohne Programmieren“: eintragen, auch ohne Netz, ander
   await expect(mia.page.getByTestId('plugin-table-trikots')).toContainText('M');
   await expectLayout(mia.page, 'Formular im Profil');
   await mia.page.context().close();
+});
+
+test('Beispiel helferplan: nur für eine private Gruppe, Eintragung und Zusage sind dasselbe', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const { slug } = await install(ada.page, folder('plugins/beispiele/helferplan/plugin'), { group: 'Orga Kasse' });
+
+  const mia = await open(browser, 'mia', `${slug}/start`);
+  await expect(mia.page.getByText(MISSING)).toBeVisible({ timeout: 60_000 });
+  await mia.close();
+
+  const day = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10);
+  const title = `Helferlauf ${Date.now().toString(36)}`;
+  await ada.page.goto(`/plugin/${slug}/start`);
+  const plan = ada.page.getByTestId('plugin-frame').frameLocator('iframe');
+  await plan.getByRole('button', { name: day.slice(0, 4), exact: true }).click({ timeout: 60_000 });
+  await plan.getByRole('button', { name: 'Neue Veranstaltung' }).click();
+  await plan.getByLabel('Name', { exact: true }).fill(title);
+  await plan.getByLabel('Tag', { exact: true }).fill(day);
+  await plan.getByLabel('Beginn').fill('09:00');
+  await plan.getByLabel('Ende').fill('12:30');
+  await plan.getByRole('button', { name: 'Speichern' }).click();
+  await expect(plan.getByText('Es fehlen 2')).toBeVisible();
+
+  // Pia trägt sich im Plan ein und ist im Termin dabei
+  const pia = await open(browser, 'pia', `${slug}/start`);
+  await pia.frame.getByRole('button', { name: day.slice(0, 4), exact: true }).click({ timeout: 60_000 });
+  await pia.frame.getByRole('button', { name: `${title}: Ich übernehme das` }).click();
+  await agree(pia.page);
+  await pia.frame.getByRole('radio', { name: /^Hauptverantwortlich/ }).check();
+  await pia.frame.getByRole('button', { name: 'Eintragen', exact: true }).click();
+  await expect(pia.frame.getByText('Es fehlt 1 Person')).toBeVisible();
+  await expectLayout(pia.page, 'Beispiel helferplan');
+  await pia.page.screenshot({ path: 'reports/helferplan.png' });
+  await pia.frame.getByRole('button', { name: `${title}: Zum Termin` }).click();
+  await expect(pia.page.getByRole('heading', { name: title }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(pia.page.getByTestId('rsvp-going')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+  await pia.page.screenshot({ path: 'reports/helferplan-termin.png' });
+
+  // Ada sagt im Termin zu und steht im Plan
+  await ada.page.goto(new URL(pia.page.url()).pathname);
+  await ada.page.getByTestId('rsvp-going').click({ timeout: 60_000 });
+  await expect(ada.page.getByTestId('rsvp-going')).toHaveAttribute('aria-pressed', 'true');
+  await expect(async () => {
+    await ada.page.goto(`/plugin/${slug}/start`);
+    await plan.getByRole('button', { name: day.slice(0, 4), exact: true }).click();
+    await expect(plan.getByText('Genug da')).toBeVisible({ timeout: 5000 });
+  }).toPass({ timeout: 60_000 });
+  await pia.close();
+  await ada.page.context().close();
 });

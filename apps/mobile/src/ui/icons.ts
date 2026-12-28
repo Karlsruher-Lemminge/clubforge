@@ -34,6 +34,7 @@ export const Smartphone = i(L.Smartphone);
 export const SendHorizontal = i(L.SendHorizontal);
 export const User = i(L.User);
 export const Users = i(L.Users);
+export const UsersRound = i(L.UsersRound);
 export const House = i(L.House);
 export const Building = i(L.Building2);
 export const WifiOff = i(L.WifiOff);

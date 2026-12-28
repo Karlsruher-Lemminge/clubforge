@@ -26,6 +26,7 @@ from .events import materialize_all
 from .files import cleanup_previews, make_previews, purge_files
 from .gcal import consume as gcal_consume
 from .gcal import loop as gcal_loop
+from .google_groups import loop as google_groups_loop
 from .ids import uuid7
 from .integrations import housekeeping as ext_housekeeping
 from .login_branding import consume as login_branding
@@ -34,6 +35,7 @@ from .news import publish_due
 from .notify import notifications, reminders_once
 from .oidc import logout as oidc_logout
 from .outbox import emit
+from .plugins import linked
 from .plugins import updates as plugin_updates
 from .plugins.jobs import housekeeping as plugin_housekeeping
 from .plugins.jobs import schedules_once
@@ -62,6 +64,7 @@ CONSUMERS["link_previews"] = link_preview.consume  # nur vormerken, den Abruf ma
 CONSUMERS["service_responsible"] = service_events.collect_responsible  # Dienste: gebündelt melden
 CONSUMERS["late_decline"] = late_decline.collect  # nur vormerken, gemeldet wird nach kurzer Ruhe
 CONSUMERS["gcal"] = gcal_consume  # Google-Kalender (F-CAL-02): Einzeltermine vormerken, nur wenn eingerichtet
+CONSUMERS["plugin_links"] = linked.consume  # Helferpläne: Eintragungen und Zusagen abgleichen
 SLOW_CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"login_branding": login_branding}
 
 
@@ -261,6 +264,7 @@ def _guarded(what: str, fn: Callable[[], object]) -> object:
 def _housekeeping() -> None:
     with engine.begin() as conn:  # vor dem Zustell-Log: Es sagt, ob der Dienst vom Entfernen weiß
         plugin_housekeeping(conn, datetime.now(UTC))
+        linked.hourly(conn, datetime.now(UTC))
     with engine.begin() as conn:
         webhook_housekeeping(conn, datetime.now(UTC))
         ext_housekeeping(conn, datetime.now(UTC))  # gelöschte Erweiterungsdaten nach 30 Tagen
@@ -333,6 +337,7 @@ def main() -> None:
     threading.Thread(target=webhook_loop, args=(lambda: stop,), name="webhooks", daemon=True).start()
     # Google-Kalender (F-CAL-02) im eigenen Faden: ein langsames oder gestörtes Google hält den Worker nicht auf
     threading.Thread(target=gcal_loop, args=(lambda: stop,), name="gcal", daemon=True).start()
+    threading.Thread(target=google_groups_loop, args=(lambda: stop,), name="google-groups", daemon=True).start()
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
     for i in range(link_preview.THREADS):  # wartet auf fremde Seiten
         threading.Thread(target=link_preview.loop, args=(lambda: stop,), name=f"link-preview-{i}", daemon=True).start()

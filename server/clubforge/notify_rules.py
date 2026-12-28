@@ -53,6 +53,9 @@ RULES: list[Rule] = [
          hint="Mehrere Absagen zu {event.a.dat} werden gebündelt"),
     Rule("commitment_removed", "Zusage entfernt ({member.one} ausgetreten)", "Verantwortliche", ("CommitmentChanged",),
          push=True, bell=True, recipients=r.commitment_removed),
+    # Legt der stündliche Lauf an (plugins/linked.py)
+    Rule("helpers_missing", "Für {event.a.acc} im Helferplan fehlt noch jemand", "{event.other}",
+         ("PluginLinkReminder",), push=True, mail=True, bell=True, recipients=r.helpers_missing),
     # Strecken (F-EVT-11): Push nur, wenn der Termin in weniger als 24 Stunden beginnt
     Rule("track_changed", "Strecke an {event.a.dat} hinzugefügt oder geändert", "{event.other}",
          ("RouteAdded", "RouteChanged"),

@@ -635,5 +635,6 @@
   "emptyDiscoverTitle": "Nichts zu entdecken",
   "createOnlyAdminsTitle": "Nur für Vereins-Admins",
   "notFoundTitle": "{^this.nom} gibt es für dich nicht",
-  "noNext": "{count}, {none.nom} geplant"
+  "noNext": "{count}, {none.nom} geplant",
+  "leaveGoogle": "Du bist über eine Google-Gruppe des Vereins dabei. Austreten kannst du nur dort; ein Vereins-Admin hilft dir."
 }

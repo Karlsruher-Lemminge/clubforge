@@ -16,6 +16,7 @@ import { AUTH_EMAIL_SOURCES, AUTH_PROVIDER_REASONS, AUTH_TEMPLATES } from '../au
 import { MODULE_TOPICS, MODULES, TERM_KEYS } from '../club-config';
 import { ADDRESS_STATES, CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, CONTACT_FIELDS, CSV_ADDRESS_FIELDS, CSV_FIELDS, RUN_STATUSES } from '../member-source';
 import { GROUP_ICONS } from '../group-icons';
+import { GOOGLE_GROUP_ERRORS, GOOGLE_GROUP_STATUSES } from '../google-groups';
 import { HOLIDAY_REGIONS, HOLIDAYS, LOCAL_HOLIDAYS } from '../holidays';
 import { GROUP_SORTS } from '../group-sort';
 import { REPORT_REASONS } from '../moderation';
@@ -108,6 +109,10 @@ describe('Katalog deckt den Code ab', () => {
       ...DELETION_STATUSES.flatMap((s) => [`profile.deletionStatus.${s}`, `admin.deletion.status.${s}`]),
       ...EXPORT_STATUSES.map((s) => `profile.exportStatus.${s}`),
       ...RUN_STATUSES.map((s) => `admin.ms.runStatus.${s}`),
+      ...GOOGLE_GROUP_ERRORS.map((k) => `admin.ggroups.error.${k}`),
+      ...GOOGLE_GROUP_STATUSES.map((k) => `admin.ggroups.status.${k}`),
+      ...['api', 'account', 'role', 'key', 'map'].map((k) => `admin.ggroups.step.${k}`),
+      ...['config', 'map', 'unmap', 'confirm', 'sync', 'applied'].map((k) => `admin.audit.action.google_groups_${k}`),
       ...CHANGE_OPS.map((s) => `admin.ms.op.${s}`),
       ...CONFLICT_KINDS.flatMap((s) => [`admin.ms.todoKind.${s}.title`, `admin.ms.todoKind.${s}.why`]),
       ...CHANGE_FIELDS.map((s) => `admin.ms.field.${s}`),

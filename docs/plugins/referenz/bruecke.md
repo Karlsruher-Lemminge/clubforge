@@ -62,6 +62,7 @@ Die Felder heißen wie bei [`events.list`](#eventslist), Pflicht sind `title`, `
 | Der Dienst fehlt: keine Webhooks, keine Karten. Tokens tragen keine gültige Unterschrift, dein Dienst muss sie ablehnen | echte Tokens |
 | `events.list` liefert höchstens 3 Termine je Seite, damit fehlendes Blättern auffällt | höchstens 500 |
 | `sync: true` verhält sich wie der Zugriff über die Brücke | Datensätze liegen auch auf den Geräten |
+| Mit [`private_group`](../konzepte.md#plugin-für-eine-einzelne-gruppe) ist es immer die Gruppe Schwimmen: Ada leitet, Otto gehört dazu, Mia nicht. Verknüpfte Datensätze bekommen einen erfundenen Pfad | die gewählte Gruppe, mit echten Terminen und Zusagen |
 | Freigabe für einzelne Personen, private Gruppen und Updates fehlen | siehe [Konzepte](../konzepte.md) |
 | Das Manifest prüft nur `--quick` | voller Prüfer |
 
@@ -146,6 +147,10 @@ Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
 | `slot` | nein | Text, höchstens 40 Zeichen | Stelle; fehlt heute immer |
 | `viewport` | nein | Objekt | Größe; fehlt heute immer |
 | `subject` | nein | Objekt | Objekt der Stelle; fehlt heute immer |
+| `group` | nein | Objekt | Gruppe des Plugins, nur mit `private_group` |
+| `group.id` | ja | UUID | Für `owner: { type: 'rudel', id }` |
+| `group.name` | ja | Text, höchstens 200 Zeichen | Name der Gruppe |
+| `group.admin` | ja | `true` \| `false` | Die Person ist Admin der Gruppe oder des Vereins |
 | `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Wert aus `?target=` in der Adresse der Seite |
 | `settings` | nein | Objekt | Einstellungen mit `page: true`, Schlüssel → Wert |
 <!-- Ende erzeugt -->
@@ -258,6 +263,10 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `records[].files[].size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
 | `records[].files[].width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
 | `records[].files[].height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
+| `records[].name` | nein | Text, höchstens 200 Zeichen | Name |
+| `records[].event` | nein | Objekt | Termin zur Veranstaltung, sobald ihr Tag feststeht; nur mit `link.kind` = `event` |
+| `records[].event.path` | ja | Text, höchstens 200 Zeichen | Für `ui.navigate` |
+| `records[].event.cancelled` | ja | `true` \| `false` | Der Termin ist abgesagt |
 | `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
 <!-- Ende erzeugt -->
 
@@ -309,6 +318,10 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `files[].size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
 | `files[].width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
 | `files[].height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
+| `name` | nein | Text, höchstens 200 Zeichen | Name |
+| `event` | nein | Objekt | Termin zur Veranstaltung, sobald ihr Tag feststeht; nur mit `link.kind` = `event` |
+| `event.path` | ja | Text, höchstens 200 Zeichen | Für `ui.navigate` |
+| `event.cancelled` | ja | `true` \| `false` | Der Termin ist abgesagt |
 <!-- Ende erzeugt -->
 
 Besondere Fehler: `not_found` (gibt es nicht, oder die Person darf ihn nicht lesen), `consent_required` wie bei `records.list`.

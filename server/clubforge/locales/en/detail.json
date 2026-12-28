@@ -12,6 +12,8 @@
   "group_admins_only": "Only {compound} admins can do that",
   "group_admins_only_that": "Only {compound} admins can do that",
   "group_archived": "{^the.nom} is archived",
+  "google_group_taken": "A Google group is already assigned to {this.nom}",
+  "google_group_target": "{^this.nom} cannot be assigned",
   "group_invite_only": "{^this.nom} is by invitation only",
   "group_must_stay_open": "{^this.nom} has to stay open",
   "group_not_found": "{^one} not found",
@@ -106,5 +108,9 @@
   "own_text": "{label}: 1 to {max} characters",
   "own_select": "{label}: please choose one of the options",
   "own_date": "{label}: not a valid date",
-  "csv_unknown_columns": "Unknown fields: {names}"
+  "csv_unknown_columns": "Unknown fields: {names}",
+  "plugin_private_group_required": "Please choose {the.acc} the plugin belongs to",
+  "plugin_no_private_group": "This plugin does not belong to a single {one}",
+  "decline_closed": "Less than {days} days before, only an admin can remove you",
+  "signup_role_full": "No more than {max} can take this task"
 }

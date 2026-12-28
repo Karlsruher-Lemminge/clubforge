@@ -16,7 +16,7 @@ import { fetchReviews } from '../reviews';
 import { useSession } from '../session';
 import { leave } from './back';
 import { FAMILY, FS } from './fonts';
-import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, Globe, type IconType, KeyRound, LayoutDashboard, Lock, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, ShieldCheck, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
+import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, Globe, type IconType, KeyRound, LayoutDashboard, Lock, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, ShieldCheck, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UsersRound, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
 import { DetailScreen, EmptyState, Skeleton, Text, TextInput } from './kit';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, useTheme } from './theme';
 
@@ -191,6 +191,7 @@ export function useAdminAreas(open: AdminCounts = {}): AdminGroup[] {
         area('members', 'admin-mitglieder', Users, tr('admin.nav.allMembers', { members: terms.member.other }), tr('admin.home.membersSub')),
         area('roles', 'admin-roles-open', ShieldCheck, tr('admin.home.roles'), tr('admin.home.rolesSub')),
         area('member-source', 'admin-quelle', RefreshCw, tr('admin.home.source'), tr('admin.home.sourceSub'), open.conflicts),
+        area('google-groups', 'admin-google-groups-open', UsersRound, tr('admin.home.ggroups'), tr('admin.home.ggroupsSub', { groups: terms.group.other })),
         area('sign-in', 'admin-anmeldung', KeyRound, tr('admin.home.auth'), tr('admin.home.authSub')),
         area('reports', 'admin-meldungen', Flag, tr('admin.home.reports'), tr('admin.home.reportsSub'), toReview(open)),
         area('deletion-requests', 'admin-deletions', UserX, tr('admin.home.deletions'), open.deletions ? tr('admin.home.deletionsOpen', { count: open.deletions }) : tr('admin.home.deletionsSub'), open.deletions),

@@ -6,6 +6,18 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.8.19] - 2026-12-28
+
+### Neu
+
+- **Plugins für eine einzelne Gruppe:** Ein Plugin kann jetzt genau einer Gruppe gehören, auch einer privaten. Ein Vereins-Admin wählt sie, und nur ihre
+  Mitglieder sehen es.
+- **Beispiel-Plugin „Helferplan“:** Eine Gruppe plant die Veranstaltungen des Jahres, auch wenn Tag oder Uhrzeit noch offen sind, und trägt sich als
+  Hauptverantwortliche, Helfer oder Lehrlinge ein. Zu jeder Veranstaltung mit festem Tag führt clubforge einen Termin in der Gruppe; Eintragung und Zusage
+  sind dasselbe. Fehlt noch jemand, erinnert clubforge sechs und zwei Wochen vorher.
+- **Google-Gruppen:** Wer in einer Google-Gruppe eures Workspace ist, kommt automatisch in die zugeordnete Gruppe der App, auch in eine private, und
+  verlässt sie wieder, wenn die Mitgliedschaft in Google endet. Von Hand Aufgenommene bleiben. Einrichten unter Verwaltung › Mitglieder › Google-Gruppen (Standard aus).
+
 ## [0.8.18] - 2026-12-28
 
 ### Neu

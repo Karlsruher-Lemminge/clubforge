@@ -84,4 +84,5 @@ export * from './wipe';
 export * from './webkit';
 export * from './session-refresh';
 export * from './share';
+export * from './google-groups';
 export * from './sync-transport';

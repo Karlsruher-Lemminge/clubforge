@@ -11,6 +11,7 @@
   "reminder": "Reminder before {event.the.dat}",
   "min_participants": "Minimum participants not reached (24 h before)",
   "late_decline": "Cancellation in the last 24 hours before the start",
+  "helpers_missing": "People are still needed for {event.a.acc} in the helper plan",
   "commitment_removed": "Response removed ({member.one} left)",
   "track_changed": "Route added or changed on {event.a.dat}",
   "chat_message": "New message in a conversation I follow",

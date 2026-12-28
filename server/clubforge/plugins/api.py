@@ -64,6 +64,7 @@ def installed(p: CurrentPrincipal) -> list[dict]:
                 "slots": [i.model_dump(mode="json", exclude_none=True, exclude={"visible_to"}) for i in m.slots
                           if shown and (i.visible_to is None or roles & set(i.visible_to))],
                 "collections": _collections(m, roles), "group_ids": _group_ids(conn, x),
+                "group": registry.own_group(conn, x),
                 "consent": consent.valid(conn, x.id),
                 # Wartende Einsendungen aus öffentlichen Formularen; null, wenn die Person hier nichts prüft
                 "submissions": public_form.waiting(conn, x, roles),

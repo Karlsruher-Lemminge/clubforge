@@ -23,6 +23,7 @@ Löschwünsche beantwortet und wer das übernimmt, wenn jemand aufhört.
 | nichts | solange die Person nicht zustimmt und kein Recht etwas anderes sagt |
 | **Kennung**: eine zufällige Nummer, bei jedem Plugin eine andere | Zustimmung der Person, oder sie schickt dem Dienst selbst ein Formular oder drückt einen seiner Knöpfe |
 | Name | Recht `identity:name` und Zustimmung |
+| Name bei einer Eintragung | nur in Plugins für eine einzelne Gruppe mit [verknüpften Sammlungen](referenz/sammlungen.md#verknüpfte-sammlungen), **ohne** Zustimmung: Wer das Plugin öffnen kann, sieht die Namen auch am Termin der Gruppe |
 | Rollen im Plugin, nicht private Gruppen | Recht `identity:roles` und Zustimmung |
 | Mitgliederliste: Namen, Mitglieds-ID, Eintrittsjahr und Profilfelder, die jemand für „alle Mitglieder“ freigegeben hat | Recht `members:read`. Der **Dienst** liest sie nach der Freigabe durch den Verein **ohne** Zustimmung der einzelnen Personen |
 | Adressen für die Anmeldung | gibt clubforge Plugins nicht |

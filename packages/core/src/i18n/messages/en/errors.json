@@ -64,6 +64,8 @@
     "too_many_participants": "A conversation has at most 10 people.",
     "message_deleted": "The message was deleted.",
     "not_a_group": "That only works in conversations with several people.",
-    "server_error": "The server could not carry this out."
-  }
+    "server_error": "The server could not carry this out.",
+    "google_managed": "This membership comes from one of the club's Google groups and can only be changed there."
+  },
+  "google_managed": "This membership comes from one of the club's Google groups and can only be changed there."
 }

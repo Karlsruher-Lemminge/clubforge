@@ -30,6 +30,7 @@ interface Opened {
   publisher: string;
   scopes: string[];
   settings: Record<string, unknown>;
+  group?: { id: string; name: string; admin: boolean } | null;
   pages: Page[];
   /** `null`: ohne Identität */
   person: string | null;
@@ -295,6 +296,7 @@ function run(p: Opened, page: Page, target?: string) {
       colors: { bg: theme.bg, surface: theme.surface, text: theme.text, muted: theme.muted, border: theme.border, primary: theme.primary, onPrimary: theme.onPrimary, danger: theme.danger },
       target,
       settings: p.settings,
+      group: p.group,
     }),
     handlers: pluginHandlers(p.slug, p.person === null ? 'none' : 'required', api, ui),
     onClose: (reason) => {

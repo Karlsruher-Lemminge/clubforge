@@ -451,6 +451,22 @@ def event_created(ctx: Ctx) -> Iterable[Notice]:
         yield Notice(m, title, body, f"/events/{first.id}", starts_at=first.start_at)
 
 
+def helpers_missing(ctx: Ctx) -> Iterable[Notice]:
+    """Helferplan: Es fehlt noch jemand. An die ganze Gruppe; das Ereignis entsteht nur, solange es so ist."""
+    o = ctx.conn.execute(text("""SELECT o.id, coalesce(o.title_override, e.title) AS title, o.start_at
+                                 FROM occurrence o JOIN event e ON e.id = o.event_id AND e.deleted_at IS NULL
+                                 WHERE e.id = :e AND o.cancelled_at IS NULL ORDER BY o.start_at LIMIT 1"""),
+                         {"e": ctx.aggregate_id}).one_or_none()
+    if o is None:
+        return
+    n = ctx.payload["missing"]
+    for m in sorted(event_audience(ctx.conn, ctx.aggregate_id), key=str):
+        loc = _loc(ctx, m)
+        title = _L(loc, "notify.helpers_missing_one", "Eine Person fehlt noch: {title}", title=o.title) if n == 1 else \
+            _L(loc, "notify.helpers_missing", "{count} Personen fehlen noch: {title}", count=n, title=o.title)
+        yield Notice(m, title, _when(o.start_at, loc), f"/events/{o.id}", starts_at=o.start_at)
+
+
 def series_new_occurrence(ctx: Ctx) -> Iterable[Notice]:
     """F-NOT-02 AK4: wer „über neue Termine dieser Serie benachrichtigen“ gewählt hat."""
     p = ctx.payload

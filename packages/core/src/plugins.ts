@@ -22,6 +22,8 @@ export interface InstalledPlugin {
   slots?: unknown[];
   blocks?: unknown[];
   group_ids?: string[] | null;
+  /** Nur mit `private_group` im Manifest */
+  group?: { id: string; name: string; admin: boolean } | null;
   /** Nur Werte mit `page: true` */
   settings: Record<string, unknown>;
 }
