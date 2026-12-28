@@ -36,6 +36,7 @@ import {
   Q_JOIN_REQUESTS,
   Q_MESSAGES,
   Q_MY_RUDEL,
+  Q_RECENT_RUDEL,
   Q_NOTIFICATION_PREFS,
   Q_NOTIFICATIONS,
   Q_OCCURRENCE,
@@ -136,6 +137,7 @@ export interface UpcomingRow extends RideSummary {
   rsvp_opens_at?: string | null;
   source_name?: string | null;
   responsible_ids?: string | null;
+  created_by?: string | null;
   /** online nachgeladen, älter als das Sync-Fenster (archive.ts): nur lesen, ohne Zahlen */
   archived?: boolean;
 }
@@ -515,6 +517,13 @@ export const usePlaces = () => useQuery<{ id: string; name: string; address: str
 export function useMyRudel() {
   const me = useMe();
   return useQuery<RudelRow>(Q_MY_RUDEL, [me]);
+}
+
+/** IDs der Gruppen, für die ich zuletzt Termine angelegt habe */
+export function useRecentRudel(): string[] {
+  const me = useMe();
+  const { data } = useQuery<{ id: string }>(Q_RECENT_RUDEL, [me]);
+  return useMemo(() => data.map((r) => r.id), [data]);
 }
 
 export interface NextStart {

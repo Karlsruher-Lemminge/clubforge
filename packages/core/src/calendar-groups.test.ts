@@ -29,14 +29,23 @@ describe('Kalender und Gruppen', () => {
 
 describe('isMyOccurrence', () => {
   it('zählt Zusagen und Fahrten, nicht Absagen oder fehlende Antwort', () => {
-    expect(isMyOccurrence({ my_status: 'going' })).toBe(true);
-    expect(isMyOccurrence({ my_status: 'maybe' })).toBe(true);
-    expect(isMyOccurrence({ my_status: 'waitlist' })).toBe(true);
-    expect(isMyOccurrence({ my_status: 'declined' })).toBe(false);
-    expect(isMyOccurrence({ my_status: null })).toBe(false);
-    expect(isMyOccurrence({ my_status: null, my_ride: 'r1' })).toBe(true);
-    expect(isMyOccurrence({ my_status: 'declined', my_ride: 'r1' })).toBe(true);
-    expect(isMyOccurrence({ my_status: null, my_ride_passengers: 0 })).toBe(true);
-    expect(isMyOccurrence({ my_status: null, my_ride_passengers: null })).toBe(false);
+    expect(isMyOccurrence({ my_status: 'going' }, 'ich')).toBe(true);
+    expect(isMyOccurrence({ my_status: 'maybe' }, 'ich')).toBe(true);
+    expect(isMyOccurrence({ my_status: 'waitlist' }, 'ich')).toBe(true);
+    expect(isMyOccurrence({ my_status: 'declined' }, 'ich')).toBe(false);
+    expect(isMyOccurrence({ my_status: null }, 'ich')).toBe(false);
+    expect(isMyOccurrence({ my_status: null, my_ride: 'r1' }, 'ich')).toBe(true);
+    expect(isMyOccurrence({ my_status: 'declined', my_ride: 'r1' }, 'ich')).toBe(true);
+    expect(isMyOccurrence({ my_status: null, my_ride_passengers: 0 }, 'ich')).toBe(true);
+    expect(isMyOccurrence({ my_status: null, my_ride_passengers: null }, 'ich')).toBe(false);
+  });
+
+  it('zählt Termine, für die ich verantwortlich bin; ohne Verantwortliche die selbst angelegten', () => {
+    expect(isMyOccurrence({ responsible_ids: '["ich"]', created_by: 'x' }, 'ich')).toBe(true);
+    expect(isMyOccurrence({ my_status: 'declined', responsible_ids: '["ich"]' }, 'ich')).toBe(true);
+    expect(isMyOccurrence({ responsible_ids: '["x"]', created_by: 'ich' }, 'ich')).toBe(false);
+    expect(isMyOccurrence({ responsible_ids: '[]', created_by: 'ich' }, 'ich')).toBe(true);
+    expect(isMyOccurrence({ responsible_ids: null, created_by: 'x' }, 'ich')).toBe(false);
+    expect(isMyOccurrence({ created_by: null }, 'ich')).toBe(false);
   });
 });

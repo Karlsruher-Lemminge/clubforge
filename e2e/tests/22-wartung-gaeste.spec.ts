@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { answer, fixtureId, openApp, openOccurrence, unfold, viaClub } from './helpers';
+import { answer, fixtureId, occMenu, openApp, openOccurrence, unfold, viaClub } from './helpers';
 
 test('Wartung: Admin kündigt an, Mitglied sieht den Hinweis; Fenster jetzt → „Wartungsarbeiten im Gange“', async ({ browser }) => {
   const a = await openApp(browser, 'ada');
@@ -81,7 +81,7 @@ test('Gäste je Termin: Tom schaltet sie nur für diesen Termin ab und wieder au
   const id = await fixtureId(tom.page, 'E2E Gäste');
   const setGuests = async (mode: 'off' | 'event') => {
     await openOccurrence(tom.page, id);
-    await tom.page.getByTestId('occ-edit').first().click();
+    await occMenu(tom.page, 'occ-edit');
     await expect(tom.page.getByTestId('edit-single')).toBeVisible();
     await tom.page.getByTestId(`occ-guests-${mode}`).click();
     await tom.page.getByTestId('occ-save').click();

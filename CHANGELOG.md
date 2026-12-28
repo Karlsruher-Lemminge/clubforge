@@ -6,6 +6,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **Seite eines Termins:** Sie ist deutlich ruhiger. Die Beschreibung steht oben, darunter bleiben vier Zeilen für Ort, Teilnehmende, Chat und
+  Erinnerung. Mitfahrten erscheinen, sobald es eine gibt; vorher genügt der Link „Mitfahrt anbieten“. Bearbeiten, Anhängen und der
+  Änderungsverlauf liegen im Menü „…“.
+- **Gruppen beim Anlegen eines Termins:** Wer in mehr als zehn Gruppen ist, sieht die gewählten und zuletzt verwendeten; alle übrigen stehen in
+  einer Liste mit Suche.
+- **Einführung:** Der Schritt mit den Gruppen zeigt auch, wo du schon dabei bist. Dort kannst du auch gleich wieder austreten.
+- **Kalender, „Meine“:** Zeigt jetzt auch Termine, für die du verantwortlich bist, auch ohne eigene Zusage.
+
 ### Behoben
 
 - **Anmeldung auf Android:** „Weiter“, „Link senden“ und „Anmelden“ bleiben bei offener Tastatur sichtbar, wie schon auf dem iPhone.

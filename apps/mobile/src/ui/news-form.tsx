@@ -381,7 +381,7 @@ export function NewsForm({
             </View>
           ) : null}
 
-          <FoldRow testID="news-more" icon={SlidersHorizontal} title={tr('news.form.more')} subtitle={moreText} startOpen={!!v.pinned || !v.comments_enabled}>
+          <FoldRow testID="news-more" icon={SlidersHorizontal} title={tr('news.form.more')} strong subtitle={moreText} startOpen={!!v.pinned || !v.comments_enabled}>
             <Group>
               <SwitchRow testID="news-comments" label={tr('news.form.commentsAllowed')} value={v.comments_enabled} onChange={(x) => set('comments_enabled', x)} />
               <View style={{ padding: 12 }}>

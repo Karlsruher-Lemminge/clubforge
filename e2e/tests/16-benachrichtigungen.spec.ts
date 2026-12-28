@@ -297,12 +297,12 @@ test('Ruhezeit, Rudel und Termin: Einstellungen bleiben auf dem Server (F-NOT-02
        JOIN event e ON e.id = p.event_id JOIN member m ON m.id = p.member_id WHERE m.email = $1 AND e.title = $2`,
       [EMAIL.mia, title],
     ).then((r) => r[0] ?? null);
-  await mia.page.getByTestId('event-notify-new').click();
   await mia.page.getByTestId('event-reminder').click();
+  await mia.page.getByTestId('event-notify-new').click();
   await mia.page.getByTestId('event-reminder-30').click();
   await expect.poll(pref, { timeout: 30_000 }).toEqual({ n: true, r: 30 });
-  await mia.page.getByTestId('event-notify-new').click();
   await mia.page.getByTestId('event-reminder').click();
+  await mia.page.getByTestId('event-notify-new').click();
   await mia.page.getByTestId('event-reminder-120').click(); // 2 Stunden = Standard
   await expect.poll(pref, { timeout: 30_000 }).toBe(null); // beides Standard: keine Zeile
   for (const s of [tom, mia]) await s.ctx.close();

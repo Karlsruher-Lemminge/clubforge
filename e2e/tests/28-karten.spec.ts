@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { gotoCalendar, openApp, openOccurrence, ownerSql, openFormRow } from './helpers';
+import { gotoCalendar, occMenu, openApp, openFormRow, openOccurrence, ownerSql } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -69,6 +69,7 @@ test('Karte am Termin: Strecke mit Grundkarte, Höhenprofil koppelt, Ort mit „
   await expect(place).toBeVisible();
   await expect(place.getByTestId('place-route')).toBeVisible();
   const placeMap = tom.page.getByTestId('occurrence-map');
+  if (maps) await placeMap.scrollIntoViewIfNeeded(); // die Karte lädt erst in Sichtweite
   await expect(placeMap.locator('canvas')).toHaveCount(maps ? 1 : 0, { timeout: 30_000 });
 
   // Strecke hochladen (ohne Zeitstempel: kein Hinweis)
@@ -76,7 +77,7 @@ test('Karte am Termin: Strecke mit Grundkarte, Höhenprofil koppelt, Ort mit „
   const tilesPath = maps ? new URL(manifest.maps.pmtiles).pathname : '';
   const tiles = maps ? tom.page.waitForResponse((r) => new URL(r.url()).pathname === tilesPath && r.status() === 206, { timeout: 60_000 }) : null;
   const gpxChooser = tom.page.waitForEvent('filechooser');
-  await tom.page.getByTestId('occurrence-attach').click();
+  await occMenu(tom.page, 'occurrence-attach');
   await (await gpxChooser).setFiles({ name: 'Kartenrunde.gpx', mimeType: 'application/gpx+xml', buffer: gpx() });
   const route = tom.page.getByTestId('route-view');
   await expect(route.getByTestId('route-name-text')).toHaveText('E2E Kartenrunde', { timeout: 60_000 });
@@ -113,7 +114,7 @@ test('Karte am Termin: Strecke mit Grundkarte, Höhenprofil koppelt, Ort mit „
 
   // PDF anhängen: der Worker rendert die erste Seite, die App zeigt die Vorschau statt des Symbols
   const pdfChooser = tom.page.waitForEvent('filechooser');
-  await tom.page.getByTestId('occurrence-attach').click();
+  await occMenu(tom.page, 'occurrence-attach');
   await (await pdfChooser).setFiles({ name: `Ausschreibung-${run}.pdf`, mimeType: 'application/pdf', buffer: pdf() });
   const preview = tom.page.getByTestId('file-preview').locator('img');
   await expect(preview).toHaveAttribute('src', /\/api\/v1\/files\/|X-Amz-Signature/, { timeout: 90_000 });

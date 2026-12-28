@@ -91,11 +91,13 @@ export function CheckFace({ checked, disabled, round }: { checked: boolean; disa
 }
 
 /** Ankreuzbare Zeile; die ganze Zeile trifft. */
-export function CheckRow({ label, sub, dot, checked, onChange, disabled, single, testID }: {
+export function CheckRow({ label, sub, dot, leading, checked, onChange, disabled, single, testID }: {
   label: string;
   sub?: string;
   /** Gruppenfarbe; leer zeigt einen neutralen Punkt */
   dot?: string | null;
+  /** Bild vor dem Namen statt des Farbpunkts */
+  leading?: ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
@@ -122,6 +124,7 @@ export function CheckRow({ label, sub, dot, checked, onChange, disabled, single,
       ]}
     >
       <CheckFace checked={checked} disabled={disabled} round={single} />
+      {leading}
       {dot === undefined ? null : <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: dot && /^#[0-9a-f]{6}$/i.test(dot) ? dot : t.muted }} />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ fontSize: FS.md, color: disabled ? t.muted : t.text }}>{label}</Text>

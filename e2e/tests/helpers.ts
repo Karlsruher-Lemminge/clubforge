@@ -276,6 +276,12 @@ export async function unfold(page: Page, row: 'occ-people' | 'rides') {
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 }
 
+/** Eintrag im Menü „…“ der Terminseite: Bearbeiten, Anhängen oder Änderungsverlauf. */
+export async function occMenu(page: Page, item: 'occ-edit' | 'occurrence-attach' | 'occ-history') {
+  await page.getByTestId('occ-menu').first().click();
+  await page.getByTestId(item).click();
+}
+
 /** Karte eines Plugins unter „Verein“ aufklappen: Dort steht sie als Zeile. */
 export async function unfoldCard(card: Locator) {
   const toggle = card.locator('[data-testid$="-toggle"]').first();

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { openApp, viaClub } from './helpers';
+import { occMenu, openApp, viaClub } from './helpers';
 
 /**
  * Termin neben der Kalenderliste (SPEC-darstellung § 1.1): nur in der Ansicht „Liste“ und ab derselben Breite wie Chats und
@@ -79,7 +79,7 @@ test('Bearbeiten und Anlegen sind ganze Seiten', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'ada', DESKTOP);
   await openList(page);
   await rows(page).first().click();
-  await page.getByTestId('occ-edit').click();
+  await occMenu(page, 'occ-edit');
   await expect(page).toHaveURL(/\/events\/edit\//);
   await expect(page.getByTestId('split-list')).toHaveCount(0);
   await page.goBack();

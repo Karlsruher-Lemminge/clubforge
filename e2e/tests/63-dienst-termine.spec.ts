@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { gotoCalendar, openApp, viaClub } from './helpers';
+import { gotoCalendar, occMenu, openApp, viaClub } from './helpers';
 
 test('Termine eines Dienstkontos: erscheinen mit Namen, eine Änderung von Hand bleibt, bis man den Termin wieder überlässt', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'ada');
@@ -38,7 +38,7 @@ test('Termine eines Dienstkontos: erscheinen mit Namen, eine Änderung von Hand 
   await gotoCalendar(page);
   await page.locator('[data-testid^="occ-"]', { hasText: title }).first().click();
   await expect(page.getByTestId('occ-source')).toHaveText(`über ${name}`);
-  await page.getByTestId('occ-edit').click();
+  await occMenu(page, 'occ-edit');
   await expect(page.getByTestId('event-source')).toContainText(name);
   await expect(page.getByTestId('event-source-hand')).toHaveCount(0);
   await page.getByTestId('occ-title').fill(byHand);
@@ -50,7 +50,7 @@ test('Termine eines Dienstkontos: erscheinen mit Namen, eine Änderung von Hand 
   await expect(page.getByText('Marktplatz').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(byHand).first()).toBeVisible();
 
-  await page.getByTestId('occ-edit').click();
+  await occMenu(page, 'occ-edit');
   await expect(page.getByTestId('event-source-hand')).toContainText('Titel');
   await page.getByTestId('event-source-follow').click();
   await page.getByTestId('event-source-follow-confirm').click();

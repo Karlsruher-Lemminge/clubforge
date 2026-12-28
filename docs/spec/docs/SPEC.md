@@ -273,7 +273,7 @@ Als Rudel-Admin lege ich fest, wer in meinem Rudel was darf.
 **F-EVT-01: Kalender ansehen**
 - AK1: **Liste** (Standard am Handy): kommende Termine gruppiert nach Tagen, unbegrenztes Nachladen, „Heute“-Sprungmarke.
 - AK2: **Woche** (Standard ab Tablet-Breite, SPEC-darstellung § 1.1) und **Monat** als weitere Ansichten; am Handy klappt der Monat auf eine Woche zu (SPEC-darstellung § 1.2).
-- AK3: Filter: meine Rudel (Standard), einzelne Rudel, „nur Zusagen“, Abteilung. Die Filterwahl bleibt pro Gerät gespeichert.
+- AK3: Filter: meine Rudel (Standard), einzelne Rudel, „Meine“ (eigene Zusagen, Fahrten und Termine, für die ich verantwortlich bin; ohne Verantwortliche zählt, wer den Termin angelegt hat), Abteilung. Die Filterwahl bleibt pro Gerät gespeichert.
 - AK4: Jeder Termin zeigt Uhrzeit, Titel, Rudel-Farbe, Ort (kurz) und meinen Zusage-Status (Symbol und Farbe, nicht nur Farbe), bei Limit zusätzlich die Belegung („14/16“).
 - AK5: Abgesagte Termine bleiben sichtbar: durchgestrichen, mit Grund und Markierung „abgesagt“.
 

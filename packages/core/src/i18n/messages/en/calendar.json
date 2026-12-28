@@ -175,6 +175,8 @@
   "detail": {
     "untilWhen": "{until}, {when}",
     "reminder": "Reminder",
+    "reminderIs": "Reminder: {when}",
+    "more": "More actions",
     "attachments": "Attachments",
     "share": "Share or add to calendar",
     "shareLink": "Share link",
@@ -361,6 +363,11 @@
     "visClubHelp": "All {members} of the club see {theAcc}",
     "visPrivateHelp": "Only people you choose",
     "whichGroups": "Which {other}? Choose one or more",
+    "recentGroups": "Recently used",
+    "allGroups": "All {count} {other}",
+    "pickGroups": "Choose {other}",
+    "everyGroup": "All {other}",
+    "takeGroups": "Apply ({count})",
     "invite": "Who are you inviting?",
     "responsible": "Responsible",
     "noGroupChosen": "{^none} chosen",
@@ -448,11 +455,11 @@
     "mine": "Mine",
     "open": "No reply yet",
     "emptyOpen": "You have replied to everything in the next 90 days.",
-    "emptyMine": "You haven’t said yes to anything in the next 90 days.",
-    "emptyMineDay": "You haven’t said yes to anything on this day.",
+    "emptyMine": "You have nothing coming up in the next 90 days.",
+    "emptyMineDay": "You have nothing on this day.",
     "showAll": "Show all {events}",
     "emptyOpenTitle": "All answered",
-    "emptyMineTitle": "Nothing accepted yet"
+    "emptyMineTitle": "No {events} of your own yet"
   },
   "gesture": {
     "said": "{title}: {answer}",

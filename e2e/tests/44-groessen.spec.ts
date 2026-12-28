@@ -8,7 +8,7 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 
-import { answer, chatRow, type DeviceOptions, expectLayout, gotoCalendar, gotoHome, openApp, openChannel, openChats, ownerSql, type Persona, say, viaClub } from './helpers';
+import { answer, chatRow, type DeviceOptions, expectLayout, gotoCalendar, gotoHome, occMenu, openApp, openChannel, openChats, ownerSql, type Persona, say, viaClub } from './helpers';
 
 test.describe.configure({ timeout: 300_000 });
 test.use({ actionTimeout: 30_000 });
@@ -118,7 +118,7 @@ test('Termin anlegen und zusagen', async ({ browser }) => {
   await expect(t.getByTestId('my-status')).toHaveText('Dabei');
   await tom.check('Termin');
 
-  await t.getByTestId('occ-edit').click();
+  await occMenu(t, 'occ-edit');
   await expect(t.getByTestId('edit-single')).toBeVisible({ timeout: 30_000 });
   await tom.check('Termin bearbeiten');
   await tom.ctx.close();
