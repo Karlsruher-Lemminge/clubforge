@@ -6,6 +6,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.9.0] - 2026-12-28
+
+Die Versionen 0.8.13 bis 0.8.19 waren Zwischenstände ohne eigenes Release. Ihre Änderungen sind in 0.9.0 enthalten und stehen in den
+Abschnitten darunter.
+
 ### Neu
 
 - **Zweiter Schritt beim Anmelden:** Zusätzlich zu Mail-Link oder Google lässt sich das Konto mit einem Passkey (Gesicht, Finger oder PIN) oder einer
@@ -1720,7 +1725,11 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.9...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.12...v0.9.0
+[0.8.12]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.11...v0.8.12
+[0.8.11]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.10...v0.8.11
+[0.8.10]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.9...v0.8.10
 [0.8.9]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.8...v0.8.9
 [0.8.8]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
 [0.8.7]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
