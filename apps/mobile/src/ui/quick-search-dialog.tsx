@@ -33,6 +33,7 @@ import { type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, type Text
 
 import { useAllTerms, useClubConfig, useModules } from '../club-config';
 import { type DirectoryRow, useDirectory, useDiscoverRudel, useIsClubAdmin, useLocalSearch, useMyRudel, useSearchContext } from '../data';
+import { useGroupTone } from '../group-tones';
 import { useI18n } from '../i18n';
 import { deviceHits, type Hit, hitTarget, useServerSearch } from '../search';
 import { useMe } from '../session';
@@ -41,7 +42,8 @@ import { leaveFromSheet } from './back';
 import { openLink } from './club-links';
 import { FS } from './fonts';
 import { CalendarDays, Car, ChevronRight, ExternalLink, FileText, type IconType, MessageCircle, Newspaper, Plug, Search, Settings, User, Users, X } from './icons';
-import { IconButton, Text, TextInput } from './kit';
+import { GroupAvatar } from './group-icon';
+import { Avatar, IconButton, Text, TextInput } from './kit';
 import { AppModal } from './modal';
 import { CARD_RADIUS, useTheme } from './theme';
 
@@ -162,12 +164,12 @@ function useQuickResults(typed: string): { sections: QuickSection[]; pending: bo
   if (!typed) return { sections: [{ kind: 'page', rows: entries.filter((e) => e.kind === 'page').slice(0, START_PAGES) }], pending: false, searching: false, failed: false, offline: !online };
   const groups = [...mine, ...discover]
     .filter((r, i, a) => a.findIndex((x) => x.id === r.id) === i && r.kind !== 'all_members' && !r.archived_at)
-    .map((r): Entry => ({ key: `rudel-${r.id}`, kind: 'group', title: r.name, href: `/groups/${r.id}` }));
+    .map((r): Entry => ({ key: `rudel-${r.id}`, kind: 'group', title: r.name, face: { id: r.id, name: r.name, color: r.color }, href: `/groups/${r.id}` }));
   const fixed = (['page', 'app', 'club', 'admin'] as const).flatMap((kind) => matchEntries(typed, entries.filter((e) => e.kind === kind), QUICK_LIMIT[kind]));
   const rows: QuickRow[] = [
     ...fixed,
     ...matchEntries(typed, groups, QUICK_LIMIT.group),
-    ...(deep && ask ? [...people.data.map((p): QuickRow => ({ key: `person-${p.id}`, kind: 'person', title: p.display_name, sub: personSub(p), href: `/members/${p.id}` })), ...rowsOf(device.shown)] : []),
+    ...(deep && ask ? [...people.data.map((p): QuickRow => ({ key: `person-${p.id}`, kind: 'person', title: p.display_name, sub: personSub(p), face: { id: p.id, name: p.display_name, color: p.avatar_color }, href: `/members/${p.id}` })), ...rowsOf(device.shown)] : []),
   ];
   return {
     sections: quickSections(rows, rowsOf(extra)),
@@ -183,6 +185,7 @@ export function QuickSearchDialog({ onClose }: { onClose: () => void }) {
   const { t: tr } = useI18n();
   const terms = useAllTerms();
   const { height } = useWindowDimensions();
+  const tone = useGroupTone();
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   // Enter vor dem Ergebnis: geöffnet wird erst, was zum getippten Begriff gehört
@@ -258,7 +261,15 @@ export function QuickSearchDialog({ onClose }: { onClose: () => void }) {
         onPress={() => go(r)}
         style={(s) => [styles.row, on && { backgroundColor: t.surface2 }, s.pressed && { opacity: 0.8 }]}
       >
-        <Icon size={20} color={on ? t.text : t.muted} strokeWidth={1.8} />
+        {r.face && r.kind === 'person' ? (
+          <Avatar id={r.face.id} name={r.face.name} color={r.face.color} size={28} />
+        ) : r.face ? (
+          <GroupAvatar id={r.face.id} name={r.face.name} color={tone(r.face.id, r.face.color)} size={28} />
+        ) : (
+          <View style={{ width: 28, alignItems: 'center' }}>
+            <Icon size={20} color={on ? t.text : t.muted} strokeWidth={1.8} />
+          </View>
+        )}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
             {r.title}

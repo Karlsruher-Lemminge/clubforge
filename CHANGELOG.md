@@ -15,6 +15,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   einer Liste mit Suche.
 - **Einführung:** Der Schritt mit den Gruppen zeigt auch, wo du schon dabei bist. Dort kannst du auch gleich wieder austreten.
 - **Kalender, „Meine“:** Zeigt jetzt auch Termine, für die du verantwortlich bist, auch ohne eigene Zusage.
+- **Suche:** Die Treffer stehen weiter oben. Jede Art kommt nur noch einmal vor, Älteres reiht sich ein, sobald es da ist, und Wörter, die mit
+  dem Suchwort beginnen, stehen vorn: „to“ findet zuerst Tom. Am Handy liegen Zeitraum, Gruppe, Person und Reihenfolge hinter einem
+  Filterknopf, am Rechner ist die Trefferliste breiter und die Vorschau steht rechts, auch am Tablet im Querformat.
+- **Suche ohne Suchwort:** Filter allein genügen, zum Beispiel alles von einer Person oder aus der letzten Woche. Die leere Suche zeigt
+  Beispiele dafür. Findet sie nichts, schlägt sie ähnliche Wörter vor.
+- **Schnellsuche:** Personen erscheinen mit Bild, Gruppen mit ihrem Symbol.
+
+### Behoben
+
+- **Suche:** Direkt nach dem Öffnen stand dort „Keine Verbindung“, obwohl die App nur noch verband.
 
 ## [0.8.19] - 2026-12-28
 

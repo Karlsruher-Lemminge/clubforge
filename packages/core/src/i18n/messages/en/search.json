@@ -4,12 +4,10 @@
   "placeholderAll": "{^events}, messages, {members}",
   "clear": "Clear search term",
   "needsConnection": "Search needs a connection.",
-  "offline": "No connection. Searching this device only; older items, rides and files come from the server once you are back online.",
-  "needsNet": "Needs a connection.",
+  "offline": "No connection. Older items, rides and files are still missing.",
   "unavailable": "Search is not available right now. Please try again in a moment.",
   "running": "Searching …",
   "empty": "Nothing found. Try another term.",
-  "emptyHint": "Try another term, for example just part of a word.",
   "recent": "Recent searches",
   "recentClear": "Clear",
   "browse": {
@@ -35,7 +33,6 @@
   "files": "Files",
   "file": "File",
   "rideAt": "Leaves {day}, {time}",
-  "best": "{day}, next date",
   "past": "over",
   "similar": "similar",
   "similarHint": "Found by meaning, the word itself does not appear",
@@ -62,7 +59,19 @@
     "range": "Date",
     "person": "From",
     "byName": "from {name}",
-    "clear": "Remove {label}"
+    "clear": "Remove {label}",
+    "open": "Filters",
+    "title": "Filters",
+    "count": {
+      "one": "Filters, {count} set",
+      "other": "Filters, {count} set"
+    },
+    "show": "Show results",
+    "anytime": "Any time",
+    "pickDays": "Pick days",
+    "other": "Choose another",
+    "everyone": "Everyone",
+    "pickPerson": "Choose a person"
   },
   "sort": {
     "label": "Sort",
@@ -100,10 +109,6 @@
     "group": "Only in {name}",
     "type": "Only {label}"
   },
-  "local": "On this device",
-  "localHint": "instant, also offline",
-  "server": "Across the club, older too",
-  "serverRunning": "searching …",
   "time": {
     "today": "Today",
     "coming": "Upcoming",
@@ -124,6 +129,18 @@
     "empty": "Pick a hit to see it here.",
     "label": "Preview"
   },
-  "kinds": "Kind",
-  "emptyTitle": "Nothing found"
+  "stillSearching": "Still looking for older items …",
+  "emptyFor": "Nothing for “{q}”",
+  "emptyFiltered": "Nothing found",
+  "tryFilter": "Tap the suggestion above to use it as a filter.",
+  "didYouMean": "Did you mean one of these?",
+  "lookDirect": "Or look directly",
+  "olderHint": "Add a word to find older items too.",
+  "tips": {
+    "title": "Find more this way",
+    "person": "from {name}",
+    "personHint": "Only what {name} wrote",
+    "lastWeek": "last week",
+    "lastWeekHint": "Only from this period"
+  }
 }

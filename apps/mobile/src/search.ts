@@ -2,7 +2,7 @@
  * Suche, die die Seite „Suche“ und die Schnellsuche teilen (SPEC-v2 § 6): Treffer vom Server und vom Gerät in einem Format und
  * ihr Sprungziel.
  */
-import { addDays, filterParams, markdownToPlain, type ModuleKey, mondayOf, Q_BROWSE_FILES, Q_BROWSE_MENTIONS, Q_BROWSE_WEEK, rangeIso, type SearchFilters, snippetOf, todayValue } from '@clubforge/core';
+import { addDays, filterParams, markdownToPlain, type ModuleKey, mondayOf, Q_BROWSE_FILES, Q_BROWSE_MENTIONS, Q_BROWSE_WEEK, rangeIso, type SearchFilters, snippetOf, startsWords, todayValue } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -27,6 +27,8 @@ export interface Hit {
   match?: 'word' | 'meaning' | 'both';
   /** vom Gerät, nicht vom Server */
   local?: boolean;
+  /** Suchwort nur mitten in einem Wort gefunden („to“ in „Protokoll“): steht hinter den Wortanfängen */
+  inside?: boolean;
 }
 
 /** Treffer je Art vom Server und Schritt für „Weitere laden“; mehr als `SERVER_MAX` gibt der Server nicht her. */
@@ -51,12 +53,12 @@ export function deviceHits(local: ReturnType<typeof useLocalSearch>, words: stri
   for (const o of local.occurrences) {
     if (seen.has(o.event_id)) continue;
     seen.add(o.event_id);
-    out.push({ type: 'event', id: o.event_id, title: o.title, snippet: o.description ? snippetOf(markdownToPlain(o.description), words) : '', occurrence_id: o.occurrence_id, at: o.start_at, local: true });
+    out.push({ type: 'event', id: o.event_id, title: o.title, snippet: o.description ? snippetOf(markdownToPlain(o.description), words) : '', occurrence_id: o.occurrence_id, at: o.start_at, local: true, inside: !startsWords(`${o.title} ${o.description ?? ''}`, words) });
   }
   for (const m of local.messages)
-    out.push({ type: 'message', id: m.id, title: '', snippet: snippetOf(markdownToPlain(m.body, { chat: true }), words), conversation_id: m.conversation_id, author_id: m.author_id, source_name: m.source_name, at: m.created_at, local: true });
+    out.push({ type: 'message', id: m.id, title: '', snippet: snippetOf(markdownToPlain(m.body, { chat: true }), words), conversation_id: m.conversation_id, author_id: m.author_id, source_name: m.source_name, at: m.created_at, local: true, inside: !startsWords(m.body, words) });
   for (const n of local.news)
-    out.push({ type: 'news', id: n.id, title: n.title, snippet: snippetOf(markdownToPlain(n.body), words), news_id: n.id, author_id: n.author_id, at: n.published_at, local: true });
+    out.push({ type: 'news', id: n.id, title: n.title, snippet: snippetOf(markdownToPlain(n.body), words), news_id: n.id, author_id: n.author_id, at: n.published_at, local: true, inside: !startsWords(`${n.title} ${n.body}`, words) });
   return out;
 }
 

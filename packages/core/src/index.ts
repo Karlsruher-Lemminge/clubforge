@@ -69,6 +69,7 @@ export * from './rsvp-opens';
 export * from './schema';
 export * from './search';
 export * from './search-filters';
+export * from './search-rank';
 export * from './split';
 export * from './store';
 export * from './sync-confirm';

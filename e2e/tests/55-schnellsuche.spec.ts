@@ -185,7 +185,7 @@ test('Texte blockierter Personen und selbst gemeldete Nachrichten zugeklappt, au
     await page.keyboard.press('Escape');
 
     await page.goto(`/search?q=${word}`);
-    await expect(page.locator('[data-testid="search-local"], [data-testid="search-server"]').getByTestId('search-hit-blocked')).toHaveCount(4, { timeout: 60_000 });
+    await expect(page.getByTestId('search').getByTestId('search-hit-blocked')).toHaveCount(4, { timeout: 60_000 });
     await expect(page.locator('body')).not.toContainText('geheim');
   } finally {
     await ctx.close();

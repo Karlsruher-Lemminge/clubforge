@@ -1011,7 +1011,8 @@ export function useLocalSearch(words: string[], f: SearchFilters) {
   const me = useMe();
   const nowIso = useNowIso(60_000);
   const { since, until } = rangeIso(f);
-  const w = JSON.stringify(words.length ? words : ['\u0000']);
+  // Ohne Wörter nur, wenn ein Filter gesetzt ist („alles von Nora“)
+  const w = JSON.stringify(words.length || f.author || f.rudel || f.from || f.to ? words : ['\u0000']);
   const params = [w, since, until, f.author ?? null, f.rudel ?? null, nowIso];
   const occurrences = useQuery<LocalOccurrenceHit>(Q_LOCAL_SEARCH_OCCURRENCES, params);
   const messages = useQuery<LocalMessageHit>(Q_LOCAL_SEARCH_MESSAGES, params);
@@ -1033,14 +1034,18 @@ export function useLocalSearch(words: string[], f: SearchFilters) {
 export function useSearchContext(ids: { occurrences: string[]; conversations: string[]; rides: string[]; files: string[]; members: string[] }) {
   const me = useMe();
   const occ = useQuery<SearchOccurrenceRow>(Q_SEARCH_OCCURRENCES, [me, JSON.stringify(ids.occurrences)]).data;
-  const conv = useQuery<SearchConversationRow>(Q_SEARCH_CONVERSATIONS, [me, JSON.stringify(ids.conversations)]).data;
+  const convs = useQuery<SearchConversationRow>(Q_SEARCH_CONVERSATIONS, [me, JSON.stringify(ids.conversations)]);
+  const conv = convs.data;
   const rides = useQuery<SearchRideRow>(Q_SEARCH_RIDES, [JSON.stringify(ids.rides)]).data;
   const files = useQuery<AttachmentRow>(Q_SEARCH_ATTACHMENTS, [JSON.stringify(ids.files)]).data;
-  const members = useMemberNames(ids.members).data;
+  const names = useMemberNames(ids.members);
+  const members = names.data;
+  // Bis Name und Unterhaltung da sind, zeigt die Zeile einen Platzhalter statt „Nachricht“
+  const pending = convs.isFetching || names.isFetching;
   const blocks = useMyBlocks().data;
   const reported = useReportedTargets('message');
   return useMemo(
-    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members), blocked: new Set(blocks.map((b) => b.member_id)), reported }),
-    [occ, conv, rides, files, members, blocks, reported],
+    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members), blocked: new Set(blocks.map((b) => b.member_id)), reported, pending }),
+    [occ, conv, rides, files, members, blocks, reported, pending],
   );
 }

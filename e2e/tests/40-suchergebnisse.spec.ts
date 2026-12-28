@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { fromHeader, openApp, ownerSql, PERSONAS } from './helpers';
 
 /**
- * Suchergebnisse (SPEC-v2 § 6, Entwurf „Suchergebnisse“): oben der nächste passende Termin mit Antwortleiste, Nachrichten
+ * Suchergebnisse (SPEC-v2 § 6, Entwurf „Suchergebnisse“): der nächste passende Termin mit Antwortleiste, Nachrichten
  * mit Person und Unterhaltung vom Gerät, Ausschnitt mit markiertem Wort, unter „Alle“ je Art drei, „Alle N“ öffnet die Art.
  */
 test('Suche: bester Treffer, Nachrichten mit Person und Kanal, „Alle N“', async ({ browser }) => {
@@ -21,17 +21,17 @@ test('Suche: bester Treffer, Nachrichten mit Person und Kanal, „Alle N“', as
   for (let i = 0; i < (await rows.count()); i++) await expect(rows.nth(i)).toHaveAttribute('role', 'button');
 
   await page.getByTestId('search-input').fill('kontrollwort');
-  // Vom Gerät und vom Server, je Abschnitt höchstens drei
-  const messages = page.locator('[data-testid="search-group-message"], [data-testid="search-server-message"]').getByTestId('search-hit');
+  // Vom Gerät und vom Server in einer Liste, unter „Alle“ höchstens drei
+  const messages = page.getByTestId('search-group-message').getByTestId('search-hit');
   const first = messages.first();
   await expect(first).toContainText(/kontrollwort/i, { timeout: 30_000 });
   // Name der Person und „in <Kanal>“ kommen vom Gerät, nicht mehr „Nachricht“
   await expect(first).toContainText(/ in /);
   const before = await messages.count();
-  expect(before).toBeLessThanOrEqual(6);
+  expect(before).toBeLessThanOrEqual(3);
   await page.getByTestId('search-more-message').first().click();
   await expect.poll(() => messages.count(), { timeout: 30_000 }).toBeGreaterThan(before);
-  await expect(page.locator('[data-testid="search-group-event"], [data-testid="search-server-event"]')).toHaveCount(0);
+  await expect(page.getByTestId('search-group-event')).toHaveCount(0);
   // Viele Treffer: die Zahl endet auf „+“ statt eine Grenze als Gesamtzahl zu zeigen, „Weitere laden“ holt mehr
   await expect(page.getByTestId('search-tab-message')).toContainText('+');
   const shown = await messages.count();
@@ -62,7 +62,7 @@ test('Suche: Treffer im Chat springt zur Nachricht, auch zu einer älteren', asy
     // auf dem Gerät
     await fromHeader(page, 'nav-suche');
     await page.getByTestId('search-input').fill('kontrollwort');
-    const hit = page.locator('[data-testid="search-group-message"], [data-testid="search-server-message"]').getByTestId('search-hit').first();
+    const hit = page.getByTestId('search-group-message').getByTestId('search-hit').first();
     await expect(hit).toContainText(/kontrollwort/i, { timeout: 30_000 });
     await hit.click();
     await expect(page).toHaveURL(/\/chats\/[^?]+\?m=/);
@@ -72,8 +72,7 @@ test('Suche: Treffer im Chat springt zur Nachricht, auch zu einer älteren', asy
     // älter als das Fenster: nur auf dem Server
     await page.goto('/search');
     await page.getByTestId('search-input').fill(word);
-    // älter als das Sync-Fenster: nur im Abschnitt vom Server
-    const oldHit = page.getByTestId('search-server-message').getByTestId('search-hit').first();
+    const oldHit = page.getByTestId('search-group-message').getByTestId('search-hit').first();
     await expect(oldHit).toContainText(word, { timeout: 30_000 });
     await oldHit.click();
     await expect(page).toHaveURL(new RegExp(`m=${old}`));
