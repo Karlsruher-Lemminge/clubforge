@@ -15,6 +15,7 @@ import { AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
 import { AddPanel, Topic } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { Button, Chip, ConfirmButton, Group, Skeleton, Switch, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { SecondStepRules } from '../../src/ui/second-step-admin';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 const SOURCES = AUTH_EMAIL_SOURCES;
@@ -127,6 +128,7 @@ export default function AuthAdmin() {
             ))}
           </Group>
           <AddProvider busy={action.busy} existing={data.providers.map((p) => p.id)} create={create} />
+          <SecondStepRules action={action} />
         </>
       ) : action.error ? null : (
         <Skeleton />

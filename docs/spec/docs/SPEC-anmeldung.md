@@ -165,6 +165,23 @@ Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
 gibt einen Link per Mail für 15 min aus (`login_email.emergency_link`), ohne Mail und ohne Grenzen, für Admins ohne
 funktionierenden Mailversand. Nur für aktive, nicht gesperrte Mitglieder.
 
+### 4.4 Zweiter Schritt (Migration `0113`, `second_factor.py`)
+
+- Jeder Weg legt wie bisher eine Sitzung an. Hat die Person einen zweiten Schritt und die Sitzung kein `second_factor_at`, ist
+  sie `verify`; ist er Pflicht, fehlt er und ist die Frist vorbei, ist sie `setup`. Beide taugen nur für
+  `/api/v1/auth/second-factor` und zum Abmelden (`auth.current`: 403 `second_factor_required` bzw. `second_factor_setup`), ihr
+  Zugangstoken gilt nicht für den Sync. In der Frist ist sie `ask` und hält nichts auf. Das Feld steht in `TokenOut`.
+- Pflicht (`cf_second_factor_required`): Vereins-Admins immer, dazu `club_setting` `sign_in` (`second_factor_roles`,
+  `second_factor_all`). Frist: sieben Tage ab der ersten Nutzung mit Pflicht (`second_factor_grace`).
+- Codes nach RFC 6238 (SHA-1, 30 s, sechs Stellen, ein Schritt Abweichung, jeder nur einmal). Passkeys nach WebAuthn mit der Adresse
+  der Instanz als RP ID. Zehn Ersatzcodes, nur gehasht. Fünf Versuche je 15 Minuten und Person, gezählt vor dem Vergleich.
+- App und Desktop laufen nicht unter der Adresse der Instanz: Sie öffnen dafür eine Seite im System-Browser. Deren Ergebnis zählt
+  erst, wenn dieselbe Sitzung es mit ihrem PKCE-Prüfwert einlöst; ein untergeschobener Link bestätigt so keine fremde Anmeldung.
+- Den ersten zweiten Schritt richtet ein, wer sich in der letzten Stunde angemeldet hat; alles Weitere verlangt eine frische
+  Anmeldung (zehn Minuten). Andere Sitzungen der Person müssen ihn ab dann bestätigen.
+- Zurücksetzen durch einen anderen Vereins-Admin oder auf dem Server: entfernt alles, beendet die Sitzungen, neue Frist, Mail, Audit.
+- Ob der Anbieter selbst schon zwei Faktoren geprüft hat, zählt nicht: Google sagt es nicht.
+
 ## 5. Manifest und App
 
 - Manifest (Schema bleibt 1): `auth: {"methods": [{"id","type","label","icon"}], "redirect_uri_native"}`; `issuer`

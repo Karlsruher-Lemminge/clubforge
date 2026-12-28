@@ -47,6 +47,7 @@ from . import (
     receipts,
     screens,
     search,
+    second_factor,
     service_events,
     version,
     videos,
@@ -163,6 +164,8 @@ async def _invalid_input(request: Request, exc: RequestValidationError):
 app.include_router(auth.router)
 # Anmeldewege (SPEC-anmeldung): OIDC-Anbieter, Link per Mail, Verwaltung, Profil › Anmeldewege
 app.include_router(login_broker.router)
+app.include_router(second_factor.router)
+app.include_router(second_factor.admin_router)
 app.include_router(login_email.router)
 app.include_router(auth_providers.router)
 app.include_router(auth_providers.me_router)

@@ -100,6 +100,8 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'invalid_variant', 'is_poll', 'google_group_taken', 'google_managed', 'key_unreadable', 'last_admin', 'last_app_help', 'last_method', 'length_required', 'limited_to_groups', 'link_expired', 'locked', 'login_required', 'maintenance_cancelled', 'maybe_not_allowed',
   'member_blocked', 'meet_client_missing', 'meet_denied', 'meet_disconnected', 'meet_limit', 'meet_refused', 'meet_scope_missing', 'meet_unavailable', 'meet_unreachable', 'member_conflict', 'member_inactive', 'member_is_admin', 'message_deleted', 'message_moderated', 'message_not_found',
   'method_unavailable', 'missing_scope', 'moderated', 'module_disabled', 'muted', 'name_taken', 'namespace_full', 'network',
+  'no_passkey', 'no_second_factor', 'own_account', 'passkey_exists', 'passkey_failed', 'second_factor_needed', 'second_factor_required',
+  'second_factor_setup', 'setup_expired', 'too_many',
   'no_occurrences', 'not_a_candidate', 'not_a_group', 'not_club_admin', 'not_configured', 'not_found', 'not_in_audience', 'not_member', 'not_resolvable', 'not_scheduled',
   'notice_removed', 'occurrence_cancelled', 'occurrence_past', 'oidc_error', 'open_to_everyone', 'option_mismatch', 'own_ride', 'place_in_use', 'poll_closed',
   'poll_open', 'problem_report_limit', 'rate_limited', 'real_names', 'recipients_changed', 'report_limit', 'report_wrong_member', 'retention_expired', 'ride_cancelled',

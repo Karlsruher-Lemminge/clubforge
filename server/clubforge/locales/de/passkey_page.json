@@ -1,0 +1,18 @@
+{
+  "verify": {
+    "title": "Anmeldung bestätigen",
+    "body": "Bestätige mit deinem Passkey, dass du es bist. Danach geht es in der App weiter.",
+    "button": "Mit Passkey bestätigen"
+  },
+  "register": {
+    "title": "Passkey einrichten",
+    "body": "Dein Gerät fragt gleich nach Gesicht, Finger oder PIN. Danach geht es in der App weiter.",
+    "button": "Passkey einrichten"
+  },
+  "expired": {
+    "title": "Seite nicht mehr gültig",
+    "body": "Das hat zu lange gedauert. Geh zurück in die App und versuche es noch einmal."
+  },
+  "failed": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
+  "cancel": "Zurück zur App"
+}

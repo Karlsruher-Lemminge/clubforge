@@ -8,6 +8,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Neu
 
+- **Zweiter Schritt beim Anmelden:** Zusätzlich zu Mail-Link oder Google lässt sich das Konto mit einem Passkey (Gesicht, Finger oder PIN) oder einer
+  Authenticator-App schützen, dazu gibt es zehn Ersatzcodes. Für Vereins-Admins ist er ab jetzt Pflicht, mit sieben Tagen Zeit
+  zum Einrichten; für andere Vereinsrollen oder alle legt es der Verein unter Verwaltung › Anmeldung fest. Bei verlorenem Gerät
+  setzt ein anderer Vereins-Admin ihn zurück, notfalls ein Befehl auf dem Server.
 - **Apps im Chat teilen:** Jede App des Vereins hat oben rechts „Teilen“. Der Link liegt dann als Entwurf im Chat ihrer Gruppe oder in einem anderen, du
   ergänzt ihn und sendest selbst. In der Nachricht steht eine Karte mit Namen und Symbol statt der Adresse, auch wenn jemand die Adresse nur
   einfügt. Wer die App nicht nutzen darf, sieht nur „Für dich nicht freigegeben“.
@@ -44,6 +48,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Behoben
 
 - **Suche:** Direkt nach dem Öffnen stand dort „Keine Verbindung“, obwohl die App nur noch verband.
+- **Rote Hinweise:** Eine abgelehnte Aktion blieb auf jeder Seite stehen, bis man sie schloss. Jetzt verschwindet der Hinweis beim Weitergehen.
+- **Mac-App:** Das Menü „Hilfe“ war leer und öffnet jetzt die Anleitung.
 
 ## [0.8.19] - 2026-12-28
 

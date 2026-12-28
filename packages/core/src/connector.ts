@@ -21,7 +21,24 @@ export interface AccessToken {
   account_delete_at?: string | null;
   /** App-Sperre: Die Sitzung taugt nur dazu, das App-Konto zu löschen. */
   account_blocked?: boolean;
+  /**
+   * Zweiter Schritt beim Anmelden (Migration 0113): `verify` = noch bestätigen, `setup` = Pflicht und noch keiner da; bis
+   * dahin taugt die Sitzung nur dafür. `ask` bittet nur darum, spätestens `second_factor_due` ist er Pflicht.
+   */
+  second_factor?: 'verify' | 'setup' | 'ask' | null;
+  second_factor_due?: string | null;
 }
+
+/** Erst der zweite Schritt, dann die App */
+export const secondStepPending = (t: Pick<AccessToken, 'second_factor'>): 'verify' | 'setup' | null =>
+  t.second_factor === 'verify' || t.second_factor === 'setup' ? t.second_factor : null;
+
+const ASK_WITHIN_MS = 7 * 86_400_000;
+/** Bis wann die App darum bittet; liegt der Tag weit weg (Testverein), fragt sie noch nicht. */
+export const secondStepAsk = (t: Pick<AccessToken, 'second_factor' | 'second_factor_due'>, now = Date.now()): string | null =>
+  t.second_factor === 'ask' && t.second_factor_due && Date.parse(t.second_factor_due) - now <= ASK_WITHIN_MS + 60_000 ? t.second_factor_due : null;
+/** Ganze Tage bis dahin, mindestens einer */
+export const secondStepDaysLeft = (due: string, now = Date.now()): number => Math.max(1, Math.ceil((Date.parse(due) - now) / 86_400_000));
 
 export interface AuthProvider {
   /** Access-Token oder null, wenn keine Sitzung besteht. Wirft bei Netzfehlern. */
@@ -52,7 +69,7 @@ export function ownHeaders(t: AccessToken | null, member?: string): Record<strin
 }
 
 /** 403 der Sitzung selbst: App-Konto gelöscht (Bedenkzeit) oder gesperrt. 409 mit demselben Code meint eine andere Person. */
-const HELD = new Set(['app_deletion_pending', 'app_blocked']);
+const HELD = new Set(['app_deletion_pending', 'app_blocked', 'second_factor_required', 'second_factor_setup']);
 /** Der Command gehört nicht in diese Sitzung: er bleibt liegen, und die App prüft, wem sie gehört und was sie noch darf. */
 const recheck = (status: number, code: string | null | undefined) => code === WRONG_MEMBER || (status === 403 && !!code && HELD.has(code));
 
@@ -165,7 +182,7 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
       this.onRecheck();
       throw new WrongMemberError();
     }
-    if (t.account_delete_at || t.account_blocked) {
+    if (t.account_delete_at || t.account_blocked || secondStepPending(t)) {
       this.onRecheck(); // der Sync lieferte nichts mehr und leerte die Datenbank, die App soll nachfragen
       return null;
     }

@@ -112,6 +112,7 @@ API_MAY_EXECUTE = {
     "cf_news_audience(text,uuid[])", "cf_note_login_rejection(text,text,text,uuid[])", "cf_occurrence_counts(uuid)",
     "cf_participant_visible_occurrence_ids()", "cf_passenger_visible_ride_ids()", "cf_poll_recount(uuid)",
     "cf_poll_cast(uuid,uuid,uuid)",
+    "cf_second_factor_required(uuid)",
     "cf_promote_waitlist(uuid,integer,boolean)", "cf_push_subscribe(uuid,text,text,text,text,text)",
     "cf_remove_attachment(uuid)", "cf_report_scope(uuid,uuid)", "cf_report_threshold(text,uuid,integer)",
     "cf_reported_attachments(uuid)", "cf_reported_message(uuid)", "cf_reported_message_edits(uuid)",

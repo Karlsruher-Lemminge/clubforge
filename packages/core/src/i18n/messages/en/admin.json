@@ -693,7 +693,8 @@
       "rudel": "{^groups}",
       "poll": "Polls",
       "web_calendar": "Calendar for the website",
-      "google_groups": "Google groups"
+      "google_groups": "Google groups",
+      "second_factor": "Second step"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -843,7 +844,12 @@
       "google_groups_unmap": "Google group assignment removed",
       "google_groups_confirm": "Removal from Google group confirmed",
       "google_groups_sync": "Google groups synced again",
-      "google_groups_applied": "Members taken over from Google group"
+      "google_groups_applied": "Members taken over from Google group",
+      "second_factor_add": "Second step set up",
+      "second_factor_remove": "Second step removed",
+      "second_factor_reset": "Second step reset",
+      "second_factor_codes": "New backup codes created",
+      "second_factor_code_used": "Signed in with a backup code"
     },
     "field": {
       "name": "Name",
@@ -2253,5 +2259,24 @@
     "groupsOnly": "Only {events} of the chosen {groups}",
     "groupsOnlyHelp": "{^events} for the whole club are then left out.",
     "groupsOnlyPick": "First choose which {groups} appear."
+  },
+  "second": {
+    "intro": "Who also has to sign in with a passkey or code?",
+    "admins": "Club admins",
+    "always": "Always required.",
+    "all": "All members",
+    "count": "{ready} of {total} set up",
+    "grace": {
+      "one": "Anyone without one is asked the next time they open the app and has {count} day. After that they must set it up before continuing.",
+      "other": "Anyone without one is asked the next time they open the app and has {count} days. After that they must set it up before continuing."
+    },
+    "member": "Second step: {state}",
+    "none": "not set up",
+    "missing": "required, not set up yet",
+    "reset": "Reset",
+    "resetTitle": "Reset the second step?",
+    "resetBody": "{name} is signed out on all devices, can then sign in without the second step and gets an email. First make sure the request really comes from this person.",
+    "signIn": "Please sign in once more for this.",
+    "resetDone": "Second step reset."
   }
 }

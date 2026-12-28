@@ -1272,6 +1272,9 @@ def personal_key_created(ctx: Ctx) -> Iterable[Notice]:
 
 def identity_changed(ctx: Ctx) -> Iterable[Notice]:
     """An die Person selbst, wenn ein Anmeldeweg dazukommt oder wegfällt."""
+    if ctx.ev.type == "SecondFactorChanged":  # type: ignore[attr-defined]
+        yield from _second_factor(ctx)
+        return
     loc, label = _loc(ctx, ctx.aggregate_id), ctx.payload.get("label", "")
     if ctx.ev.type == "IdentityLinked":  # type: ignore[attr-defined]
         title = _L(loc, "notify.identity_linked", "Neuer Anmeldeweg verknüpft")
@@ -1295,6 +1298,29 @@ def identity_changed(ctx: Ctx) -> Iterable[Notice]:
                       "„{label}“ gehört nicht mehr zu deinem Konto. Warst du das nicht? Dann sag dem Verein Bescheid.",
                       label=label)
     yield Notice(ctx.aggregate_id, title, body, "/profile/sign-in", details=details)
+
+
+def _second_factor(ctx: Ctx) -> Iterable[Notice]:
+    """Zweiter Schritt beim Anmelden (second_factor.py): eingerichtet, entfernt oder zurückgesetzt"""
+    loc, change = _loc(ctx, ctx.aggregate_id), ctx.payload.get("change")
+    if change == "reset":
+        title = _L(loc, "notify.second_factor_reset", "Zweiter Schritt zurückgesetzt")
+        body = _L(loc, "notify.second_factor_reset_body",
+                  "Du bist auf allen Geräten abgemeldet und kannst dich jetzt ohne den zweiten Schritt anmelden. "
+                  "Richte ihn danach neu ein. Warst du das nicht? Dann sag dem Verein sofort Bescheid.")
+    else:
+        way = (_L(loc, "notify.second_factor_passkey", "ein Passkey") if ctx.payload.get("kind") == "passkey" else
+               _L(loc, "notify.second_factor_totp", "eine Authenticator-App"))
+        added = change == "added"
+        title = (_L(loc, "notify.second_factor_added", "Zweiter Schritt eingerichtet") if added else
+                 _L(loc, "notify.second_factor_removed", "Zweiter Schritt entfernt"))
+        body = (_L(loc, "notify.second_factor_added_body",
+                   "Zu deinem Konto gehört jetzt {way}. Warst du das nicht? Dann sag dem Verein sofort Bescheid.",
+                   way=way) if added else
+                _L(loc, "notify.second_factor_removed_body",
+                   "Von deinem Konto wurde {way} entfernt. Warst du das nicht? Dann sag dem Verein sofort Bescheid.",
+                   way=way))
+    yield Notice(ctx.aggregate_id, title, body, "/profile/sign-in")
 
 
 def assistant_connected(ctx: Ctx) -> Iterable[Notice]:

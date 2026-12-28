@@ -1131,6 +1131,10 @@ def onboarding_fixture() -> None:
         # Alle im Testverein waren schon einmal angemeldet (Migration 0047), sonst verbirgt `members.hidden_until_login`
         # den ganzen Verein; Tests mit nie angemeldeten Personen setzen das selbst zurück
         conn.execute("UPDATE member SET first_login_at = now() WHERE first_login_at IS NULL")
+        # Testpersonen sollen nicht nach dem zweiten Schritt gefragt werden (die App fragt erst in der letzten Woche)
+        conn.execute("""INSERT INTO second_factor_grace (member_id, due_at)
+                        SELECT id, now() + interval '10 years' FROM member WHERE is_club_admin
+                        ON CONFLICT (member_id) DO NOTHING""")
         conn.commit()
     print("onboarding ok")
 

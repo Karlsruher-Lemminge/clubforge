@@ -585,6 +585,21 @@ function ResultToasts() {
     return () => clearTimeout(timer);
   }, [active, here]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setKept((cur) => (cur.length ? [] : cur)), [path]);
+  // Eine abgelehnte Aktion ergibt nur dort Sinn, wo sie passiert ist: Wer sie lesen konnte und weitergeht, nimmt sie nicht mit
+  const stale = messages.filter((m) => m.error && !m.own).flatMap((m) => m.ids).join();
+  const read = useRef(new Set<string>());
+  useEffect(() => {
+    if (!active || !stale) return;
+    const timer = setTimeout(() => {
+      for (const id of stale.split(',')) read.current.add(id);
+    }, SEEN_HERE_MS);
+    return () => clearTimeout(timer);
+  }, [active, stale]);
+  useEffect(() => {
+    const ids = [...read.current];
+    read.current.clear();
+    if (ids.length) void store(ids);
+  }, [path, store]);
   const reported = useRef(new Set<string>());
   useEffect(() => {
     if (!active) return;

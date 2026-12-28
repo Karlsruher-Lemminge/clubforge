@@ -5191,6 +5191,8 @@ Nimm die höchste Version aus dieser Tabelle, die du brauchst. Ältere Server le
 | `0.8.6` | Dateien (`files`), `public_forms` |
 | `0.8.7` | Formulare und Tabellen in der App, `stats:read`, `stats:pseudonymous`, `chat:write`, `mode: proxied` |
 | `0.8.9` | `members:sync`; `chat:mentions`, denn vorher kam `BotMentioned` nie an |
+| `0.8.19` | `private_group` |
+| `0.9.0` | `checks` mit `members:checks` und `members.check`, `ui.share` |
 
 ## Text
 

@@ -40,6 +40,37 @@ Microsoft nur als eigens eingeschaltete Angabe
 ([optional claims](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference)). Beide wären sonst
 ausgesperrt.
 
+## Zweiter Schritt (Passkey oder Code)
+
+Nach dem Link per Mail oder der Anmeldung beim Anbieter fragt clubforge noch einmal nach: mit einem **Passkey** (Gesicht,
+Finger oder PIN des Geräts) oder einem Code aus einer **Authenticator-App**. Einmal je Gerät, danach bleibt es angemeldet.
+Einschalten kann ihn jede Person unter Ich › Anmeldewege. Beim ersten Mal gibt es zehn Ersatzcodes.
+
+- **Vereins-Admins brauchen ihn immer.** Unter Verwaltung › Anmeldung legt ein Schalter je Vereinsrolle fest, wer ihn noch
+  braucht, dazu einer für alle Mitglieder. Dort steht auch, wie viele ihn schon haben.
+- **Niemand wird überrumpelt:** Wer ihn neu braucht, wird beim nächsten Öffnen gefragt und darf ihn sieben Tage lang
+  verschieben. Danach geht es erst nach dem Einrichten weiter. Einrichten geht immer, auch nach der Frist.
+- Einrichten und Ändern verlangen eine frische Anmeldung. Jede Änderung meldet clubforge der Person per Mail.
+- Passkeys gelten für die Adresse der Instanz. **Nach einem Wechsel des Hostnamens funktionieren sie nicht mehr**; dann helfen
+  Authenticator-App und Ersatzcodes. App und Desktop-App öffnen für den Passkey kurz den Browser.
+- Nicht betroffen sind Zugänge mit eigenem Schlüssel: Keys für Programme, verbundene Assistenten, Integrationen und das
+  Kalender-Abo. Neue Assistenten verbindet nur, wer den zweiten Schritt bestätigt hat.
+
+**Gerät verloren?**
+
+1. Ersatzcode eingeben („Ersatzcode verwenden“) und unter Ich › Anmeldewege das alte Gerät entfernen.
+2. Ohne Ersatzcode setzt ein **anderer Vereins-Admin** den zweiten Schritt zurück: Verwaltung › Mitglieder, Person öffnen,
+   „Zurücksetzen“. Vorher prüfen, dass die Bitte wirklich von der Person kommt. Sie wird überall abgemeldet, bekommt
+   eine Mail und hat wieder sieben Tage Zeit; das Protokoll hält es fest.
+3. Gibt es keinen anderen Admin, geht es auf dem Server:
+
+   ```bash
+   cd /opt/clubforge/deploy
+   sudo -u clubforge ./admin.sh --reset-second-factor vorstand@mein-verein.example
+   ```
+
+Am besten hat der Verein mindestens zwei Vereins-Admins.
+
 ## Fremde am Gerät: Sitzungen beenden und Wege lösen
 
 **Verwaltung › Mitglieder › Alle Sitzungen beenden** meldet eine Person überall ab;
@@ -162,7 +193,8 @@ sudo -u clubforge ./admin.sh --link vorstand@mein-verein.example
 
 gibt einen Anmelde-Link aus (15 Minuten, einmal), ohne Mail und ohne Grenzen, nur für aktive
 Mitglieder; Gesperrte können damit nur ihr App-Konto löschen. Wer Zugriff auf den Server hat, kann sich damit als jede Person anmelden; der Befehl gehört deshalb nur in
-die Hände der Technik.
+die Hände der Technik. Einen eingerichteten zweiten Schritt überspringt der Link nicht; den setzt
+`./admin.sh --reset-second-factor <adresse>` zurück.
 
 ## Fehlerbilder
 
@@ -172,4 +204,6 @@ die Hände der Technik.
 | „Zu dieser Adresse gibt es kein aktives Mitglied“ | Adresse des Kontos steht bei keinem aktiven Mitglied; Konflikt in der Mitgliederquelle prüfen |
 | „Diese Adresse gehört zu mehreren Mitgliedern“ | Geteilte Adresse in der Quelle; jeder Person eine eigene geben oder unter Verwaltung › Mitgliederquelle festlegen, wer sie benutzt |
 | „Mit diesem Konto ist die Anmeldung hier nicht möglich“ | Konto außerhalb der erlaubten Domain bzw. ohne verlangte Angabe (`hd`) |
+| „Der Code stimmt nicht“ beim zweiten Schritt, obwohl er richtig abgetippt ist | Uhr des Handys oder des Servers geht falsch (erlaubt sind etwa 30 Sekunden); Uhrzeit automatisch stellen. Jeder Code gilt nur einmal |
+| „Zu viele Versuche“ beim zweiten Schritt | Fünf falsche Codes; nach 15 Minuten geht es weiter |
 | „Der Link ist abgelaufen oder wurde schon verwendet“ | Link älter als 15 Minuten oder schon benutzt; neu anfordern |

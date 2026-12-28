@@ -21,13 +21,15 @@ export interface AuthReturn {
   error: string | null;
   /** Verknüpfen: löst die App mit ihrem PKCE-Prüfwert und ihrer Sitzung ein */
   linkCode: string | null;
+  /** Zweiter Schritt aus der Seite im System-Browser (`second-factor/browser`) */
+  secondCode: string | null;
 }
 
 /** Werte aus `org.clubforge.app:/oauth/<host>?code=…&state=…` (oder `error=…`, `link_code=…`). */
 export function parseAuthReturn(url: string): AuthReturn {
   const q = url.split('#')[0].split('?')[1] ?? '';
   const p = new URLSearchParams(q);
-  return { code: p.get('code'), state: p.get('state'), error: p.get('error'), linkCode: p.get('link_code') };
+  return { code: p.get('code'), state: p.get('state'), error: p.get('error'), linkCode: p.get('link_code'), secondCode: p.get('second_code') };
 }
 
 /** Start eines OIDC-Wegs beim Server; `apiBase` ohne `/api/v1` (leer im Web). */

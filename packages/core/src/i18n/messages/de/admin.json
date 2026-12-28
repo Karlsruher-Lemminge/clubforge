@@ -693,7 +693,8 @@
       "rudel": "{^groups}",
       "poll": "Umfragen",
       "web_calendar": "Kalender für die Website",
-      "google_groups": "Google-Gruppen"
+      "google_groups": "Google-Gruppen",
+      "second_factor": "Zweiter Schritt"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -843,7 +844,12 @@
       "google_groups_unmap": "Zuordnung einer Google-Gruppe entfernt",
       "google_groups_confirm": "Entfernen aus Google-Gruppe bestätigt",
       "google_groups_sync": "Google-Gruppen neu abgeglichen",
-      "google_groups_applied": "Mitglieder aus Google-Gruppe übernommen"
+      "google_groups_applied": "Mitglieder aus Google-Gruppe übernommen",
+      "second_factor_add": "Zweiter Schritt eingerichtet",
+      "second_factor_remove": "Zweiter Schritt entfernt",
+      "second_factor_reset": "Zweiter Schritt zurückgesetzt",
+      "second_factor_codes": "Neue Ersatzcodes erstellt",
+      "second_factor_code_used": "Mit Ersatzcode angemeldet"
     },
     "field": {
       "name": "Name",
@@ -2253,5 +2259,24 @@
     "groupsOnly": "Nur {events} der gewählten {groups}",
     "groupsOnlyHelp": "{^events} des ganzen Vereins fehlen dann.",
     "groupsOnlyPick": "Wähle dafür zuerst aus, welche {groups} erscheinen."
+  },
+  "second": {
+    "intro": "Wer muss sich zusätzlich mit Passkey oder Code anmelden?",
+    "admins": "Vereins-Admins",
+    "always": "Immer Pflicht.",
+    "all": "Alle Mitglieder",
+    "count": "{ready} von {total} eingerichtet",
+    "grace": {
+      "one": "Wer noch nichts eingerichtet hat, wird beim nächsten Öffnen gefragt und hat {count} Tag Zeit. Danach geht es erst nach dem Einrichten weiter.",
+      "other": "Wer noch nichts eingerichtet hat, wird beim nächsten Öffnen gefragt und hat {count} Tage Zeit. Danach geht es erst nach dem Einrichten weiter."
+    },
+    "member": "Zweiter Schritt: {state}",
+    "none": "nicht eingerichtet",
+    "missing": "Pflicht, noch nicht eingerichtet",
+    "reset": "Zurücksetzen",
+    "resetTitle": "Zweiten Schritt zurücksetzen?",
+    "resetBody": "{name} wird auf allen Geräten abgemeldet, kann sich danach ohne den zweiten Schritt anmelden und bekommt eine Mail. Prüfe vorher, dass die Bitte wirklich von dieser Person kommt.",
+    "signIn": "Melde dich dafür bitte noch einmal an.",
+    "resetDone": "Zweiter Schritt zurückgesetzt."
   }
 }
