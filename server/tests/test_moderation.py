@@ -160,6 +160,8 @@ def world(client, owner):
                     "DELETE FROM domain_event WHERE actor_id = ANY(:ids) OR aggregate_id = ANY(:r) "
                     "OR aggregate_id = ANY(:d) OR (occurred_at >= :s AND type IN ('ReportCreated', 'ReportDecided', "
                     "'ReportEscalated', 'ContentModerated', 'SanctionImposed', 'SanctionLifted', 'RulesUpdated'))",
+                    # Der Worker kann inzwischen eine Zusammenfassung angelegt haben (montags für die Woche)
+                    "DELETE FROM notification_delivery WHERE member_id = ANY(:ids)",
                     "DELETE FROM member WHERE id = ANY(:ids)"):
             c.execute(text(sql), p)
 

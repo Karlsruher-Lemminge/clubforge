@@ -872,7 +872,8 @@ def test_a_finished_video_lets_others_go_first(client, owner, rudel, s3, monkeyp
         try:
             c.execute(text("SELECT pg_advisory_xact_lock(hashtext('video_claim'))"))
             # Videos aus anderen Tests derselben Stunde zählten sonst mit
-            c.execute(text("UPDATE file SET video_started_at = NULL WHERE video_status IN ('ok', 'failed')"))
+            c.execute(text("""UPDATE file SET video_started_at = NULL, video_status = 'failed'
+                              WHERE video_status IS NOT NULL"""))
             for i, f in enumerate(fids):
                 c.execute(text("""UPDATE file SET kind = 'video', video_status = 'pending',
                                     created_at = now() + :i * interval '1 second' WHERE id = :f"""), {"f": f, "i": i})
