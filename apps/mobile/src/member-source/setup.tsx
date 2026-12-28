@@ -7,6 +7,7 @@ import {
   type CsvColumns,
   CSV_ADDRESS_FIELDS,
   CSV_FIELDS,
+  CSV_PHONE_FIELDS,
   fieldConfig,
   groupMapping,
   identityFieldsFromText,
@@ -101,7 +102,7 @@ export function SourceSetup({ src, state, onDone, onCancel, start }: { src: Sour
   };
 
   /** Auch „keine Spalte“ festhalten, sonst erkennt der Server die Überschrift wieder von selbst. */
-  const csvFields = state.config.import_address ? [...CSV_FIELDS, ...CSV_ADDRESS_FIELDS] : CSV_FIELDS;
+  const csvFields = [...CSV_FIELDS, ...(state.config.import_address ? CSV_ADDRESS_FIELDS : []), ...(state.config.import_phone ? CSV_PHONE_FIELDS : [])];
   const columnChoice = () => Object.fromEntries(csvFields.map((f) => [f, cols?.columns[f] ?? '']));
 
   const inspectCsv = async () => {

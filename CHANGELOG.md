@@ -6,6 +6,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Zeichen in den Listen:** In Chats und Gruppen zeigt ein kleines Zeichen am Bild, was es ist: eine Person für Direktnachrichten, ein Schloss für private
+  Gruppen, eine Raute am Bild der Gruppe für Themen. Direktnachrichten mit mehreren zeigen zwei Gesichter. Hinter dem Namen steht, was gerade gilt:
+  stumm, nur Admins schreiben, Nachrichten löschen sich.
+- **Telefonnummern übernehmen:** Auf Wunsch kommen neben den Anschriften auch Telefonnummern aus easyVerein oder der CSV ins Profil (Standard aus).
+  Zuerst sieht jede Person nur ihre eigene Nummer und gibt sie selbst frei.
+
 ### Sicherheit
 
 - **Mitgliederverwaltung anbinden:** Nennt ein Eintrag der Mitgliederverwaltung die Adresse eines Vereins-Admins, der dort noch nicht verknüpft ist, ging
@@ -22,6 +30,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Behoben
 
+- **Verbindung bricht beim Start ab:** Die App meldet dich danach nicht mehr ab, und noch nicht gesendete Änderungen bleiben erhalten.
 - **Gruppenkanal auf dem iPhone:** Beim Schreiben machen Neuigkeiten und nächster Termin Platz, die Nachrichten bleiben zu sehen.
 - **Chatliste:** Nach rechts wischen öffnet den Chat nicht mehr.
 - **Kalender, Monat:** Die Vorschau zeigt auch Termine anderer Gruppen, wenn sie eingeschaltet sind.

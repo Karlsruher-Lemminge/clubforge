@@ -1396,7 +1396,8 @@
       "hausnummer": "Hausnummer, falls eigene Spalte",
       "plz": "PLZ",
       "ort": "Ort",
-      "land": "Land"
+      "land": "Land",
+      "telefon": "Telefon"
     },
     "groups": "Welche Gruppe gehört zu welcher {department}?",
     "groupsHelp": "Gleiche Namen sind schon zugeordnet. Tippe auf eine Zeile, um sie zu ändern. Gruppen ohne Zuordnung übernimmt clubforge nicht.",
@@ -1554,6 +1555,11 @@
     "addressHelp": "Ab dem nächsten Abgleich. Sehen kann sie zuerst nur die Person selbst. Ausschalten löscht die übernommenen.",
     "addressCsv": "Ab der nächsten Datei mit Straße, PLZ und Ort. Sehen kann sie zuerst nur die Person selbst. Ausschalten löscht die übernommenen.",
     "addressNoField": "Schalte zuerst unter „Profil und Sportarten“ das Feld „Adresse“ ein.",
+    "phone": "Telefonnummern übernehmen",
+    "phoneHelp": "Ab dem nächsten Abgleich, zuerst die Handynummer. Sehen kann sie zuerst nur die Person selbst. Ausschalten löscht die übernommenen.",
+    "phoneCsv": "Ab der nächsten Datei mit einer Spalte „Telefon“. Sehen kann sie zuerst nur die Person selbst. Ausschalten löscht die übernommenen.",
+    "phoneNoField": "Schalte zuerst unter „Profil und Sportarten“ das Feld „Telefon“ ein.",
+    "phoneHidden": "Das Feld „Telefon“ ist unter „Profil und Sportarten“ aus: Es kommen keine neuen dazu, die übernommenen sind noch gespeichert. Ausschalten löscht sie.",
     "addressHidden": "Das Feld „Adresse“ ist unter „Profil und Sportarten“ aus: Es kommen keine neuen dazu, die übernommenen sind noch gespeichert. Ausschalten löscht sie."
   },
   "auth": {

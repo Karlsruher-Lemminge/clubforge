@@ -114,6 +114,7 @@
     "zip": "PLZ",
     "town": "Ort",
     "country": "Land",
+    "phoneFixed": "Kommt aus der Mitgliederverwaltung. Stimmt etwas nicht, melde dich bitte dort. Wer die Nummer sieht, bestimmst nur du.",
     "addressFixed": "Kommt aus der Mitgliederverwaltung. Stimmt etwas nicht, melde dich bitte dort. Wer die Adresse sieht, bestimmst nur du."
   },
   "photo": {

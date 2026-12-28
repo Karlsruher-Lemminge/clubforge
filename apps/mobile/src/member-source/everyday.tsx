@@ -1,5 +1,5 @@
 /** Mitgliederquelle im Alltag: Stand, was zu tun ist, wer hineinkommt, letzte Läufe. */
-import { type AddressCheck, runSummary, type SourceState, type SyncRun } from '@clubforge/core';
+import { type AddressCheck, PROFILE_FIELDS, profileFieldsOf, runSummary, type SourceState, type SyncRun } from '@clubforge/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -28,8 +28,12 @@ export function SourceEveryday({ src, state, onEdit }: { src: SourceActions; sta
   const csv = state.kind === 'csv';
   const name = state.kind === 'easyverein' ? 'easyVerein' : (state.services.find((s) => s.id === state.config.service_account)?.name ?? tr('admin.ms.service'));
   const { active, seen, no_email } = state.access;
-  // Der Schalter wirkt nur mit dem Profilfeld (Server: cf_address_import); ein Dienst liefert keine Anschriften
-  const offered = !!useClubConfig().profile?.fields?.includes('address');
+  // Die Schalter wirken nur mit dem Profilfeld (Server: cf_address_import, cf_phone_import); ein Dienst liefert beides nicht
+  const fields = profileFieldsOf(useClubConfig(), PROFILE_FIELDS);
+  const takeover = [
+    { id: 'address', key: 'import_address', offered: fields.includes('address') },
+    { id: 'phone', key: 'import_phone', offered: fields.includes('phone') },
+  ] as const;
   const held = run?.status === 'aborted' ? run : null;
 
   const open = (r: SyncRun) => {
@@ -63,17 +67,21 @@ export function SourceEveryday({ src, state, onEdit }: { src: SourceActions; sta
         </View>
         <Group>
           {!csv ? <SwitchRow testID="ms-enabled" label={tr('admin.ms.hourly')} help={tr('admin.ms.hourlyOn')} value={state.enabled} disabled={busy} onChange={(v) => void act(() => src.enable(v))} /> : null}
-          {state.kind === 'service' ? null : (
-            <SwitchRow
-              testID="ms-address"
-              label={tr('admin.ms.address')}
-              help={tr(!offered ? (state.config.import_address ? 'admin.ms.addressHidden' : 'admin.ms.addressNoField') : csv ? 'admin.ms.addressCsv' : 'admin.ms.addressHelp', { members: M.other })}
-              value={!!state.config.import_address}
-              // ausschalten geht immer: nur so lassen sich übernommene Adressen löschen
-              disabled={busy || (!offered && !state.config.import_address)}
-              onChange={(v) => void act(() => src.save(state.kind, { ...state.config, import_address: v }))}
-            />
-          )}
+          {state.kind === 'service' ? null : takeover.map(({ id, key, offered }) => {
+            const on = !!state.config[key];
+            return (
+              <SwitchRow
+                key={id}
+                testID={`ms-${id}`}
+                label={tr(`admin.ms.${id}`)}
+                help={tr(!offered ? (on ? `admin.ms.${id}Hidden` : `admin.ms.${id}NoField`) : csv ? `admin.ms.${id}Csv` : `admin.ms.${id}Help`)}
+                value={on}
+                // ausschalten geht immer: nur so lässt sich Übernommenes löschen
+                disabled={busy || (!offered && !on)}
+                onChange={(v) => void act(() => src.save(state.kind, { ...state.config, [key]: v }))}
+              />
+            );
+          })}
         </Group>
       </View>
 

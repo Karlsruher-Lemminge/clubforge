@@ -19,6 +19,7 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { ArrowUpDown, Lock, Users } from '../../src/ui/icons';
+import { Marked, StateMarks } from '../../src/ui/list-marks';
 import { GroupAvatar } from '../../src/ui/group-icon';
 import { Button, CONTROL_TEXT_MAX, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Segmented, Tag, Text, useTextScale } from '../../src/ui/kit';
 import { groupsTab, type GroupsTab, useStored } from '../../src/ui/remember';
@@ -100,7 +101,7 @@ function SubLine({ children, testID, wrap }: { children: string; testID?: string
   );
 }
 
-/** Name, daneben das Schloss privater Gruppen. */
+/** Name, daneben, ob der Kanal stumm ist. */
 function NameLine({ r }: { r: RudelRow }) {
   const t = useTheme();
   return (
@@ -108,17 +109,20 @@ function NameLine({ r }: { r: RudelRow }) {
       <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={2} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text, flexShrink: 1 }}>
         {r.name}
       </Text>
-      {r.visibility === 'private' ? <PrivateMark /> : null}
+      <StateMarks muted={!!r.muted} />
     </View>
   );
 }
 
-/** Schloss an privaten Gruppen; vorgelesen wird „Privat“. */
-function PrivateMark() {
-  const t = useTheme();
+/** Bild der Gruppe, an privaten mit Schloss; vorgelesen wird „Privat“. */
+function GroupPicture({ r }: { r: RudelRow }) {
+  const tone = useGroupTone();
+  const secret = r.visibility === 'private';
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={VISIBILITY.private.label}>
-      <Lock size={15} color={t.muted} strokeWidth={2} />
+    <View {...(secret ? { accessible: true, accessibilityRole: 'image' as const, accessibilityLabel: VISIBILITY.private.label } : null)}>
+      <Marked icon={secret ? Lock : null}>
+        <GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={44} />
+      </Marked>
     </View>
   );
 }
@@ -166,7 +170,6 @@ function Groups({ rows, render }: { rows: ListedGroup[]; render: (r: ListedGroup
  * eines Knopfs im Knopf (im Web wären das verschachtelte `<button>`). Bei großer Schrift steht der Knopf darunter.
  */
 function DiscoverRow({ r, action, selected }: { r: ListedGroup; action: ReactNode; selected?: boolean }) {
-  const tone = useGroupTone();
   const t = useTheme();
   const stack = useTextScale() >= 1.5;
   return (
@@ -182,7 +185,7 @@ function DiscoverRow({ r, action, selected }: { r: ListedGroup; action: ReactNod
           s.pressed && { opacity: 0.8 },
         ]}
       >
-        <GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={44} />
+        <GroupPicture r={r} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <NameLine r={r} />
           <About r={r} />
@@ -207,7 +210,6 @@ export default function RudelIndex() {
 }
 
 export function RudelList() {
-  const tone = useGroupTone();
   const t = useTheme();
   const { t: tr } = useI18n();
   const g = useTerms();
@@ -237,7 +239,7 @@ export function RudelList() {
       testID={`rudel-${r.id}`}
       onPress={() => router.push(`/groups/${r.id}`)}
       selected={selected === r.id}
-      leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={44} />}
+      leading={<GroupPicture r={r} />}
       title={<NameLine r={r} />}
       subtitle={<About r={r} />}
     />

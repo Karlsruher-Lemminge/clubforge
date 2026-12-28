@@ -513,15 +513,22 @@ def sync_identities(conn: Connection, records: list[SourceRecord], providers: li
     return out
 
 
-def sync_addresses(conn: Connection, records: list[SourceRecord]) -> dict | None:
-    """Anschriften der Quelle ins Profilfeld `address` (F-MEM-05 AK4), None ohne eingeschaltete Übernahme. Neu immer mit
-    Freigabe „niemand“; eine vorhandene Freigabe und selbst Eingetragenes bleiben. Zurück gehen nur Zahlen: Adressen
-    stehen weder im Bericht noch in Ereignissen. Liefert die Quelle gar keine, fehlen ihr Spalten oder Rechte: Dann
-    bleibt alles, sonst gingen alle Freigaben verloren."""
+# Profilfeld → Zahlen im Bericht, Hinweis ohne Werte
+FROM_SOURCE = {
+    "address": ("addresses", "Die Quelle liefert keine vollständigen Adressen: vorhandene bleiben unverändert"),
+    "phone": ("phones", "Die Quelle liefert keine Telefonnummern: vorhandene bleiben unverändert"),
+}
+
+
+def sync_field(conn: Connection, records: list[SourceRecord], name: str) -> dict | None:
+    """Anschrift oder Telefon der Quelle ins Profilfeld (F-MEM-05 AK4), None ohne eingeschaltete Übernahme. Neu immer
+    mit Freigabe „niemand“; eine vorhandene Freigabe und selbst Eingetragenes bleiben. Zurück gehen nur Zahlen: Die
+    Werte stehen weder im Bericht noch in Ereignissen. Liefert die Quelle gar keine, fehlen ihr Spalten oder Rechte:
+    Dann bleibt alles, sonst gingen alle Freigaben verloren."""
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_address_import'))"))
-    if not conn.execute(text("SELECT cf_address_import()")).scalar():
+    if not conn.execute(text(f"SELECT cf_{name}_import()")).scalar():
         return None
-    want = {r.external_id: r.address for r in records}
+    want = {r.external_id: getattr(r, name) for r in records}
     out = {"delivered": sum(a is not None for a in want.values()), "added": 0, "changed": 0, "removed": 0, "own": 0}
     if not out["delivered"]:
         return out
@@ -530,17 +537,17 @@ def sync_addresses(conn: Connection, records: list[SourceRecord]) -> dict | None
                        {"x": list(want)}).all()
     have = {r.member_id: r for r in conn.execute(
         text("""SELECT member_id, value, origin FROM member_profile_field
-                WHERE field = 'address' AND member_id = ANY(:m)"""), {"m": [r.id for r in ids]})}
+                WHERE field = :f AND member_id = ANY(:m)"""), {"f": name, "m": [r.id for r in ids]})}
     for mid, ext in ids:
         new, row = want[ext], have.get(mid)
-        p = {"id": stable("profile_field", mid, "address"), "m": mid,
+        p = {"id": stable("profile_field", mid, name), "m": mid, "f": name,
              "v": json.dumps(new, ensure_ascii=False) if new else None}
         if row is not None and row.origin == "self":
             out["own"] += 1
         elif row is None and new:
             out["added"] += conn.execute(text("""
                 INSERT INTO member_profile_field (id, member_id, field, value, visibility, origin)
-                VALUES (:id, :m, 'address', CAST(:v AS jsonb), 'nobody', 'source') ON CONFLICT DO NOTHING"""),
+                VALUES (:id, :m, :f, CAST(:v AS jsonb), 'nobody', 'source') ON CONFLICT DO NOTHING"""),
                 p).rowcount
         elif row is not None and not new:
             out["removed"] += conn.execute(text("""DELETE FROM member_profile_field
@@ -635,8 +642,8 @@ def fetch_records(src, run, transport=None) -> tuple[list[SourceRecord], list[di
     client = easyverein_client(src, transport)
     today = datetime.now(ZoneInfo(settings.tz)).date()  # Austritt „heute“ nach Vereinszeit
     with engine.connect() as conn:
-        address = conn.execute(text("SELECT cf_address_import()")).scalar()
-    raw = client.members(today, address)
+        address, phone = conn.execute(text("SELECT cf_address_import(), cf_phone_import()")).one()
+    raw = client.members(today, address, phone)
     client.refresh_if_needed()
     records, warnings = [], []
     for m in raw:
@@ -701,11 +708,11 @@ def execute(run_id: UUID, transport=None) -> str:
         else:
             stats |= apply(conn, p, run.id)
             stats["identities"] = sync_identities(conn, records, [f.provider for f in cfg.identity_fields])
-            if (addresses := sync_addresses(conn, records)) is not None:
-                stats["addresses"] = addresses
-                if not addresses["delivered"]:
-                    rep["warnings"] = [{"warning": "Die Quelle liefert keine vollständigen Adressen: vorhandene "
-                                                   "bleiben unverändert"}, *rep["warnings"]]
+            for name, (key, none) in FROM_SOURCE.items():
+                if (n := sync_field(conn, records, name)) is not None:
+                    stats[key] = n
+                    if not n["delivered"]:
+                        rep["warnings"] = [{"warning": none}, *rep["warnings"]]
             status, error = "ok", None
         # in derselben Transaktion: Ein übernommener Abgleich ohne Bericht sähe wie ein gescheiterter aus
         _finish(run, status, stats, rep, error, conn)

@@ -30,6 +30,12 @@ nicht lesen), bleibt alles, wie es ist, und der Bericht weist darauf hin. Ein Di
 Aus easyVerein liest clubforge dafür die private Anschrift des Kontakts (`street`, `zip`, `city`, `country`), und nur bei
 eingeschalteter Übernahme. Prüft vorher, ob eure Datenschutzinformation das abdeckt.
 
+### Telefonnummern übernehmen
+
+„Telefonnummern übernehmen“ (Standard aus) füllt genauso das Feld „Telefon“, das der Verein von Haus aus anbietet. Auch hier sieht
+jede Person zuerst nur ihre eigene Nummer und gibt sie selbst frei. Aus easyVerein kommt die Handynummer (`mobilePhone`), sonst die private
+(`privatePhone`), nie die der Firma. In der CSV heißt die Spalte „Telefon“, „Handy“ oder „Mobil“.
+
 ## Ablauf eines Abgleichs
 
 1. Die Quelle wird gelesen (easyVerein über die API, CSV aus der hochgeladenen Datei, ein Dienst liefert sie selbst).

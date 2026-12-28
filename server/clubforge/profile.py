@@ -9,7 +9,7 @@ meldet nur das fachliche Ereignis (ohne den Wert: Telefonnummern gehören nicht 
 Name, Status, Abteilungen und Eintrittsjahr kommen aus easyVerein und haben hier keinen Command (F-MEM-05 AK1).
 Eine Adresse aus der Mitgliederquelle (`origin = source`, Migration 0102) ist ebenso nur lesbar; ihre Freigabe
 bestimmt allein die Person.
-Ein „aus Vereinsdaten übernehmen“ (F-MEM-03 AK3) fehlt, solange die Vereinsdaten kein Telefon enthalten.
+Anschrift und Telefon kann die Mitgliederquelle liefern (`origin = source`, F-MEM-05 AK4), hier nur lesbar.
 """
 
 import json
@@ -42,7 +42,6 @@ ABOUT_MAX = 500
 TEXT_FIELDS = ("about",)  # freier Text, den andere lesen (F-CHAT-08 AK10)
 FILTERED_FIELDS = (*TEXT_FIELDS, "city")  # Wortfilter: jede freie Eingabe
 
-PHONE = re.compile(r"^\+?[0-9 ()/.\-]{5,30}$")
 EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
 HANDLE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -59,7 +58,7 @@ def _text(v: Any, label: str, max_len: int) -> str:
 
 def _phone(v: Any) -> str:
     v = _text(v, "Telefon", 30)
-    if not PHONE.match(v) or sum(c.isdigit() for c in v) < 5:
+    if not address.is_phone(v):
         raise ValueError("Telefon: Ziffern, Leerzeichen und + ( ) / . - erlaubt")
     return v
 

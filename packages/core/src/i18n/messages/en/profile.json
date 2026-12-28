@@ -114,6 +114,7 @@
     "zip": "Postal code",
     "town": "City",
     "country": "Country",
+    "phoneFixed": "Comes from the member records. If something is wrong, please contact the office. Only you decide who sees the number.",
     "addressFixed": "Comes from the member records. If something is wrong, please contact the office. Only you decide who sees the address."
   },
   "photo": {

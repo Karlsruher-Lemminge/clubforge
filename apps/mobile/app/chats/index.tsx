@@ -26,6 +26,7 @@ import { Archive, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp
 import { Badge, CONTROL_TEXT_MAX, EmptyState, Group, HeaderBrand, IconButton, ListRow, NavyHeader, Screen, ScreenHeader, Segmented, Text, useTextScale } from '../../src/ui/kit';
 import { ListPlaceholders, useFirstSync } from '../../src/ui/list-placeholders';
 import { CHAT_OPENED, CHAT_RESTING, groupsTab, type GroupsTab, type RestingChat, useRemembered, useStored } from '../../src/ui/remember';
+import { StateMarks } from '../../src/ui/list-marks';
 import { Sheet } from '../../src/ui/sheet';
 import { SortSheet } from '../../src/ui/sort-sheet';
 import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
@@ -418,10 +419,11 @@ function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture 
       <ChatPicture c={c} title={title} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <View style={stack ? { gap: 2 } : { flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-          <View style={stack ? { gap: 2 } : { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          <View style={stack ? { gap: 4 } : { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} testID="chat-title" numberOfLines={stack ? 2 : 1} style={{ color: t.text, fontSize: FS.lg - 1, fontWeight: unread ? '900' : '700', flexShrink: 1 }}>
               {stack ? softHyphens(title) : title}
             </Text>
+            <StateMarks muted={!!c.muted} admins={!!c.admins_write} ttl={!!c.message_ttl} />
             {dated ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: t.muted, fontSize: FS.sm, flexShrink: 0 }}>{day}</Text> : null}
           </View>
           <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: t.muted, fontSize: FS.xs + 1, fontWeight: '400', fontVariant: ['tabular-nums'] }}>{when(c.last_at ?? c.last_message_at, locale)}</Text>
@@ -439,7 +441,6 @@ function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture 
               preview
             )}
           </Text>
-          {c.muted ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: t.muted, fontSize: FS.xs }}>{tr('chat.preview.muted')}</Text> : null}
           {unread ? <Badge testID="chat-unread" count={c.unread} muted={!!c.muted} /> : null}
         </View>
       </View>

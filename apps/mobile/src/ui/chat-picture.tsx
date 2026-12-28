@@ -10,8 +10,9 @@ import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { conversationTitle } from './chat';
 import { GroupAvatar } from './group-icon';
-import { CalendarDays, Car, Hash, Newspaper, Users } from './icons';
+import { CalendarDays, Car, Hash, Lock, Newspaper, User, Users } from './icons';
 import { Avatar } from './kit';
+import { Marked } from './list-marks';
 import { useTheme } from './theme';
 
 const idsOf = (raw: string | null): string[] => {
@@ -51,24 +52,51 @@ export function ChatPicture({ c, title, size = 44 }: { c: ChatRow; title: string
             : group
               ? c.subject && c.dm_names ? tr('chat.meta.groupWith', { names: c.dm_names }) : tr('chat.meta.people', { count: people.length })
               : tr('chat.filters.dm');
+  const secret = c.kind === 'channel' && c.rudel_visibility === 'private';
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={kind}>
+    <View accessible accessibilityRole="image" accessibilityLabel={secret ? `${kind}, ${tr('rudel.visibility.private')}` : kind}>
       {c.kind === 'event' ? (
         <Avatar icon={CalendarDays} size={size} />
       ) : c.kind === 'ride' ? (
         <Avatar icon={Car} size={size} />
-      ) : c.kind === 'channel' ? (
-        <GroupAvatar id={c.rudel_id} name={c.rudel_name ?? title} color={tone(c.rudel_id, c.rudel_color) ?? t.primary} size={size} />
-      ) : c.kind === 'topic' ? (
-        // Thema: in der Farbe seiner Gruppe, mit Raute statt der Initiale der Gruppe
-        <Avatar icon={Hash} color={tone(c.rudel_id, c.rudel_color) ?? t.primary} size={size} />
+      ) : c.kind === 'channel' || c.kind === 'topic' ? (
+        // Ein Thema trägt das Bild seiner Gruppe und die Raute: So sieht man, wohin es gehört
+        <Marked icon={c.kind === 'topic' ? Hash : secret ? Lock : null}>
+          <GroupAvatar id={c.rudel_id} name={c.rudel_name ?? title} color={tone(c.rudel_id, c.rudel_color) ?? t.primary} size={size} />
+        </Marked>
       ) : c.kind === 'news' ? (
         <Avatar icon={Newspaper} size={size} />
       ) : group ? (
-        <Avatar icon={Users} size={size} />
+        <Faces people={others(c.dm_people)} size={size} />
       ) : (
-        <Avatar id={people.find((id) => id !== me) ?? null} color={c.dm_color} name={c.dm_names ?? title} size={size} />
+        <Marked icon={User}>
+          <Avatar id={people.find((id) => id !== me) ?? null} color={c.dm_color} name={c.dm_names ?? title} size={size} />
+        </Marked>
       )}
+    </View>
+  );
+}
+
+interface Face {
+  id: string;
+  name: string | null;
+  color: string | null;
+}
+
+const others = (raw: string | null): Face[] => (raw ? (JSON.parse(raw) as Face[]) : []);
+
+/** Zwei der anderen, versetzt; kennt das Gerät weniger, das Symbol. */
+function Faces({ people, size }: { people: Face[]; size: number }) {
+  const t = useTheme();
+  const [a, b] = people;
+  if (!a || !b) return <Avatar icon={Users} square={false} size={size} />;
+  const small = Math.round(size * 0.66);
+  return (
+    <View testID="chat-faces" style={{ width: size, height: size }}>
+      <Avatar id={a.id} name={a.name} color={a.color} size={small} />
+      <View style={{ position: 'absolute', right: -2, bottom: -2, borderRadius: small, borderWidth: 2, borderColor: t.bg }}>
+        <Avatar id={b.id} name={b.name} color={b.color} size={small} />
+      </View>
     </View>
   );
 }

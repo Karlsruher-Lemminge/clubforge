@@ -1396,7 +1396,8 @@
       "hausnummer": "House number, if in its own column",
       "plz": "Postal code",
       "ort": "City",
-      "land": "Country"
+      "land": "Country",
+      "telefon": "Phone"
     },
     "groups": "Which group belongs to which {department}?",
     "groupsHelp": "Matching names are already assigned. Tap a row to change it. clubforge does not import groups without an assignment.",
@@ -1554,6 +1555,11 @@
     "addressHelp": "From the next sync. At first only the person can see theirs. Turning this off deletes the ones taken over.",
     "addressCsv": "From the next file with street, postal code and city. At first only the person can see theirs. Turning this off deletes the ones taken over.",
     "addressNoField": "First turn on the “Address” field under “Profile and sports”.",
+    "phone": "Take over phone numbers",
+    "phoneHelp": "From the next sync, mobile number first. At first only the person can see theirs. Turning this off deletes the ones taken over.",
+    "phoneCsv": "From the next file with a “Phone” column. At first only the person can see theirs. Turning this off deletes the ones taken over.",
+    "phoneNoField": "First turn on the “Phone” field under “Profile and sports”.",
+    "phoneHidden": "The “Phone” field is off under “Profile and sports”: no new ones are added, but those taken over are still saved. Turning this off deletes them.",
     "addressHidden": "The “Address” field is off under “Profile and sports”: no new ones are added, but those taken over are still saved. Turning this off deletes them."
   },
   "auth": {

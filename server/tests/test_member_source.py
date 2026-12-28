@@ -228,6 +228,26 @@ def test_easyverein_address_only_on_request():
                                                         "city": "Musterstadt"}
 
 
+def test_phone_only_on_request_mobile_first():
+    m = ev_member(1, "Erika", "Beispiel", primary="erika@example.org")
+    m["contactDetails"] |= {"mobilePhone": "0171 0000000 (privat)", "privatePhone": " 0721 / 00000 "}
+    fake = FakeEasyVerein([m])
+    ev = EasyVerein(EV_BASE, fake.token, lambda t: None, transport=httpx.MockTransport(fake))
+    today = date(2026, 10, 15)
+    raw = ev.members(today, address=True)
+    assert not any("Phone" in c for c in fake.calls)
+    fake.calls.clear()
+    ev.members(today, phone=True)
+    assert all("privateEmail,mobilePhone,privatePhone}" in httpx.QueryParams(c.split("?", 1)[1])["query"]
+               for c in fake.calls)
+    assert easyverein_record(raw[0], today).phone == "0721 / 00000"  # die erste brauchbare
+    m["contactDetails"]["mobilePhone"] = "+49 171 0000000"
+    r = easyverein_record(m, today)
+    assert r.phone == "+49 171 0000000" and "0171" not in repr(r) and "49" not in repr(r)
+    row = parse_csv("Nr;Vorname;Name;E-Mail;Handy\n1;Erika;Beispiel;e@example.org;0171 0000000\n").records[0]
+    assert row.phone == "0171 0000000"
+
+
 def test_schedule_interval_is_configurable():
     """Takt des geplanten Abgleichs: Standard täglich, wählbar 1, 6 oder 24 Stunden."""
     assert SourceConfig().interval_hours == 24
@@ -728,6 +748,53 @@ def test_e2_adressen_folgen_der_quelle(ms_db, ms):
     assert q(ms, alt)[0][0]["address"]["street"] == "Musterweg 1"
     offer(False)
     switch(False)  # löscht auch bei abgewähltem Feld
+    assert stored() == own
+
+
+@needs_db
+def test_e3_telefon_folgt_der_quelle(ms_db, ms):
+    """Wie die Adresse: nur mit Schalter, zuerst „niemand“, Eigenes bleibt, Abschalten löscht nur Übernommenes"""
+    def content(alt: str) -> str:
+        return ("externe_id;vorname;nachname;status;email;email_2;telefon\n"
+                f"1001;Alt;Bestand;aktiv;{mail('alt')};;{alt}\n"
+                f"1002;Nele;Neu-Name;aktiv;{mail('nele2')};{mail('nele')};0171 0000002\n"
+                f"1004;Fe;Milie;aktiv;{mail('familie')};;0171 0000004\n1005;Ohne;Adresse;aktiv;{mail('ohne')};;\n"
+                f"1008;Weg;Bestand;aktiv;{mail('weg')};;\n")
+
+    def stored() -> dict:
+        return {r.external_id: (r.value, r.visibility, r.origin) for r in q(ms, """
+            SELECT m.external_id, f.value, f.visibility, f.origin FROM member_profile_field f
+            JOIN member m ON m.id = f.member_id WHERE f.field = 'phone'""")}
+
+    def write(sql: str, **kw) -> None:
+        with ms.begin() as c:
+            c.execute(text(sql), kw)
+
+    def switch(on: bool) -> None:
+        write("UPDATE member_source SET config = config || jsonb_build_object('import_phone', CAST(:on AS boolean))",
+              on=on)
+
+    fe = q(ms, "SELECT id FROM member WHERE external_id = '1004'")[0][0]
+    write("""INSERT INTO member_profile_field (id, member_id, field, value, visibility)
+             VALUES (:id, :m, 'phone', '"0721 00000"', 'members')""", id=stable("profile_field", fe, "phone"), m=fe)
+    write("DELETE FROM club_setting WHERE key = 'profile'")  # ohne Einstellung bietet der Verein das Feld an
+    own = {"1004": ("0721 00000", "members", "self")}
+    _, stats, _ = run_csv(ms_db, ms, content("0171 0000001"), dry_run=False)
+    assert "phones" not in stats and stored() == own
+    switch(True)
+    _, stats, rep = run_csv(ms_db, ms, content("0171 0000001"), dry_run=False)
+    assert stats["phones"] == {"delivered": 3, "added": 2, "changed": 0, "removed": 0, "own": 1}
+    assert stored() == own | {"1001": ("0171 0000001", "nobody", "source"),
+                              "1002": ("0171 0000002", "nobody", "source")}
+    assert "0171" not in json.dumps([stats, rep])
+    write("""UPDATE member_profile_field SET visibility = 'members' WHERE field = 'phone' AND origin = 'source'""")
+    run_csv(ms_db, ms, content("0171 0000009"), dry_run=False)
+    assert stored()["1001"] == ("0171 0000009", "members", "source")
+    write("""INSERT INTO club_setting (id, key, value) VALUES (:id, 'profile', '{"fields": ["city"]}')""",
+          id=stable("club_setting", "profile"))
+    _, stats, _ = run_csv(ms_db, ms, content("0171 0000001"), dry_run=False)
+    assert "phones" not in stats and stored()["1001"][0] == "0171 0000009"  # abgewählt: nichts Neues, nichts gelöscht
+    switch(False)
     assert stored() == own
 
 

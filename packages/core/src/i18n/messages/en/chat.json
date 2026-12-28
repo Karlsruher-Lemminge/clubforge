@@ -19,7 +19,6 @@
     "deleted": "Message deleted",
     "none": "No messages yet",
     "you": "You",
-    "muted": "muted",
     "photo": {
       "one": "📷 Photo",
       "other": "📷 {count} photos"
@@ -38,6 +37,11 @@
     "dm": "Direct message",
     "rideTitle": "Ride · {event}",
     "rideTitleDated": "Ride · {event} · {day}"
+  },
+  "mark": {
+    "muted": "Muted",
+    "admins": "Only admins write",
+    "ttl": "Messages delete themselves"
   },
   "meta": {
     "topicIn": "{^topic} in {name}",

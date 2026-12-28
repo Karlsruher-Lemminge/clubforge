@@ -210,7 +210,8 @@ const RUDEL_COLS = `r.id, r.name, r.description, r.color, r.icon, r.visibility, 
 
 /** Meine Rudel (F-RUD-01), ausgeblendete (hidden) bleiben in der Liste, werden aber markiert. */
 export const Q_MY_RUDEL = `
-  SELECT ${RUDEL_COLS}, rm.role AS my_role, rm.hidden, cv.id AS conversation_id, cv.last_message_at
+  SELECT ${RUDEL_COLS}, rm.role AS my_role, rm.hidden, cv.id AS conversation_id, cv.last_message_at,
+         EXISTS (SELECT 1 FROM conversation_participant cp WHERE cp.conversation_id = cv.id AND cp.member_id = ?1 AND cp.notify_level = 'muted') AS muted
   FROM rudel r
   JOIN rudel_membership rm ON rm.rudel_id = r.id AND rm.member_id = ?1
   LEFT JOIN department d ON d.id = r.department_id
@@ -360,7 +361,14 @@ export const Q_UNSENT = `
  */
 const chatsQuery = (archived: 0 | 1) => `
   SELECT c.id, c.kind, c.rudel_id, c.occurrence_id, c.ride_id, c.subject, c.participant_ids, c.locked, c.last_message_at, c.created_at, c.message_ttl,
-         r.name AS rudel_name, r.color AS rudel_color, r.archived_at AS rudel_archived_at,
+         r.name AS rudel_name, r.color AS rudel_color, r.archived_at AS rudel_archived_at, r.visibility AS rudel_visibility,
+         -- Megafon: im Thema der Schalter, im Kanal, wenn außer den Admins niemand das Recht hat
+         CASE c.kind WHEN 'topic' THEN coalesce(c.admins_only_post, 0)
+           WHEN 'channel' THEN NOT EXISTS (SELECT 1 FROM rudel_capability_grant g WHERE g.rudel_id = c.rudel_id
+             AND g.capability = 'CHANNEL_POST' AND g.subject_type <> 'admins') ELSE 0 END AS admins_write,
+         CASE WHEN c.kind = 'dm' AND json_array_length(c.participant_ids) > 2 THEN
+           (SELECT json_group_array(json_object('id', mm.id, 'name', mm.display_name, 'color', mm.avatar_color)) FROM json_each(c.participant_ids) j
+              JOIN member mm ON mm.id = j.value WHERE j.value <> ?1) END AS dm_people,
          coalesce(o.title_override, ev.title) AS event_title, o.start_at AS event_start,
          (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
             JOIN member mm ON mm.id = j.value WHERE j.value <> ?1 AND c.kind = 'dm') AS dm_names,

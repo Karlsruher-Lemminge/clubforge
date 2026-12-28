@@ -293,6 +293,8 @@ export interface RudelRow {
   last_message_at: string | null;
   my_role: 'member' | 'admin' | null;
   hidden: number | null;
+  /** Kanal stumm; nur in „Meine“ */
+  muted?: number;
   my_source: string | null;
   request_id: string | null;
   request_status: string | null;
@@ -373,6 +375,12 @@ export interface ChatRow {
   rudel_name: string | null;
   rudel_color: string | null;
   rudel_archived_at: string | null;
+  rudel_visibility: RudelRow['visibility'] | null;
+  admins_write: number;
+  /** Selbstlöschende Nachrichten: Frist, null = aus */
+  message_ttl: string | null;
+  /** Gruppen-Direktnachricht: die anderen als JSON (`id`, `name`, `color`) */
+  dm_people: string | null;
   event_title: string | null;
   event_start: string | null;
   dm_names: string | null;

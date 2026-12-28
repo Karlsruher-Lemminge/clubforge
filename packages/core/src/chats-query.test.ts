@@ -117,6 +117,32 @@ describe('Q_CHATS: Farbe der Direktnachricht', () => {
   });
 });
 
+describe('Zeichen in den Listen', () => {
+  it('Kanal: Megafon nur, wenn außer den Admins niemand schreiben darf', () => {
+    const { add, row, db } = setup();
+    add('rudel', { id: 'g', name: 'Vorstand', visibility: 'private' });
+    db.exec(`UPDATE conversation SET rudel_id = 'g' WHERE id = 'c'`);
+    expect(row()).toMatchObject({ rudel_visibility: 'private', admins_write: 1, dm_people: null });
+    add('rudel_capability_grant', { id: 'a', rudel_id: 'g', capability: 'CHANNEL_POST', subject_type: 'admins' });
+    expect(row().admins_write).toBe(1);
+    add('rudel_capability_grant', { id: 'b', rudel_id: 'g', capability: 'CHANNEL_POST', subject_type: 'role', subject_id: 'trainer' });
+    expect(row().admins_write).toBe(0);
+  });
+
+  it('Thema: der Schalter; Direktnachricht: Gesichter nur bei mehreren', () => {
+    const { add, db } = setup();
+    const all = () => Object.fromEntries((db.prepare(Q_CHATS).all(...([ME, '2026-12-18T00:00:00.000Z', NOW] as never[])) as { id: string }[]).map((r) => [r.id, r])) as Record<string, Record<string, unknown>>;
+    const base = { created_at: '2026-12-01T00:00:00.000Z' };
+    add('conversation', { id: 't', kind: 'topic', admins_only_post: 1, ...base });
+    add('conversation', { id: 'zwei', kind: 'dm', participant_ids: JSON.stringify([ME, 'tom']), message_ttl: '7 days', ...base });
+    add('conversation', { id: 'drei', kind: 'dm', participant_ids: JSON.stringify([ME, 'tom', 'ada']), ...base });
+    const c = all();
+    expect(c.t?.admins_write).toBe(1);
+    expect(c.zwei).toMatchObject({ admins_write: 0, dm_people: null, message_ttl: '7 days' });
+    expect((JSON.parse(c.drei?.dm_people as string) as { id: string }[]).map((p) => p.id)).toEqual(['tom', 'ada']);
+  });
+});
+
 describe('Archivierte Unterhaltungen', () => {
   const CUTOFF = '2026-12-18T00:00:00.000Z';
   const world = () => {

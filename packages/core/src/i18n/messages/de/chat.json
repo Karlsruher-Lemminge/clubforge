@@ -19,7 +19,6 @@
     "deleted": "Nachricht gelöscht",
     "none": "Noch keine Nachrichten",
     "you": "Du",
-    "muted": "stumm",
     "photo": {
       "one": "📷 Foto",
       "other": "📷 {count} Fotos"
@@ -38,6 +37,11 @@
     "dm": "Direktnachricht",
     "rideTitle": "Fahrt · {event}",
     "rideTitleDated": "Fahrt · {event} · {day}"
+  },
+  "mark": {
+    "muted": "Stumm",
+    "admins": "Nur Admins schreiben",
+    "ttl": "Nachrichten löschen sich"
   },
   "meta": {
     "topicIn": "{^topic} in {name}",

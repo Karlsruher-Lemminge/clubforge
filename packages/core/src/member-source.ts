@@ -61,6 +61,8 @@ export interface SourceConfig {
   interval_hours?: 1 | 6 | 24;
   /** Anschriften ins Profilfeld „Adresse“ übernehmen; wirkt nur, wenn der Verein das Feld anbietet */
   import_address?: boolean;
+  /** Telefon ebenso, ins Feld „Telefon“ */
+  import_phone?: boolean;
 }
 
 export const CONTACT_FIELDS = ['company', 'company_invoice', 'private'] as const;
@@ -68,6 +70,7 @@ export type ContactField = (typeof CONTACT_FIELDS)[number];
 export const CSV_FIELDS = ['externe_id', 'vorname', 'nachname', 'status', 'eintrittsjahr', 'email', 'email_2', 'abteilungen'] as const;
 /** Spalten der Anschrift, zur Wahl nur mit eingeschalteter Übernahme */
 export const CSV_ADDRESS_FIELDS = ['strasse', 'hausnummer', 'plz', 'ort', 'land'] as const;
+export const CSV_PHONE_FIELDS = ['telefon'] as const;
 
 /** Ein Feld der Quelle, in dem Mailadressen stehen. `only`: Mitglieder ohne Eintrag unter „E-Mail“. */
 export interface SourceField {
