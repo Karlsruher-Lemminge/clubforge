@@ -5,7 +5,9 @@ import { fixtureId, gotoCalendar, openApp, openOccurrence as openPage, synced, u
 /** Termin öffnen und „Mitfahren“ aufklappen. */
 async function openOccurrence(page: Page, id: string) {
   await openPage(page, id);
-  await unfold(page, 'rides');
+  // Ohne Fahrt steht dort nur der Link „Mitfahrt anbieten“
+  await expect(page.getByTestId('rides')).toBeVisible();
+  if (await page.getByTestId('rides-toggle').count()) await unfold(page, 'rides');
 }
 
 /** ID der einzigen Fahrt im Termin (aus der Belegungsanzeige `ride-occupancy-<id>`). */

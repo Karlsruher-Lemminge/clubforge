@@ -5,7 +5,7 @@
  * (`member_setting.onboarded_at`, auch offline); nach „Später“ erinnert „Heute“ an das, was fehlt (`SetupHint`). Unter Ich
  * lässt sich die Einführung erneut öffnen.
  */
-import { acceptRules, type DigestFrequency, dismissBanner, dismissHint, finishOnboarding, fmtTerms, joinRudel, nameIsFixed, type RudelVisibility, setDigest, setDisplayName, SETUP_HINT } from '@clubforge/core';
+import { acceptRules, type DigestFrequency, dismissBanner, dismissHint, finishOnboarding, fmtTerms, joinRudel, leaveRudel, nameIsFixed, type RudelVisibility, setDigest, setDisplayName, SETUP_HINT } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useRef, useState } from 'react';
@@ -242,6 +242,16 @@ function Hello({ next, frame, onTyped }: PageProps & { onTyped: (name: string | 
   );
 }
 
+/** Gruppen, in denen ich schon bin, etwa vom Verein eingetragen. Austreten geht nicht überall (wie `rudel_leave`). */
+const Q_JOINED_RUDEL = `
+  SELECT r.id, r.name, r.description, r.visibility, r.color, d.name AS department_name, 0 AS matches, NULL AS request_status,
+         r.kind = 'normal' AND rm.role = 'member' AND rm.source NOT IN ('auto', 'google') AS may_leave,
+         rm.source IN ('auto', 'google') AS from_club
+  FROM rudel r JOIN rudel_membership rm ON rm.rudel_id = r.id AND rm.member_id = ?1
+  LEFT JOIN department d ON d.id = r.department_id
+  WHERE r.kind <> 'all_members' AND r.archived_at IS NULL
+  ORDER BY d.sort IS NULL, d.sort, r.name`;
+
 interface Suggested {
   id: string;
   name: string;
@@ -251,9 +261,15 @@ interface Suggested {
   department_name: string | null;
   matches: number;
   request_status: string | null;
+  /** nur bei Gruppen, in denen ich schon bin */
+  may_leave?: number;
+  from_club?: number;
 }
 
-/** AK3: Gruppen antippen und allen gewählten auf einmal beitreten; wo Admins zustimmen, geht eine Anfrage raus. */
+/**
+ * AK3: Gruppen antippen und allen gewählten auf einmal beitreten; wo Admins zustimmen, geht eine Anfrage raus. Oben steht,
+ * wo man schon dabei ist; dort abgewählt heißt austreten.
+ */
 function RudelStep({ next, frame }: PageProps) {
   const { t: tr } = useI18n();
   const db = usePowerSync();
@@ -261,7 +277,10 @@ function RudelStep({ next, frame }: PageProps) {
   const g = useTerms();
   const terms = useAllTerms();
   const { data } = useQuery<Suggested>(Q_SUGGESTED_RUDEL, [me]);
+  const { data: joined } = useQuery<Suggested>(Q_JOINED_RUDEL, [me]);
   const [picked, setPicked] = useState<string[]>([]);
+  const [dropped, setDropped] = useState<string[]>([]);
+  const leaving = joined.filter((r) => r.may_leave && dropped.includes(r.id));
   const [busy, setBusy] = useState(false);
   const fits = data.filter((r) => r.matches);
   const others = data.filter((r) => !r.matches);
@@ -270,10 +289,13 @@ function RudelStep({ next, frame }: PageProps) {
   const join = async () => {
     setBusy(true);
     for (const r of chosen) await joinRudel(db, me, r.id, r.visibility);
+    for (const r of leaving) await leaveRudel(db, me, r.id);
     next();
   };
   const poss = terms.department.gender === 'f' ? tr('onboarding.rudel.possFem') : tr('onboarding.rudel.possOther');
-  const label = !chosen.length
+  const label = leaving.length
+    ? tr('onboarding.rudel.save')
+    : !chosen.length
     ? tr('common.next')
     : chosen.every((r) => r.visibility === 'request')
       ? tr('onboarding.rudel.ask')
@@ -284,6 +306,12 @@ function RudelStep({ next, frame }: PageProps) {
     <View testID="onboarding-rudel" style={{ gap: 12 }}>
       <Title>{fmtTerms(tr('onboarding.rudel.title'), g)}</Title>
       {data.length ? <Lead>{fmtTerms(tr('onboarding.rudel.body'), g, terms)}</Lead> : <Lead>{fmtTerms(tr('onboarding.rudel.empty'), g)}</Lead>}
+      {joined.length ? (
+        <View testID="onboarding-joined" style={{ gap: 12 }}>
+          <Head>{tr('onboarding.rudel.joined')}</Head>
+          <PickList id="joined" list={joined} picked={joined.filter((r) => !leaving.includes(r)).map((r) => r.id)} onToggle={(id) => setDropped((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))} collapse={false} />
+        </View>
+      ) : null}
       {fits.length ? (
         <>
           <Head>{fmtTerms(tr('onboarding.rudel.match', { poss }), g, terms)}</Head>
@@ -292,22 +320,22 @@ function RudelStep({ next, frame }: PageProps) {
       ) : null}
       {others.length ? (
         <>
-          {fits.length ? <Head>{fmtTerms(tr('onboarding.rudel.others'), g)}</Head> : null}
+          {fits.length || joined.length ? <Head>{fmtTerms(tr('onboarding.rudel.others'), g)}</Head> : null}
           <PickList id="rudel" list={others} picked={picked} onToggle={toggle} />
         </>
       ) : null}
     </View>,
-    { label, onPress: chosen.length ? () => void join() : next, disabled: busy },
-    chosen.length ? { label: tr('onboarding.rudel.none'), onPress: next } : undefined,
+    { label, onPress: chosen.length || leaving.length ? () => void join() : next, disabled: busy },
+    chosen.length && !leaving.length ? { label: tr('onboarding.rudel.none'), onPress: next } : undefined,
   );
 }
 
 /** Lange Listen zeigen erst ein paar Gruppen, der Rest kommt auf Tipp; Angetipptes bleibt sichtbar. */
-function PickList({ id, list, picked, onToggle }: { id: string; list: Suggested[]; picked: string[]; onToggle: (id: string) => void }) {
+function PickList({ id, list, picked, onToggle, collapse = true }: { id: string; list: Suggested[]; picked: string[]; onToggle: (id: string) => void; collapse?: boolean }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const [all, setAll] = useState(false);
-  const shown = all || list.length <= GROUPS_SHOWN + 1 ? list : list.filter((r, i) => i < GROUPS_SHOWN || picked.includes(r.id));
+  const shown = all || !collapse || list.length <= GROUPS_SHOWN + 1 ? list : list.filter((r, i) => i < GROUPS_SHOWN || picked.includes(r.id));
   return (
     <Group>
       {shown.map((r) => <PickRow key={r.id} r={r} on={picked.includes(r.id)} onPress={() => onToggle(r.id)} />)}
@@ -321,15 +349,16 @@ function PickRow({ r, on, onPress }: { r: Suggested; on: boolean; onPress: () =>
   const { t: tr } = useI18n();
   const tone = useGroupTone();
   const pending = r.request_status === 'pending';
-  const sub = [r.visibility === 'request' ? tr('onboarding.rudel.request') : null, r.description || (r.matches ? null : r.department_name)].filter(Boolean).join('. ');
+  const fixed = r.may_leave === 0;
+  const sub = [r.from_club ? tr('onboarding.rudel.fixed') : r.may_leave === undefined && r.visibility === 'request' ? tr('onboarding.rudel.request') : null, r.description || (r.matches ? null : r.department_name)].filter(Boolean).join('. ');
   const checked = on && !pending;
   return (
     <Pressable
       testID={`onboarding-pick-${r.id}`}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked, disabled: pending }}
+      accessibilityState={{ checked, disabled: pending || fixed }}
       aria-checked={checked}
-      disabled={pending}
+      disabled={pending || fixed}
       onPress={onPress}
       style={(s) => [styles.pick, checked && { backgroundColor: t.surface2 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
     >

@@ -38,10 +38,16 @@ export function calendarGroupsHint(i: CalendarGroupsInput): CalendarGroupsHint {
 export const CALENDAR_MINE = 'pref:calendar-mine';
 
 /**
- * „Meine Termine“: eigene Zusage (Dabei, Vielleicht, Warteliste) oder eine eigene Fahrt bzw. Mitfahrt. Das ist dieselbe
- * Menge, die der Server wie eine Zusage behandelt (`cf_visible_occurrence_ids`, Mitfahrten seit 0014); Absagen zählen nicht.
+ * „Meine Termine“ (F-EVT-01 AK3): eigene Zusage (Dabei, Vielleicht, Warteliste), eine eigene Fahrt bzw. Mitfahrt oder ein
+ * Termin, für den ich verantwortlich bin, auch nach eigener Absage. `responsible_ids` nennt die Verantwortlichen dieses
+ * Termins (abweichende vor denen des Events); ohne sie zählt wie am Termin, wer ihn angelegt hat (F-EVT-08 AK3).
  */
-export function isMyOccurrence(o: { my_status?: string | null; my_ride?: string | null; my_ride_passengers?: number | null }): boolean {
+export function isMyOccurrence(
+  o: { my_status?: string | null; my_ride?: string | null; my_ride_passengers?: number | null; responsible_ids?: string | null; created_by?: string | null },
+  me: string,
+): boolean {
+  const responsible: string[] = JSON.parse(o.responsible_ids || '[]');
+  if (responsible.length ? responsible.includes(me) : o.created_by === me) return true;
   const said = o.my_status === 'going' || o.my_status === 'maybe' || o.my_status === 'waitlist';
   // my_ride: eigene Mitfahrt; my_ride_passengers ist gesetzt, wenn ich selbst fahre (auch mit 0 Mitfahrenden)
   return said || !!o.my_ride || (o.my_ride_passengers !== null && o.my_ride_passengers !== undefined);

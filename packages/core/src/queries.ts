@@ -55,7 +55,7 @@ export const Q_UPCOMING = `
          e.visibility, e.rrule, o.modified,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
          s.going, s.maybe, s.waitlist, s.guests, e.min_participants, e.waitlist AS waitlist_on, e.rsvp_deadline_min, o.rsvp_opens_at,
-         CASE WHEN coalesce(o.responsible_ids, '[]') <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END AS responsible_ids,
+         CASE WHEN coalesce(o.responsible_ids, '[]') <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END AS responsible_ids, e.created_by,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
          e.color, ${EVENT_GROUPS}, ${RIDE_SUMMARY('?1')}, ${ROUTE_BADGE('o.id', 'e.id')}
   FROM occurrence o
@@ -207,6 +207,11 @@ export const Q_PLACES = `SELECT id, name, address FROM place WHERE archived_at I
 
 const RUDEL_COLS = `r.id, r.name, r.description, r.color, r.icon, r.visibility, r.kind, r.archived_at, r.department_id,
   r.member_count, r.preview_events, d.name AS department_name, d.sort AS department_sort`;
+
+/** Rudel, für die ich zuletzt Termine angelegt habe, das jüngste zuerst (die IDs sind UUIDv7); ?1 = ich */
+export const Q_RECENT_RUDEL = `
+  SELECT j.value AS id FROM event e, ${eventTargets('e')} j
+  WHERE e.created_by = ?1 AND e.visibility = 'rudel' GROUP BY j.value ORDER BY max(e.id) DESC`;
 
 /** Meine Rudel (F-RUD-01), ausgeblendete (hidden) bleiben in der Liste, werden aber markiert. */
 export const Q_MY_RUDEL = `

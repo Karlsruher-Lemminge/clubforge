@@ -21,6 +21,7 @@ import { useAllTerms, useModule } from '../club-config';
 import { useDraftGuard } from './back';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
+import { GroupChoice } from './group-choice';
 import { ChevronDown, ChevronUp } from './icons';
 import { Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, Chip, Group, HScroll, ScreenFooter, ScreenReveal, SwitchRow, Text, TextField, TextInput, useTextScale } from './kit';
 import { useFormColumns } from './layout';
@@ -868,18 +869,14 @@ export function EventForm({
       {v.visibility === 'rudel' && myRudel.length ? (
         <View style={sub}>
           <SubLabel>{tr('calendar.form.whichGroups', { other: g.other })}</SubLabel>
-          <View style={wrap}>
-            {myRudel.map((r) => (
-              <Pick
-                key={r.id}
-                testID={`ev-rudel-${r.id}`}
-                label={r.name}
-                square={HEX.test(r.color ?? '') ? (tone(r.id, r.color) as string) : t.muted}
-                selected={v.rudel_ids.includes(r.id)}
-                onPress={() => set('rudel_ids', v.rudel_ids.includes(r.id) ? v.rudel_ids.filter((x) => x !== r.id) : [...v.rudel_ids, r.id])}
-              />
-            ))}
-          </View>
+          <GroupChoice
+            groups={myRudel}
+            value={v.rudel_ids}
+            onChange={(ids) => set('rudel_ids', ids)}
+            chip={(r, selected, onPress) => (
+              <Pick key={r.id} testID={`ev-rudel-${r.id}`} label={r.name} square={HEX.test(r.color ?? '') ? (tone(r.id, r.color) as string) : t.muted} selected={selected} onPress={onPress} />
+            )}
+          />
         </View>
       ) : null}
       {v.visibility === 'private' ? (

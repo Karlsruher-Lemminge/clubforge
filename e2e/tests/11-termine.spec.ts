@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { gotoCalendar, gotoHome, openApp, openFormRow } from './helpers';
+import { gotoCalendar, gotoHome, occMenu, openApp, openFormRow } from './helpers';
 
 /** Erster (frühester) Termin mit diesem Titel im Kalender: liefert die Occurrence-ID. */
 async function firstOccurrence(page: Page, title: string): Promise<string> {
@@ -45,7 +45,7 @@ test('Termine: Serie anlegen, einen Termin absagen, Uhrzeit für alle ändern (F
 
   // Nur diesen Termin absagen (mit Grund)
   await t.getByTestId(`occ-${await firstOccurrence(t, title)}`).click();
-  await t.getByTestId('occ-edit').click();
+  await occMenu(t, 'occ-edit');
   await t.getByTestId('scope-this').click();
   await t.getByTestId('occ-reason').fill('Halle belegt');
   await t.getByTestId('occ-cancel').click();
@@ -56,7 +56,7 @@ test('Termine: Serie anlegen, einen Termin absagen, Uhrzeit für alle ändern (F
   await expect(mia.page.getByTestId('occurrence')).toContainText('Abgesagt: Halle belegt', { timeout: 30_000 });
 
   // Uhrzeit für alle Termine ändern: erst die Folgen bestätigen, dann speichern
-  await t.getByTestId('occ-edit').click();
+  await occMenu(t, 'occ-edit');
   await t.getByTestId('scope-all').click();
   await expect(t.getByTestId('event-form')).toBeVisible();
   await t.getByTestId('ev-time').fill('19:15');
@@ -106,7 +106,7 @@ test('Termine: Zusagen erst ab einem Zeitpunkt, absagen geht vorher', async ({ b
 
   // ab sofort: Der Knopf geht auf, ohne die Seite neu zu laden
   await t.getByTestId(`occ-${await firstOccurrence(t, title)}`).click();
-  await t.getByTestId('occ-edit').click();
+  await occMenu(t, 'occ-edit');
   await t.getByTestId('occ-details').click();
   await expect(t.getByTestId('ev-title')).toHaveCount(0);
   await openFormRow(t, 'rsvp');
@@ -168,7 +168,7 @@ test('Termine: Videotreffen aus einer eingefügten Einladung, teilnehmen vom Ter
 
   // Abgesagt: keine Schaltfläche mehr
   await t.getByTestId(`occ-${await firstOccurrence(t, title)}`).click();
-  await t.getByTestId('occ-edit').click();
+  await occMenu(t, 'occ-edit');
   await t.getByTestId('occ-reason').fill('Fällt aus');
   await t.getByTestId('occ-cancel').click();
   await expect(row.getByTestId('video-join')).toHaveCount(0, { timeout: 30_000 });

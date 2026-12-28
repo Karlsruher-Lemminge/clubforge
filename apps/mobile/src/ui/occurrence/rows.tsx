@@ -17,6 +17,7 @@ export function CardRow({
   testID,
   icon: Icon,
   title,
+  strong,
   subtitle,
   trailing,
   expanded,
@@ -28,6 +29,8 @@ export function CardRow({
   testID?: string;
   icon: IconType;
   title: ReactNode;
+  /** fett; auf der Terminseite ist es nur die Zahl der Zusagen */
+  strong?: boolean;
   subtitle?: ReactNode;
   trailing?: ReactNode;
   /** aufklappbar; gesetzt zeigt der Pfeil nach unten bzw. oben */
@@ -44,7 +47,7 @@ export function CardRow({
     <>
       <Icon size={22} color={t.text} strokeWidth={1.8} />
       <View style={styles.text}>
-        {typeof title === 'string' ? <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{title}</Text> : title}
+        {typeof title === 'string' ? <Text style={{ fontSize: FS.lg - 1, fontWeight: strong ? '700' : '400', color: t.text }}>{title}</Text> : title}
         {typeof subtitle === 'string' ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{subtitle}</Text> : subtitle}
       </View>
       {trailing}
@@ -73,6 +76,7 @@ export function FoldRow({
   testID,
   icon,
   title,
+  strong,
   subtitle,
   startOpen = false,
   children,
@@ -80,6 +84,7 @@ export function FoldRow({
   testID: string;
   icon: IconType;
   title: ReactNode;
+  strong?: boolean;
   subtitle?: ReactNode;
   startOpen?: boolean;
   /** ohne Inhalt keine Schaltfläche */
@@ -92,6 +97,7 @@ export function FoldRow({
         testID={children ? `${testID}-toggle` : undefined}
         icon={icon}
         title={title}
+        strong={strong}
         subtitle={subtitle}
         expanded={children ? open : undefined}
         onPress={children ? () => setOpen(!open) : undefined}
@@ -122,7 +128,7 @@ export function MeetingRow({ o }: { o: OccurrenceRow }) {
       <View style={[styles.head, { flexWrap: 'wrap' }]}>
         <VideoIcon size={22} color={t.text} strokeWidth={1.8} />
         <View style={[styles.text, { flexBasis: 150 }]}>
-          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{service ?? tr('calendar.video.name')}</Text>
+          <Text style={{ fontSize: FS.lg - 1, color: t.text }}>{service ?? tr('calendar.video.name')}</Text>
           <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>{service ? tr('calendar.video.name') : new URL(m.url).hostname}</Text>
         </View>
         {o.cancelled_at ? null : <Button testID="video-join" kind={meetingIsOn(o, now) ? 'primary' : 'secondary'} label={tr('calendar.video.join')} a11yLabel={tr('calendar.video.joinA11y', { title: o.title })} onPress={() => openLink(m.url)} />}

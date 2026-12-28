@@ -64,6 +64,21 @@ const SHOWN = 3;
 /** Mehr freie Plätze nimmt der Server nicht an. */
 const MAX_SEATS = 8;
 
+/** Noch keine Fahrt: nur ein schlichter Link zum Anbieten; vorbei oder abgesagt nichts. */
+export function RideOffer({ o, onOffered }: { o: OccurrenceRow; onOffered: () => void }) {
+  const { t: tr } = useI18n();
+  const [sheet, setSheet] = useState(false);
+  if (!ridesOpen(o)) return null;
+  return (
+    <View testID="rides" style={{ alignSelf: 'flex-start' }}>
+      <Button testID="ride-offer" kind="ghost" icon={Car} label={tr('rides.offer')} onPress={() => (onOffered(), setSheet(true))} />
+      {sheet ? <RideSheet o={o} sheet={{ mode: 'offer' }} onClose={() => setSheet(false)} /> : null}
+    </View>
+  );
+}
+
+const ridesOpen = (o: OccurrenceRow) => !o.cancelled_at && new Date(o.end_at).getTime() > Date.now();
+
 /** „Mitfahrten“ am Termin: eine Zeile mit der eigenen Fahrt oder den freien Plätzen, aufgeklappt alle Fahrten mit ihren Knöpfen. */
 export function RidesSection({ o, open: startOpen }: { o: OccurrenceRow; open: boolean }) {
   const t = useTheme();
@@ -76,7 +91,7 @@ export function RidesSection({ o, open: startOpen }: { o: OccurrenceRow; open: b
   const active = rides.filter((r) => r.status === 'active');
   const drivingId = active.find((r) => r.driver_id === me)?.id;
   const ridingId = active.find((r) => r.i_ride)?.id;
-  const open = !o.cancelled_at && new Date(o.end_at).getTime() > Date.now();
+  const open = ridesOpen(o);
   // Eigene Fahrt und eigene Mitfahrt zuerst, damit sie auch bei vielen Fahrten ohne „Alle ansehen“ zu sehen sind
   const sorted = [...rides].sort((a, b) => Number(b.id === drivingId || b.id === ridingId) - Number(a.id === drivingId || a.id === ridingId));
   const shown = all ? sorted : sorted.slice(0, SHOWN);

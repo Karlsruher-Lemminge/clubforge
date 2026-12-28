@@ -70,7 +70,7 @@ export function ListView({
       <EmptyState
         testID={`calendar-${only}-empty`}
         icon={only === 'open' ? Check : CalendarDays}
-        title={tr(only === 'open' ? 'calendar.filter.emptyOpenTitle' : 'calendar.filter.emptyMineTitle')}
+        title={tr(only === 'open' ? 'calendar.filter.emptyOpenTitle' : 'calendar.filter.emptyMineTitle', { events: terms.event.other })}
         action={{ label: tr('calendar.filter.showAll', { events: terms.event.other }), onPress: onShowAll, testID: 'filter-show-all' }}
       >
         {only === 'open' ? tr('calendar.filter.emptyOpen') : tr('calendar.filter.emptyMine')}

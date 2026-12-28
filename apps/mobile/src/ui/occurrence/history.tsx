@@ -1,6 +1,6 @@
 /**
  * Änderungsverlauf (F-EVT-02 AK6) für alle, die den Termin bearbeiten dürfen: wer wann Zeit, Ort, Titel, Limit oder
- * Absage geändert hat. Online vom Server gelesen, erst beim Aufklappen; auf den Geräten liegt er nicht.
+ * Absage geändert hat. Online vom Server gelesen, erst beim Öffnen im Menü der Terminseite; auf den Geräten liegt er nicht.
  */
 import { dateLocale, fmtNear, fmtTime, fmtWhen, localDate } from '@clubforge/core';
 import { useEffect, useState } from 'react';
@@ -10,10 +10,8 @@ import { useAllTerms } from '../../club-config';
 import { useErrorText, useI18n } from '../../i18n';
 import { useSession } from '../../session';
 import { FS } from '../fonts';
-import { History } from '../icons';
 import { Button, Text } from '../kit';
 import { useTheme } from '../theme';
-import { FoldRow } from './rows';
 
 type Span = [string, string];
 type Pair<T> = [T | null, T | null] | null;
@@ -33,16 +31,7 @@ interface Entry {
 
 const FIELDS = ['time', 'location', 'title', 'capacity'] as const;
 
-export function HistoryRow({ occurrenceId, allDay }: { occurrenceId: string; allDay: boolean }) {
-  const { t: tr } = useI18n();
-  return (
-    <FoldRow testID="occ-history" icon={History} title={tr('calendar.history.title')}>
-      <Entries occurrenceId={occurrenceId} allDay={allDay} />
-    </FoldRow>
-  );
-}
-
-function Entries({ occurrenceId, allDay }: { occurrenceId: string; allDay: boolean }) {
+export function HistoryEntries({ occurrenceId, allDay }: { occurrenceId: string; allDay: boolean }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);

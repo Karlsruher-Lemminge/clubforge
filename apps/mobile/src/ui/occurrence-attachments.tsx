@@ -34,10 +34,9 @@ import { runOnline } from '../online';
 import { useMe, useSession } from '../session';
 import { ImageGallery, ImageRemoveRow, RouteProfile, StagedList } from './attachments';
 import { FAMILY, FS } from './fonts';
-import { FileText, Paperclip, RouteIcon } from './icons';
+import { FileText, RouteIcon } from './icons';
 import { Photo } from './image-viewer';
 import { Button, Card, Tag, Text, TextField } from './kit';
-import { CardRow } from './occurrence/rows';
 import { PlaceMap, RouteMap } from './route-map';
 import { focusRing, RADIUS, useTheme } from './theme';
 
@@ -245,7 +244,7 @@ function FileTile({ att, canEdit, testID = 'att-file' }: { att: AttachmentRow; c
   );
 }
 
-/** Bilder und Dateien des Termins (ohne Strecken, die stehen in `OccurrenceMaps`) und das Anhängen; die Zeile dafür (`AttachRow`) steht in einer Karte weiter unten. */
+/** Bilder und Dateien des Termins (ohne Strecken, die stehen in `OccurrenceMaps`) und das Anhängen (im Menü der Terminseite). */
 export function useOccurrenceFiles({ occurrenceId, eventId, canEdit }: { occurrenceId: string; eventId: string; canEdit: boolean }) {
   const db = usePowerSync();
   const me = useMe();
@@ -291,22 +290,14 @@ export function useOccurrenceFiles({ occurrenceId, eventId, canEdit }: { occurre
   };
 }
 
-type OccurrenceFiles = ReturnType<typeof useOccurrenceFiles>;
+export type OccurrenceFiles = ReturnType<typeof useOccurrenceFiles>;
 
-/** Zeile „Datei oder Strecke anhängen“. */
-export function AttachRow({ f }: { f: OccurrenceFiles }) {
-  const { t: tr } = useI18n();
-  return <CardRow testID="occurrence-attach" icon={Paperclip} title={tr('attachments.attachOrRoute')} disabled={f.blocked} onPress={f.attach} />;
-}
-
-/** Bilder und Dateien, laufende Uploads und was noch zu bestätigen ist; ohne all das nichts. */
+/** Bilder und Dateien am Termin; ohne sie nichts. */
 export function OccurrenceAttachments({ f }: { f: OccurrenceFiles }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const db = usePowerSync();
-  const me = useMe();
-  const { occurrenceId, canEdit, images, files, waiting, uploads, confirm, setConfirm, attachWaiting } = f;
-  if (!images.length && !files.length && !uploads.items.length && !uploads.notice && !confirm.length) return null;
+  const { canEdit, images, files } = f;
+  if (!images.length && !files.length) return null;
   return (
     <View testID="occurrence-attachments" style={{ gap: 8 }}>
       <Text accessibilityRole="header" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>
@@ -321,6 +312,20 @@ export function OccurrenceAttachments({ f }: { f: OccurrenceFiles }) {
         </View>
       ) : null}
       {canEdit ? images.map((i) => <ImageRemoveRow key={i.id} att={i} />) : null}
+    </View>
+  );
+}
+
+/** Laufende Uploads und was noch zu bestätigen ist. Steht oben auf der Seite: Angehängt wird aus dem Menü im Kopf. */
+export function AttachmentsInProgress({ f }: { f: OccurrenceFiles }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const db = usePowerSync();
+  const me = useMe();
+  const { occurrenceId, canEdit, waiting, uploads, confirm, setConfirm, attachWaiting } = f;
+  if (!uploads.items.length && !uploads.notice && !confirm.length) return null;
+  return (
+    <View testID="attachments-in-progress" style={{ gap: 8 }}>
       <StagedList uploads={uploads} original />
       {canEdit && waiting.some((i) => i.original !== undefined) ? (
         <View testID="attach-waiting" style={{ gap: 8 }}>

@@ -14,6 +14,7 @@ import { useArchiveCut, useCalendarRange, useEarliestDay } from '../../archive';
 import { useAllTerms } from '../../club-config';
 import { useCanCreateEvent, useDismissed, useNowIso, useUpcoming } from '../../data';
 import { useI18n } from '../../i18n';
+import { useMe } from '../../session';
 import { CalendarGroupsHint, useGroupsHint } from '../calendar-groups';
 import { dayParts, daysBetween } from '../dates';
 import { PreviewToggle, usePreviews, usePreviewsShown } from '../event-preview';
@@ -93,6 +94,7 @@ export function CalendarScreen() {
   const [showPreviews, setShowPreviews] = usePreviewsShown();
   const [mine, setMine] = useCalendarMine();
   // „Ohne Antwort“ nur für diese Sitzung gemerkt: beim nächsten Start soll niemand Termine vermissen
+  const me = useMe();
   const [open, setOpen] = useRemembered('calendar.open', false);
   const only: CalendarOnly = open ? 'open' : mine ? 'mine' : 'all';
   const setOnly = (k: CalendarOnly) => {
@@ -101,7 +103,7 @@ export function CalendarScreen() {
   };
   const minute = useNowIso(60_000);
   const now = only === 'open' ? minute : '';
-  const match = useMemo<OccurrenceFilter>(() => (only === 'open' ? (o) => canAnswer(o, now) : only === 'mine' ? isMyOccurrence : null), [only, now]);
+  const match = useMemo<OccurrenceFilter>(() => (only === 'open' ? (o) => canAnswer(o, now) : only === 'mine' ? (o) => isMyOccurrence(o, me) : null), [only, now, me]);
   // Woche der Leiste (0 = laufende). Abseits davon beginnt die Liste am Montag dieser Woche statt heute; eigene
   // Abfrage, in der laufenden Woche leer (dort gilt `upcoming`, keine zweite Beobachtung derselben Zeilen)
   const [offset, setOffsetOnly] = useRemembered('calendar.list.offset', 0);

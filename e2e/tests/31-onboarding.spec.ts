@@ -85,6 +85,16 @@ test('Onboarding: beim ersten Login einmal, jeder Schritt überspringbar, im Pro
     await page.getByTestId('onboarding-next').click();
     await expect.poll(async () => (await memberships(group.id)).length, { timeout: 30_000 }).toBe(1);
 
+    // Zurück: Die Gruppe steht jetzt unter „Da bist du schon dabei“; dort abgewählt heißt austreten
+    await expect(page.getByTestId('onboarding-push')).toBeVisible();
+    await page.getByTestId('onboarding-back').click();
+    const joined = page.getByTestId('onboarding-joined').getByTestId(`onboarding-pick-${group.id}`);
+    await expect(joined).toHaveAttribute('aria-checked', 'true');
+    await joined.click();
+    await expect(page.getByTestId('onboarding-next')).toHaveText('Übernehmen');
+    await page.getByTestId('onboarding-next').click();
+    await expect.poll(async () => (await memberships(group.id)).length, { timeout: 30_000 }).toBe(0);
+
     // Benachrichtigungen: Knopf oder Hinweis, überspringbar
     await expect(page.getByTestId('onboarding-push')).toBeVisible();
     // Der Testbrowser lehnt ab: Hinweis im Klartext, danach geht es nur weiter
