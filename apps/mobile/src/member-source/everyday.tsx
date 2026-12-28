@@ -33,6 +33,8 @@ export function SourceEveryday({ src, state, onEdit }: { src: SourceActions; sta
   const takeover = [
     { id: 'address', key: 'import_address', offered: fields.includes('address') },
     { id: 'phone', key: 'import_phone', offered: fields.includes('phone') },
+    { id: 'birthday', key: 'import_birthday', offered: fields.includes('birthday') },
+    { id: 'traits', key: 'import_traits', offered: true },
   ] as const;
   const held = run?.status === 'aborted' ? run : null;
 

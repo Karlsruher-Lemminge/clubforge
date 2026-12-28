@@ -98,6 +98,20 @@ def test_not_offered_hides_it_and_deletes_nothing(client, owner, offer):
     assert public(owner, "a").fields == public(owner, "b").fields == {"address": HOME}
 
 
+def test_taken_over_birthday_lets_the_person_show_the_year(client, owner):
+    m, day = TEST_MEMBERS["a"], {"day": 17, "month": 5, "year": 1984}
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO member_profile_field (id, member_id, field, value, visibility, origin)
+                          VALUES (:id, :m, 'birthday', CAST(:v AS jsonb), 'members', 'source')"""),
+                  {"id": stable("profile_field", m, "birthday"), "m": m,
+                   "v": json.dumps({**day, "day_month_only": True})})
+    assert "year" not in public(owner, "a").fields["birthday"]
+    ok(set_field(client, "a", "birthday", {**day, "day_month_only": False}))
+    assert public(owner, "a").fields["birthday"]["year"] == 1984
+    r = set_field(client, "a", "birthday", {**day, "day": 18, "day_month_only": False})
+    assert r.status_code == 409 and r.json()["code"] == "from_source"
+
+
 def test_taken_over_address_is_read_only(client, owner, offer, api_engine):
     offer(True)
     from_source(owner, "a")

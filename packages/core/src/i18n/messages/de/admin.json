@@ -165,7 +165,7 @@
     "webcal": "Kalender für die Website",
     "webcalSub": "Kommende {events} auf der eigenen Website zeigen",
     "ggroups": "Google-Gruppen",
-    "ggroupsSub": "Wer in einer Google-Gruppe ist, kommt automatisch in {groups} des Vereins"
+    "ggroupsSub": "Wer in einer Google-Gruppe ist, kommt automatisch in {groups} und bekommt Rollen"
   },
   "modules": {
     "unavailableNote": "Auf diesem Server nicht verfügbar: Es ist kein Speicher für Dateien (S3) eingerichtet. Die Technik kann ihn nachrüsten.",
@@ -693,7 +693,8 @@
       "rudel": "{^groups}",
       "poll": "Umfragen",
       "web_calendar": "Kalender für die Website",
-      "google_groups": "Google-Gruppen"
+      "google_groups": "Google-Gruppen",
+      "second_factor": "Zweiter Schritt"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -843,7 +844,12 @@
       "google_groups_unmap": "Zuordnung einer Google-Gruppe entfernt",
       "google_groups_confirm": "Entfernen aus Google-Gruppe bestätigt",
       "google_groups_sync": "Google-Gruppen neu abgeglichen",
-      "google_groups_applied": "Mitglieder aus Google-Gruppe übernommen"
+      "google_groups_applied": "Mitglieder aus Google-Gruppe übernommen",
+      "second_factor_add": "Zweiter Schritt eingerichtet",
+      "second_factor_remove": "Zweiter Schritt entfernt",
+      "second_factor_reset": "Zweiter Schritt zurückgesetzt",
+      "second_factor_codes": "Neue Ersatzcodes erstellt",
+      "second_factor_code_used": "Mit Ersatzcode angemeldet"
     },
     "field": {
       "name": "Name",
@@ -1178,14 +1184,14 @@
     "assignNew": "Kalender zuordnen"
   },
   "ggroups": {
-    "intro": "Wer in einer Google-Gruppe eures Workspace ist, kommt automatisch in {group}, die du hier zuordnest, auch in eine private. Verlässt jemand die Google-Gruppe, endet auch diese Mitgliedschaft. Wer von Hand aufgenommen wurde, bleibt, und Admins {groupGen} ernennt der Abgleich nie.",
+    "intro": "Wer in einer Google-Gruppe eures Workspace ist, kommt automatisch in {group} oder bekommt eine Rolle im Verein, so wie du es hier festlegst. Verlässt jemand die Google-Gruppe, endet auch das. Was von Hand vergeben wurde, bleibt. Admins {groupGen} und Vereins-Admins ernennt der Abgleich nie.",
     "access": "Zugang zu Google",
     "step": {
       "api": "In der Google Cloud Console ein Projekt wählen und die „Admin SDK API“ aktivieren.",
       "account": "Dort unter „IAM und Verwaltung“ › „Dienstkonten“ ein Dienstkonto anlegen und einen JSON-Schlüssel erstellen.",
       "role": "In der Admin-Konsole von Google unter „Konto“ › „Administratorrollen“ bei „Groups Reader“ das Dienstkonto zuweisen. Das kann nur ein Super Admin. Domainweite Delegierung braucht es nicht.",
       "key": "Den Inhalt der JSON-Datei unten einfügen und den Abgleich einschalten. Die Datei danach löschen.",
-      "map": "Die Adresse der Google-Gruppe eintragen und {group} dazu wählen."
+      "map": "Die Domain eures Workspace eintragen, eine Google-Gruppe antippen und {group} oder eine Rolle dazu wählen."
     },
     "stepsMore": "Ausführlich steht es in der Betriebsanleitung unter „Google-Gruppen“.",
     "stepsShow": "Einrichtung bei Google zeigen",
@@ -1202,7 +1208,6 @@
     "last": "Zuletzt abgeglichen: {when}",
     "lastOk": "Letzter Versuch: {when} · zuletzt vollständig: {ok}",
     "none": "Noch nichts zugeordnet.",
-    "add": "Google-Gruppe zuordnen",
     "email": "Adresse der Google-Gruppe",
     "emailHelp": "Die Mailadresse der Gruppe, nicht ihr Name.",
     "private": "privat",
@@ -1250,9 +1255,8 @@
       "other": "{count} Personen entfernen"
     },
     "approved": "Bestätigt. Der nächste Abgleich entfernt sie.",
-    "unmapAsk": "Was passiert mit den Mitgliedern, die aus Google kamen? Entfernte verlieren auch den Zugang zu den Chats {groupGen}.",
-    "unmapKeep": "Bleiben Mitglied",
-    "unmapRemove": "Entfernen",
+    "unmapKeep": "Bleiben dabei",
+    "unmapRemove": "Gehen mit",
     "detail": "Antwort von Google: {detail}",
     "error": {
       "access": "Google lehnt den Schlüssel ab. Vielleicht wurde er gelöscht oder das Dienstkonto gesperrt. Hinterlege einen neuen.",
@@ -1268,7 +1272,53 @@
       "whole_domain": "Die Google-Gruppe enthält „alle in der Organisation“. Wer das ist, verrät Google hier nicht. Nimm stattdessen einzelne Personen oder Gruppen auf.",
       "unknown_member": "Ein Eintrag der Google-Gruppe ließ sich nicht lesen. Deshalb wird niemand entfernt.",
       "internal": "Beim Abgleich ist etwas schiefgegangen. Der nächste Versuch folgt in einer Stunde."
-    }
+    },
+    "domain": "Domain eures Google Workspace",
+    "domainHelp": "Der Teil nach dem @ in euren Adressen. Damit holt die App die Liste eurer Google-Gruppen.",
+    "domainSave": "Google-Gruppen laden",
+    "domainChange": "Domain ändern",
+    "listFailed": "Die Liste eurer Google-Gruppen lässt sich gerade nicht laden. Zugeordnete siehst du trotzdem.",
+    "tab": {
+      "mapped": "Zugeordnet {count}",
+      "free": "Frei {count}",
+      "hidden": "Ausgeblendet {count}"
+    },
+    "search": "Google-Gruppe suchen",
+    "noneFree": "Hier ist keine Google-Gruppe.",
+    "addByAddress": "Adresse eintippen",
+    "choose": "Weiter zur Auswahl",
+    "role": "Rolle",
+    "members": {
+      "one": "{count} Mitglied",
+      "other": "{count} Mitglieder"
+    },
+    "goals": "führt zu {names}",
+    "noGoal": "Noch nichts zugeordnet",
+    "previewWait": "Ich zähle, wen die App erkennt …",
+    "preview": {
+      "one": "Die App erkennt {matched} von {count} Person.",
+      "other": "Die App erkennt {matched} von {count} Personen."
+    },
+    "toGroups": "Kommen in diese {groups}",
+    "toRoles": "Bekommen diese Rollen",
+    "searchRoles": "Rolle suchen",
+    "rolesHelp": "Zur Auswahl stehen Rollen, die noch keine Google-Gruppe haben. Neue legst du unter „Rollen“ an.",
+    "rolesNone": "Es ist keine Rolle mehr frei. Neue legst du unter „Rollen“ an.",
+    "important": "Darf wichtige Neuigkeiten verschicken",
+    "importantWarn": "Wer in Google über diese Gruppe entscheidet, vergibt damit auch das Recht, wichtige Neuigkeiten zu verschicken.",
+    "save": "Zuordnung speichern",
+    "removedAsk": "Du nimmst weg: {names}. Was wird aus den Personen, die über Google dazukamen?",
+    "unmapRemoveHelp": "Sie verlieren auch den Zugang zu den Chats und die Rechte.",
+    "hide": "In der Liste ausblenden",
+    "unhide": "Wieder einblenden",
+    "hiddenDone": "Ausgeblendet. Du findest sie unter „Ausgeblendet“.",
+    "unhidden": "Wieder eingeblendet.",
+    "via": "über Google-Gruppe",
+    "heldRole": {
+      "one": "{count} Person müsste diese Rolle verlieren, denn in Google ist sie nicht mehr. Das ist ungewöhnlich, deshalb ist noch nichts passiert.",
+      "other": "{count} Personen müssten diese Rolle verlieren, denn in Google sind sie nicht mehr. Das ist ungewöhnlich viel, deshalb ist noch nichts passiert."
+    },
+    "offHint": "Der Abgleich ist aus, es ändert sich nichts. Einschalten kannst du ihn unten bei „Zugang zu Google“."
   },
   "integrations": {
     "eventsBlocked": "Dieses Programm darf vorerst keine Termine ändern: In einer Stunde kamen zu viele Absagen, Verschiebungen oder Löschungen. Prüfe erst, was es geändert hat.",
@@ -1659,6 +1709,14 @@
     "addressCsv": "Ab der nächsten Datei mit Straße, PLZ und Ort. Sehen kann sie zuerst nur die Person selbst. Ausschalten löscht die übernommenen.",
     "addressNoField": "Schalte zuerst unter „Profil und Sportarten“ das Feld „Adresse“ ein.",
     "phone": "Telefonnummern übernehmen",
+    "birthday": "Geburtstage übernehmen",
+    "birthdayHelp": "Ab dem nächsten Abgleich. Sehen kann ihn zuerst nur die Person selbst; das Jahr zeigt sie auf Wunsch. Ausschalten löscht die übernommenen.",
+    "birthdayCsv": "Ab der nächsten Datei mit einer Spalte „Geburtsdatum“. Sehen kann ihn zuerst nur die Person selbst; das Jahr zeigt sie auf Wunsch. Ausschalten löscht die übernommenen.",
+    "birthdayNoField": "Schalte zuerst unter „Profil und Sportarten“ das Feld „Geburtstag“ ein.",
+    "birthdayHidden": "Das Feld „Geburtstag“ ist unter „Profil und Sportarten“ aus: Es kommen keine neuen dazu, die übernommenen sind noch gespeichert. Ausschalten löscht sie.",
+    "traits": "Jahrgang und Geschlecht übernehmen",
+    "traitsHelp": "Ab dem nächsten Abgleich. Apps mit dem passenden Recht erfahren nur, ob jemand eine Bedingung erfüllt, etwa für die Frauenliga. In clubforge sieht die Angaben niemand. Ausschalten löscht sie.",
+    "traitsCsv": "Ab der nächsten Datei mit den Spalten „Geburtsdatum“ und „Geschlecht“. Apps mit dem passenden Recht erfahren nur, ob jemand eine Bedingung erfüllt. In clubforge sieht die Angaben niemand. Ausschalten löscht sie.",
     "phoneHelp": "Ab dem nächsten Abgleich, zuerst die Handynummer. Sehen kann sie zuerst nur die Person selbst. Ausschalten löscht die übernommenen.",
     "phoneCsv": "Ab der nächsten Datei mit einer Spalte „Telefon“. Sehen kann sie zuerst nur die Person selbst. Ausschalten löscht die übernommenen.",
     "phoneNoField": "Schalte zuerst unter „Profil und Sportarten“ das Feld „Telefon“ ein.",
@@ -1897,7 +1955,14 @@
     "removedNoService": "Entfernt.",
     "removing": "Werden entfernt",
     "removingHelp": "Der Dienst bekommt noch die Nachricht, dass er die Daten löschen soll.",
+    "check": {
+      "m": "nur Männer",
+      "w": "nur Frauen",
+      "from": "ab {n} Jahren",
+      "to": "bis {n} Jahre"
+    },
     "widened": {
+      "check": "Prüft je Person, die zustimmt: {text}.",
       "tool": "Ein Assistent liest mit einem neuen oder geänderten Werkzeug „{name}“: {text}",
       "identity": "Das Plugin erkennt jetzt, wer es benutzt.",
       "package": "Das Plugin bringt erstmals eigene Seiten mit eigenem Programmcode mit.",
@@ -1929,6 +1994,7 @@
       "clubAdmin": "Vereins-Admins"
     },
     "fact": {
+      "checks": "Prüft je Person, die zustimmt, mit Ja, Nein oder Unbekannt: {list}. Dafür muss in der Mitgliederquelle „Jahrgang und Geschlecht übernehmen“ an sein.",
       "tool": "Bietet Assistenten (MCP) das Werkzeug „{name}“ an: {text}",
       "identity": "Erkennt Mitglieder an einer Kennung, die nur dieses Plugin hat, nicht am Namen.",
       "anonymous": "Erfährt nie, wer es benutzt.",
@@ -2193,5 +2259,24 @@
     "groupsOnly": "Nur {events} der gewählten {groups}",
     "groupsOnlyHelp": "{^events} des ganzen Vereins fehlen dann.",
     "groupsOnlyPick": "Wähle dafür zuerst aus, welche {groups} erscheinen."
+  },
+  "second": {
+    "intro": "Wer muss sich zusätzlich mit Passkey oder Code anmelden?",
+    "admins": "Vereins-Admins",
+    "always": "Immer Pflicht.",
+    "all": "Alle Mitglieder",
+    "count": "{ready} von {total} eingerichtet",
+    "grace": {
+      "one": "Wer noch nichts eingerichtet hat, wird beim nächsten Öffnen gefragt und hat {count} Tag Zeit. Danach geht es erst nach dem Einrichten weiter.",
+      "other": "Wer noch nichts eingerichtet hat, wird beim nächsten Öffnen gefragt und hat {count} Tage Zeit. Danach geht es erst nach dem Einrichten weiter."
+    },
+    "member": "Zweiter Schritt: {state}",
+    "none": "nicht eingerichtet",
+    "missing": "Pflicht, noch nicht eingerichtet",
+    "reset": "Zurücksetzen",
+    "resetTitle": "Zweiten Schritt zurücksetzen?",
+    "resetBody": "{name} wird auf allen Geräten abgemeldet, kann sich danach ohne den zweiten Schritt anmelden und bekommt eine Mail. Prüfe vorher, dass die Bitte wirklich von dieser Person kommt.",
+    "signIn": "Melde dich dafür bitte noch einmal an.",
+    "resetDone": "Zweiter Schritt zurückgesetzt."
   }
 }

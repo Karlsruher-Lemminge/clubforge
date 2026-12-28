@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { chatByTitle, fromHeader, openApp, openChannel, openChats, ownerSql, PERSONAS, resetReportLimit, say } from './helpers';
+import { chatByTitle, fromHeader, occMenu, openApp, openChannel, openChats, ownerSql, PERSONAS, resetReportLimit, say } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -95,7 +95,7 @@ test('Gemeldetes Bild am Termin: Tom merkt nichts, eine andere verantwortliche P
   const [tom, mia, ole] = [await openApp(browser, 'tom'), await openApp(browser, 'mia'), await openApp(browser, 'ole')];
   for (const s of [tom, mia, ole]) await s.page.goto(`/events/${occ}`);
   const chooser = tom.page.waitForEvent('filechooser');
-  await tom.page.getByTestId('occurrence-attach').click({ timeout: 60_000 });
+  await occMenu(tom.page, 'occurrence-attach');
   await (await chooser).setFiles({ name: `Geheim-${run}.png`, mimeType: 'image/png', buffer: PNG });
   await tom.page.getByTestId('attach-images').click({ timeout: 60_000 });
   const mine = tom.page.getByTestId('attachment-image-row');

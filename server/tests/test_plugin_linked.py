@@ -32,6 +32,7 @@ from .test_plugins_registry import (  # noqa: F401
     remove_all,
     slug,
 )
+from .test_privacy import beside_worker
 
 HERE = Path(__file__).resolve().parent
 ROOT = next(p for p in (HERE.parent, HERE.parents[1]) if (p / "plugins/vorlagen").is_dir())
@@ -57,20 +58,26 @@ def plan(owner, slug):  # noqa: F811
                       {"i": uuid7(), "g": group, "m": m, "r": role})
         c.execute(text("UPDATE plugin SET private_group = :g WHERE id = :p"), {"g": group, "p": pid})
     yield SimpleNamespace(pid=pid, slug=slug, group=group)
-    with owner.begin() as c:
-        events = list(c.execute(text("SELECT event_id FROM event_rudel WHERE rudel_id = :g"), {"g": group}).scalars())
-        of_event = "WHERE occurrence_id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))"
-        for sql in ("DELETE FROM plugin_record WHERE plugin_id = :p",
-                    f"DELETE FROM commitment {of_event}", f"DELETE FROM late_decline {of_event}",
-                    f"DELETE FROM occurrence_responsible {of_event}",
-                    "DELETE FROM occurrence_stats WHERE id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))",
-                    "DELETE FROM occurrence WHERE event_id = ANY(:e)",
-                    "DELETE FROM event_rudel WHERE event_id = ANY(:e)",
-                    "DELETE FROM event_responsible WHERE event_id = ANY(:e)", "DELETE FROM event WHERE id = ANY(:e)",
-                    "UPDATE plugin SET private_group = NULL WHERE id = :p",
-                    "DELETE FROM conversation WHERE rudel_id = :g",
-                    "DELETE FROM rudel_membership WHERE rudel_id = :g", "DELETE FROM rudel WHERE id = :g"):
-            c.execute(text(sql), {"e": events, "g": group, "p": pid})
+
+    def clean() -> None:
+        with owner.begin() as c:
+            events = list(c.execute(text("SELECT event_id FROM event_rudel WHERE rudel_id = :g"),
+                                    {"g": group}).scalars())
+            of_event = "WHERE occurrence_id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))"
+            for sql in ("DELETE FROM plugin_record WHERE plugin_id = :p",
+                        f"DELETE FROM commitment {of_event}", f"DELETE FROM late_decline {of_event}",
+                        f"DELETE FROM occurrence_responsible {of_event}",
+                        "DELETE FROM occurrence_stats WHERE id IN (SELECT id FROM occurrence WHERE event_id = ANY(:e))",
+                        "DELETE FROM occurrence WHERE event_id = ANY(:e)",
+                        "DELETE FROM event_rudel WHERE event_id = ANY(:e)",
+                        "DELETE FROM event_responsible WHERE event_id = ANY(:e)",
+                        "DELETE FROM event WHERE id = ANY(:e)",
+                        "UPDATE plugin SET private_group = NULL WHERE id = :p",
+                        "DELETE FROM conversation WHERE rudel_id = :g",
+                        "DELETE FROM rudel_membership WHERE rudel_id = :g", "DELETE FROM rudel WHERE id = :g"):
+                c.execute(text(sql), {"e": events, "g": group, "p": pid})
+
+    beside_worker(clean)
 
 
 def put(client, plan, who, name: str, data: dict, status: int = 201):

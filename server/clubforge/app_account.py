@@ -23,6 +23,7 @@ from .auth import (
     Principal,
     account_delete_at,
     clear_session_cookies,
+    confirmed,
     end_login_tickets,
 )
 from .club_admin import check_not_last_admin
@@ -62,6 +63,7 @@ def delete_app_account(body: AppDeletionIn, p: AnyPrincipal, response: Response)
     """Auch mit App-Sperre möglich; sie bleibt an der Person und geht später auf den Sperreintrag über."""
     if p.app_deletion_at is not None:
         raise Problem(403, "app_deletion_pending", "Dein App-Konto ist schon gelöscht")
+    confirmed(p)
     with tx(p.member_id) as conn:
         check_not_last_admin(conn, p.member_id)
         # zweite Anfrage gleichzeitig (anderes Gerät): die Frist läuft ab der ersten
@@ -90,6 +92,7 @@ def delete_app_account(body: AppDeletionIn, p: AnyPrincipal, response: Response)
 def restore_app_account(p: AnyPrincipal) -> dict:
     """Konto behalten. Auch nach der Frist möglich, solange der Worker die Person noch nicht anonymisiert hat;
     Zusagen und Fahrten bleiben abgesagt."""
+    confirmed(p)
     with tx(p.member_id) as conn:
         m = conn.execute(text("SELECT app_deletion_at, anonymized_at FROM member WHERE id = :m FOR NO KEY UPDATE"),
                          {"m": p.member_id}).one()

@@ -7,6 +7,7 @@ import { type AccessToken, diag, oidcStartUrl, withTimeout } from '@clubforge/co
 import { APP_VERSION } from '../config';
 import { loginErrorText } from './messages';
 import { nextNeedsFresh, serverNext } from './server-next';
+import { askPasskey } from './passkey';
 import { ApiError, type AuthClient, type AuthTarget, fetchJson } from './types';
 
 /** Antworten, nach denen die Sitzung des Cookies nicht mehr gilt (gesperrt, abgelaufen, widerrufen). */
@@ -156,6 +157,15 @@ export function createAuth(_target: AuthTarget, onSessionRevoked: () => void, sh
       window.location.assign(url);
       return false; // die Seite wird verlassen
     },
+    passkey: (purpose) =>
+      askPasskey(purpose, (path, body) =>
+        fetchJson(`/api/v1/auth/second-factor/passkey/${path}`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'X-CF-CSRF': '1', ...own() },
+          body: JSON.stringify(body),
+        }),
+      ),
     lastMember: () => lastSession().member,
     async logout(member) {
       const last = lastSession();

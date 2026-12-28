@@ -51,6 +51,13 @@ describe('Plugins verwalten', () => {
     expect(pluginWidened('webhooks/EventUpdated', manifest, texts, 'de')).toContain('Termin geändert');
   });
 
+  it('nennt Bedingungen zu Alter und Geschlecht im Klartext', () => {
+    const m = { ...manifest, checks: [{ id: 'frauen', label: { de: 'Frauenliga' }, gender: 'w' as const, min_age: null }, { id: 'masters', label: { de: 'Masters' }, min_age: 40, max_age: 99 }] };
+    expect(pluginFacts(m, events, 'de').join()).toContain('Frauenliga (nur Frauen); Masters (ab 40 Jahren, bis 99 Jahre)');
+    expect(pluginWidened('checks/masters', m, texts, 'de')).toContain('Masters (ab 40 Jahren');
+    expect(pluginWidened('checks/frauen', m, texts, 'en')).toContain('women only');
+  });
+
   it('nennt Daten, Dienst und fremde Seiten', () => {
     for (const locale of ['de', 'en'] as const) {
       const facts = pluginFacts(manifest, events, locale);

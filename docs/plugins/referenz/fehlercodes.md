@@ -85,7 +85,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `invalid_file` | 422 | `rejected` mit `details.problem` | „Die Datei ist leer“, „Das Bild lässt sich nicht lesen“ |
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | `invalid_period` | 422 | `rejected` mit `details.problem` | – |
-| `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“, „from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026“, „Der Zeitraum darf höchstens 36 Monate lang sein“, „Diese Gruppe gibt es nicht“, „Zu viele Serien für einen Aufruf, bitte den Zeitraum verkürzen“ |
+| `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“, „Nur für das laufende und das nächste Jahr“, „from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026“, „Der Zeitraum darf höchstens 36 Monate lang sein“, „Diese Gruppe gibt es nicht“, „Zu viele Serien für einen Aufruf, bitte den Zeitraum verkürzen“ |
 | `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
 | `invalid_target` | 422 | `rejected` mit `details.problem` | „Ein Ziel braucht eine Vorlage mit page“ |
 | `no_files` | 422 | `rejected` mit `details.problem` | „Diese Sammlung nimmt keine Dateien an“ |

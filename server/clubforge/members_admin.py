@@ -124,7 +124,7 @@ def _normal(config: dict | None) -> dict:
 
 
 # ändern nicht, wen der Abgleich anlegt oder deaktiviert: weder neuer Probelauf noch Abschalten nötig
-_HARMLESS = ("interval_hours", "import_address", "import_phone")
+_HARMLESS = ("interval_hours", "import_address", "import_phone", "import_traits", "import_birthday")
 
 
 def _relevant(config: dict | None) -> dict:

@@ -5,12 +5,13 @@
 # ersten Login geändert werden muss. Der Stack muss laufen.
 # Aufruf: deploy/admin.sh [--member] [--no-password] <e-mail> <vorname> <nachname>
 #         deploy/admin.sh --link <e-mail>     (nur Notzugang: Anmelde-Link ohne Mail für ein aktives Mitglied)
+#         deploy/admin.sh --reset-second-factor <e-mail>     (Gerät verloren und kein anderer Vereins-Admin da)
 #   --no-password: Zitadel-Konto ohne Passwort (Anmeldung nur über verknüpften Identitätsanbieter)
 #   ohne --member: Vereinsadmin (für die erste Person); mit --member: normales Mitglied
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 need_env
 need_cmd docker
 running() { dc ps --status running --services 2>/dev/null | grep -qx "$1"; }
@@ -20,6 +21,12 @@ link() { dc exec -T api python -m clubforge.admin login-link --email "$1"; }
 if [ "${1:-}" = "--link" ]; then
 	[ $# -eq 2 ] || usage
 	link "$2"
+	exit 0
+fi
+
+if [ "${1:-}" = "--reset-second-factor" ]; then
+	[ $# -eq 2 ] || usage
+	dc exec -T api python -m clubforge.admin second-factor-reset --email "$2"
 	exit 0
 fi
 

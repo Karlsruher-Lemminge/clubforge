@@ -87,6 +87,7 @@ def test_json_beispiele(page):
         {"id": "auswertung", "title": {"de": "Auswertung"}, "kind": "app", "path": "auswertung.html"}]},
         "role:kasse": {"roles": [{"id": "kasse", "label": {"de": "Kasse"}}]},
         "role:leitung": {"roles": [{"id": "leitung", "label": {"de": "Leitung"}}]},
+        '"checks"': {"scopes": ["members:checks"]},
         '"secret"': {"service": {"mode": "external"}}}
     for source in blocks(page, "json"):
         if source.lstrip().startswith(("{", "[")):  # `[` ist die Terminliste für `serve`

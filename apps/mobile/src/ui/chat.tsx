@@ -29,6 +29,8 @@ import {
   messageLength,
   msg,
   parseLinkPreview,
+  appLink,
+  withoutLink,
   pasteAsFiles,
   removeLinkPreview,
   saveDraft,
@@ -55,6 +57,7 @@ import { copyToClipboard } from '../clipboard';
 import { READABLE_SCALE } from '../display';
 import { useI18n } from '../i18n';
 import { useReceiptsAvailable } from '../receipts';
+import { useOwnOrigin } from '../own-origin';
 import { dropHandover, takeHandover } from '../share';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
@@ -65,6 +68,7 @@ import { Avatar, Button, CONTROL_TEXT_MAX, EmptyState, KeyboardSafe, Loading, Mu
 import { AttachmentBlock, BubbleRoom, StagedList } from './attachments';
 import { ChatImages } from './chat-images';
 import { useFileDrop } from './file-drop';
+import { AppLinkCard } from './app-link-card';
 import { LinkCard } from './link-card';
 import { MessageText } from './markdown';
 import { MessageMenu, type MessageMenuProps } from './message-menu';
@@ -221,6 +225,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   const { conversation: conv } = useConversation(conversationId);
   const blocks = useMyBlocks();
   const [draft, setDraft] = useState('');
+  const origin = useOwnOrigin();
+  const draftApp = appLink(draft, origin);
   const composer = useRef<RNTextInput>(null);
   /** Länge des Textes, den das Feld nicht angenommen hat (0: nichts abgelehnt) */
   const [refused, setRefused] = useState(0);
@@ -760,8 +766,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
     };
   }, [db, me, tr]);
   const ctx = useMemo<ItemCtx>(
-    () => ({ me, t, canModerate: isAdmin && (conv?.kind === 'channel' || conv?.kind === 'topic'), canReply: !blockedReason, canVote, blockedIds, reported, actions, receipts, dm: conv?.kind === 'dm' }),
-    [me, t, isAdmin, conv?.kind, blockedReason, canVote, blockedIds, reported, actions, receipts],
+    () => ({ me, t, canModerate: isAdmin && (conv?.kind === 'channel' || conv?.kind === 'topic'), canReply: !blockedReason, canVote, blockedIds, reported, actions, receipts, dm: conv?.kind === 'dm', origin }),
+    [me, t, isAdmin, conv?.kind, blockedReason, canVote, blockedIds, reported, actions, receipts, origin],
   );
 
   // Lesebestätigung nur unter der letzten eigenen Nachricht, ältere über ihr Menü
@@ -941,6 +947,11 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
               <StagedList uploads={editing ? { ...uploads, items: [] } : uploads} testID="chat-staged" original maxHeight={Math.min(264, windowHeight * 0.23)} />
             </View>
           ) : null}
+          {draftApp ? (
+            <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
+              <AppLinkCard link={draftApp} origin={origin} still />
+            </View>
+          ) : null}
           {options.length > 0 && mentionQuery !== null ? (
             <View testID="mention-options" style={[styles.options, { borderColor: t.border, backgroundColor: t.surface }]}>
               {options.map((o) => (
@@ -1108,6 +1119,8 @@ interface ItemCtx {
   t: Theme;
   canModerate: boolean;
   canReply: boolean;
+  /** Adresse des eigenen Vereins, für Links dorthin */
+  origin: string | null;
   /** Abstimmen in Umfragen: anders als Schreiben auch in Kanälen mit Schreibbeschränkung */
   canVote: boolean;
   blockedIds: Set<string>;
@@ -1198,6 +1211,8 @@ const MessageItem = memo(
     else if (m.reply_body === '') quote = tr('chat.attachment');
     const preview = m.deleted_at || m.moderation_state === 'removed' || m.moderation_state === 'hidden' ? null : parseLinkPreview(m.link_preview, m.body);
     const card = preview?.held && !mine ? null : preview; // gemeldet: wie die Bilder der Nachricht
+    const app = m.deleted_at || m.moderation_state === 'removed' || m.moderation_state === 'hidden' ? null : appLink(m.body, ctx.origin);
+    const words = app ? withoutLink(m.body, app.url) : m.body;
     let body;
     if (m.deleted_at) {
       body = (
@@ -1207,8 +1222,8 @@ const MessageItem = memo(
       );
     } else if (m.moderation_state === 'removed' || m.moderation_state === 'hidden') {
       body = <Text style={italic}>{tr('chat.message.hidden')}</Text>;
-    } else if (!m.body.trim()) {
-      body = null; // nur Anhänge
+    } else if (!words.trim()) {
+      body = null; // nur Anhänge oder Karte
     } else {
       const mentioned = parseIds(m.mention_ids).length > 0;
       const accent = onMine ? t.onPrimary : accentText(t);
@@ -1223,7 +1238,7 @@ const MessageItem = memo(
           </Text>
         ));
       };
-      body = <MessageText body={m.body} color={color} accent={accent} codeBg={onMine ? 'rgba(255,255,255,0.18)' : t.surface2} renderText={renderText} />;
+      body = <MessageText body={words} color={color} accent={accent} codeBg={onMine ? 'rgba(255,255,255,0.18)' : t.surface2} renderText={renderText} />;
     }
     const poll = !!m.poll_kind && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden';
     const draggable = canDragReply(m, ctx.canReply);
@@ -1315,6 +1330,7 @@ const MessageItem = memo(
                     </View>
                   ) : null}
                   {body}
+                  {app ? <AppLinkCard link={app} origin={ctx.origin} /> : null}
                   {card ? <LinkCard messageId={m.id} preview={card} /> : null}
                   {atts?.length && showsAttachments(m) ? (
                     <AttachmentBlock rows={atts} compact testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route', video: 'msg-video' }} />

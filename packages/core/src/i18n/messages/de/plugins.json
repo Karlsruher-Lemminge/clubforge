@@ -30,6 +30,7 @@
     "roles": "Deine Rollen in diesem Plugin und deine {groups}, außer den privaten",
     "member": "Deine Mitglieds-ID in clubforge",
     "externalId": "Deine Nummer aus der Mitgliederverwaltung",
+    "checks": "Ob du Bedingungen zu Alter und Geschlecht erfüllst, etwa für eine Liga. Nicht dein Geburtsdatum",
     "commitments": "Deine Zu- und Absagen ({events})",
     "attendance": "Bei welchen {events} du warst (eingetragene Anwesenheit)",
     "actCommitment": "In deinem Namen zu- und absagen",
@@ -57,6 +58,21 @@
     "intro": "{name} möchte diese Seite öffnen:",
     "warn": "Die Adresse kann Angaben enthalten, die das Plugin mitschickt.",
     "open": "Seite öffnen"
+  },
+  "share": {
+    "open": "App teilen",
+    "ofGroup": "Chat {the.gen}",
+    "chat": "In einen Chat",
+    "other": "In einen anderen Chat",
+    "copy": "Link kopieren",
+    "send": "Link teilen",
+    "copied": "Link kopiert",
+    "copyFailed": "Der Link ließ sich nicht kopieren.",
+    "hint": "Der Link kommt als Entwurf in den Chat. Du sendest ihn dort selbst.",
+    "app": "App des Vereins",
+    "groupApp": "App {the.gen} {group}",
+    "locked": "Für dich nicht freigegeben",
+    "openCard": "{name} öffnen"
   },
   "page": {
     "stolen": "Das Plugin wurde beendet. Es hat die Frage auf dem Bildschirm immer wieder gestört. Zugestimmt wurde nichts.",

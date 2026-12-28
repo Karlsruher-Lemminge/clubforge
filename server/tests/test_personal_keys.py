@@ -438,6 +438,9 @@ PUBLIC = {
     # öffentliche Formulare der Plugins: kennen keine Anmeldung, nur ein geöffnetes Formular
     "GET /form/{slug}/{form}", "POST /form/{slug}/{form}",
     "GET /datenschutz", "GET /konto-loeschen",  # frühere Adressen, außerhalb hinterlegt
+    # Seite für den zweiten Schritt im Browser: nur mit dem versiegelten Ticket aus der App
+    "GET /api/v1/auth/second-factor/browser", "POST /api/v1/auth/second-factor/browser/options",
+    "POST /api/v1/auth/second-factor/browser/finish",
     "GET /screen/{token}",  # Bildschirm im Vereinsheim: der Link ist der Zugang
     "GET /embed/calendar/{token}", "GET /embed/calendar/{token}.ics",  # Kalender der Website: ebenso
     # Anmeldeseite für Assistenten: Sitzung nur aus dem Cookie, Token nur gegen Code oder Erneuerungstoken

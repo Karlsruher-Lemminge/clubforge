@@ -73,6 +73,8 @@ class SourceRecord:
     # Postanschrift (address.clean); nie in repr, Bericht oder Log
     address: dict[str, str] | None = field(default=None, repr=False)
     phone: str | None = field(default=None, repr=False)  # ebenso
+    birthday: dict | None = field(default=None, repr=False)  # wie `profile._birthday`; ebenso
+    traits: tuple[int | None, str | None] | None = field(default=None, repr=False)  # Jahrgang, Geschlecht; ebenso
 
 
 def email_list(pairs: Iterable[tuple[str, str | None]]) -> tuple[tuple[str, str], ...]:
@@ -128,6 +130,10 @@ class SourceConfig(BaseModel):
     import_address: bool = False
     # Telefon ebenso, ins Feld „Telefon“
     import_phone: bool = False
+    # Geburtsdatum ebenso, ins Feld „Geburtstag“
+    import_birthday: bool = False
+    # Jahrgang und Geschlecht für Ja/Nein-Fragen von Plugins (Migration 0110); in der App sieht sie niemand
+    import_traits: bool = False
 
     @field_validator("csv_columns")
     @classmethod
@@ -153,7 +159,7 @@ class SourceConfig(BaseModel):
 # ---------------------------------------------------------------- CSV
 
 CSV_COLUMNS = ("externe_id", "vorname", "nachname", "status", "eintrittsjahr", "email", "email_2", "abteilungen",
-               "strasse", "hausnummer", "plz", "ort", "land", "telefon")
+               "strasse", "hausnummer", "plz", "ort", "land", "telefon", "geburtsdatum", "geschlecht")
 CSV_REQUIRED = ("externe_id", "vorname", "nachname", "email")
 # Überschriften anderer Programme, klein geschrieben; die eigene Bezeichnung gilt immer
 CSV_ALIASES: dict[str, tuple[str, ...]] = {
@@ -174,6 +180,9 @@ CSV_ALIASES: dict[str, tuple[str, ...]] = {
     "land": ("country",),
     "telefon": ("handy", "mobil", "mobiltelefon", "mobilnummer", "telefonnummer", "telefon mobil", "telefon privat",
                 "phone", "mobile", "mobile phone", "phone number"),
+    "geburtsdatum": ("geburtstag", "geburtsjahr", "jahrgang", "geb.", "geb.-datum", "date of birth", "birthday",
+                     "year of birth"),
+    "geschlecht": ("gender", "sex"),
 }
 CSV_TEMPLATE = (
     "externe_id;vorname;nachname;status;eintrittsjahr;email;email_2;abteilungen;strasse;plz;ort;land;telefon\n"
@@ -231,6 +240,32 @@ def _joined(value: str) -> str:
     return value
 
 
+_GENDER = {"m": "m", "männlich": "m", "male": "m", "mann": "m", "w": "w", "weiblich": "w", "f": "w", "female": "w",
+           "frau": "w", "d": "d", "divers": "d", "diverse": "d", "x": "d"}
+
+
+def traits(birth: object, gender: object) -> tuple[int | None, str | None] | None:
+    """(Jahrgang, Geschlecht), soweit lesbar; Unbekanntes fehlt, statt den Datensatz aufzuhalten"""
+    year = _joined(str(birth or "").strip()[:10])
+    y = int(year) if re.fullmatch(r"(19|20)\d{2}", year) else None
+    g = _GENDER.get(str(gender or "").strip().lower())
+    return (y, g) if y or g else None
+
+
+def birthday(raw: object) -> dict | None:
+    """Volles Datum fürs Profil. Das Jahr sehen andere erst, wenn die Person es selbst freigibt."""
+    v = str(raw or "").strip()
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", v) or re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", v)
+    if not m:
+        return None
+    y, mon, d = map(int, m.groups() if len(m[1]) == 4 else m.groups()[::-1])
+    try:
+        ok = 1900 <= date(y, mon, d).year <= date.today().year
+    except ValueError:
+        return None
+    return {"day": d, "month": mon, "day_month_only": True, "year": y} if ok else None
+
+
 def parse_csv(content: str, chosen: dict[str, str] | None = None) -> CsvResult:
     """Liest die Liste (Kopfzeile Pflicht, Trenner `;`, `,` oder Tabulator, Abteilungen mit `|` getrennt)."""
     errors: list[dict] = []
@@ -285,7 +320,9 @@ def parse_csv(content: str, chosen: dict[str, str] | None = None) -> CsvResult:
                                     address=clean({"street": f"{cell('strasse')} {cell('hausnummer')}",
                                                    "zip": cell("plz"), "city": cell("ort"),
                                                    "country": cell("land")}),
-                                    phone=first_phone(cell("telefon"))))
+                                    phone=first_phone(cell("telefon")),
+                                    birthday=birthday(cell("geburtsdatum")),
+                                    traits=traits(cell("geburtsdatum"), cell("geschlecht"))))
     return CsvResult(records, errors, warnings)
 
 
@@ -350,11 +387,15 @@ EV_QUERY = ("{id,joinDate,resignationDate,"
 # nur bei eingeschalteter Übernahme abgefragt; Namen laut Referenz der API v2.0 (contact-details)
 EV_ADDRESS = {"street": "street", "zip": "zip", "city": "city", "country": "country"}
 EV_PHONE = ("mobilePhone", "privatePhone")  # die erste zählt; Firmennummern bleiben außen vor
+EV_GENDER = ("integrationLsbGender", "integrationDosbGender")  # am Mitglied, nicht am Kontakt; die erste zählt
 
 
-def ev_query(address: bool = False, phone: bool = False) -> str:
-    extra = [*(EV_ADDRESS.values() if address else ()), *(EV_PHONE if phone else ())]
-    return EV_QUERY.replace("privateEmail}", ",".join(["privateEmail", *extra]) + "}")
+def ev_query(address: bool = False, phone: bool = False, traits: bool = False,
+             birthday: bool = False) -> str:
+    extra = [*(EV_ADDRESS.values() if address else ()), *(EV_PHONE if phone else ()),
+             *(("dateOfBirth",) if traits or birthday else ())]
+    query = EV_QUERY.replace("{id,", ",".join(["{id", *EV_GENDER, ""]), 1) if traits else EV_QUERY
+    return query.replace("privateEmail}", ",".join(["privateEmail", *extra]) + "}")
 
 
 EV_PAGE = 100
@@ -437,13 +478,14 @@ class EasyVerein:
             if pages > 1000:
                 raise SourceError("easyVerein: zu viele Seiten")
 
-    def members(self, today: date, address: bool = False, phone: bool = False) -> list[dict]:
+    def members(self, today: date, address: bool = False, phone: bool = False,
+                traits: bool = False, birthday: bool = False) -> list[dict]:
         """Aktive Mitglieder ohne Anträge. Zwei Abfragen, weil der Filter „kein Austritt oder Austritt ab heute“
         nicht in einer geht; Datum ohne Uhrzeit (die API lehnt Zeitpunkte ab)."""
         seen: dict[str, dict] = {}
         for params in ({"_isApplication": "false", "resignationDate__isnull": "true"},
                        {"_isApplication": "false", "resignationDate__gte": today.isoformat()}):
-            for m in self._pages(params, ev_query(address, phone)):
+            for m in self._pages(params, ev_query(address, phone, traits, birthday)):
                 seen.setdefault(str(m.get("id")), m)
         return list(seen.values())
 
@@ -560,4 +602,6 @@ def easyverein_record(m: dict, today: date, workspace_field: str | None = None,
     return SourceRecord(str(m["id"]), first, last, active, _year(m.get("joinDate")), emails,
                         tuple(dict.fromkeys(groups)), identities,
                         clean({k: c.get(f) for k, f in EV_ADDRESS.items()}),
-                        first_phone(*(c.get(f) for f in EV_PHONE)))
+                        first_phone(*(c.get(f) for f in EV_PHONE)),
+                        birthday(c.get("dateOfBirth")),
+                        traits(c.get("dateOfBirth"), next((m[f] for f in EV_GENDER if m.get(f)), None)))

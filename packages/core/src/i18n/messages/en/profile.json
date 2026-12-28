@@ -114,6 +114,7 @@
     "zip": "Postal code",
     "town": "City",
     "country": "Country",
+    "birthdayFixed": "Comes from the member records. If something is wrong, please contact the office. Only you decide who sees your birthday.",
     "phoneFixed": "Comes from the member records. If something is wrong, please contact the office. Only you decide who sees the number.",
     "addressFixed": "Comes from the member records. If something is wrong, please contact the office. Only you decide who sees the address."
   },
@@ -280,13 +281,13 @@
   },
   "digest": {
     "title": "Email digest",
-    "body": "Your {event.other} for the next 7 days, new {event.other}, news, rides, open polls, and unread messages in one email: every day at 7:00 or Mondays at 7:00. If there is nothing new, you get no email.",
+    "body": "Your {event.other} for the next 7 days, new {event.other}, news, rides, open polls, and unread messages in one email: every day or on Mondays, always between 7 and 8 a.m. If there is nothing new, you get no email.",
     "daily": "Daily",
     "weekly": "Weekly",
     "off": "Off",
     "note": {
-      "daily": "Every morning at 7 a.m.",
-      "weekly": "Mondays at 7 a.m.",
+      "daily": "Every morning between 7 and 8 a.m.",
+      "weekly": "Mondays between 7 and 8 a.m.",
       "off": "No digest"
     }
   },

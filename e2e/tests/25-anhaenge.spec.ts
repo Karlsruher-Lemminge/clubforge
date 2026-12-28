@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, type Page, test } from '@playwright/test';
 
-import { chatByTitle, openApp, openChannel, openChats, openOccurrence, ownerSql, resetReportLimit } from './helpers';
+import { chatByTitle, occMenu, openApp, openChannel, openChats, openOccurrence, ownerSql, resetReportLimit } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -26,7 +26,9 @@ function gpx(): Buffer {
 /** Wählt Dateien über den Dateidialog, den `trigger` öffnet. */
 async function choose(page: Page, trigger: string, file: { name: string; mimeType: string; buffer: Buffer }) {
   const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId(trigger).click();
+  // Auf der Terminseite liegt „Anhängen“ im Menü „…“
+  if (trigger === 'occurrence-attach') await occMenu(page, trigger);
+  else await page.getByTestId(trigger).click();
   await (await chooser).setFiles(file);
 }
 
@@ -125,7 +127,8 @@ test('Strecke am Termin: Tom lädt eine GPX-Datei hoch, Mia sieht Kennzahlen und
   // mit Kacheln (Manifest maps) die Karte, sonst die Linie ohne Hintergrund (28-karten prüft beides genauer)
   await expect(seen.getByTestId('route-line').or(seen.getByTestId('route-map'))).toBeVisible();
   await expect(seen.getByTestId('route-trim')).toHaveCount(0);
-  await expect(mia.page.getByTestId('occurrence-attach')).toHaveCount(0);
+  // „Anhängen“ liegt im Menü „…“, das nur sieht, wer den Termin bearbeiten darf
+  await expect(mia.page.getByTestId('occ-menu')).toHaveCount(0);
   for (const s of [tom, mia]) await s.ctx.close();
 });
 

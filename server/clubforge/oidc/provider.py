@@ -148,6 +148,8 @@ def _refused(request: Request, e: Refused) -> Response:
 
 def _session(request: Request) -> auth.Principal | None:
     p = auth.page_principal(request)
+    if p and p.second_factor:  # noch nicht fertig angemeldet: Die Anmeldeseite fragt danach und führt hierher zurück
+        return None
     try:
         return p and auth.current(p)
     except Problem:

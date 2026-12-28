@@ -63,6 +63,9 @@ export interface SourceConfig {
   import_address?: boolean;
   /** Telefon ebenso, ins Feld „Telefon“ */
   import_phone?: boolean;
+  import_birthday?: boolean;
+  /** Jahrgang und Geschlecht, nur für Ja/Nein-Fragen von Plugins */
+  import_traits?: boolean;
 }
 
 export const CONTACT_FIELDS = ['company', 'company_invoice', 'private'] as const;

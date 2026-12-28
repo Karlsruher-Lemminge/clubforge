@@ -30,7 +30,7 @@ from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
               "search", "legal", "chats", "members", "moderation", "files", "videos", "personal_api",
-              "profile_fields", "calendar", "read_receipts", "real_names"]
+              "profile_fields", "calendar", "read_receipts", "real_names", "sign_in"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -317,6 +317,12 @@ class RealNames(_Strict):
     enabled: bool
 
 
+class SignIn(_Strict):
+    """Wer außer den Vereins-Admins (immer) einen zweiten Schritt beim Anmelden braucht (Migration 0113)"""
+    second_factor_all: bool | None = None
+    second_factor_roles: Annotated[list[UUID], Field(max_length=200)] | None = None
+
+
 class Members(_Strict):
     # Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen (`cf_hidden_until_login`, `member.listed`)
     # bzw. ohne Mails (Benachrichtigungen, Zusammenfassung); None = Standard aus
@@ -392,7 +398,7 @@ CATALOG: dict[str, type[BaseModel]] = {
     "legal": Legal, "chats": Chats, "members": Members, "moderation": Moderation, "files": Files,
     "personal_api": PersonalApi,
     "videos": Videos, "profile_fields": ProfileFields, "calendar": Calendar,
-    "read_receipts": ReadReceipts, "real_names": RealNames,
+    "read_receipts": ReadReceipts, "real_names": RealNames, "sign_in": SignIn,
 }
 
 

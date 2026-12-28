@@ -3,7 +3,8 @@
 Dasselbe clubforge-Image passt für jeden Verein. Name, Logo, Farben und Begriffe stehen nicht im Image, sondern in
 `deploy/.env` und in `deploy/branding/`. Der Server veröffentlicht sie im Instanz-Manifest
 (`/.well-known/clubforge.json`); die Web-App und die native App lesen sie von dort, und die Anmeldeseite (Zitadel) bekommt
-dieselben Farben und Logos. Ihr müsst nichts bauen.
+dieselben Farben und Logos. Auch die Mails tragen Name, Logo und Farben des Vereins; das Logo steckt in der Mail, sie lädt
+nichts nach. Ihr müsst nichts bauen.
 
 Ohne Angaben gilt der Name „Clubforge“ mit dem clubforge-Logo und den Standardfarben; Mails kommen von
 „<Vereinsname> <noreply@app-host>“ (mit `CF_MAIL_FROM` in `deploy/.env` änderbar). Das Image enthält keine Logos eines Vereins.

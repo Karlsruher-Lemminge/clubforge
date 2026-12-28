@@ -3,7 +3,7 @@ import '../src/polyfills';
 import { diag, normalizeHost, routeTemplate, SHARE_PATH } from '@clubforge/core';
 import { router, Slot, usePathname, useGlobalSearchParams, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useColorScheme, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -21,6 +21,7 @@ import { AttachmentsProvider } from '../src/attachments-provider';
 import { listenForOpen } from '../src/push';
 import { startShell } from '../src/pwa';
 import { LiveLocationProvider } from '../src/live-location';
+import { postponeSecondStep, secondStepPostponed } from '../src/second-step-later';
 import { SessionProvider, useSession } from '../src/session';
 import { leftSharePage } from '../src/share';
 import { listenForShare } from '../src/share-inbox';
@@ -30,6 +31,7 @@ import { ConnectClubScreen } from '../src/ui/connect-club';
 import { CrashBoundary } from '../src/ui/crash';
 import { DisplayChoiceGate } from '../src/ui/display-choice';
 import { useAppFonts } from '../src/ui/fonts';
+import { SecondStepScreen } from '../src/ui/second-step';
 import { ServerPage } from '../src/ui/server-page';
 import { LoginScreen } from '../src/ui/login';
 import { FontScaleProvider, KeyboardRoom, Loading } from '../src/ui/kit';
@@ -69,9 +71,40 @@ function LogRoute() {
   return null;
 }
 
+/** Außerhalb der Komponenten: Ohne offene Datenbank baut `SessionProvider` alles unter sich neu auf. */
+const place: { path: string | null; me: string | null; held: boolean } = { path: null, me: null, held: false };
+
+/**
+ * Der zweite Schritt nimmt die App vom Bildschirm, und mit ihr geht die Adresse verloren: danach zurück an dieselbe Stelle.
+ * Steht neben dem `Slot`, weil es ohne ihn noch keine Navigation gibt.
+ */
+function KeepPlace({ me }: { me: string }) {
+  const path = usePathname();
+  useEffect(() => {
+    const { path: back, held } = place;
+    const same = place.me === me; // nie auf die Seite einer anderen Person
+    place.held = false;
+    place.me = me;
+    if (!held || !same || !back || back === path) {
+      place.path = path;
+      return;
+    }
+    const later = setTimeout(() => router.replace(back as never), 0);
+    return () => clearTimeout(later);
+  }, [path, me]);
+  return null;
+}
+
 function Gate() {
-  const { state } = useSession();
+  const { state, secondStepDue } = useSession();
   const { t: tr } = useI18n();
+  const [, setLater] = useState(0);
+  const asks = state.status === 'ready' && !!secondStepDue && !secondStepPostponed(state.me);
+  const held = state.status === 'second' || asks;
+  useEffect(() => {
+    if (held) place.held = true;
+    else if (state.status === 'anonymous') place.path = null;
+  }, [held, state.status]);
   if (state.status === 'loading') return <Loading spinner label={tr('common.starting')} />;
   if (state.status === 'anonymous') {
     return (
@@ -81,10 +114,19 @@ function Gate() {
     );
   }
   if (state.status === 'blocked') return <BlockedScreen lost={state.lost} />;
+  if (state.status === 'second') return <SecondStepScreen step={state.step} />;
   if (state.status === 'deleting') return <RestoreAccountScreen deleteAt={state.deleteAt} lost={state.lost} />;
   // Vor der Wahl der Darstellung: Wer nur zustimmen will, kommt erst danach in die App
   const next = serverNext();
   if (next) return <ServerPage url={next} />;
+  // Vor der Einführung und allem anderen; „Später“ gilt bis morgen
+  if (asks) {
+    const postpone = () => {
+      postponeSecondStep(state.me);
+      setLater((n) => n + 1);
+    };
+    return <SecondStepScreen step="setup" due={secondStepDue!} onLater={postpone} />;
+  }
   return (
     <ClubConfigProvider>
     <LocaleFromAccount />
@@ -102,6 +144,7 @@ function Gate() {
           <SplitFrame lists={SPLIT_LISTS}>
             <EdgeBack>
               <Slot />
+              <KeepPlace me={state.me} />
             </EdgeBack>
           </SplitFrame>
         </Shell>

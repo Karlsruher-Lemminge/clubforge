@@ -888,6 +888,7 @@
           "from und to brauchen eine Zeitzone",
           "Zeitraum zwischen 0 und 400 Tagen",
           "Mindestens zwei Zeichen",
+          "Nur für das laufende und das nächste Jahr",
           "from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026",
           "Der Zeitraum darf höchstens 36 Monate lang sein",
           "Diese Gruppe gibt es nicht",

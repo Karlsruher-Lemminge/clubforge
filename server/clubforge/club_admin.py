@@ -191,6 +191,10 @@ def member_set_roles(conn: Connection, actor: UUID, cmd: MemberRoles) -> dict:
     before = sorted(str(r) for r in conn.execute(
         text("SELECT club_role_id FROM cf_admin_member_roles() WHERE member_id = :m"), {"m": cmd.member_id}).scalars())
     if before != roles:
+        google = conn.execute(text("SELECT cf_google_roles(:m)"), {"m": cmd.member_id}).scalars()
+        if {str(r) for r in google} - {*roles}:
+            raise Problem(409, "google_managed", "Diese Vereinsrolle kommt aus einer Google-Gruppe des Vereins. Ändern "
+                                                 "lässt sie sich nur dort.")
         conn.execute(text("SELECT cf_set_member_roles(:m, CAST(:r AS uuid[]))"), {"m": cmd.member_id, "r": roles})
         audit(conn, actor, "member.set_roles", "member", cmd.member_id, before=before, after=roles)
     return {"member_id": str(cmd.member_id), "role_ids": roles}
@@ -484,6 +488,9 @@ class AdminMember(BaseModel):
     # selbst verknüpfte Anmeldewege [{label, created_at}] und ob die Person ohne sie noch hineinkommt
     own_identities: list[dict]
     own_identities_removable: bool
+    # Arten des zweiten Schritts („passkey“, „totp“) und ob die Person einen braucht
+    second_factor: list[str]
+    second_factor_required: bool
     app_blocked_at: datetime | None
     app_blocked_reason: str | None
     app_deletion_at: datetime | None  # App-Konto gelöscht, 30 Tage Bedenkzeit (Migration 0050)
@@ -542,6 +549,9 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                                      FROM member_identity i JOIN auth_provider a ON a.id = i.provider
                                      WHERE i.member_id = m.id AND i.origin = 'login'), '[]'::jsonb) AS own_identities,
                            {keeps_login("m.id", "i.origin = 'login'")} AS own_identities_removable,
+                           ARRAY(SELECT DISTINCT f.kind FROM second_factor f WHERE f.member_id = m.id
+                                 AND f.confirmed_at IS NOT NULL ORDER BY 1) AS second_factor,
+                           cf_second_factor_required(m.id) AS second_factor_required,
                            ARRAY(SELECT r.club_role_id::text FROM cf_admin_member_roles() r
                                  WHERE r.member_id = m.id ORDER BY 1) AS role_ids,
                            ARRAY(SELECT g.name FROM grp g WHERE g.member_id = m.id AND g.name IS NOT NULL

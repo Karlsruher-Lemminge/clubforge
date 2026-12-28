@@ -1,8 +1,8 @@
 """Google-Gruppen (Verwaltung › Google-Gruppen, Standard aus): Wer in einer Google-Gruppe des Vereins-Workspace ist,
-kommt in die zugeordnete Gruppe, auch in eine private.
+kommt in die zugeordneten Gruppen, auch in private, und bekommt die zugeordneten Vereinsrollen.
 
 - Zugang: ein Dienstkonto mit der Admin-Rolle „Groups Reader“ im Workspace, ohne domainweite Delegierung. Gelesen werden
-  nur die Mitglieder der zugeordneten Google-Gruppen (Directory API, `members.list`); geschrieben wird dort nie.
+  nur Gruppen und die Mitglieder der zugeordneten (Directory API); geschrieben wird dort nie.
 - Verschachtelte Gruppen liest `collect` selbst, Ebene für Ebene: Was `includeDerivedMembership` bei nicht lesbaren
   inneren Gruppen liefert, ist nicht dokumentiert, und eine stille Lücke hieße hier, dass Leute hinausfliegen.
 - Zuordnung einer Person wie bei der Anmeldung (`cf_match_identity`): bekannte Kennung eines Google-Anmeldewegs, sonst
@@ -10,6 +10,8 @@ kommt in die zugeordnete Gruppe, auch in eine private.
   Person als mehrdeutig: Sie kommt nicht dazu, und wer es sein könnte, fliegt deshalb auch nicht hinaus.
 - Der Abgleich legt nur `source = google` mit Rolle „member“ an und entfernt nur solche. Wer schon drin ist, bleibt
   unverändert. Zur Admin der Gruppe Ernannte bleiben auch ohne Google, sonst stünde sie womöglich ohne Admin da.
+- Vereinsrollen ebenso (`member_role.source`), nur ohne Admins. Vereins-Admin wird über Google niemand.
+- Die Liste der Google-Gruppen (`directory`) liest die API auf Anfrage der Verwaltung mit demselben Dienstkonto.
 - Entfernt wird nur nach einer vollständigen Antwort. Die Bremse (`too_many`) hält auffällige Läufe an, bis ein
   Vereins-Admin genau diese Menge bestätigt.
 - Ablauf: eigener Faden im Worker (`loop`), stündlich, nach „Jetzt abgleichen“ und nach einer Anmeldung. Die Anmeldung
@@ -33,7 +35,7 @@ from uuid import UUID
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Connection, text
 
 from . import audit, authz, gcal, keys
@@ -54,6 +56,7 @@ RETRY = timedelta(minutes=10)  # Google oder Zugang gestört
 AFTER_LOGIN = timedelta(minutes=2)  # höchstens so oft wegen Anmeldungen
 PAGE_SIZE = 200  # Höchstwert von members.list
 MAX_MEMBERS, MAX_GROUPS = 10_000, 100  # je Zuordnung, mit den inneren Gruppen
+MAX_LISTED = 2_000  # Google-Gruppen in der Auswahl
 FREE_REMOVALS, REMOVAL_SHARE = 2, 4  # ohne Rückfrage: zwei Personen oder ein Viertel
 QUOTA = {"quotaExceeded", "rateLimitExceeded", "userRateLimitExceeded"}
 API_OFF = {"accessNotConfigured", "SERVICE_DISABLED"}
@@ -86,20 +89,23 @@ class Client(gcal.Client):
     def members(self, group: str) -> list[dict]:
         """Direkte Mitglieder, alle Seiten. Wirft, sobald etwas fehlt oder nicht passt: Eine halbe Liste sähe aus, als
         wären die übrigen ausgetreten."""
+        return self._pages(f"/groups/{quote(group, safe='')}/members", "members", MAX_MEMBERS)
+
+    def _pages(self, path: str, what: str, most: int, **params: str) -> list[dict]:
         out: list[dict] = []
         token, seen = None, set()
         while True:
-            query = {"maxResults": PAGE_SIZE, **({"pageToken": token} if token else {})}
-            body = self._read(self._call("GET", f"/groups/{quote(group, safe='')}/members?{urlencode(query)}"))
-            page = body.get("members", [])
-            if body.get("kind") != "admin#directory#members" or not isinstance(page, list) \
+            query = {**params, "maxResults": PAGE_SIZE, **({"pageToken": token} if token else {})}
+            body = self._read(self._call("GET", f"{path}?{urlencode(query)}"))
+            page = body.get(what, [])
+            if body.get("kind") != f"admin#directory#{what}" or not isinstance(page, list) \
                     or not all(isinstance(m, dict) for m in page):
                 raise GroupError("bad_response")
             out += page
             token = body.get("nextPageToken")
             if not token:
                 return out
-            if token in seen or len(out) > MAX_MEMBERS:
+            if token in seen or len(out) > most:
                 raise GroupError("bad_response" if token in seen else "too_large")
             seen.add(token)
 
@@ -123,6 +129,22 @@ class Client(gcal.Client):
         if reasons & API_OFF:
             raise GroupError("api_disabled", detail)
         raise GroupError({403: "forbidden", 404: "not_found"}.get(r.status_code, "refused"), detail)
+
+
+class Directory(Client):
+    """Nur für die Auswahl in der Verwaltung: Namen und Adressen der Google-Gruppen, keine Mitglieder."""
+
+    scope = "https://www.googleapis.com/auth/admin.directory.group.readonly"
+
+    def groups(self, domain: str) -> list[dict]:
+        """`domain` statt `customer=my_customer`: Ein Dienstkonto gehört zu keinem Workspace (404)."""
+        out = []
+        for g in self._pages("/groups", "groups", MAX_LISTED, domain=domain):
+            if email := normalize_email(g.get("email")):
+                count = str(g.get("directMembersCount") or "")
+                out.append({"email": email, "name": str(g.get("name") or email)[:200],
+                            "members": int(count) if count.isdecimal() else None})
+        return sorted(out, key=lambda g: g["name"].casefold())
 
 
 @dataclass
@@ -221,9 +243,10 @@ def apply(conn: Connection, map_id: UUID, email: str, secret: str, listing: List
     # Reihenfolge wie im Abgleich der Mitgliederquelle, der dieselben Mitgliedschaften umträgt
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync'))"))
     g = conn.execute(text("""
-        SELECT m.rudel_id, m.approved_key, r.kind FROM google_group_map m JOIN rudel r ON r.id = m.rudel_id
+        SELECT m.rudel_id, m.club_role_id, m.approved_key FROM google_group_map m LEFT JOIN rudel r ON r.id = m.rudel_id
         JOIN google_groups_config c ON c.id = :c AND c.enabled AND c.service_account_enc = :s
-        WHERE m.id = :i AND m.google_email = :e AND r.archived_at IS NULL AND r.kind <> 'all_members'
+        WHERE m.id = :i AND m.google_email = :e
+          AND (m.club_role_id IS NOT NULL OR (r.archived_at IS NULL AND r.kind <> 'all_members'))
         FOR UPDATE OF m"""), {"i": map_id, "e": email, "c": CONFIG_ID, "s": secret}).one_or_none()
     if g is None:
         return False
@@ -231,6 +254,9 @@ def apply(conn: Connection, map_id: UUID, email: str, secret: str, listing: List
     want = {m.member for m in found if m.member}
     doubt = {i for m in found for i in m.doubt}
     have = conn.execute(text("""
+        SELECT x.member_id, x.source, 'member' AS role, m.status, false AS by_department
+        FROM member_role x JOIN member m ON m.id = x.member_id WHERE x.club_role_id = :r"""),
+        {"r": g.club_role_id}).all() if g.club_role_id else conn.execute(text("""
         SELECT rm.member_id, rm.source, rm.role, m.status, EXISTS (
                  SELECT 1 FROM rudel r JOIN member_department d ON d.department_id = r.department_id
                  WHERE r.id = rm.rudel_id AND r.kind = 'department_auto' AND d.member_id = rm.member_id
@@ -246,8 +272,13 @@ def apply(conn: Connection, map_id: UUID, email: str, secret: str, listing: List
     problem, held = listing.problem, None
     if problem is None and too_many(len(active), base, len(want)) and g.approved_key != _key(active):
         held = _key(active)
-    added = _add(conn, g.rudel_id, sorted(want - {h.member_id for h in have}))
-    removed = 0 if problem or held else _remove(conn, g.rudel_id, leaving)
+    new, going = sorted(want - {h.member_id for h in have}), [] if problem or held else leaving
+    if g.club_role_id:
+        added = _give_role(conn, g.club_role_id, new)
+        removed = _take_role(conn, g.club_role_id, [h.member_id for h in going])
+    else:
+        added = _add(conn, g.rudel_id, new)
+        removed = _remove(conn, g.rudel_id, going) if going else 0
     status = "incomplete" if problem else "held" if held else "ok"
     conn.execute(text("""
         UPDATE google_group_map SET status = :st, error_code = :ec, error = :ed, last_run_at = :now, updated_at = now(),
@@ -297,6 +328,32 @@ def _remove(conn: Connection, rudel_id: UUID, leaving: list) -> int:
     return len(removed)
 
 
+def _give_role(conn: Connection, role: UUID, members: list[UUID]) -> int:
+    added = conn.execute(text("""
+        INSERT INTO member_role (id, member_id, club_role_id, source)
+        SELECT md5('member_role/' || m.id || '/' || CAST(:r AS uuid))::uuid, m.id, :r, 'google' FROM member m
+        WHERE m.id = ANY(:m) AND m.status = 'active' AND m.app_deletion_at IS NULL
+        ON CONFLICT (member_id, club_role_id) DO NOTHING RETURNING member_id"""), {"r": role, "m": members})
+    return _log_role(conn, role, list(added.scalars()), given=True)
+
+
+def _take_role(conn: Connection, role: UUID, members: list[UUID]) -> int:
+    gone = conn.execute(text("""DELETE FROM member_role WHERE club_role_id = :r AND member_id = ANY(:m)
+                                  AND source = 'google' RETURNING member_id"""), {"r": role, "m": members})
+    return _log_role(conn, role, list(gone.scalars()), given=False)
+
+
+def _log_role(conn: Connection, role: UUID, members: list[UUID], given: bool, actor: UUID | None = None) -> int:
+    """Rollen tragen Rechte: je Person ein Eintrag wie bei der Vergabe von Hand (`club_admin.member_set_roles`)."""
+    for m in members:
+        after = sorted(str(r) for r in conn.execute(
+            text("SELECT club_role_id FROM cf_admin_member_roles() WHERE member_id = :m" if actor else
+                 "SELECT club_role_id FROM member_role WHERE member_id = :m"), {"m": m}).scalars())
+        before = sorted({*after} - {str(role)} if given else {*after, str(role)})
+        audit.write(conn, actor, "member.set_roles", "member", m, before=before, after=after)
+    return len(members)
+
+
 # ---------------------------------------------------------------- Lauf
 
 
@@ -321,7 +378,8 @@ def sync_once(now: datetime | None = None, *, client: Client | None = None) -> i
         conn.execute(text("UPDATE google_groups_config SET last_started_at = :n, next_at = :x WHERE id = :i"),
                      {"n": now, "x": now + EVERY, "i": CONFIG_ID})
         maps = conn.execute(text("""SELECT m.id, m.google_email FROM google_group_map m
-                                    JOIN rudel r ON r.id = m.rudel_id AND r.archived_at IS NULL ORDER BY m.id""")).all()
+                                    LEFT JOIN rudel r ON r.id = m.rudel_id WHERE r.archived_at IS NULL
+                                    ORDER BY m.id""")).all()
     own = client is None
     try:
         client = client or Client(json.loads(_fernet().decrypt(c.service_account_enc.encode())))
@@ -391,7 +449,7 @@ def hand_over(conn: Connection) -> set[UUID]:
     """Gruppen, die Google gerade vollständig führt. `member_sync` übergibt ihnen, wer die Abteilung verlässt; der
     nächste Lauf (gleich) entfernt, wer auch in Google fehlt."""
     return set(conn.execute(text("""SELECT g.rudel_id FROM google_group_map g JOIN google_groups_config c ON c.enabled
-                                    WHERE g.status = 'ok'""")).scalars())
+                                    WHERE g.status = 'ok' AND g.rudel_id IS NOT NULL""")).scalars())
 
 
 def soon(conn: Connection) -> None:
@@ -411,16 +469,37 @@ def refuse_if_managed(conn: Connection, rudel_id: UUID, source: str) -> None:
 router = APIRouter(prefix="/api/v1/admin/google-groups")
 
 
+Email = Annotated[str, StringConstraints(strip_whitespace=True, max_length=320)]
+
+
 class ConfigIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     enabled: bool | None = None
     service_account: Annotated[str, StringConstraints(max_length=20_000)] | None = None
+    domain: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=253,
+                                             pattern=r"^([a-zA-Z0-9-]+\.)+[a-zA-Z0-9-]{2,}$")] | None = None
+    hidden: list[Email] | None = Field(default=None, max_length=MAX_LISTED)
 
 
 class MapIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    google_email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=320)]
+    google_email: Email
     rudel_id: UUID
+
+
+class TargetsIn(BaseModel):
+    """Ziele einer Google-Gruppe ändern: was dazukommt, und welche Zuordnungen (`mappings[].id`) enden."""
+    model_config = ConfigDict(extra="forbid")
+    google_email: Email
+    rudel_ids: list[UUID] = Field(default_factory=list, max_length=100)
+    role_ids: list[UUID] = Field(default_factory=list, max_length=100)
+    remove: list[UUID] = Field(default_factory=list, max_length=100)
+    members: Literal["keep", "remove"] = "keep"
+
+
+class PreviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    google_email: Email
 
 
 class ConfirmIn(BaseModel):
@@ -443,11 +522,18 @@ def status(p: CurrentPrincipal) -> dict:
     with _admin(p) as conn:
         c = conn.execute(text("SELECT * FROM google_groups_config WHERE id = :i"), {"i": CONFIG_ID}).one_or_none()
         maps = conn.execute(text("""
-            SELECT g.*, r.name, r.archived_at IS NOT NULL AS archived FROM google_group_map g
-            LEFT JOIN rudel r ON r.id = g.rudel_id ORDER BY r.name, g.google_email""")).all()
+            SELECT g.*, coalesce(r.name, c.name) AS name, r.visibility, r.archived_at IS NOT NULL AS archived,
+                   coalesce(r.id, c.id) AS target_id FROM google_group_map g LEFT JOIN rudel r ON r.id = g.rudel_id
+            LEFT JOIN club_role c ON c.id = g.club_role_id
+            ORDER BY g.club_role_id IS NOT NULL, coalesce(r.name, c.name), g.google_email""")).all()
         groups = conn.execute(text("""SELECT id, name, visibility FROM rudel WHERE kind <> 'all_members'
                                         AND archived_at IS NULL
-                                        AND id NOT IN (SELECT rudel_id FROM google_group_map) ORDER BY name""")).all()
+                                        AND NOT EXISTS (SELECT 1 FROM google_group_map WHERE rudel_id = rudel.id)
+                                        ORDER BY name""")).all()
+        roles = conn.execute(text("""SELECT id, name, may_send_important FROM club_role r
+                                       WHERE NOT EXISTS (SELECT 1 FROM google_group_map WHERE club_role_id = r.id)
+                                       ORDER BY sort, name""")).all()
+        important = set(conn.execute(text("SELECT id FROM club_role WHERE may_send_important")).scalars())
     shown = ("status", "error_code", "error", "last_run_at", "last_ok_at", "google_members", "matched", "unmatched",
              "ambiguous", "added", "removed", "kept_admins", "held_count", "held_key", "google_email")
     return {
@@ -455,10 +541,14 @@ def status(p: CurrentPrincipal) -> dict:
         "client_email": c.client_email if c else None, "last_sync_at": c.last_sync_at if c else None,
         "last_error_code": c.last_error_code if c else None, "last_error": c.last_error if c else None,
         "running": bool(c and c.enabled and maps and (c.next_at is None or c.next_at <= datetime.now(UTC))),
-        "mappings": [{"id": m.id, "name": m.name, "archived": bool(m.archived),
+        "domain": c.domain if c else None, "hidden": list(c.hidden) if c else [],
+        "mappings": [{"id": m.id, "name": m.name, "kind": "role" if m.club_role_id else "group",
+                      "target_id": m.target_id, "private": m.club_role_id is None and m.visibility != "open",
+                      "important": m.club_role_id in important, "archived": bool(m.archived),
                       "approved": m.approved_key is not None and m.approved_key == m.held_key,
                       **{k: getattr(m, k) for k in shown}} for m in maps],
         "groups": [{"id": r.id, "name": r.name, "private": r.visibility == "private"} for r in groups],
+        "roles": [{"id": r.id, "name": r.name, "important": r.may_send_important} for r in roles],
     }
 
 
@@ -480,8 +570,13 @@ def put_config(body: ConfigIn, p: CurrentPrincipal) -> dict:
         conn.execute(text("""
             UPDATE google_groups_config SET enabled = coalesce(:en, enabled), updated_by = :m, updated_at = now(),
               service_account_enc = coalesce(:sa, service_account_enc), client_email = coalesce(:ce, client_email),
-              next_at = NULL, last_error_code = NULL, last_error = NULL WHERE id = :i"""),
-            {"i": CONFIG_ID, "m": p.member_id, "en": body.enabled, "ce": sa and sa["client_email"],
+              domain = coalesce(:do, domain), hidden = coalesce(CAST(:hi AS text[]), hidden),
+              next_at = CASE WHEN :run THEN NULL ELSE next_at END,
+              last_error_code = CASE WHEN :run THEN NULL ELSE last_error_code END,
+              last_error = CASE WHEN :run THEN NULL ELSE last_error END WHERE id = :i"""),
+            {"do": body.domain, "run": sa is not None or body.enabled is not None,
+             "hi": None if body.hidden is None else sorted({e for x in body.hidden if (e := normalize_email(x))}),
+             "i": CONFIG_ID, "m": p.member_id, "en": body.enabled, "ce": sa and sa["client_email"],
              "sa": sa and _fernet().encrypt(json.dumps(sa).encode()).decode()})
         after = conn.execute(text("SELECT enabled, client_email FROM google_groups_config WHERE id = :i"),
                              {"i": CONFIG_ID}).one()
@@ -502,47 +597,134 @@ def remove_key(p: CurrentPrincipal) -> dict:
     return {"configured": False}
 
 
-@router.post("/mappings", status_code=201)
-def add_map(body: MapIn, p: CurrentPrincipal) -> dict:
-    email = normalize_email(body.google_email)
-    if email is None:
-        raise Problem(422, "invalid_email", "Keine gültige Mailadresse")
-    with _admin(p) as conn:
-        r = conn.execute(text("SELECT kind, archived_at FROM rudel WHERE id = :r"), {"r": body.rudel_id}).one_or_none()
+def _map(conn: Connection, actor: UUID, email: str, rudel_id: UUID | None = None, role_id: UUID | None = None) -> UUID:
+    if role_id:
+        if conn.execute(text("SELECT 1 FROM club_role WHERE id = :r FOR KEY SHARE"), {"r": role_id}).first() is None:
+            raise Problem(404, "not_found", "Vereinsrolle nicht gefunden")
+    else:
+        r = conn.execute(text("SELECT kind, archived_at FROM rudel WHERE id = :r"), {"r": rudel_id}).one_or_none()
         if r is None:
             raise Problem(404, "not_found", say_group("detail.group_not_found", "{one} nicht gefunden"))
         if r.kind == "all_members" or r.archived_at is not None:
             raise Problem(422, "invalid_target",
                           say_group("detail.google_group_target", "{^this.nom} lässt sich nicht zuordnen"))
-        mid = conn.execute(text("""INSERT INTO google_group_map (id, google_email, rudel_id, created_by)
-                                   VALUES (:i, :e, :r, :m) ON CONFLICT (rudel_id) DO NOTHING RETURNING id"""),
-                           {"i": uuid7(), "e": email, "r": body.rudel_id, "m": p.member_id}).scalar()
-        if mid is None:
-            raise Problem(409, "google_group_taken", say_group("detail.google_group_taken",
-                                                               "{^this.dat} ist schon eine Google-Gruppe zugeordnet"))
+    mid = conn.execute(text("""INSERT INTO google_group_map (id, google_email, rudel_id, club_role_id, created_by)
+                               VALUES (:i, :e, :r, :c, :m) ON CONFLICT DO NOTHING RETURNING id"""),
+                       {"i": uuid7(), "e": email, "r": rudel_id, "c": role_id, "m": actor}).scalar()
+    if mid is None:
+        raise Problem(409, "google_group_taken", "Diese Vereinsrolle hat schon eine Google-Gruppe" if role_id else
+                      say_group("detail.google_group_taken", "{^this.dat} ist schon eine Google-Gruppe zugeordnet"))
+    audit.write(conn, actor, "google_groups.map", "google_group_map", mid,
+                after={"google_email": email, **({"role_id": role_id} if role_id else {"rudel_id": rudel_id})})
+    return mid
+
+
+def _unmap(conn: Connection, actor: UUID, mid: UUID, members: str, email: str | None = None) -> int:
+    """`keep`: Alle bleiben und gelten ab jetzt als von Hand aufgenommen. `remove`: Wer aus Google kam, geht."""
+    m = conn.execute(text("SELECT rudel_id, club_role_id, google_email FROM google_group_map WHERE id = :i FOR UPDATE"),
+                     {"i": mid}).one_or_none()
+    if m is None or email not in (None, m.google_email):
+        raise Problem(404, "not_found", "Zuordnung nicht gefunden")
+    gone = conn.execute(text("SELECT cf_google_unmap(:i, :r)"), {"i": mid, "r": members == "remove"}).scalars().all()
+    if m.club_role_id:
+        _log_role(conn, m.club_role_id, gone, given=False, actor=actor)
+    else:
+        for x in gone:
+            emit(conn, "RudelMemberLeft", "rudel", m.rudel_id, actor,
+                 {"member_id": x, "removed_by": actor, "source": "google"})
+    audit.write(conn, actor, "google_groups.unmap", "google_group_map", mid,
+                before={"google_email": m.google_email,
+                        **({"role_id": m.club_role_id} if m.club_role_id else {"rudel_id": m.rudel_id})},
+                after={"members": members, "removed": len(gone)})
+    return len(gone)
+
+
+def _group_email(raw: str) -> str:
+    email = normalize_email(raw)
+    if email is None:
+        raise Problem(422, "invalid_email", "Keine gültige Mailadresse")
+    return email
+
+
+@router.post("/mappings", status_code=201)
+def add_map(body: MapIn, p: CurrentPrincipal) -> dict:
+    email = _group_email(body.google_email)
+    with _admin(p) as conn:
+        mid = _map(conn, p.member_id, email, rudel_id=body.rudel_id)
         soon(conn)
-        audit.write(conn, p.member_id, "google_groups.map", "google_group_map", mid,
-                    after={"google_email": email, "rudel_id": body.rudel_id})
     return {"id": mid}
 
 
 @router.delete("/mappings/{mid}")
 def delete_map(mid: UUID, p: CurrentPrincipal, members: Literal["keep", "remove"] = "keep") -> dict:
-    """`keep`: Alle bleiben und gelten ab jetzt als von Hand aufgenommen. `remove`: Wer aus Google kam, geht."""
     with _admin(p) as conn:
-        m = conn.execute(text("SELECT rudel_id, google_email FROM google_group_map WHERE id = :i FOR UPDATE"),
-                         {"i": mid}).one_or_none()
-        if m is None:
-            raise Problem(404, "not_found", "Zuordnung nicht gefunden")
-        gone = conn.execute(text("SELECT cf_google_unmap(:i, :r)"),
-                            {"i": mid, "r": members == "remove"}).scalars().all()
-        for x in gone:
-            emit(conn, "RudelMemberLeft", "rudel", m.rudel_id, p.member_id,
-                 {"member_id": x, "removed_by": p.member_id, "source": "google"})
-        audit.write(conn, p.member_id, "google_groups.unmap", "google_group_map", mid,
-                    before={"google_email": m.google_email, "rudel_id": m.rudel_id},
-                    after={"members": members, "removed": len(gone)})
-    return {"removed": len(gone)}
+        return {"removed": _unmap(conn, p.member_id, mid, members)}
+
+
+@router.post("/targets")
+def set_targets(body: TargetsIn, p: CurrentPrincipal) -> dict:
+    """Alles oder nichts, damit die Seite nie einen halben Stand speichert"""
+    email = _group_email(body.google_email)
+    with _admin(p) as conn:
+        removed = sum(_unmap(conn, p.member_id, i, body.members, email) for i in dict.fromkeys(body.remove))
+        for r in dict.fromkeys(body.rudel_ids):
+            _map(conn, p.member_id, email, rudel_id=r)
+        for r in dict.fromkeys(body.role_ids):
+            _map(conn, p.member_id, email, role_id=r)
+        soon(conn)
+    return {"removed": removed}
+
+
+def _access(p) -> tuple[dict, str | None]:
+    """Schlüssel und Domain; danach ist die Transaktion zu, bevor Google gefragt wird."""
+    with _admin(p) as conn:
+        c = conn.execute(text("SELECT service_account_enc, domain FROM google_groups_config WHERE id = :i"),
+                         {"i": CONFIG_ID}).one_or_none()
+    if c is None or c.service_account_enc is None:
+        raise Problem(409, "not_configured", "Der Abgleich mit Google-Gruppen ist nicht eingeschaltet")
+    try:
+        return json.loads(_fernet().decrypt(c.service_account_enc.encode())), c.domain
+    except (InvalidToken, ValueError):
+        raise Problem(409, "key_unreadable", "Der Schlüssel lässt sich nicht lesen. Bitte neu hinterlegen.") from None
+
+
+def _asked(e: Exception) -> dict:
+    if isinstance(e, GroupError):
+        return {"error_code": e.code, "error": e.detail}
+    return {"error_code": "access" if str(e).startswith("Token: HTTP 4") else "unreachable", "error": str(e)[:300]}
+
+
+@router.get("/directory")
+def directory(p: CurrentPrincipal) -> dict:
+    """Google-Gruppen zur Auswahl. Fehler von Google stehen in der Antwort: Die Seite bleibt damit bedienbar."""
+    sa, domain = _access(p)
+    if domain is None:
+        return {"groups": [], "error_code": None, "error": None}
+    client = Directory(sa)
+    try:
+        return {"groups": client.groups(domain), "error_code": None, "error": None}
+    except (GroupError, gcal.GcalUnavailable) as e:
+        return {"groups": [], **_asked(e)}
+    finally:
+        client.close()
+
+
+@router.post("/preview")
+def preview(body: PreviewIn, p: CurrentPrincipal) -> dict:
+    """Wie viele Personen einer Google-Gruppe die App erkennt, vor dem Zuordnen. Nur Zahlen, keine Namen."""
+    email = _group_email(body.google_email)
+    sa, _ = _access(p)
+    client = Client(sa)
+    try:
+        found = collect(client, email)
+    except (GroupError, gcal.GcalUnavailable) as e:
+        return {"total": 0, "matched": 0, **_asked(e)}
+    finally:
+        client.close()
+    with _admin(p) as conn:
+        who = match(conn, found.people)
+    return {"total": len(found.people), "matched": len({m.member for m in who.values() if m.member}),
+            "error_code": found.problem and found.problem.code, "error": found.problem and found.problem.detail}
 
 
 @router.post("/mappings/{mid}/confirm", status_code=202)

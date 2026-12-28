@@ -315,7 +315,7 @@ export function RulesPrompt() {
 const styles = {
   ...StyleSheet.create({
     okBox: { width: 64, height: 64, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
-    prompt: { gap: 12, maxWidth: 720, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1 },
+    prompt: { gap: 12, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1 },
   }),
   lead: (t: Theme) => ({ fontSize: FS.md, lineHeight: 22, color: t.text }),
 };

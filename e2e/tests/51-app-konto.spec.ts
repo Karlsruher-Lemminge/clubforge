@@ -6,12 +6,11 @@ import { randomUUID } from 'node:crypto';
 
 import { type Browser, expect, type Page, test } from '@playwright/test';
 
-import { answer, fixtureId, gotoCalendar, holdToken, keepStandardDisplay, letCommandsPass, openApp, openOccurrence, ownerSql, PERSONAS, swapSession } from './helpers';
+import { answer, fixtureId, gotoCalendar, holdToken, keepStandardDisplay, letCommandsPass, loginMail, openApp, openOccurrence, ownerSql, PERSONAS, swapSession } from './helpers';
 
 test.describe.configure({ timeout: 180_000 });
 test.use({ actionTimeout: 30_000 });
 
-const MAILPIT = process.env.CF_MAILPIT_URL ?? '';
 const ID = randomUUID();
 const LOST = 'Noch nicht gesendete Änderungen auf diesem Gerät wurden verworfen.';
 const MAIL = `konto.${ID.slice(0, 8)}@example.org`;
@@ -24,20 +23,7 @@ async function signIn(page: Page) {
   await page.getByTestId('login-email-input').fill(MAIL);
   await page.getByTestId('login-email-send').click();
   await expect(page.getByTestId('login-email-sent')).toBeVisible();
-  let code = '';
-  await expect
-    .poll(
-      async () => {
-        const q = encodeURIComponent(`subject:"Dein Anmelde-Link" to:${MAIL}`);
-        const { messages } = (await (await fetch(`${MAILPIT}/api/v1/search?query=${q}`)).json()) as { messages: { ID: string; Created: string }[] };
-        const fresh = messages.find((m) => Date.parse(m.Created) >= since - 1000);
-        if (!fresh) return '';
-        const { Text } = (await (await fetch(`${MAILPIT}/api/v1/message/${fresh.ID}`)).json()) as { Text: string };
-        return (code = /\b(\d{6})\b/.exec(Text)?.[1] ?? '');
-      },
-      { timeout: 60_000 },
-    )
-    .not.toBe('');
+  const code = /\b(\d{6})\b/.exec(await loginMail(MAIL, since))![1];
   await page.getByTestId('login-code-input').fill(code);
   await page.getByTestId('login-code-submit').click();
 }

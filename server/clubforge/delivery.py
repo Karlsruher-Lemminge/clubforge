@@ -36,7 +36,7 @@ from uuid import UUID
 from py_vapid import Vapid02
 from sqlalchemy import Connection, text
 
-from . import badge, club_config, mail, push
+from . import badge, club_config, mail, mail_content, push
 from .config import settings
 from .db import engine
 from .i18n import member_locale
@@ -325,12 +325,13 @@ def _prepare_mail(conn: Connection, d) -> EmailMessage | Outcome:
             return Outcome("suppressed", "digest_off")
         # Titel steht schon in der Sprache der Person; die Hülle (Link, Fuß) folgt derselben Festlegung
         loc = member_locale(conn, d.member_id)
-        msg = mail.build_digest_mail(to=to, member_id=d.member_id, title=d.title,
-                                     sections=json.loads(d.body or "{}").get("sections", {}), locale=loc)
+        data = json.loads(d.body or "{}")
+        msg = mail.build_digest_mail(to=to, member_id=d.member_id, title=d.title, sections=data.get("sections", {}),
+                                     locale=loc, heading=data.get("heading"), freq=data.get("freq"))
     else:
         loc = member_locale(conn, d.member_id)
         msg = mail.build_mail(to=to, member_id=d.member_id, rule_key=d.rule_key, title=d.title, body=d.body,
-                              target_url=d.target_url, locale=loc)
+                              target_url=d.target_url, locale=loc, content=mail_content.compose(conn, d, loc))
     return msg
 
 

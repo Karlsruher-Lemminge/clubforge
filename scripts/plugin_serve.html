@@ -262,6 +262,7 @@ async function run(it, method, params) {
   if (method === 'ui.toast') toast(params);
   if (method === 'ui.navigate') setTimeout(() => navigate(params.path));
   if (method === 'ui.openExternal') return external(params.url);
+  if (method === 'ui.share') return share(params);
   return a;
 }
 
@@ -270,7 +271,7 @@ async function token() {
   const a = await server('identity.token', {});
   if (a.ok || a.error.code !== 'consent_required') return a;
   if (refused.has(`consent ${person}`)) return bad('consent_denied');
-  const extra = [['identity:name', 'deinen Namen'], ['identity:roles', 'deine Rollen und Gruppen'], ['members:read', 'Namen von Mitgliedern']].filter(([s]) => state.scopes.includes(s)).map(([, t]) => t);
+  const extra = [['identity:name', 'deinen Namen'], ['identity:roles', 'deine Rollen und Gruppen'], ['members:read', 'Namen von Mitgliedern'], ['members:checks', 'ob du Bedingungen zu Alter und Geschlecht erfüllst']].filter(([s]) => state.scopes.includes(s)).map(([, t]) => t);
   const yes = await question(`Darf „${state.plugin.name}“ dich wiedererkennen?`, `Das Plugin erfährt eine Kennung${extra.length ? `, dazu ${extra.join(', ')}` : ''}.`, 'Zustimmen');
   if (yes === null) return bad('busy');
   if (!yes) return refused.add(`consent ${person}`), bad('consent_denied');
@@ -287,6 +288,14 @@ async function external(url) {
   if (!yes) return refused.add(key), bad('cancelled');
   window.open(url, '_blank', 'noopener');
   return { ok: true, result: {} };
+}
+
+/** In clubforge wählt die Person hier einen Chat; der Text liegt dort als Entwurf. */
+async function share({ text, target }) {
+  const link = `${location.origin}${location.pathname}${target ? `?target=${target}` : ''}`;
+  const yes = await question('In einen Chat teilen?', text ? `${text} ${link}` : link, 'Teilen');
+  if (yes === null) return bad('busy');
+  return yes ? { ok: true, result: {} } : bad('cancelled');
 }
 
 /** true, false oder null, wenn schon ein Dialog offen ist */

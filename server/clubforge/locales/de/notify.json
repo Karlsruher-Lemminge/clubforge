@@ -174,5 +174,13 @@
   "assistant": "„{name}“ ist mit deinem Konto verbunden",
   "assistant_body": "Der Assistent kann ab jetzt in deinem Namen auf den Verein zugreifen. Warst du das nicht? Dann trenne ihn unter Ich › Zugriff für Programme und sag dem Verein Bescheid.",
   "identity_unlinked_admin_body": "Die Vereinsverwaltung hat dich überall abgemeldet und „{label}“ von deinem Konto gelöst. Du kannst den Weg unter Ich › Anmeldewege wieder verknüpfen.",
-  "app_acts_body": "„{name}“ darf jetzt in deinem Namen auf den Verein zugreifen, bis du dich abmeldest. Warst du das nicht? Dann beende den Zugriff unter Ich › Apps und sag dem Verein Bescheid."
+  "app_acts_body": "„{name}“ darf jetzt in deinem Namen auf den Verein zugreifen, bis du dich abmeldest. Warst du das nicht? Dann beende den Zugriff unter Ich › Apps und sag dem Verein Bescheid.",
+  "second_factor_reset": "Zweiter Schritt zurückgesetzt",
+  "second_factor_reset_body": "Du bist auf allen Geräten abgemeldet und kannst dich jetzt ohne den zweiten Schritt anmelden. Richte ihn danach neu ein. Warst du das nicht? Dann sag dem Verein sofort Bescheid.",
+  "second_factor_passkey": "ein Passkey",
+  "second_factor_totp": "eine Authenticator-App",
+  "second_factor_added": "Zweiter Schritt eingerichtet",
+  "second_factor_removed": "Zweiter Schritt entfernt",
+  "second_factor_added_body": "Zu deinem Konto gehört jetzt {way}. Warst du das nicht? Dann sag dem Verein sofort Bescheid.",
+  "second_factor_removed_body": "Von deinem Konto wurde {way} entfernt. Warst du das nicht? Dann sag dem Verein sofort Bescheid."
 }

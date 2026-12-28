@@ -234,6 +234,28 @@
    }
   },
   {
+   "method": "members.check",
+   "params": {
+    "people": [
+     "0192f0c1-0000-7000-8000-000000000002"
+    ],
+    "year": 2027
+   },
+   "result": {
+    "people": [
+     {
+      "person": "0192f0c1-0000-7000-8000-000000000002",
+      "fits": [
+       "frauen"
+      ],
+      "fails": [
+       "masters"
+      ]
+     }
+    ]
+   }
+  },
+  {
    "method": "members.search",
    "params": {
     "query": "Mia",
@@ -378,6 +400,14 @@
    "result": {}
   },
   {
+   "method": "ui.share",
+   "params": {
+    "text": "Bitte tragt bis Sonntag ein, wann ihr könnt.",
+    "target": "mai"
+   },
+   "result": {}
+  },
+  {
    "method": "ui.openExternal",
    "params": {
     "url": "https://example.org/form?x=1"
@@ -480,6 +510,13 @@
    "method": "ui.navigate",
    "params": {
     "path": "/\\example.org"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.share",
+   "params": {
+    "text": "Zwei\nZeilen"
    }
   },
   {

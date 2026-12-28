@@ -136,6 +136,25 @@ export function broker(p: BrokerPlatform) {
       diag.log('auth.login');
       return p.store(res.body);
     },
+    /** Passkeys gelten für die Adresse der Instanz: Seite im System-Browser, eingelöst nur von dieser Sitzung mit ihrem Prüfwert. */
+    async passkey(purpose: 'verify' | 'register', bearer: string): Promise<{ codes: string[] | null } | null> {
+      const { state, challenge } = await begin();
+      const send = <T>(path: string, body: unknown) =>
+        fetchJson<T>(`${p.apiUrl}/api/v1/auth/second-factor/${path}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
+          body: JSON.stringify(body),
+        });
+      const { url } = await send<{ url: string }>('browser', { purpose, challenge, state, redirect_uri: p.redirectUri });
+      const back = await p.openAndWait(url);
+      const mine = await pending();
+      await p.setPending(null);
+      if (!back) return null;
+      await refuseForeign(back);
+      const r = parseAuthReturn(back);
+      if (!mine || r.state !== state || mine.state !== state || !r.secondCode) return null; // auch „Zurück zur App“
+      return send('browser/complete', { code: r.secondCode, code_verifier: mine.verifier });
+    },
     async linkIdentity(provider: string, bearer: string): Promise<boolean> {
       const { state, challenge } = await begin();
       // ApiError mit dem Satz des Servers: Bei `login_required` sagt er, was zu tun ist

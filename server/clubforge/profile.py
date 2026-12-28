@@ -9,7 +9,7 @@ meldet nur das fachliche Ereignis (ohne den Wert: Telefonnummern gehören nicht 
 Name, Status, Abteilungen und Eintrittsjahr kommen aus easyVerein und haben hier keinen Command (F-MEM-05 AK1).
 Eine Adresse aus der Mitgliederquelle (`origin = source`, Migration 0102) ist ebenso nur lesbar; ihre Freigabe
 bestimmt allein die Person.
-Anschrift und Telefon kann die Mitgliederquelle liefern (`origin = source`, F-MEM-05 AK4), hier nur lesbar.
+Anschrift, Telefon und Geburtstag kann die Mitgliederquelle liefern (`origin = source`, F-MEM-05 AK4), hier nur lesbar.
 """
 
 import json
@@ -229,12 +229,15 @@ def profile_set_field(conn: Connection, actor: UUID, cmd: SetField) -> dict:
         new = cmd.visibility
     else:
         new = cmd.visibility or (prev.visibility if prev else "nobody")
-        # `WHERE origin`: Der Abgleich kann die Zeile gerade eben angelegt haben
+        # `WHERE origin`: Der Abgleich kann die Zeile gerade eben angelegt haben. Am übernommenen Geburtstag bleibt
+        # wählbar, ob andere das Jahr sehen
         saved = conn.execute(
             text("""INSERT INTO member_profile_field (id, member_id, field, value, visibility)
                     VALUES (:id, :m, :f, CAST(:val AS jsonb), :v)
                     ON CONFLICT (id) DO UPDATE SET value = excluded.value, visibility = excluded.visibility,
-                      updated_at = now() WHERE member_profile_field.origin = 'self'"""),
+                      updated_at = now() WHERE member_profile_field.origin = 'self'
+                        OR (member_profile_field.field = 'birthday'
+                            AND member_profile_field.value - 'day_month_only' = excluded.value - 'day_month_only')"""),
             {"id": fid, "m": actor, "f": cmd.field, "val": json.dumps(cmd.value, ensure_ascii=False), "v": new})
         if not saved.rowcount:
             raise from_source()

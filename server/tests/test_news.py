@@ -519,7 +519,7 @@ def test_important_mail_has_the_full_text(owner):
     msg = build_mail(to="x@example.org", member_id=PIA, rule_key="news_important", title="Wichtig: x", body=mails[0],
                      target_url=f"/news/{nid}")
     txt = msg.get_body(("plain",)).get_content()
-    assert "Viel Text. Viel Text." in txt and txt.count("Viel Text.") == 400 and "In der App ansehen" in txt
+    assert "Viel Text. Viel Text." in txt and txt.count("Viel Text.") == 400 and "Neuigkeit ansehen" in txt
     # Andere Regeln kürzen, mit Hinweis
     txt = build_mail(to="x@example.org", member_id=PIA, rule_key="mention", title="t", body=body,
                      target_url="/").get_body(("plain",)).get_content()

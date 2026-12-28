@@ -1,15 +1,62 @@
-{{ title }}
-{% if body %}
-{{ body }}
+{% macro entry(b) %}
+- {{ b.title }}{% if b.chip %} ({{ b.chip }}){% endif %}
+
+{% if b.date or b.sub %}
+  {{ [b.date, b.sub]|select|join(', ') }}
 {% endif %}
-{{ open_label|default('In der App öffnen') }}: {{ open_url }}
+  {{ b.url }}
+{% endmacro %}
+{{ heading }}
+
+{% for b in blocks %}
+{% if b.kind in ('text', 'rich') %}
+{{ b.text }}
+
+{% elif b.kind == 'code' %}
+{{ b.label }}: {{ b.code }}
+
+{% elif b.kind == 'event' %}
+{{ b.title }}
+{{ b.date }}
+{% for r in b.rows %}
+{{ [r.label, r.new]|select|join(' ') }}{% if r.old %} ({{ words.before }} {{ r.old }}){% endif %}
+
+{% endfor %}
+
+{% elif b.kind == 'person' %}
+{{ b.name }}, {{ b.sub }}
+
+{% elif b.kind == 'quote' %}
+„{{ b.text }}“
+
+{% elif b.kind == 'warn' %}
+{{ b.title }} {{ b.text }}
+
+{% elif b.kind == 'section' %}
+
+{{ b.text }}
+{% elif b.kind == 'item' %}
+{{ entry(b) }}
+{%- endif %}
+{% endfor %}
+{% if blocks and blocks[-1].kind == 'item' %}
+
+{% endif %}
+{{ button }}: {{ url }}
+{% if after %}
+
+{{ after }}
+{% endif %}
 
 --
-{{ club }}
-{% if notice %}
-{{ because }}
-{% else %}
-{{ because|default('Du bekommst diese Mail, weil für „' ~ rule_label ~ '“ die Mail-Benachrichtigung an ist.') }}
-{{ settings_label|default('Einstellungen ändern') }}: {{ settings_url }}
-{{ unsubscribe_label|default('Diese Mails abbestellen') }}: {{ unsubscribe_url }}
+{{ why }}
+{% if settings_url %}
+{{ words.settings }}: {{ settings_url }}
+{{ words.unsubscribe[:1]|upper }}{{ words.unsubscribe[1:] }}: {{ unsubscribe_url }}
 {% endif %}
+
+{{ look.club }}
+{% if look.imprint_url %}
+{{ words.imprint }}: {{ look.imprint_url }}
+{% endif %}
+{{ words.privacy }}: {{ look.privacy_url }}

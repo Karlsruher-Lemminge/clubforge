@@ -28,6 +28,7 @@ Löschwünsche beantwortet und wer das übernimmt, wenn jemand aufhört.
 | Mitgliederliste: Namen, Mitglieds-ID, Eintrittsjahr und Profilfelder, die jemand für „alle Mitglieder“ freigegeben hat | Recht `members:read`. Der **Dienst** liest sie nach der Freigabe durch den Verein **ohne** Zustimmung der einzelnen Personen |
 | Adressen für die Anmeldung | gibt clubforge Plugins nicht |
 | Nummer aus der Mitgliederverwaltung | Recht `members:external_id` und Zustimmung |
+| ob jemand eine Bedingung zu Alter oder Geschlecht erfüllt (ja, nein, unbekannt), etwa für eine Frauenliga | Recht `members:checks`, Zustimmung und die eingeschaltete Übernahme in der Mitgliederquelle. Geburtsdatum und Geschlecht selbst nie; ein Ja kann sie aber verraten |
 | wer zu- oder absagt | Recht `commitments:read`, eine freigegebene Gruppe und eine eigene Zustimmung der Person, die höchstens ein Jahr gilt. Nur der Dienst; nie bei Terminen, deren Teilnehmerliste nur Verantwortliche sehen oder die auch an eine private Gruppe gehen |
 | wer beim Termin war | Recht `attendance:read` und eine eigene Zustimmung; sonst wie bei den Zusagen. In der App sehen das nur die Person selbst, Verantwortliche und Vereins-Admins |
 | Zeitpunkt und Art jeder Zu- und Absage, ohne Namen | Recht `stats:pseudonymous`, **ohne** Zustimmung der Personen. Sehen können es die Rollen, die das Manifest nennt; die Kennung gilt nur für die Statistik |

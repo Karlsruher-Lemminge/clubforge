@@ -1,10 +1,11 @@
 /** Zeichnet Markdown-light (packages/core/src/markdown.ts) mit eigenen Text-Komponenten; Links öffnen extern. Für Texte
  * von Integrationen (`external`): nur https-Links, der Host steht neben dem Linktext (wie bei `ui.menu`). Nachrichten
  * zeichnet `MessageText` in den Farben ihrer Blase. */
-import { type Block, type Inline, parseMarkdown } from '@clubforge/core';
+import { type Block, type Inline, ownPath, parseMarkdown } from '@clubforge/core';
 import { Fragment, type ReactNode, useMemo } from 'react';
 import { Linking, View } from 'react-native';
 
+import { useOwnOrigin } from '../own-origin';
 import { FAMILY, FS, MONO } from './fonts';
 import { Text } from './kit';
 import { linkProps } from './link-card';
@@ -23,6 +24,8 @@ interface Look {
   link: string;
   /** Fläche hinter Code */
   code: string;
+  /** Eigener Verein: Links dorthin bleiben in der App */
+  origin: string | null;
   /** Integrationen: Host neben dem Linktext */
   hosts?: string;
   /** Nachricht: Links wie bisher als echtes <a>, Erwähnungen im Text hervorgehoben */
@@ -43,7 +46,8 @@ function Inlines({ items, look }: { items: Inline[]; look: Look }) {
               </Text>
             );
           case 'link': {
-            const props = look.chat ? { testID: 'msg-link', ...linkProps(x.href) } : { onPress: () => void Linking.openURL(x.href) };
+            const own = ownPath(x.href, look.origin);
+            const props = look.chat || own ? { ...(look.chat && { testID: 'msg-link' }), ...linkProps(x.href, look.origin) } : { onPress: () => void Linking.openURL(x.href) };
             return (
               <Fragment key={i}>
                 <Text accessibilityRole="link" {...props} style={{ color: look.link, textDecorationLine: 'underline' }}>
@@ -103,7 +107,9 @@ function BlockView({ b, t, look, size }: { b: Block; t: Theme; look: Look; size:
 export function Markdown({ source, testID, external, size = 'md' }: { source: string; testID?: string; external?: boolean; size?: Size }) {
   const t = useTheme();
   const blocks = useMemo(() => parseMarkdown(source, { httpsOnly: external }), [source, external]);
-  const look: Look = { link: accentText(t), code: t.surface2, hosts: external ? t.muted : undefined };
+  const origin = useOwnOrigin();
+  // Texte von Integrationen führen nie still in die App: Dort steht der Host daneben
+  const look: Look = { link: accentText(t), code: t.surface2, origin: external ? null : origin, hosts: external ? t.muted : undefined };
   return (
     <View testID={testID} style={{ gap: 10 }}>
       {blocks.map((b, i) => (
@@ -118,7 +124,7 @@ const LINE = 21;
 /** Text einer Nachricht (F-CHAT-03 AK1). `renderText` bekommt jedes Stück ohne Formatierung, für Erwähnungen. */
 export function MessageText({ body, color, accent, codeBg, renderText }: { body: string; color: string; accent: string; codeBg: string; renderText: (text: string) => ReactNode }) {
   const blocks = useMemo(() => parseMarkdown(body, { chat: true }), [body]);
-  const look: Look = { link: accent, code: codeBg, chat: { text: renderText } };
+  const look: Look = { link: accent, code: codeBg, origin: useOwnOrigin(), chat: { text: renderText } };
   const style = { color, fontSize: FS.md, lineHeight: LINE };
   const draw = (b: Block, i: number) => {
     const marginTop = i > 0 && b.blank ? b.blank * LINE : 0;

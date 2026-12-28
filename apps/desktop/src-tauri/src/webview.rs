@@ -45,6 +45,17 @@ fn open_external(app: &AppHandle, url: &Url) {
     }
 }
 
+/// Anleitung auf der Webseite von clubforge, in der Sprache des Systems.
+#[cfg(target_os = "macos")]
+pub fn open_guide(app: &AppHandle) {
+    let path = if english() { "en/anleitung/" } else { "anleitung/" };
+    if let Ok(url) = Url::parse(&format!(
+        "https://karlsruher-lemminge.github.io/clubforge-site/{path}"
+    )) {
+        open_external(app, &url);
+    }
+}
+
 /// Dateiname aus dem Vorschlag des Webviews ohne Pfadanteile und Steuerzeichen.
 pub fn clean_file_name(raw: &str) -> String {
     let name: String = raw

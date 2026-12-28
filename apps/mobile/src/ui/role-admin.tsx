@@ -31,6 +31,8 @@ export interface RoleOverview {
 export interface RolePerson extends MemberName {
   avatar_color: string | null;
   listed: boolean;
+  /** über eine Google-Gruppe vergeben, hier nicht wegzunehmen */
+  google?: boolean;
 }
 export interface ClubAdminPerson extends RolePerson {
   app_help: boolean;

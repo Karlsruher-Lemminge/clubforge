@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent, renewConfirmation, settleAnswers, unsentCount, watchConfirmation, watchSettled, within } from '@clubforge/core';
+import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent, renewConfirmation, settleAnswers, unsentCount, watchConfirmation, watchSettled, within, secondStepAsk, secondStepPending } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -25,6 +25,8 @@ type State =
   | { status: 'loading' }
   | { status: 'anonymous'; reason?: Msg; lost?: boolean }
   /** App-Konto gelöscht, Bedenkzeit läuft: angemeldet, aber nur „Konto wiederherstellen?“, keine Datenbank offen. */
+  /** Angemeldet, aber der zweite Schritt fehlt noch: bestätigen oder (Pflicht) einrichten */
+  | { status: 'second'; me: string; step: 'verify' | 'setup' }
   | { status: 'deleting'; me: string; deleteAt: string; lost: boolean }
   /** App-Sperre: nur der Hinweis und „App-Konto löschen“. */
   | { status: 'blocked'; me: string; lost: boolean }
@@ -58,6 +60,10 @@ interface Session {
   unsent: boolean;
   /** Doch angemeldet bleiben. */
   stay(): void;
+  /** Bis dahin soll die Person einen zweiten Schritt einrichten; sonst null */
+  secondStepDue: string | null;
+  /** Zweiter Schritt bestätigt oder eingerichtet: Stand neu holen und weiter */
+  secondStepDone(): Promise<void>;
   /** Abmelden, lokale Daten löschen und den Verein aus der Liste nehmen. */
   removeClub(): Promise<void>;
 }
@@ -96,10 +102,13 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const meRef = useRef<string | null>(null);
   /** Person, die dieser Tab zeigt, auch ohne offene Datenbank (Bedenkzeit, Sperre); null auf dem Login-Bildschirm. */
   const shownRef = useRef<string | null>(null);
+  /** Person, bei der der zweite Schritt fehlt; ihre Daten liegen geschlossen auf dem Gerät. */
+  const heldRef = useRef<string | null>(null);
   const adopting = useRef<{ me: string; run: Promise<void> } | null>(null);
   /** Die Seite lädt gleich neu: bis dahin nichts mehr öffnen, sonst stünde die neue Person kurz in der alten Ansicht. */
   const reloading = useRef(false);
   const [unsent, setUnsent] = useState(false);
+  const [secondStepDue, setSecondStepDue] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const confirmedRef = useRef(false);
   const unwatchRef = useRef<() => void>(() => undefined);
@@ -155,9 +164,12 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         diag.log(reason ? 'auth.ended' : 'auth.logout');
       } // sonst ist schon ein anderer Verein offen, dem das Protokoll jetzt gehört
       if (how === 'clear') void clearShares(); // selbst abgemeldet; endet die Sitzung von allein, geht es nach der Anmeldung weiter
-      const who = meRef.current;
+      const held = heldRef.current;
+      const who = held ?? meRef.current;
       if (how !== 'clear' && who) keepSharesFor(who);
       await release(how);
+      heldRef.current = null;
+      if (held && how !== 'keep') await clearFor(held); // ihre Daten lagen geschlossen da, bis der zweite Schritt bestätigt ist
       setUnsent(false); // sonst bekäme die nächste Person die Rückfrage und löschte mit ihr das eigene Ungesendete
       clubsRef.current.rememberMember(clubRef.current.host, null);
       shownRef.current = null;
@@ -169,6 +181,25 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   /** App-Konto gelöscht oder gesperrt: lokale Daten weg, nur Rückfrage bzw. Hinweis zeigen. False: normale Sitzung. */
   const hold = useCallback(
     async (token: AccessToken): Promise<boolean> => {
+      const step = secondStepPending(token);
+      if (alive.current) setSecondStepDue(secondStepAsk(token));
+      // Bestätigt wird auch vor „Konto wiederherstellen“ und dem Hinweis auf die Sperre
+      if (step && (step === 'verify' || !(token.account_delete_at || token.account_blocked))) {
+        const me = token.member_id;
+        if (alive.current) diag.setOwner(null);
+        setConfirmed(false);
+        setUnsent(false);
+        if (meRef.current) keepSharesFor(meRef.current);
+        await release('keep'); // danach geht es mit denselben Daten weiter
+        // Gemerkt bleibt die Person nur, wenn hier Daten von ihr liegen: Der nächste Start räumt sie dann auf, falls die Sitzung endet
+        if (meRef.current !== me) clubsRef.current.rememberMember(clubRef.current.host, null);
+        heldRef.current = me;
+        if (alive.current) {
+          shownRef.current = me;
+          setState({ status: 'second', me, step });
+        }
+        return true;
+      }
       if (!token.account_delete_at && !token.account_blocked) return false;
       if (alive.current) diag.setOwner(null); // wie in `wipe`; beim Wiederherstellen setzt `start` die Person neu
       setConfirmed(false);
@@ -176,6 +207,8 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       // Offen sind vielleicht die Daten einer anderen Person (im selben Browser angemeldet): deren Ungesendetes bleibt
       if (meRef.current) keepSharesFor(meRef.current);
       await release(token.member_id === meRef.current ? 'drop' : 'keep');
+      if (heldRef.current === token.member_id) await clearFor(token.member_id);
+      heldRef.current = null;
       clubsRef.current.rememberMember(clubRef.current.host, null);
       if (alive.current) {
         const me = token.member_id;
@@ -192,6 +225,19 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     },
     [release],
   );
+
+  /** Was in der geschlossenen Datei einer Person noch auf das Senden wartet. */
+  const unsentIn = async (member: string): Promise<number> => {
+    const file = clubDbFilename(clubRef.current, member);
+    await closing.get(file);
+    const db = openDatabase(file);
+    try {
+      await db.init();
+      return await unsentCount(db);
+    } finally {
+      await db.close();
+    }
+  };
 
   /** Lokale Daten einer Person löschen, die hier nicht offen ist. */
   const clearFor = async (member: string) => {
@@ -277,6 +323,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         dbRef.current = openDatabase(file);
       }
       shownRef.current = me;
+      heldRef.current = null;
       forgetLost(me);
       const db = dbRef.current;
       const began = Date.now();
@@ -398,7 +445,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     confirmed,
     club,
     async signedIn(t) {
-      if (state.status === 'ready' && state.me === t.member_id) return;
+      if (state.status === 'ready' && state.me === t.member_id && !secondStepPending(t)) return;
       deletedRef.current = null;
       if (!(await hold(t))) await adopt(t.member_id);
     },
@@ -426,6 +473,12 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       if (!t) return wipe(msg('auth.login.sessionEnded'));
       if (!(await hold(t))) await adopt(t.member_id);
     },
+    secondStepDue,
+    async secondStepDone() {
+      const t = await auth.restore();
+      if (!t) return wipe(msg('auth.login.sessionEnded'));
+      if (!(await hold(t)) && !(dbRef.current && meRef.current === t.member_id)) await adopt(t.member_id);
+    },
     unsent,
     stay: () => setUnsent(false),
     async logout(discard = false) {
@@ -435,7 +488,9 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         // Es gilt nur für die Person, die getippt hat: Im selben Browser kann sich inzwischen jemand anderes angemeldet haben
         const db = dbRef.current;
         const who = 'me' in state ? state.me : undefined;
-        const done = discard || (await sendAll().catch(() => false));
+        // Vor dem zweiten Schritt lässt sich nichts senden: gleich fragen
+        const waiting = state.status === 'second' && !discard && (await unsentIn(state.me).catch(() => 1)) > 0;
+        const done = discard || (!waiting && (await sendAll().catch(() => false)));
         if (dbRef.current !== db) return;
         const t = await auth.getToken().catch(() => null);
         if (dbRef.current !== db) return;

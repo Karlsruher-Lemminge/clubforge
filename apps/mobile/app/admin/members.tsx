@@ -18,6 +18,7 @@ import { FS } from '../../src/ui/fonts';
 import { Check, Search } from '../../src/ui/icons';
 import { Avatar, Button, Chip, EmptyState, Skeleton, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
 import { Sheet } from '../../src/ui/sheet';
+import { SecondStepOfMember } from '../../src/ui/second-step-admin';
 import { CARD_RADIUS, focusRing, useTheme } from '../../src/ui/theme';
 
 interface AdminMember {
@@ -42,6 +43,9 @@ interface AdminMember {
   /** Selbst verknüpfte Anmeldewege; ohne `own_identities_removable` käme die Person ohne sie nicht mehr hinein. Fehlt bei älteren Servern */
   own_identities?: { label: string; created_at: string }[];
   own_identities_removable?: boolean;
+  /** Zweiter Schritt beim Anmelden; fehlt bei älteren Servern */
+  second_factor?: string[];
+  second_factor_required?: boolean;
   app_blocked_at: string | null;
   app_blocked_reason: string | null;
   /** App-Konto selbst gelöscht, Bedenkzeit läuft */
@@ -299,6 +303,7 @@ export default function AdminMembers() {
                         />
                       )}
                     </View>
+                    <SecondStepOfMember m={m} own={m.id === me} onDone={() => { a.say(tr('admin.second.resetDone')); after(true); }} />
                     {ending?.id === m.id ? (
                       <View testID="member-end-confirm" style={{ gap: 8, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface }}>
                         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.members.endTitle')}</Text>

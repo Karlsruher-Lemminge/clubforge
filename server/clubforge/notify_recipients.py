@@ -163,6 +163,7 @@ def occurrence_changed(ctx: Ctx) -> Iterable[Notice]:
     if not fields or occ is None or occ.cancelled_at is not None:
         return
     place = meeting.label(occ.meeting, occ.location)
+    details = {"old": _old_values(ev.type, p, occ.meeting)}
     for m in attendees(ctx.conn, occ.id):
         loc = _loc(ctx, m)
         parts = []
@@ -173,7 +174,17 @@ def occurrence_changed(ctx: Ctx) -> Iterable[Notice]:
                          else _L(loc, "notify.place_gone", "Ort entfällt"))
         body = _L(loc, "notify.changed_body", "{title}: {parts}", title=occ.title, parts=", ".join(parts))
         yield Notice(m, _L(loc, "notify.event_changed", "Termin geändert"), body, f"/events/{occ.id}",
-                     starts_at=occ.start_at)
+                     starts_at=occ.start_at, details=details)
+
+
+def _old_values(kind: str, p: dict, link: dict | None) -> dict:
+    """Bisherige Zeit und bisheriger Ort für die Mail; fehlt beides, nennt sie nur den neuen Stand."""
+    changes = p.get("changes") or {}
+    was = p.get("old") if kind == "OccurrenceRescheduled" else (changes.get("time") or [None])[0]
+    old: dict = {"start": was[0]} if was else {}
+    if "location" in changes:
+        old["place"] = meeting.label(link, changes["location"][0])
+    return old
 
 
 def _series_location_changed(ctx: Ctx) -> Iterable[Notice]:
@@ -203,7 +214,9 @@ def _series_location_changed(ctx: Ctx) -> Iterable[Notice]:
         else:
             body = _L(loc, "notify.series_one", "{title}, {when}: {where}", title=first.title, when=when, where=where)
         yield Notice(m, _L(loc, "notify.event_changed", "Termin geändert"), body, f"/events/{first.id}",
-                     starts_at=first.start_at)
+                     starts_at=first.start_at,
+                     details={"old": {"place": meeting.label(first.meeting, ctx.payload.get("old"))},
+                              "count": len(occs)})
 
 
 def track_changed(ctx: Ctx) -> Iterable[Notice]:
@@ -564,7 +577,8 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
             title = _L(loc, "notify.replied", "{author} hat dir geantwortet", author=msg.author)
         label = label_for(loc)
         out["mention"].append(Notice(m, title, _message_snippet(conn, msg.id, plain, loc), url,
-                                     tag=str(msg.conv), **bundle_for(loc, label), **common))
+                                     tag=str(msg.conv), details={"reply": m not in mentioned},
+                                     **bundle_for(loc, label), **common))
     others = readers - mentioned - ({replied} if replied else set())
     if not others:
         return out
@@ -1258,6 +1272,9 @@ def personal_key_created(ctx: Ctx) -> Iterable[Notice]:
 
 def identity_changed(ctx: Ctx) -> Iterable[Notice]:
     """An die Person selbst, wenn ein Anmeldeweg dazukommt oder wegfällt."""
+    if ctx.ev.type == "SecondFactorChanged":  # type: ignore[attr-defined]
+        yield from _second_factor(ctx)
+        return
     loc, label = _loc(ctx, ctx.aggregate_id), ctx.payload.get("label", "")
     if ctx.ev.type == "IdentityLinked":  # type: ignore[attr-defined]
         title = _L(loc, "notify.identity_linked", "Neuer Anmeldeweg verknüpft")
@@ -1265,8 +1282,13 @@ def identity_changed(ctx: Ctx) -> Iterable[Notice]:
                   "„{label}“ gehört jetzt zu deinem Konto: Wer sich dort anmeldet, kommt als du in die App. Warst du "
                   "das nicht? Dann löse die Verknüpfung unter Ich › Anmeldewege und sag dem Verein Bescheid.",
                   label=label)
+        details = {"subject": _L(loc, "mail.linked_subject", "{label} ist jetzt mit deinem Konto verknüpft",
+                                 label=label),
+                   "heading": _L(loc, "mail.linked_heading", "Du kannst dich jetzt mit {label} anmelden", label=label)}
     else:
         title = _L(loc, "notify.identity_unlinked", "Anmeldeweg entfernt")
+        details = {"subject": _L(loc, "mail.unlinked_subject", "{label} gehört nicht mehr zu deinem Konto",
+                                 label=label)}
         if ctx.payload.get("by_admin"):
             body = _L(loc, "notify.identity_unlinked_admin_body",
                       "Die Vereinsverwaltung hat dich überall abgemeldet und „{label}“ von deinem Konto gelöst. Du "
@@ -1275,6 +1297,29 @@ def identity_changed(ctx: Ctx) -> Iterable[Notice]:
             body = _L(loc, "notify.identity_unlinked_body",
                       "„{label}“ gehört nicht mehr zu deinem Konto. Warst du das nicht? Dann sag dem Verein Bescheid.",
                       label=label)
+    yield Notice(ctx.aggregate_id, title, body, "/profile/sign-in", details=details)
+
+
+def _second_factor(ctx: Ctx) -> Iterable[Notice]:
+    """Zweiter Schritt beim Anmelden (second_factor.py): eingerichtet, entfernt oder zurückgesetzt"""
+    loc, change = _loc(ctx, ctx.aggregate_id), ctx.payload.get("change")
+    if change == "reset":
+        title = _L(loc, "notify.second_factor_reset", "Zweiter Schritt zurückgesetzt")
+        body = _L(loc, "notify.second_factor_reset_body",
+                  "Du bist auf allen Geräten abgemeldet und kannst dich jetzt ohne den zweiten Schritt anmelden. "
+                  "Richte ihn danach neu ein. Warst du das nicht? Dann sag dem Verein sofort Bescheid.")
+    else:
+        way = (_L(loc, "notify.second_factor_passkey", "ein Passkey") if ctx.payload.get("kind") == "passkey" else
+               _L(loc, "notify.second_factor_totp", "eine Authenticator-App"))
+        added = change == "added"
+        title = (_L(loc, "notify.second_factor_added", "Zweiter Schritt eingerichtet") if added else
+                 _L(loc, "notify.second_factor_removed", "Zweiter Schritt entfernt"))
+        body = (_L(loc, "notify.second_factor_added_body",
+                   "Zu deinem Konto gehört jetzt {way}. Warst du das nicht? Dann sag dem Verein sofort Bescheid.",
+                   way=way) if added else
+                _L(loc, "notify.second_factor_removed_body",
+                   "Von deinem Konto wurde {way} entfernt. Warst du das nicht? Dann sag dem Verein sofort Bescheid.",
+                   way=way))
     yield Notice(ctx.aggregate_id, title, body, "/profile/sign-in")
 
 

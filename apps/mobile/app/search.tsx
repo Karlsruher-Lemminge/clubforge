@@ -2,16 +2,21 @@
  * Suche (SPEC-v2 § 6, Entwurf „Suchergebnisse“): Termine, Nachrichten, Neuigkeiten, Mitfahrten und Dateien über den
  * Server (pg_search, Rechte per RLS, braucht eine Verbindung), Personen und Gruppen aus der lokalen Datenbank (auch
  * offline). Der Server liefert IDs, einen Ausschnitt um die Fundstelle und die Fundart; was man an einem Treffer erkennt
- * (Datum, Gruppenfarbe, eigene Antwort, Plätze, Strecke, Person und Unterhaltung), kommt vom Gerät. Oben der nächste
- * passende Termin als bester Treffer, unter „Alle“ je Art die ersten drei. Ein Tipp springt zum Termin, in die
- * Unterhaltung oder zur Neuigkeit (F-SRCH-01 AK5).
+ * (Datum, Gruppenfarbe, eigene Antwort, Plätze, Strecke, Person und Unterhaltung), kommt vom Gerät. Ein Tipp springt zum
+ * Termin, in die Unterhaltung oder zur Neuigkeit (F-SRCH-01 AK5).
  *
- * Entwurf „Suche verfeinern“: Beim Tippen zeigt die App sofort, was auf dem Gerät liegt (auch offline), darunter, was nur
- * der Server findet (A1). Zeitraum, Gruppe und Person filtern auf beiden Seiten (A2); was beim Tippen nach einem Filter
- * klingt, steht als Vorschlag da (B, nur auf Tipp übernommen). „Nach Datum“ ordnet nach Heute, Kommende, Vergangene (C1),
- * am Desktop stehen Filter, Treffer und Vorschau nebeneinander, ↑ ↓ und Enter wählen und öffnen (C2).
+ * Eine Liste je Art (Entwurf „Suche: heute und neu“): Was auf dem Gerät liegt, steht sofort da, Älteres vom Server reiht
+ * sich ein. Wortanfänge zählen mehr als Fundstellen mitten im Wort (core `search-rank.ts`), der nächste passende Termin hat
+ * die Antwort direkt dabei. Am Handy liegen alle Filter hinter einem Knopf, gesetzte bleiben als Knopf sichtbar.
+ *
+ * Entwurf „Suche verfeinern“: Zeitraum, Gruppe und Person filtern auf Gerät und Server (A2), auch ohne Suchwort („alles von
+ * Nora“, nur vom Gerät); was beim Tippen nach einem Filter klingt, steht als Vorschlag da (B, nur auf Tipp übernommen). „Nach
+ * Datum“ ordnet nach Heute, Kommende, Vergangene (C1), am Desktop steht rechts die Vorschau, ↑ ↓ und Enter wählen und
+ * öffnen (C2).
  */
 import {
+  addDays,
+  byRank,
   cap,
   clearSearches,
   type CommitmentStatus,
@@ -31,15 +36,21 @@ import {
   highlightParts,
   isHeld,
   localDate,
+  mondayOf,
   noteSearch,
   placeLabel,
   Q_RECENT_SEARCHES,
+  Q_RECENT_WRITERS,
+  Q_SEARCH_VOCABULARY,
   rangeLabel,
+  RESULT_ORDER,
   routeSummary,
   type SearchFilters,
   searchWords,
   seats,
   setCommitment,
+  similarQueries,
+  startsWords,
   statusLabel,
   suggest,
   type Suggestion,
@@ -48,7 +59,7 @@ import {
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, type TextStyle, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, type TextStyle, useWindowDimensions, View } from 'react-native';
 
 import { useGroupTone } from '../src/group-tones';
 import type { AttachmentRow } from '../src/attachments';
@@ -63,6 +74,7 @@ import {
   useDirectory,
   useDiscoverRudel,
   useLocalSearch,
+  useMyBlocks,
   useMyRudel,
   useNowIso,
   useSearchContext,
@@ -73,19 +85,20 @@ import { type Browse, deviceHits, type Hit, hitTarget, SERVER_MAX, SERVER_PAGE, 
 import { useMe } from '../src/session';
 import { conversationTitle } from '../src/ui/chat';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { AtSign, CalendarDays, Car, ChevronRight, FileText, History, type IconType, ImageIcon, MessageCircle, Newspaper, Plug, RouteIcon, Search as SearchIcon, User, Users, VideoIcon, WifiOff, X } from '../src/ui/icons';
+import { AtSign, CalendarDays, Car, ChevronRight, FileText, History, type IconType, ImageIcon, MessageCircle, Newspaper, Plug, RouteIcon, Search as SearchIcon, SlidersHorizontal, User, Users, VideoIcon, WifiOff, X } from '../src/ui/icons';
 import { Photo } from '../src/ui/image-viewer';
 import { GroupAvatar } from '../src/ui/group-icon';
 import { Avatar, Button, EmptyState, GroupChips, Loading, NarrowPane, RsvpBar, Screen, ScreenHeader, Segmented, Tag, Text, TextInput } from '../src/ui/kit';
 import { useRemembered } from '../src/ui/remember';
 import { RideHint } from '../src/ui/rides';
 import { RouteLine } from '../src/ui/route-map';
-import { FilterChip, GroupSheet, PersonSheet, RangeSheet } from '../src/ui/search-sheets';
+import { FilterChip, FilterSheet, GroupSheet, PersonSheet, RangeSheet } from '../src/ui/search-sheets';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, useTheme } from '../src/ui/theme';
 import { PlayBadge } from '../src/ui/video';
 
 type Kind = 'event' | 'message' | 'news' | 'ride' | 'file' | 'person' | 'rudel';
-const ORDER: Kind[] = ['event', 'ride', 'message', 'news', 'file', 'person', 'rudel'];
+/** Reihenfolge wie `RESULT_ORDER` (core), dort heißt die Gruppe `group`. */
+const ORDER: Kind[] = RESULT_ORDER.map((k) => (k === 'group' ? 'rudel' : k));
 /** So viele Treffer je Art stehen unter „Alle“; „Alle N“ öffnet die Art. */
 const PREVIEW = 3;
 /** Grenzen der Suche auf dem Gerät (`Q_LOCAL_SEARCH_*`): wer sie erreicht, hat vielleicht mehr (Personen: 20 gezeigt). */
@@ -95,7 +108,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 type Item = { kind: Kind; key: string } & ({ hit: Hit } | { person: DirectoryRow } | { rudel: RudelRow });
 type Context = ReturnType<typeof useSearchContext>;
 
-/** Text mit markierten Suchwörtern (Markierung als AA-Paar Chip/OnChip aus dem Thema). */
+/** Text mit markierten Suchwörtern (AA-Paare aus dem Thema; im Dunkeln getönt, die Chip-Fläche hebt sich dort kaum ab). */
 function Marked({ text, words, style, lines, inside }: { text: string; words: string[]; style: TextStyle; lines?: number; inside?: boolean }) {
   const t = useTheme();
   const parts = highlightParts(text, words, inside);
@@ -103,7 +116,7 @@ function Marked({ text, words, style, lines, inside }: { text: string; words: st
     <Text numberOfLines={lines} style={style}>
       {parts.map((p, i) =>
         p.mark ? (
-          <Text key={i} style={{ backgroundColor: t.chip, color: t.onChip, fontWeight: '700' }}>
+          <Text key={i} style={{ backgroundColor: t.dark ? t.tint : t.chip, color: t.dark ? t.onTint : t.onChip, fontWeight: '700' }}>
             {p.text}
           </Text>
         ) : (
@@ -132,13 +145,13 @@ const Select = createContext<{ selected: string | null; onSelect: ((key: string)
 const ItemKey = createContext<string | null>(null);
 
 /** Zeile eines Treffers: tippbar, wenn es ein Ziel gibt. */
-function HitRow({ testID, to, children, dim }: { testID: string; to: string | null; children: ReactNode; dim?: boolean }) {
+function HitRow({ testID, to, children, dim, plain }: { testID: string; to: string | null; children: ReactNode; dim?: boolean; plain?: boolean }) {
   const t = useTheme();
   const { selected, onSelect } = useContext(Select);
   const key = useContext(ItemKey);
   const pick = onSelect && key ? () => onSelect(key) : null;
   const on = !!key && selected === key;
-  const style = [styles.hit, { borderBottomColor: t.divider }, dim && { opacity: 0.62 }, on && { backgroundColor: t.surface }];
+  const style = [styles.hit, { borderBottomColor: t.divider }, dim && { opacity: 0.62 }, plain && { borderBottomWidth: 0 }, on && { backgroundColor: t.surface }];
   if (!to && !pick) return <View testID={testID} style={style}>{children}</View>;
   return (
     <Pressable
@@ -182,51 +195,75 @@ function routeStats(raw: string | null | undefined): { distance_m: number; ascen
   }
 }
 
-// ------------------------------------------------------------------------------------------------- Bester Treffer
+// ------------------------------------------------------------------------------------------------- Termin mit Antwort
 
-/**
- * Bester Treffer: der nächste Termin zum Suchwort, groß wie „Dein nächster Start“. Kopf in der Kopffarbe mit Uhrzeit und
- * Strecke, darunter Titel, Gruppen und die Antwort direkt (neben, nicht in der tippbaren Fläche).
- */
-function BestHit({ h, o, words }: { h: Hit; o: SearchOccurrenceRow; words: string[] }) {
-  const t = useTheme();
+/** Eigene Antwort mit Belegung und Mitfahrten. */
+function Answer({ o }: { o: SearchOccurrenceRow }) {
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
   const db = usePowerSync();
   const me = useMe();
   const s = useTextStyles();
-  const groups = eventGroups(o);
-  const route = routeStats(o.route_badge);
-  const place = placeLabel(o, tr('calendar.video.name'));
   const closed = Date.now() >= new Date(o.start_at).getTime() - o.rsvp_deadline_min * 60_000;
   const early = useNotYetOpen(o.rsvp_opens_at);
   const options: CommitmentStatus[] = o.allow_maybe ? ['going', 'maybe', 'declined'] : ['going', 'declined'];
-  // Im Hellen trägt der Kopf die Kopffarbe; im Dunkeln ist die so dunkel wie der Grund, dort die zweite Fläche
-  const band = t.dark
-    ? { bg: t.surface2, text: t.text, muted: t.muted, time: t.text }
-    : { bg: t.navy, text: t.onNavy, muted: t.mutedOnNavy, time: t.accent };
   return (
-    <View testID="search-best" style={[styles.best, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+    <View style={{ gap: 8 }}>
+      <RsvpBar options={options} value={o.my_status} onSelect={(st) => void setCommitment(db, me, o.id, st)} isDisabled={(st) => (closed || early) && st !== 'declined'} />
+      {early && o.rsvp_opens_at ? <Text style={s.sub}>{tr('calendar.signupFrom', { day: fmtDay(o.rsvp_opens_at, dl), time: fmtTime(o.rsvp_opens_at, dl) })}</Text> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 }}>
+        <Text style={s.sub}>{seats(o, locale)?.text ?? ''}</Text>
+        <RideHint o={o} />
+      </View>
+    </View>
+  );
+}
+
+/** Bester Treffer: der nächste Termin zum Suchwort, als Zeile wie die übrigen mit der Antwort darunter. */
+function BestHit({ h, o, words, nowIso }: { h: Hit; o: SearchOccurrenceRow; words: string[]; nowIso: string }) {
+  const t = useTheme();
+  return (
+    <View testID="search-best" style={{ borderBottomWidth: 1, borderBottomColor: t.divider, paddingBottom: 12 }}>
+      <EventHit h={h} o={o} words={words} nowIso={nowIso} plain />
+      <Answer o={o} />
+    </View>
+  );
+}
+
+/**
+ * Vorschau eines Termins am Desktop: Tag, Uhrzeit und Strecke, darunter Titel, Gruppen und die Antwort direkt (neben, nicht
+ * in der tippbaren Fläche).
+ */
+function EventPreview({ h, o, words }: { h: Hit; o: SearchOccurrenceRow; words: string[] }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const dl = dateLocale(locale);
+  const s = useTextStyles();
+  const groups = eventGroups(o);
+  const route = routeStats(o.route_badge);
+  const place = placeLabel(o, tr('calendar.video.name'));
+  return (
+    <View style={[styles.best, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
       <Pressable
         testID="search-hit"
         accessibilityRole="button"
         onPress={() => router.push(`/events/${o.id}`)}
         style={(st) => [(st as { focused?: boolean }).focused && focusRing(t), st.pressed && { opacity: 0.85 }]}
       >
-        <View style={[styles.band, { backgroundColor: band.bg }]}>
+        <View style={styles.band}>
           {o.route_line ? (
             <View style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} pointerEvents="none">
-              <RouteLine line={o.route_line} height={104} markers={false} weight={5} color={band.muted} label={tr('search.routeLabel', { name: o.title })} />
+              <RouteLine line={o.route_line} height={104} markers={false} weight={5} color={t.border} label={tr('search.routeLabel', { name: o.title })} />
             </View>
           ) : null}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontSize: FS.sm, fontWeight: '700', color: band.muted }}>{tr('search.best', { day: fmtNear(o.start_at, dl) })}</Text>
-            <Text style={{ fontFamily: FAMILY.display, fontSize: 52, lineHeight: 56, color: band.time, fontVariant: ['tabular-nums'] }}>{fmtTime(o.start_at, dl)}</Text>
+            <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.muted }}>{fmtNear(o.start_at, dl)}</Text>
+            <Text style={{ fontFamily: FAMILY.display, fontSize: 40, lineHeight: 44, color: t.text, fontVariant: ['tabular-nums'] }}>{fmtTime(o.start_at, dl)}</Text>
           </View>
           {route ? (
             <View style={{ alignItems: 'flex-end', paddingBottom: 8 }}>
-              <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 30, color: band.text }}>{fmtDistance(route.distance_m, locale)}</Text>
-              {route.has_profile ? <Text style={{ fontSize: FS.sm, color: band.muted }}>{fmtAscent(route.ascent_m, locale)}</Text> : null}
+              <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 30, color: t.text }}>{fmtDistance(route.distance_m, locale)}</Text>
+              {route.has_profile ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{fmtAscent(route.ascent_m, locale)}</Text> : null}
             </View>
           ) : null}
         </View>
@@ -237,13 +274,8 @@ function BestHit({ h, o, words }: { h: Hit; o: SearchOccurrenceRow; words: strin
           {!hasMark(o.title, words) && h.snippet ? <Marked text={h.snippet} words={words} style={s.sub} lines={2} /> : null}
         </View>
       </Pressable>
-      <View style={{ padding: 14, paddingTop: 10, gap: 10 }}>
-        <RsvpBar options={options} value={o.my_status} onSelect={(st) => void setCommitment(db, me, o.id, st)} isDisabled={(st) => (closed || early) && st !== 'declined'} />
-        {early && o.rsvp_opens_at ? <Text style={s.sub}>{tr('calendar.signupFrom', { day: fmtDay(o.rsvp_opens_at, dl), time: fmtTime(o.rsvp_opens_at, dl) })}</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 }}>
-          <Text style={s.sub}>{seats(o, locale)?.text ?? ''}</Text>
-          <RideHint o={o} />
-        </View>
+      <View style={{ padding: 14, paddingTop: 10 }}>
+        <Answer o={o} />
       </View>
     </View>
   );
@@ -270,7 +302,7 @@ function DateTile({ iso }: { iso: string }) {
   );
 }
 
-function EventHit({ h, o, words, nowIso }: { h: Hit; o?: SearchOccurrenceRow; words: string[]; nowIso: string }) {
+function EventHit({ h, o, words, nowIso, plain }: { h: Hit; o?: SearchOccurrenceRow; words: string[]; nowIso: string; plain?: boolean }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const tone = useGroupTone();
@@ -300,7 +332,7 @@ function EventHit({ h, o, words, nowIso }: { h: Hit; o?: SearchOccurrenceRow; wo
   const where = groups.length ? groups.map((g) => g.name).join(', ') : (placeLabel(o, tr('calendar.video.name')) ?? '');
   const meta = past ? [tr('search.past'), seats({ going: o.going, guests: o.guests }, locale)?.text ?? ''] : [where, fmtTime(o.start_at, dl)];
   return (
-    <HitRow testID="search-hit" to={`/events/${o.id}`} dim={past}>
+    <HitRow testID="search-hit" to={`/events/${o.id}`} dim={past} plain={plain}>
       <DateTile iso={o.start_at} />
       <View style={styles.main}>
         <Marked
@@ -308,20 +340,23 @@ function EventHit({ h, o, words, nowIso }: { h: Hit; o?: SearchOccurrenceRow; wo
           words={words}
           style={{ ...s.title, textDecorationLine: o.cancelled_at ? 'line-through' : 'none', color: o.cancelled_at ? t.muted : t.text }}
         />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {square && !past ? <View style={[styles.square, { backgroundColor: square }]} /> : null}
-          <Text numberOfLines={1} style={[s.sub, { flexShrink: 1 }]}>
-            {meta.filter(Boolean).join(', ')}
-          </Text>
+        {/* Marke unter dem Titel, nicht daneben: Lange Titel brächen sonst mitten im Wort um */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+            {square && !past ? <View style={[styles.square, { backgroundColor: square }]} /> : null}
+            <Text numberOfLines={1} style={[s.sub, { flexShrink: 1 }]}>
+              {meta.filter(Boolean).join(', ')}
+            </Text>
+          </View>
+          {o.cancelled_at ? (
+            <Tag tone="signal" label={tr('calendar.cancelled')} />
+          ) : o.my_status && !past && !plain ? (
+            <Tag tone={o.my_status === 'going' ? 'chip' : o.my_status === 'declined' ? 'outline' : 'muted'} label={statusLabel(o.my_status, locale)} />
+          ) : null}
         </View>
         {!hasMark(o.title, words) && h.snippet ? <Marked text={h.snippet} words={words} style={s.sub} lines={2} /> : null}
         <Similar h={h} />
       </View>
-      {o.cancelled_at ? (
-        <Tag tone="signal" label={tr('calendar.cancelled')} />
-      ) : o.my_status && !past ? (
-        <Tag tone={o.my_status === 'going' ? 'chip' : o.my_status === 'declined' ? 'outline' : 'muted'} label={statusLabel(o.my_status, locale)} />
-      ) : null}
     </HitRow>
   );
 }
@@ -369,7 +404,7 @@ function RideHit({ h, r, words }: { h: Hit; r?: SearchRideRow; words: string[] }
   );
 }
 
-function MessageHit({ h, c, author, words }: { h: Hit; c?: SearchConversationRow; author?: { display_name: string; avatar_color: string | null }; words: string[] }) {
+function MessageHit({ h, c, author, words, pending }: { h: Hit; c?: SearchConversationRow; author?: { display_name: string; avatar_color: string | null }; words: string[]; pending: boolean }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
@@ -381,10 +416,16 @@ function MessageHit({ h, c, author, words }: { h: Hit; c?: SearchConversationRow
     <HitRow testID="search-hit" to={hitTarget(h)}>
       <Avatar id={h.author_id} name={author?.display_name} color={author?.avatar_color} size={40} icon={author ? undefined : h.source_name ? Plug : MessageCircle} />
       <View style={styles.main}>
+        {pending && !author && !h.source_name ? (
+          <View style={{ height: 19, justifyContent: 'center' }}>
+            <View style={{ width: 140, height: 10, borderRadius: 5, backgroundColor: t.surface2 }} />
+          </View>
+        ) : (
         <Text numberOfLines={1} style={s.sub}>
           <Text style={{ fontWeight: '700', color: t.text }}>{author?.display_name ?? h.source_name ?? tr('search.message')}</Text>
           {head ? ` ${head}` : ''}
         </Text>
+        )}
         <Marked text={h.snippet} words={words} style={s.body} lines={2} />
         <Similar h={h} />
       </View>
@@ -528,7 +569,7 @@ function ItemView({ it, ctx, words, localWords, nowIso }: { it: Item; ctx: Conte
     case 'ride':
       return <RideHit h={h} r={ctx.rides.get(h.id)} words={words} />;
     case 'message':
-      return <MessageHit h={h} c={h.conversation_id ? ctx.conversations.get(h.conversation_id) : undefined} author={h.author_id ? ctx.members.get(h.author_id) : undefined} words={words} />;
+      return <MessageHit h={h} c={h.conversation_id ? ctx.conversations.get(h.conversation_id) : undefined} author={h.author_id ? ctx.members.get(h.author_id) : undefined} words={words} pending={ctx.pending} />;
     case 'news':
       return <NewsHit h={h} author={h.author_id ? ctx.members.get(h.author_id) : undefined} words={words} />;
     default:
@@ -540,9 +581,22 @@ function ItemView({ it, ctx, words, localWords, nowIso }: { it: Item; ctx: Conte
 
 type Tab = 'all' | Kind;
 const TABS: Tab[] = ['all', ...ORDER];
-/** Ab dieser Breite stehen Filter, Treffer und Vorschau nebeneinander (Entwurf C2). */
-const WIDE = 1100;
+/** Ab dieser Breite steht die Vorschau neben den Treffern (Entwurf C2), auch am Tablet im Querformat. */
+const WIDE = 1000;
+const OFFLINE_AFTER = 4000;
 const NONE = '\u0000';
+
+const nameStarts = (p: DirectoryRow, words: string[]) => startsWords([p.display_name, p.first_name, p.last_name].filter(Boolean).join(' '), words);
+
+/** 0 = Suchwort am Wortanfang, 1 = nur mitten im Wort, 2 = nur nach Bedeutung. */
+function itemRank(it: Item, words: string[]): number {
+  if ('person' in it) return nameStarts(it.person, words) ? 0 : 1;
+  if ('rudel' in it) return startsWords(it.rudel.name, words) ? 0 : 1;
+  if (it.hit.match === 'meaning') return 2;
+  // Der Server sucht am Wortanfang, nur Dateinamen auch mitten im Wort
+  if (it.hit.type === 'file') return startsWords(it.hit.title, words) ? 0 : 1;
+  return it.hit.inside ? 1 : 0;
+}
 
 function itemTarget(it: Item): string | null {
   if ('person' in it) return `/members/${it.person.id}`;
@@ -550,14 +604,28 @@ function itemTarget(it: Item): string | null {
   return hitTarget(it.hit);
 }
 
-function SectionHead({ title, hint, testID }: { title: string; hint?: string; testID: string }) {
+/**
+ * Wirklich ohne Verbindung? Direkt nach dem Öffnen verbindet die App erst; hat der Server zum Begriff geantwortet, fehlt nichts.
+ */
+function useOffline(answered: boolean, failed: boolean): boolean {
+  const { connected } = useStatus();
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (connected) return;
+    const id = setTimeout(() => setLate(true), OFFLINE_AFTER);
+    return () => clearTimeout(id);
+  }, [connected]);
+  return !connected && !answered && (late || failed);
+}
+
+function SectionHead({ title, testID }: { title: string; testID: string }) {
   const t = useTheme();
   return (
     <View testID={testID} style={styles.shead}>
       <Text accessibilityRole="header" style={{ flexShrink: 1, fontSize: FS.md, fontWeight: '700', color: t.text }}>
         {title}
       </Text>
-      {hint ? <Text style={{ flexShrink: 1, fontSize: FS.sm, color: t.muted, textAlign: 'right' }}>{hint}</Text> : null}
     </View>
   );
 }
@@ -573,7 +641,7 @@ function Preview({ it, ctx, words, localWords, nowIso }: { it: Item | undefined;
   const open = 'hit' in it && it.hit.type === 'event' ? tr('search.preview.openEvent', { event: terms.event.one }) : 'hit' in it && it.hit.type === 'message' ? tr('search.preview.openChat') : tr('search.preview.open');
   return (
     <View testID="search-preview" accessibilityLabel={tr('search.preview.label')} style={{ gap: 12 }}>
-      {o && 'hit' in it ? <BestHit h={it.hit} o={o} words={words} /> : <ItemView it={it} ctx={ctx} words={words} localWords={localWords} nowIso={nowIso} />}
+      {o && 'hit' in it ? <EventPreview h={it.hit} o={o} words={words} /> : <ItemView it={it} ctx={ctx} words={words} localWords={localWords} nowIso={nowIso} />}
       {to ? <Button testID="search-preview-open" label={open} onPress={() => router.push(to as never)} /> : null}
       {Platform.OS === 'web' ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('search.preview.keys')}</Text> : null}
     </View>
@@ -600,15 +668,22 @@ function BrowseList({ what, nowIso }: { what: Browse; nowIso: string }) {
 }
 const NO_WORDS: string[] = [];
 
-/** Vor dem Tippen: zuletzt Gesuchtes (nur auf diesem Gerät) und drei Listen, nach denen oft gesucht wird. */
-function SearchStart({ onPick, nowIso }: { onPick: (term: string) => void; nowIso: string }) {
+/** Vor dem Tippen: zuletzt Gesuchtes (nur auf diesem Gerät), drei Listen, nach denen oft gesucht wird, und zwei Beispiele für Filter. */
+function SearchStart({ onPick, onFilter, what, setWhat, nowIso }: { onPick: (term: string) => void; onFilter: (f: SearchFilters) => void; what: Browse | null; setWhat: (w: Browse | null) => void; nowIso: string }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const terms = useAllTerms();
   const db = usePowerSync();
   const files = useModule('attachments');
   const recent = useQuery<{ id: string; term: string }>(Q_RECENT_SEARCHES).data;
-  const [what, setWhat] = useRemembered<Browse | null>('search.browse', null);
+  const writers = useQuery<{ id: string; name: string | null }>(Q_RECENT_WRITERS, [useMe()]).data;
+  const blocked = useMyBlocks().data;
+  const writer = writers.find((w) => w.name && !blocked.some((b) => b.member_id === w.id));
+  const monday = mondayOf(todayValue());
+  const tips: { key: string; icon: IconType; label: string; hint: string; filter: SearchFilters }[] = [
+    ...(writer ? [{ key: 'person', icon: User, label: tr('search.tips.person', { name: writer.name! }), hint: tr('search.tips.personHint', { name: writer.name! }), filter: { author: writer.id } }] : []),
+    { key: 'week', icon: CalendarDays, label: tr('search.tips.lastWeek'), hint: tr('search.tips.lastWeekHint'), filter: { from: addDays(monday, -7), to: addDays(monday, -1) } },
+  ];
   const links: { key: Browse; icon: IconType; label: string }[] = [
     { key: 'week', icon: CalendarDays, label: tr('search.browse.week', { events: terms.event.other }) },
     { key: 'mentions', icon: AtSign, label: tr('search.browse.mentions') },
@@ -660,6 +735,71 @@ function SearchStart({ onPick, nowIso }: { onPick: (term: string) => void; nowIs
           </Pressable>
         ))}
       </View>
+      <View testID="search-tips">
+        <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.muted, paddingBottom: 6 }}>
+          {tr('search.tips.title')}
+        </Text>
+        {tips.map((l) => (
+          <Pressable key={l.key} testID={`search-tip-${l.key}`} accessibilityRole="button" onPress={() => onFilter(l.filter)} style={press}>
+            <l.icon size={20} color={t.text} strokeWidth={2} />
+            <View style={{ flex: 1, minWidth: 0, paddingVertical: 8 }}>
+              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{l.label}</Text>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{l.hint}</Text>
+            </View>
+            <ChevronRight size={18} color={t.faint} strokeWidth={2.2} />
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Nichts gefunden: ähnliche Wörter aus Titeln und Namen auf dem Gerät und drei Wege, direkt nachzusehen. */
+function NothingFound({ q, suggested, onPick, onFiles }: { q: string; suggested: boolean; onPick: (term: string) => void; onFiles: () => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const terms = useAllTerms();
+  const files = useModule('attachments');
+  const directory = useModule('directory');
+  const texts = useQuery<{ text: string }>(Q_SEARCH_VOCABULARY).data;
+  const similar = useMemo(() => similarQueries(q, texts.map((r) => r.text)), [q, texts]);
+  const ways: { key: string; icon: IconType; label: string; onPress: () => void }[] = [
+    { key: 'calendar', icon: CalendarDays, label: tr('nav.calendar'), onPress: () => router.push('/calendar') },
+    ...(directory ? [{ key: 'members', icon: Users, label: cap(terms.member.other), onPress: () => router.push('/members') }] : []),
+    ...(files ? [{ key: 'files', icon: FileText, label: tr('search.browse.files'), onPress: onFiles }] : []),
+  ];
+  return (
+    <View testID="search-empty" style={{ gap: 20, paddingTop: 12 }}>
+      <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
+        {q ? tr('search.emptyFor', { q }) : tr('search.emptyFiltered')}
+      </Text>
+      {suggested ? <Text testID="search-try-filter" style={{ fontSize: FS.md, color: t.muted }}>{tr('search.tryFilter')}</Text> : null}
+      {similar.length ? (
+        <View style={{ gap: 8 }}>
+          <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('search.didYouMean')}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {similar.map((w) => (
+              <Button key={w} testID="search-similar-word" kind="secondary" label={w} onPress={() => onPick(w)} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      <View>
+        <Text style={{ fontSize: FS.md, color: t.muted, paddingBottom: 6 }}>{tr('search.lookDirect')}</Text>
+        {ways.map((l) => (
+          <Pressable
+            key={l.key}
+            testID={`search-way-${l.key}`}
+            accessibilityRole="button"
+            onPress={l.onPress}
+            style={(s) => [styles.way, { borderBottomColor: t.divider }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.75 }]}
+          >
+            <l.icon size={20} color={t.text} strokeWidth={2} />
+            <Text style={{ flex: 1, fontSize: FS.md, fontWeight: '700', color: t.text }}>{l.label}</Text>
+            <ChevronRight size={18} color={t.faint} strokeWidth={2.2} />
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -668,7 +808,6 @@ export default function Search() {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const terms = useAllTerms();
-  const status = useStatus();
   const nowIso = useNowIso(60_000);
   const { width } = useWindowDimensions();
   const pane = useContext(NarrowPane);
@@ -678,14 +817,18 @@ export default function Search() {
   const [filters, setFilters] = useState<SearchFilters>(() => filtersFromParams(params));
   const [tab, setTab] = useState<Tab>(() => (TABS.includes(params.tab as Tab) ? (params.tab as Tab) : 'all'));
   const [focused, setFocused] = useState(false);
-  const [sheet, setSheet] = useState<'range' | 'group' | 'person' | null>(null);
+  const [sheet, setSheet] = useState<'filter' | 'range' | 'group' | 'person' | null>(null);
+  // Aus dem Filterblatt geöffnet, führt ein Blatt dorthin zurück
+  const [back, setBack] = useState<'filter' | null>(null);
+  const [what, setWhat] = useRemembered<Browse | null>('search.browse', null);
   const [sel, setSel] = useState<string | null>(null);
   // Treffer je Art vom Server; „Weitere laden“ hebt sie in Schritten an, ein neuer Begriff oder Filter beginnt von vorn
   const [limit, setLimit] = useState(SERVER_PAGE);
   const term = q.trim();
-  const active = term.length >= 2;
   const byDate = filters.sort === 'date';
   const filtered = hasFilters(filters);
+  // Nur Filter, kein Wort: „alles von Nora“, was davon auf dem Gerät liegt
+  const active = term.length >= 2 || (filtered && !term);
   const serverKey = JSON.stringify(filterParams(filters));
 
   // Beim Verlassen merken, wonach gesucht wurde: Jeder Zwischenstand beim Tippen wäre zu viel
@@ -713,7 +856,7 @@ export default function Search() {
   }, [q, tab, filters, byDate]);
 
   useEffect(() => setLimit(SERVER_PAGE), [term, serverKey]);
-  const { hits, words: serverWords, failed, searching } = useServerSearch(q, filters, limit);
+  const { hits, answered, words: serverWords, failed, searching } = useServerSearch(q, filters, limit);
   useEffect(() => setSel(null), [term]);
 
   const localWords = useMemo(() => searchWords(term).filter((w) => w.length >= 2), [term]);
@@ -763,19 +906,18 @@ export default function Search() {
   }, [onDevice, hits, filters.author]);
   const ctx = useSearchContext(ids);
 
-  const { localItems, serverItems } = useMemo(() => {
-    if (!active) return { localItems: [] as Item[], serverItems: [] as Item[] };
+  const items = useMemo(() => {
+    if (!active) return [] as Item[];
     const lower = term.toLowerCase();
     const seen = new Set(onDevice.map((h) => `${h.type}-${h.id}`));
     const loc: Item[] = onDevice.map((h) => ({ kind: h.type, key: `${h.type}-${h.id}`, hit: h }));
     if (!filtered) {
-      for (const p of people.slice(0, 20)) loc.push({ kind: 'person', key: `person-${p.id}`, person: p });
+      for (const p of byRank(people, (x) => (nameStarts(x, localWords) ? 0 : 1)).slice(0, 20)) loc.push({ kind: 'person', key: `person-${p.id}`, person: p });
       for (const r of groupsAll) if (r.name.toLowerCase().includes(lower)) loc.push({ kind: 'rudel', key: `rudel-${r.id}`, rudel: r });
     }
     const srv: Item[] = hits.filter((h) => !seen.has(`${h.type}-${h.id}`)).map((h) => ({ kind: h.type, key: `${h.type}-${h.id}`, hit: h }));
-    return { localItems: loc, serverItems: srv };
-  }, [active, term, onDevice, hits, people, groupsAll, filtered]);
-  const items = useMemo(() => [...localItems, ...serverItems], [localItems, serverItems]);
+    return byRank([...loc, ...srv], (it) => itemRank(it, localWords));
+  }, [active, term, onDevice, hits, people, groupsAll, filtered, localWords]);
 
   // Bester Treffer: der erste Termin mit dem Wort, der noch kommt und auf dem Gerät ist (nicht nach Datum, nicht am Desktop)
   const best = useMemo(() => {
@@ -788,7 +930,7 @@ export default function Search() {
     return null;
   }, [items, ctx, nowIso, byDate, wide]);
 
-  const offline = !status.connected;
+  const offline = useOffline(term.length >= 2 && answered === term && !failed, failed);
   const label: Record<Kind, string> = {
     event: cap(terms.event.other),
     message: tr('search.messages'),
@@ -809,20 +951,18 @@ export default function Search() {
   const countText = (k: Tab) => `${count(k)}${capped(k) ? '+' : ''}`;
   const canLoadMore = tab !== 'all' && tab !== 'person' && tab !== 'rudel' && serverFull(tab) && limit < SERVER_MAX && !offline;
   const inTab = (it: Item) => tab === 'all' || tab === it.kind;
-  const groupsOf = (list: Item[]) =>
-    ORDER.filter((k) => tab === 'all' || tab === k)
+  const groups = ORDER.filter((k) => tab === 'all' || tab === k)
       .map((k) => {
-        const all = list.filter((r) => r.kind === k && r.key !== best?.key);
-        // Nur „ähnlich“: Die Art rückt hinter die Arten, in denen das Wort vorkommt
-        const word = all.some((r) => !('hit' in r) || r.hit.match !== 'meaning');
-        // Ein gewählter Treffer bleibt sichtbar: Antwortet der Server vor dem Gerät, rückt er danach unter „Auf diesem Gerät“,
-        // vielleicht hinter die ersten drei; Vorschau und Enter sprängen sonst auf einen anderen
-        return { k, all: all.length, items: tab === 'all' ? all.filter((r, i) => i < PREVIEW || (wide && r.key === sel)) : all, word };
+        const all = items.filter((r) => r.kind === k);
+        if (best && k === 'event') all.sort((a, b) => Number(b.key === best.key) - Number(a.key === best.key));
+        // Ein gewählter Treffer bleibt sichtbar, auch wenn später eingetroffene vor ihm stehen: Vorschau und Enter sprängen
+        // sonst auf einen anderen
+        const shownHere = tab === 'all' ? all.filter((r, i) => i < PREVIEW || (wide && r.key === sel)) : all;
+        return { k, all: all.length, items: shownHere, rank: Math.min(...all.map((r) => itemRank(r, localWords))) };
       })
       .filter((g) => g.all > 0)
-      .sort((a, b) => Number(b.word) - Number(a.word));
-  const localGroups = groupsOf(localItems);
-  const serverGroups = groupsOf(serverItems);
+      // Arten mit dem Wort am Wortanfang zuerst; Personen führen nur dann die Liste an
+      .sort((a, b) => a.rank - b.rank);
 
   // Nach Datum (C): Heute, Kommende, Vergangene über alle Arten; Personen und Gruppen haben kein Datum
   const timeline = useMemo(() => {
@@ -844,8 +984,8 @@ export default function Search() {
 
   // Reihenfolge wie gezeigt: für die Vorschau und ↑ ↓ am Desktop
   const shown = useMemo(
-    () => (byDate ? timeline.flatMap(([, list]) => list) : [...localGroups, ...serverGroups].flatMap((g) => g.items)),
-    [byDate, timeline, localGroups, serverGroups],
+    () => (byDate ? timeline.flatMap(([, list]) => list) : groups.flatMap((g) => g.items)),
+    [byDate, timeline, groups],
   );
   const current = shown.some((it) => it.key === sel) ? sel : (shown[0]?.key ?? null);
   const select = useMemo(() => ({ selected: wide ? current : null, onSelect: wide ? setSel : null }), [wide, current]);
@@ -881,27 +1021,36 @@ export default function Search() {
   const widen = active && !searching && (filtered || tab !== 'all') && visible < 3;
   const serverPending = active && searching && !items.length;
 
-  // Filter erst, wenn es etwas zu filtern gibt; ein gesetzter bleibt sichtbar, sonst ließe er sich nicht mehr lösen
-  const showFilters = filtered || (active && items.length > 0);
-  const chips = !showFilters ? null : (
+  const openSheet = (k: 'range' | 'group' | 'person', from: 'filter' | null = null) => {
+    setBack(from);
+    setSheet(k);
+  };
+  const setCount = [filters.from || filters.to, filters.rudel, filters.author, byDate].filter(Boolean).length;
+  // Breit stehen alle drei Filter da, schmal nur die gesetzten (die übrigen im Blatt „Filter“)
+  const chips = !wide && !setCount ? null : (
     <>
+      {wide || filters.from || filters.to ? (
       <FilterChip
         testID="search-filter-range"
         icon={CalendarDays}
         label={tr('search.filter.range')}
         value={rangeLabel(filters, locale) || null}
-        onPress={() => setSheet('range')}
+        onPress={() => openSheet('range')}
         onClear={() => setFilters((f) => ({ ...f, from: undefined, to: undefined }))}
       />
-      <FilterChip testID="search-filter-group" icon={Users} label={cap(terms.group.one)} value={groupName} onPress={() => setSheet('group')} onClear={() => setFilters((f) => ({ ...f, rudel: undefined }))} />
+      ) : null}
+      {wide || filters.rudel ? <FilterChip testID="search-filter-group" icon={Users} label={cap(terms.group.one)} value={groupName} onPress={() => openSheet('group')} onClear={() => setFilters((f) => ({ ...f, rudel: undefined }))} /> : null}
+      {wide || filters.author ? (
       <FilterChip
         testID="search-filter-person"
         icon={User}
         label={tr('search.filter.person')}
         value={filters.author ? tr('search.filter.byName', { name: authorName ?? terms.member.one }) : null}
-        onPress={() => setSheet('person')}
+        onPress={() => openSheet('person')}
         onClear={() => setFilters((f) => ({ ...f, author: undefined }))}
       />
+      ) : null}
+      {!wide && byDate ? <FilterChip testID="search-filter-sort" icon={History} label={tr('search.sort.label')} value={tr('search.sort.date')} onPress={() => setSheet('filter')} onClear={() => setFilters((f) => ({ ...f, sort: undefined }))} /> : null}
     </>
   );
   const sortToggle = (
@@ -923,11 +1072,11 @@ export default function Search() {
   const rows = (list: Item[]) =>
     list.map((it) => (
       <ItemKey.Provider key={it.key} value={it.key}>
-        <ItemView it={it} ctx={ctx} words={words} localWords={localWords} nowIso={nowIso} />
+        {it.key === best?.key ? <BestHit h={best.h} o={best.o} words={words} nowIso={nowIso} /> : <ItemView it={it} ctx={ctx} words={words} localWords={localWords} nowIso={nowIso} />}
       </ItemKey.Provider>
     ));
-  const groupBlock = (g: ReturnType<typeof groupsOf>[number], prefix: string) => (
-    <View key={g.k} testID={`${prefix}${g.k}`}>
+  const groupBlock = (g: (typeof groups)[number]) => (
+    <View key={g.k} testID={`search-group-${g.k}`}>
       <View style={styles.ghead}>
         <Text accessibilityRole="header" style={{ flex: 1, fontFamily: FAMILY.display, fontSize: FS.xl - 2, color: t.text }}>
           {label[g.k]}
@@ -942,9 +1091,23 @@ export default function Search() {
     </View>
   );
 
+  const notices = (
+    <>
+      {offline ? (
+        <View testID="search-offline" accessibilityRole="alert" style={[styles.note, { flexDirection: 'row', gap: 8 }]}>
+          <WifiOff size={16} color={t.muted} strokeWidth={2} />
+          <Text style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>{tr('search.offline')}</Text>
+        </View>
+      ) : null}
+      {failed && !offline ? (
+        <Text testID="search-error" style={{ fontSize: FS.sm, color: t.danger }}>
+          {tr('search.unavailable')}
+        </Text>
+      ) : null}
+    </>
+  );
   const results = (
     <View accessibilityLiveRegion="polite" style={{ gap: 4 }}>
-      {best && (tab === 'all' || tab === 'event') ? <BestHit h={best.h} o={best.o} words={words} /> : null}
       {byDate ? (
         timeline.map(([k, list]) => (
           <View key={k} testID={`search-time-${k}`}>
@@ -953,28 +1116,14 @@ export default function Search() {
           </View>
         ))
       ) : (
-        <>
-          {localGroups.length ? (
-            <View testID="search-local">
-              <SectionHead testID="search-local-head" title={tr('search.local')} hint={tr('search.localHint')} />
-              {localGroups.map((g) => groupBlock(g, 'search-group-'))}
-            </View>
-          ) : null}
-          {active && (serverGroups.length || (searching && localGroups.length) || offline) ? (
-            <View testID="search-server">
-              <SectionHead testID="search-server-head" title={tr('search.server')} hint={searching && !offline ? tr('search.serverRunning') : undefined} />
-              {offline ? <Text style={{ fontSize: FS.md - 1, color: t.muted, marginVertical: 4 }}>{tr('search.needsNet')}</Text> : null}
-              {serverGroups.map((g) => groupBlock(g, 'search-server-'))}
-            </View>
-          ) : null}
-        </>
+        groups.map(groupBlock)
       )}
       {canLoadMore ? (
         <View style={{ alignItems: 'flex-start', paddingTop: 8 }}>
           <Button
             testID="search-load-more"
             kind="secondary"
-            label={searching ? tr('search.serverRunning') : tr('search.loadMore')}
+            label={searching ? tr('search.stillSearching') : tr('search.loadMore')}
             disabled={searching}
             onPress={() => setLimit((n) => Math.min(SERVER_MAX, n + SERVER_PAGE))}
           />
@@ -992,7 +1141,24 @@ export default function Search() {
         </View>
       ) : null}
       {serverPending && !offline ? <Loading spinner label={tr('search.running')} /> : null}
-      {active && !searching && items.length === 0 && !failed && !widen ? <EmptyState icon={SearchIcon} title={tr('search.emptyTitle')}>{tr('search.emptyHint')}</EmptyState> : null}
+      {active && !searching && !local.fetching && items.length === 0 && (!failed || offline) && !widen ? (
+        <NothingFound
+          q={term}
+          suggested={suggestions.length > 0}
+          onPick={setQ}
+          onFiles={() => {
+            setWhat('files');
+            setQ('');
+          }}
+        />
+      ) : null}
+      {searching && items.length && !offline && !canLoadMore ? (
+        <Text testID="search-running" style={[styles.note, { fontSize: FS.sm, color: t.muted }]}>
+          {tr('search.stillSearching')}
+        </Text>
+      ) : null}
+      {active && !term && items.length ? <Text style={[styles.note, { fontSize: FS.sm, color: t.muted }]}>{tr('search.olderHint')}</Text> : null}
+      {notices}
     </View>
   );
 
@@ -1022,7 +1188,7 @@ export default function Search() {
     </View>
   );
   const suggestionList = suggestions.length ? (
-    <View testID="search-suggestions" accessibilityLabel={tr('search.suggest.label')} style={[styles.suggest, { backgroundColor: t.surface, borderColor: t.divider }]}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" testID="search-suggestions" accessibilityLabel={tr('search.suggest.label')} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
       {suggestions.map((s) => {
         const Icon = s.kind === 'date' ? CalendarDays : s.kind === 'person' ? User : s.kind === 'group' ? Users : SearchIcon;
         const text =
@@ -1039,112 +1205,82 @@ export default function Search() {
             testID={`search-suggest-${s.kind}`}
             accessibilityRole="button"
             onPress={() => applySuggestion(s)}
-            style={(st) => [styles.suggestRow, { borderTopColor: t.divider }, (st as { focused?: boolean }).focused && focusRing(t), st.pressed && { opacity: 0.75 }]}
+            style={(st) => [styles.suggestRow, { backgroundColor: t.tint }, (st as { focused?: boolean }).focused && focusRing(t), st.pressed && { opacity: 0.75 }]}
           >
-            <Icon size={18} color={t.text} strokeWidth={2} />
-            <Text style={{ flex: 1, fontSize: FS.md, color: t.text }}>{text}</Text>
+            <Icon size={16} color={t.onTint} strokeWidth={2.2} />
+            <Text numberOfLines={1} style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.onTint }}>{text}</Text>
           </Pressable>
         );
       })}
-    </View>
+    </ScrollView>
   ) : null;
-  const notices = (
-    <>
-      {offline ? (
-        <View testID="search-offline" accessibilityRole="alert" style={[styles.notice, { borderColor: t.signal }]}>
-          <WifiOff size={18} color={t.signal} strokeWidth={2} />
-          <Text style={{ flex: 1, fontSize: FS.md - 1, lineHeight: 20, color: t.text }}>{tr('search.offline')}</Text>
-        </View>
-      ) : null}
-      {failed && !offline ? (
-        <Text testID="search-error" style={{ fontSize: FS.sm, color: t.danger }}>
-          {tr('search.unavailable')}
-        </Text>
-      ) : null}
-    </>
-  );
   const sheets = (
     <>
+      {sheet === 'filter' ? (
+        <FilterSheet filters={filters} onChange={setFilters} groupName={groupName} authorName={authorName ?? null} onOpen={(k) => openSheet(k, 'filter')} onClose={() => setSheet(null)} />
+      ) : null}
       {sheet === 'range' ? (
         <RangeSheet
           value={{ from: filters.from, to: filters.to }}
           onApply={(r) => {
             setFilters((f) => ({ ...f, from: r.from, to: r.to }));
-            setSheet(null);
+            setSheet(back);
           }}
-          onClose={() => setSheet(null)}
+          onClose={() => setSheet(back)}
         />
       ) : null}
       {sheet === 'group' ? (
         <GroupSheet
           onPick={(id) => {
             setFilters((f) => ({ ...f, rudel: id ?? undefined }));
-            setSheet(null);
+            setSheet(back);
           }}
-          onClose={() => setSheet(null)}
+          onClose={() => setSheet(back)}
         />
       ) : null}
       {sheet === 'person' ? (
         <PersonSheet
           onPick={(id) => {
             setFilters((f) => ({ ...f, author: id ?? undefined }));
-            setSheet(null);
+            setSheet(back);
           }}
-          onClose={() => setSheet(null)}
+          onClose={() => setSheet(back)}
         />
       ) : null}
     </>
   );
 
+  const start = !active && !term ? <SearchStart onPick={setQ} onFilter={(f) => setFilters((cur) => ({ ...cur, ...f }))} what={what} setWhat={setWhat} nowIso={nowIso} /> : null;
+  // Eine Art allein braucht keine Auswahl
+  const pills = active && items.length && (tabOptions.length > 2 || tab !== 'all') ? <Segmented compact value={tab} onChange={setTab} options={tabOptions} /> : null;
+
   if (wide)
     return (
       <Screen testID="search" wide>
         <ScreenHeader title={tr('nav.search')} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-          <View style={{ flex: 1, maxWidth: 720 }}>{field}</View>
-          {active && items.length ? sortToggle : null}
-        </View>
-        {suggestionList ? <View style={{ maxWidth: 720, marginLeft: active || chips ? 256 : 0 }}>{suggestionList}</View> : null}
-        <View style={styles.columns}>
-          <View testID="search-aside" style={[styles.aside, !active && !chips && { display: 'none' }]}>
-            {!active ? null : (
-              <Text accessibilityRole="header" style={[styles.asideHead, { color: t.muted }]}>
-                {tr('search.kinds')}
-              </Text>
-            )}
-            <View accessibilityRole="tablist" style={[{ gap: 2 }, !active && { display: 'none' }]}>
-              {tabOptions.map((o) => {
-                const on = o.key === tab;
-                return (
-                  <Pressable
-                    key={o.key}
-                    testID={o.testID}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: on }}
-                    aria-selected={on}
-                    onPress={() => setTab(o.key)}
-                    style={(s) => [styles.asideRow, on && { backgroundColor: t.chip }, (s as { focused?: boolean }).focused && focusRing(t)]}
-                  >
-                    <Text style={{ fontSize: FS.md, fontWeight: on ? '700' : '500', color: on ? t.onChip : t.text }}>{o.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            {!showFilters ? null : (
-              <Text accessibilityRole="header" style={[styles.asideHead, { color: t.muted }]}>
-                {tr('search.filter.range')}
-              </Text>
-            )}
-            <View style={{ gap: 8, alignItems: 'flex-start' }}>{chips}</View>
+        <View style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+            <View style={{ flexGrow: 1, flexBasis: 320, maxWidth: 720 }}>{field}</View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>{chips}</View>
           </View>
+          {suggestionList}
+          {pills || (active && items.length) ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+              <View style={{ flexShrink: 1, minWidth: 0 }}>{pills}</View>
+              {sortToggle}
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.columns}>
           <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
-            {notices}
-            {!active ? <SearchStart onPick={setQ} nowIso={nowIso} /> : null}
+            {start}
             <Select.Provider value={select}>{results}</Select.Provider>
           </View>
-          <View testID="search-preview-pane" style={[styles.preview, { borderColor: t.divider }, Platform.OS === 'web' && ({ position: 'sticky', top: 16 } as object)]}>
-            {active ? <Preview it={shown.find((it) => it.key === current)} ctx={ctx} words={words} localWords={localWords} nowIso={nowIso} /> : null}
-          </View>
+          {active && shown.length ? (
+            <View testID="search-preview-pane" style={[styles.preview, { width: width < 1200 ? 320 : 380, borderColor: t.divider }, Platform.OS === 'web' && ({ position: 'sticky', top: 16 } as object)]}>
+              <Preview it={shown.find((it) => it.key === current)} ctx={ctx} words={words} localWords={localWords} nowIso={nowIso} />
+            </View>
+          ) : null}
         </View>
         {sheets}
       </Screen>
@@ -1154,18 +1290,22 @@ export default function Search() {
     <Screen testID="search">
       <ScreenHeader title={tr('nav.search')} />
       <View style={styles.wrap}>
-        {field}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>{field}</View>
+          <Pressable
+            testID="search-filter"
+            accessibilityRole="button"
+            accessibilityLabel={setCount ? tr('search.filter.count', { count: setCount }) : tr('search.filter.open')}
+            onPress={() => setSheet('filter')}
+            style={(s) => [styles.filter, { borderColor: setCount ? t.text : t.border, backgroundColor: t.surface }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.75 }]}
+          >
+            <SlidersHorizontal size={20} color={t.text} strokeWidth={2} />
+          </Pressable>
+        </View>
         {suggestionList}
         {chips ? <View style={styles.chips}>{chips}</View> : null}
-        {notices}
-        {active && items.length ? (
-          // Art und Reihenfolge in einer Zeile (bricht schmal um): darüber stehen schon die Filter
-          <View style={styles.toolbar}>
-            <Segmented compact value={tab} onChange={setTab} options={tabOptions} />
-            {sortToggle}
-          </View>
-        ) : null}
-        {!active ? <SearchStart onPick={setQ} nowIso={nowIso} /> : null}
+        {pills}
+        {start}
         {results}
       </View>
       {sheets}
@@ -1178,19 +1318,16 @@ const styles = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingLeft: 14, paddingRight: 6, borderRadius: INPUT_RADIUS, borderWidth: 1 },
   input: { flex: 1, minWidth: 0, fontSize: FS.lg, minHeight: 46 },
   clear: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
-  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1 },
+  note: { marginTop: 14 },
+  filter: { width: 50, height: 50, borderRadius: INPUT_RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  way: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, borderBottomWidth: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 8 },
-  suggest: { borderRadius: CARD_RADIUS, borderWidth: 1, overflow: 'hidden' },
-  suggestRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  suggestRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 22, maxWidth: 320 },
   shead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, marginTop: 18 },
   ghead: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 12, marginBottom: 4 },
   widen: { marginTop: 16, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1, gap: 10 },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 24, marginTop: 8 },
-  aside: { width: 232, gap: 8 },
-  asideHead: { fontSize: FS.sm, fontWeight: '700', marginTop: 12 },
-  asideRow: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: INPUT_RADIUS },
-  preview: { width: 380, borderLeftWidth: 1, paddingLeft: 24, gap: 12 },
+  preview: { borderLeftWidth: 1, paddingLeft: 24, gap: 12 },
   hit: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 11, paddingHorizontal: 4, borderBottomWidth: 1, borderRadius: CARD_RADIUS },
   main: { flex: 1, minWidth: 0, gap: 3 },
   iconBox: { width: 40, height: 40, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
@@ -1199,5 +1336,5 @@ const styles = StyleSheet.create({
   tile: { width: 48, paddingVertical: 4, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', flexShrink: 0 },
   seat: { width: 11, height: 11, borderRadius: 3, borderWidth: 1.5 },
   best: { borderRadius: CARD_RADIUS, overflow: 'hidden', marginBottom: 6 },
-  band: { minHeight: 104, paddingHorizontal: 14, paddingTop: 12, flexDirection: 'row', alignItems: 'flex-end', gap: 12, overflow: 'hidden' },
+  band: { paddingHorizontal: 14, paddingTop: 12, flexDirection: 'row', alignItems: 'flex-end', gap: 12, overflow: 'hidden' },
 });

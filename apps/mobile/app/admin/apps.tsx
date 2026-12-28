@@ -77,7 +77,11 @@ export default function AppsAdmin() {
       title={tr('apps.title')}
       subtitle={tr('apps.admin.subtitle')}
       action={a}
-      actions={data?.enabled && !adding ? <Button testID="app-add" label={tr('apps.admin.add')} onPress={() => setAdding(true)} /> : undefined}
+      actions={data?.enabled && !adding ? (
+        <View style={{ marginRight: 12 }}>
+          <Button testID="app-add" label={tr('apps.admin.add')} onPress={() => setAdding(true)} />
+        </View>
+      ) : undefined}
     >
       {error ? (
         <Text accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>

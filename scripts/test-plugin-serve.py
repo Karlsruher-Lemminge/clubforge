@@ -463,6 +463,21 @@ class Verein(unittest.TestCase):
         who = {r["person"] is None for e in rows for r in e["responsibles"]}
         self.assertEqual(who, {True, False})  # nur Mia hat zugestimmt
 
+    def test_bedingungen_zu_alter_und_geschlecht(self):
+        year = datetime.now().year
+        club = self.club(scopes=["members:checks"], checks=[
+            {"id": "frauen", "label": {"de": "Frauen"}, "gender": "w"},
+            {"id": "masters", "label": {"de": "Masters"}, "min_age": 40}])
+        ids = [club.subject(p) for p in ("ada", "mia", "otto")]
+        club.consent.update(ada=True, mia=True)
+        r = self.call(club, "mia", "members.check", people=ids, year=year)
+        self.assertEqual([(x["fits"], x["fails"]) for x in r["people"]],
+                         [(["frauen", "masters"], []), (["frauen"], ["masters"]), ([], [])])  # Otto fehlt die Zustimmung
+        self.assertIsNone(result_problem(club.methods["members.check"]["result"], r))
+        self.fails("rejected", club, "mia", "members.check", "invalid_query", people=ids, year=year + 2)
+        self.fails("invalid_params", club, "mia", "members.check", people=["x"], year=year)
+        self.fails("invalid_params", club, "mia", "members.check", people=ids * 100, year=year)
+
     def test_antworten_passen_zum_protokoll(self):
         club = self.club(scopes=["events:read", "members:read", "groups:read"],
                          collections={"c": collection("club", ["viewers"], ["author"])})
@@ -479,7 +494,7 @@ class Verein(unittest.TestCase):
 
 
 def result_problem(schema, value):
-    """`param_problem` kennt keine Listen, Parameter haben keine"""
+    """Wie `param_problem`, nur ohne unbekannte Felder zu melden"""
     if schema.get("type") == "array":
         return next(filter(None, (result_problem(schema["items"], x) for x in value)), None)
     if schema.get("type") == "object" and "properties" in schema and isinstance(value, dict):

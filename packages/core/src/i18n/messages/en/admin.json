@@ -165,7 +165,7 @@
     "webcal": "Calendar for the website",
     "webcalSub": "Show upcoming {events} on your own website",
     "ggroups": "Google groups",
-    "ggroupsSub": "Members of a Google group join {groups} in the club automatically"
+    "ggroupsSub": "Whoever is in a Google group automatically joins {groups} and gets roles"
   },
   "modules": {
     "unavailableNote": "Not available on this server: no file storage (S3) is set up. Your technical team can add it.",
@@ -693,7 +693,8 @@
       "rudel": "{^groups}",
       "poll": "Polls",
       "web_calendar": "Calendar for the website",
-      "google_groups": "Google groups"
+      "google_groups": "Google groups",
+      "second_factor": "Second step"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -843,7 +844,12 @@
       "google_groups_unmap": "Google group assignment removed",
       "google_groups_confirm": "Removal from Google group confirmed",
       "google_groups_sync": "Google groups synced again",
-      "google_groups_applied": "Members taken over from Google group"
+      "google_groups_applied": "Members taken over from Google group",
+      "second_factor_add": "Second step set up",
+      "second_factor_remove": "Second step removed",
+      "second_factor_reset": "Second step reset",
+      "second_factor_codes": "New backup codes created",
+      "second_factor_code_used": "Signed in with a backup code"
     },
     "field": {
       "name": "Name",
@@ -1178,14 +1184,14 @@
     "assignNew": "Assign a calendar"
   },
   "ggroups": {
-    "intro": "Anyone in a Google group of your Workspace automatically joins {group} you assign here, even a private one. When someone leaves the Google group, this membership ends too. People added by hand stay, and the sync never appoints admins of {groupGen}.",
+    "intro": "Whoever is in one of your Workspace's Google groups automatically joins {group} or gets a club role, as you set it here. If someone leaves the Google group, that ends too. Anything given by hand stays. The sync never appoints admins {groupGen} or club admins.",
     "access": "Access to Google",
     "step": {
       "api": "In the Google Cloud Console, pick a project and enable the “Admin SDK API”.",
       "account": "There, under “IAM & Admin” › “Service Accounts”, create a service account and a JSON key.",
       "role": "In the Google Admin console, under “Account” › “Admin roles”, assign the service account to “Groups Reader”. Only a super admin can do this. Domain-wide delegation is not needed.",
       "key": "Paste the contents of the JSON file below and switch the sync on. Then delete the file.",
-      "map": "Enter the address of the Google group and choose {group} for it."
+      "map": "Enter your Workspace domain, tap a Google group and choose {group} or a role."
     },
     "stepsMore": "The operating manual has the details under “Google-Gruppen”.",
     "stepsShow": "Show setup at Google",
@@ -1202,7 +1208,6 @@
     "last": "Last synced: {when}",
     "lastOk": "Last attempt: {when} · last complete: {ok}",
     "none": "Nothing assigned yet.",
-    "add": "Assign Google group",
     "email": "Address of the Google group",
     "emailHelp": "The email address of the group, not its name.",
     "private": "private",
@@ -1250,9 +1255,8 @@
       "other": "Remove {count} people"
     },
     "approved": "Confirmed. The next sync removes them.",
-    "unmapAsk": "What happens to the members who came from Google? Those removed also lose access to the chats of {groupGen}.",
     "unmapKeep": "They stay",
-    "unmapRemove": "Remove them",
+    "unmapRemove": "They go too",
     "detail": "Answer from Google: {detail}",
     "error": {
       "access": "Google rejects the key. It may have been deleted, or the service account suspended. Add a new one.",
@@ -1268,7 +1272,53 @@
       "whole_domain": "The Google group contains “everyone in the organisation”. Google does not say here who that is. Add individual people or groups instead.",
       "unknown_member": "An entry in the Google group could not be read. So nobody is removed.",
       "internal": "Something went wrong during the sync. The next attempt follows in an hour."
-    }
+    },
+    "domain": "Your Google Workspace domain",
+    "domainHelp": "The part after the @ in your addresses. The app uses it to load the list of your Google groups.",
+    "domainSave": "Load Google groups",
+    "domainChange": "Change domain",
+    "listFailed": "The list of your Google groups can't be loaded right now. You can still see the ones already assigned.",
+    "tab": {
+      "mapped": "Assigned {count}",
+      "free": "Free {count}",
+      "hidden": "Hidden {count}"
+    },
+    "search": "Search Google groups",
+    "noneFree": "There is no Google group here.",
+    "addByAddress": "Type an address",
+    "choose": "Continue",
+    "role": "role",
+    "members": {
+      "one": "{count} member",
+      "other": "{count} members"
+    },
+    "goals": "leads to {names}",
+    "noGoal": "Nothing assigned yet",
+    "previewWait": "Counting who the app recognises …",
+    "preview": {
+      "one": "The app recognises {matched} of {count} person.",
+      "other": "The app recognises {matched} of {count} people."
+    },
+    "toGroups": "Join these {groups}",
+    "toRoles": "Get these roles",
+    "searchRoles": "Search roles",
+    "rolesHelp": "You can choose roles that don't have a Google group yet. Create new ones under “Roles”.",
+    "rolesNone": "All roles already have a Google group. Create new ones under “Roles”.",
+    "important": "May send important news",
+    "importantWarn": "Whoever manages this group in Google then also decides who may send important news.",
+    "save": "Save assignment",
+    "removedAsk": "You are removing: {names}. What happens to the people who joined through Google?",
+    "unmapRemoveHelp": "They also lose access to the chats and the permissions.",
+    "hide": "Hide in the list",
+    "unhide": "Show again",
+    "hiddenDone": "Hidden. You can find it under “Hidden”.",
+    "unhidden": "Shown again.",
+    "via": "through Google group",
+    "heldRole": {
+      "one": "{count} person would lose this role because they are no longer in the Google group. That is unusual, so nothing has happened yet.",
+      "other": "{count} people would lose this role because they are no longer in the Google group. That is unusually many, so nothing has happened yet."
+    },
+    "offHint": "The sync is off, so nothing changes. You can turn it on below under “Access to Google”."
   },
   "integrations": {
     "eventsBlocked": "This program may not change events for now: too many cancellations, moves or deletions within an hour. Check first what it changed.",
@@ -1659,6 +1709,14 @@
     "addressCsv": "From the next file with street, postal code and city. At first only the person can see theirs. Turning this off deletes the ones taken over.",
     "addressNoField": "First turn on the “Address” field under “Profile and sports”.",
     "phone": "Take over phone numbers",
+    "birthday": "Import birthdays",
+    "birthdayHelp": "From the next sync. At first only the person can see theirs; showing the year is up to them. Turning this off deletes the ones taken over.",
+    "birthdayCsv": "From the next file with a “Geburtsdatum” (date of birth) column. At first only the person can see theirs; showing the year is up to them. Turning this off deletes the ones taken over.",
+    "birthdayNoField": "First turn on the “Birthday” field under “Profile and sports”.",
+    "birthdayHidden": "The “Birthday” field is off under “Profile and sports”: no new ones are added, but those taken over are still saved. Turning this off deletes them.",
+    "traits": "Import year of birth and gender",
+    "traitsHelp": "From the next sync. Apps with the matching permission only learn whether someone meets a condition, for example for the women's league. Nobody sees the details in clubforge. Turning it off deletes them.",
+    "traitsCsv": "From the next file with the columns “Geburtsdatum” (date of birth) and “Geschlecht” (gender). Apps with the matching permission only learn whether someone meets a condition. Nobody sees the details in clubforge. Turning it off deletes them.",
     "phoneHelp": "From the next sync, mobile number first. At first only the person can see theirs. Turning this off deletes the ones taken over.",
     "phoneCsv": "From the next file with a “Phone” column. At first only the person can see theirs. Turning this off deletes the ones taken over.",
     "phoneNoField": "First turn on the “Phone” field under “Profile and sports”.",
@@ -1897,7 +1955,14 @@
     "removedNoService": "Removed.",
     "removing": "Being removed",
     "removingHelp": "The service is still being told to delete the data.",
+    "check": {
+      "m": "men only",
+      "w": "women only",
+      "from": "from age {n}",
+      "to": "up to age {n}"
+    },
     "widened": {
+      "check": "Checks for each person who agrees: {text}.",
       "tool": "An assistant reads with a new or changed tool “{name}”: {text}",
       "identity": "The plugin now recognizes who uses it.",
       "package": "The plugin brings its own pages with its own program code for the first time.",
@@ -1929,6 +1994,7 @@
       "clubAdmin": "club admins"
     },
     "fact": {
+      "checks": "Checks for each person who agrees, with yes, no or unknown: {list}. This needs “Import year of birth and gender” in the member source.",
       "tool": "Offers assistants (MCP) the tool “{name}”: {text}",
       "identity": "Recognizes members by an ID only this plugin has, not by name.",
       "anonymous": "Never learns who uses it.",
@@ -2193,5 +2259,24 @@
     "groupsOnly": "Only {events} of the chosen {groups}",
     "groupsOnlyHelp": "{^events} for the whole club are then left out.",
     "groupsOnlyPick": "First choose which {groups} appear."
+  },
+  "second": {
+    "intro": "Who also has to sign in with a passkey or code?",
+    "admins": "Club admins",
+    "always": "Always required.",
+    "all": "All members",
+    "count": "{ready} of {total} set up",
+    "grace": {
+      "one": "Anyone without one is asked the next time they open the app and has {count} day. After that they must set it up before continuing.",
+      "other": "Anyone without one is asked the next time they open the app and has {count} days. After that they must set it up before continuing."
+    },
+    "member": "Second step: {state}",
+    "none": "not set up",
+    "missing": "required, not set up yet",
+    "reset": "Reset",
+    "resetTitle": "Reset the second step?",
+    "resetBody": "{name} is signed out on all devices, can then sign in without the second step and gets an email. First make sure the request really comes from this person.",
+    "signIn": "Please sign in once more for this.",
+    "resetDone": "Second step reset."
   }
 }
