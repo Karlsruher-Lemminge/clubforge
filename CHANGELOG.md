@@ -27,6 +27,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Termin anlegen:** Lehnt der Server ab, steht der Grund jetzt am Knopf.
 - **Plätze, „Andere Zahl“:** Du kannst sofort tippen, und ohne Zahl entsteht kein Termin ohne Grenze.
 - **Anmelden mit Code:** Bei einem falschen Code steht die Meldung am Feld, und du kannst gleich neu tippen.
+- **Verein entfernen** geht jetzt auch in der Mac- und Windows-App und im Browser.
+- **Meldungen am unteren Rand** verdecken nicht mehr das Eingabefeld im Chat und den Knopf beim Anlegen.
+- **Kanal ohne Mitgliedschaft:** Ein Link dorthin zeigt, dass der Kanal nur für Mitglieder der Gruppe ist, statt eines leeren Chats.
+- **Antwort am Termin:** Nur die gewählte Antwort trägt den Haken.
+- **Meldungen in Glocke und Verwaltung:** Beide zählen nur, was noch offen ist.
+- **Website-Kalender:** Code und Links bleiben nach dem Anlegen stehen, bis du sie ausblendest.
+- **Umfrage öffnen:** Die Frage ist gleich zu sehen. „Ältere Nachrichten laden“ steht nur da, wenn es welche gibt.
+- **Suche in der Verwaltung und „Mitglied hinzufügen“:** Treffer liegen nicht mehr hinter der Tastatur.
+- **Seitenleiste am Computer:** Ein Pfeil zeigt, dass es weiter unten noch Einträge gibt.
 
 ## [0.8.17] - 2026-12-27
 

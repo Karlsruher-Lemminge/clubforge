@@ -299,7 +299,7 @@
     "oneAndYou": "{name} und du teilen den Standort",
     "many": "{count} Personen teilen den Standort",
     "manyAndYou": "{count} Personen und du teilen den Standort",
-    "you": "Du teilst deinen Standort",
+    "you": "Sonst teilt gerade niemand",
     "me": "Du",
     "over": "Live-Standort beendet",
     "gone": "Es ist kein Punkt mehr gespeichert.",
@@ -320,6 +320,14 @@
     "day1": "1 Tag"
   },
   "emptyThreadTitle": "Noch keine Nachrichten",
+  "missing": {
+    "membersTitle": "Nur für {members}",
+    "join": "Tritt {the.dat} bei, um hier mitzulesen und zu schreiben.",
+    "openGroup": "{^the.acc} ansehen",
+    "title": "Diese Unterhaltung gibt es für dich nicht",
+    "text": "Entweder gelöscht, oder du gehörst nicht dazu.",
+    "toChats": "Zu den Chats"
+  },
   "day": {
     "today": "Heute",
     "yesterday": "Gestern"

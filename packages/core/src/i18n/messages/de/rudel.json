@@ -7,6 +7,8 @@
   "readOnly": "Nur noch lesbar",
   "requested": "Angefragt",
   "join": "Beitreten",
+  "joined": "Beigetreten",
+  "joinedNow": "Du bist jetzt dabei",
   "request": "Anfragen",
   "requestJoin": "Beitritt anfragen",
   "requestedAdmin": "Angefragt, ein {compound}-Admin entscheidet",

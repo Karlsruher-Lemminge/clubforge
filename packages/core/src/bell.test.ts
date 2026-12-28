@@ -72,6 +72,26 @@ describe('Glocke anordnen', () => {
     expect(view([late]).waiting[0]).toMatchObject({ type: 'report_new', count: 1, title: null });
   });
 
+  it('Entschiedenes wartet nicht mehr, und Vereins-Admins sehen die Zahl der Verwaltung', () => {
+    const items = [item('report_new', { target_url: '/reports/a' }), item('report_escalated', { target_url: '/reports/a' }), item('report_new', { target_url: '/reports/weg' })];
+    // b ist offen, sein Eintrag aber schon gelesen
+    const open = { reports: [{ id: 'a', escalated: true }, { id: 'b', escalated: false }] };
+    const admin = arrangeBell(items, { clubAdmin: true, now: NOW, open });
+    expect(admin.waiting[0]).toMatchObject({ count: 2, overdue: 1, target: '/admin/reports', title: { key: 'notify.task.report_new', vars: { count: 2 } } });
+    expect(admin.days.flatMap((d) => d.bundles.flatMap((b) => b.items.map((n) => n.target_url)))).toEqual(['/reports/weg']);
+    expect(arrangeBell(items, { clubAdmin: false, now: NOW, open }).waiting[0]).toMatchObject({ count: 1, overdue: 1, target: '/reports/a' });
+    expect(arrangeBell(items, { clubAdmin: true, now: NOW, open: { reports: [] } }).waiting).toHaveLength(0);
+  });
+
+  it('freigegebene Bilder warten nicht mehr, je Gruppe', () => {
+    const items = [item('image_pending', { target_url: '/groups/a' }), item('image_pending', { target_url: '/groups/a' }), item('image_pending', { target_url: '/groups/b' })];
+    const at = (images: { rudel_id: string | null }[], clubAdmin = false) => arrangeBell(items, { clubAdmin, now: NOW, open: { images } }).waiting;
+    expect(at([{ rudel_id: 'a' }])[0]).toMatchObject({ count: 1, target: '/groups/a' });
+    expect(at([{ rudel_id: 'a' }, { rudel_id: 'c' }, { rudel_id: null }], true)[0]).toMatchObject({ count: 3, target: '/admin/reports' });
+    expect(at([{ rudel_id: 'c' }])).toHaveLength(0);
+    expect(at([])).toHaveLength(0);
+  });
+
   it('gelesen rückt es an seinen Tag', () => {
     const v = view([item('report_new', read)]);
     expect([v.waiting.length, v.days[0]!.bundles.length]).toEqual([0, 1]);

@@ -54,6 +54,7 @@ import { ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, headerBg, INPU
 import { leave, useBackTarget } from './back';
 import { scrollMemory } from './remember';
 import { useTabAgain } from './tab-again';
+import { useReserveToastSpace } from './toast-space';
 
 // ------------------------------------------------------------------------------------------------- Schrift
 
@@ -392,10 +393,13 @@ function useCaretScroll(scroll: RefObject<ScrollView | null>): { follow: CaretFo
 /** Scrollfläche mit Eingabefeldern für Seiten mit eigenem festem Kopf; sonst `Screen`. */
 export function FormScroll({ children, ...props }: ScrollViewProps) {
   const scroll = useRef<ScrollView>(null);
+  const scrollTo = useScrollTo(scroll);
   const { follow } = useCaretScroll(scroll);
   return (
     <ScrollView ref={scroll} {...KEYBOARD_SCROLL} {...props}>
-      <CaretScroll.Provider value={follow}>{children}</CaretScroll.Provider>
+      <ScreenScroll.Provider value={scrollTo}>
+        <CaretScroll.Provider value={follow}>{children}</CaretScroll.Provider>
+      </ScreenScroll.Provider>
     </ScrollView>
   );
 }
@@ -487,8 +491,52 @@ export function SheetScroll({ children, ...props }: ScrollViewProps) {
  */
 export const ScreenScroll = createContext<(node: View | null) => void>(() => undefined);
 
-/** Nativ: rollt nur so weit, dass der Abschnitt ganz zu sehen ist, höchstens bis sein Anfang oben steht (Aufklappen). */
-export const ScreenReveal = createContext<(node: View | null) => void>(() => undefined);
+/** `ScreenScroll` für eine Scrollfläche. */
+function useScrollTo(ref: RefObject<ScrollView | null>): (node: View | null) => void {
+  return useCallback((node: View | null) => {
+    if (!node) return;
+    if (Platform.OS === 'web') {
+      (node as unknown as { scrollIntoView?: (o: object) => void }).scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+      return;
+    }
+    const inner = (ref.current as unknown as { getInnerViewNode?: () => number } | null)?.getInnerViewNode?.();
+    if (inner == null) return;
+    node.measureLayout(
+      inner,
+      (_x, y) => ref.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }),
+      () => undefined,
+    );
+  }, [ref]);
+}
+
+/**
+ * Suchfeld mitten auf der Seite: Bei offener Tastatur rückt es nach oben, sonst lägen die Treffer darunter hinter ihr. `hits`
+ * ändert sich mit den Treffern, denn weiter als bis ans Ende des Inhalts rollt die Seite nicht. `children` bekommt, was das Feld braucht.
+ */
+export function SearchToTop({ hits, children }: { hits: string; children: (field: { onFocus: () => void; onBlur: () => void }) => ReactNode }) {
+  const scrollTo = useContext(ScreenScroll);
+  const node = useRef<View>(null);
+  const [focused, setFocused] = useState(false);
+  const [keyboard, setKeyboard] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const subs = [Keyboard.addListener('keyboardDidShow', () => setKeyboard(true)), Keyboard.addListener('keyboardDidHide', () => setKeyboard(false))];
+    return () => subs.forEach((s) => s.remove());
+  }, []);
+  useEffect(() => {
+    if (!focused || !keyboard) return;
+    const frame = requestAnimationFrame(() => scrollTo(node.current));
+    return () => cancelAnimationFrame(frame);
+  }, [focused, keyboard, hits, scrollTo]);
+  return (
+    <View ref={node} collapsable={false}>
+      {children({ onFocus: () => setFocused(true), onBlur: () => setFocused(false) })}
+    </View>
+  );
+}
+
+/** Nativ: rollt nur so weit, dass der Abschnitt ganz zu sehen ist, höchstens bis sein Anfang oben steht (Aufklappen). `end`: Er reicht bis ans Ende dieses Rahmens. */
+export const ScreenReveal = createContext<(node: View | null, end?: View | null) => void>(() => undefined);
 
 /**
  * `wide`: breiter als der Lesesatz, für Raster mit Seitenleiste (Woche und Monat im Kalender am Desktop).
@@ -532,20 +580,7 @@ export function Screen({ children, scroll = true, testID, wide, remember, onScro
     restore.current = 0;
     onScrollStart?.();
   };
-  const scrollTo = useCallback((node: View | null) => {
-    if (!node) return;
-    if (Platform.OS === 'web') {
-      (node as unknown as { scrollIntoView?: (o: object) => void }).scrollIntoView?.({ block: 'start', behavior: 'smooth' });
-      return;
-    }
-    const inner = (ref.current as unknown as { getInnerViewNode?: () => number } | null)?.getInnerViewNode?.();
-    if (inner == null) return;
-    node.measureLayout(
-      inner,
-      (_x, y) => ref.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }),
-      () => undefined,
-    );
-  }, []);
+  const scrollTo = useScrollTo(ref);
   const reduce = useReduceMotion();
   useTabAgain(useContext(NarrowPane), () => {
     restore.current = 0;
@@ -553,18 +588,20 @@ export function Screen({ children, scroll = true, testID, wide, remember, onScro
   });
   const { follow } = useCaretScroll(ref);
   const still = useReduceMotion();
-  const revealNode = useCallback((node: View | null) => {
+  const revealNode = useCallback((node: View | null, end: View | null = node) => {
     const area = ref.current as unknown as { getNativeScrollRef?: () => View | null; getInnerViewRef?: () => View | null } | null;
     const frame = area?.getNativeScrollRef?.();
     const content = area?.getInnerViewRef?.();
-    if (Platform.OS === 'web' || !node || !frame || !content) return;
+    if (Platform.OS === 'web' || !node || !end || !frame || !content) return;
     frame.measureInWindow((_x, top, _w, height) =>
       content.measureInWindow((_cx, contentTop) =>
-        node.measureInWindow((_nx, y, _nw, h) => {
-          const bottom = Math.min(top + height, Keyboard.metrics()?.screenY ?? Infinity);
-          const move = Math.min(y + h + 12 - bottom, y - 8 - top);
-          if (move > 0) ref.current?.scrollTo({ y: top - contentTop + move, animated: !still });
-        }),
+        node.measureInWindow((_nx, y) =>
+          end.measureInWindow((_ex, endY, _ew, endH) => {
+            const bottom = Math.min(top + height, Keyboard.metrics()?.screenY ?? Infinity);
+            const move = Math.min(endY + endH + 12 - bottom, y - 8 - top);
+            if (move > 0) ref.current?.scrollTo({ y: top - contentTop + move, animated: !still });
+          }),
+        ),
       ),
     );
   }, [still]);
@@ -713,6 +750,7 @@ export function DetailScreen({
   const [footer, setFooter] = useState<ReactNode>(null);
   // Bei großer Schrift nähme der feste Fuß die halbe Seite ein: Dann steht er am Ende des Inhalts
   const inline = useTextScale() >= 1.5;
+  const reserve = useReserveToastSpace(!!footer && !inline);
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: t.bg }}>
       <NavyHeader title={title} subtitle={subtitle} actions={actions} onBack={() => (router.canGoBack() ? router.back() : router.replace(back as never))}>
@@ -725,7 +763,7 @@ export function DetailScreen({
         </Screen>
       </ScreenFooter.Provider>
       {footer && !inline ? (
-        <View style={[styles.detailFooter, { backgroundColor: t.bg, borderTopColor: t.divider }]}>
+        <View onLayout={reserve} style={[styles.detailFooter, { backgroundColor: t.bg, borderTopColor: t.divider }]}>
           <View style={styles.detailFooterInner}>{footer}</View>
         </View>
       ) : null}
@@ -945,7 +983,8 @@ export function ConfirmButton({ label, confirm, onPress, disabled, testID }: { l
   const { t: tr } = useI18n();
   const [armed, setArmed] = useState(false);
   return armed ? (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+    // Neben anderen Knöpfen sonst so breit wie beide zusammen: „Abbrechen“ ragte aus der Karte
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, flexShrink: 1, maxWidth: '100%' }}>
       <Button testID={testID && `${testID}-confirm`} kind="danger" label={confirm} disabled={disabled} onPress={() => (setArmed(false), onPress())} />
       <Button testID={testID && `${testID}-cancel`} kind="ghost" label={tr('common.cancel')} onPress={() => setArmed(false)} />
     </View>
@@ -1258,8 +1297,8 @@ export function AnswerBar({
         const text = labels?.[s] ?? statusLabel(waiting ? 'waitlist' : s, locale);
         const fill = statusColor(t, waiting ? 'waitlist' : s);
         const ink = on ? t.onStatus : off ? t.onRail : t.text;
-        // „Dabei“ trägt immer den Haken, das Kreuz nur, wenn Platz ist (zwei Teile, kleine Fassung)
-        const Icon = s === 'going' || s === 'waitlist' ? Check : s === 'declined' && (small || options.length === 2) ? X : null;
+        // Der Haken heißt „gewählt“. Nur in der kleinen Fassung ohne Text steht das Zeichen für die Antwort selbst
+        const Icon = !small ? (on ? Check : null) : s === 'declined' ? X : s === 'maybe' ? null : Check;
         return (
           <Pressable
             key={s}

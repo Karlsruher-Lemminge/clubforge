@@ -2,9 +2,10 @@
  * Eine Unterhaltung (Entwurf „Startblock“: A-Chat, A-Gruppenchat): Kopf mit Zurück, Quadrat, Titel und Art bzw.
  * Beteiligten, darunter der Chat. Das Menü und der Kopf öffnen die Details als Blatt von unten (`ChatDetails`).
  */
-import { cap, fmtTerms, LIVE_KINDS, ttlDays, ttlLabel } from '@clubforge/core';
+import { cap, fmtTerms, LIVE_KINDS, stableId, ttlDays, ttlLabel } from '@clubforge/core';
+import { useQuery, useStatus } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactNode, useContext, useEffect, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
@@ -20,8 +21,9 @@ import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { ChatDetails, type DetailsView } from '../../src/ui/chat-details';
 import { FS } from '../../src/ui/fonts';
 import { GroupAvatar } from '../../src/ui/group-icon';
-import { ChevronLeft, Hash, MapPin, MoreHorizontal, Newspaper, Timer } from '../../src/ui/icons';
-import { Avatar, CHROME_TEXT_MAX, HeaderSync, IconButton, Text } from '../../src/ui/kit';
+import { ChevronLeft, Hash, Lock, MapPin, MessageCircle, MoreHorizontal, Newspaper, Timer } from '../../src/ui/icons';
+import { Avatar, CHROME_TEXT_MAX, EmptyState, HeaderSync, IconButton, Loading, NavyHeader, Text } from '../../src/ui/kit';
+import { useFirstSync } from '../../src/ui/list-placeholders';
 import { LiveArea, ShareLocationSheet } from '../../src/ui/live-location';
 import { CHAT_OPENED, useStored } from '../../src/ui/remember';
 import { focusRing, headerBg, PatchTheme, usePaperPatch, useTheme } from '../../src/ui/theme';
@@ -60,10 +62,57 @@ export function ConversationPage(p: ConversationParams & { resting?: boolean }) 
   const { conversation: c, isLoading } = useConversation(p.id);
   // Erst wissen, was es ist: sonst stünde kurz der Kopf einer Unterhaltung über dem Kanal und der Chat finge zweimal an
   const unknown = !(p.occ || p.ride || p.news) && (isLoading || (!!c && c.id !== p.id));
+  // War sie einmal da, bleibt sie stehen: Beim Sync verschwindet die Zeile manchmal kurz
+  const had = useRef('');
+  if (c?.id === p.id) had.current = p.id;
+  if (!unknown && !c && !(p.occ || p.ride || p.news) && had.current !== p.id) return <Missing key={p.id} id={p.id} />;
   if (!unknown && !(c?.kind === 'channel' && c.rudel_id)) return <Talk {...p} />;
   return (
     <View testID={unknown ? undefined : 'conversation-page'} style={{ flex: 1, backgroundColor: t.bg }}>
       {unknown || !c?.rudel_id ? null : <RudelView key={`${c.rudel_id}:${p.m ?? ''}`} id={c.rudel_id} home="/chats" focusId={p.m} resting={p.resting} />}
+    </View>
+  );
+}
+
+/** So lange darf eine neue Unterhaltung nach einem Tipp auf die Mitteilung noch über den Sync kommen. */
+const ARRIVES_MS = 5000;
+
+/** Nicht auf dem Gerät, etwa der Kanal einer Gruppe ohne Mitgliedschaft per Link: kein leerer Chat, in dem Geschriebenes verschwände. */
+function Missing({ id }: { id: string }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const g = useTerms();
+  const M = useAllTerms().member;
+  const me = useMe();
+  const first = useFirstSync();
+  const { connected, connecting } = useStatus();
+  const { data, isLoading } = useQuery<{ id: string; name: string; mine: number }>(
+    'SELECT r.id, r.name, EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = r.id AND rm.member_id = ?) AS mine FROM rudel r',
+    [me],
+  );
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), ARRIVES_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  // Die ID des Kanals folgt aus der Gruppe (server/clubforge/rudel.py)
+  const own = data.find((r) => stableId('channel', r.id) === id);
+  const group = own && !own.mine ? own : undefined;
+  const waiting = isLoading || first || (!group && !waited && (connected || connecting));
+  return (
+    <View testID="conversation-missing" style={{ flex: 1, backgroundColor: t.bg }}>
+      <NavyHeader title={own?.name ?? tr('chat.conversation')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/chats'))} />
+      {waiting ? (
+        <Loading label={tr('common.loading')} />
+      ) : group ? (
+        <EmptyState icon={Lock} title={tr('chat.missing.membersTitle', { members: M.other })} action={{ label: fmtTerms(tr('chat.missing.openGroup'), g), onPress: () => router.replace(`/groups/${group.id}`), testID: 'missing-group' }}>
+          {fmtTerms(tr('chat.missing.join'), g)}
+        </EmptyState>
+      ) : (
+        <EmptyState icon={MessageCircle} title={tr('chat.missing.title')} action={{ label: tr('chat.missing.toChats'), onPress: () => router.replace('/chats'), testID: 'missing-chats' }}>
+          {tr('chat.missing.text')}
+        </EmptyState>
+      )}
     </View>
   );
 }

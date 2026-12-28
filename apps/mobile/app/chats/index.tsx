@@ -3,7 +3,7 @@
  * (Gruppe in ihrer Farbe, Personen rund, Termin und Fahrt als Symbol), Titel, letzte Nachricht, Zeit und Zähler; die
  * Vereinsfarbe steht nur dort, wo jemand die Person erwähnt. Gesucht wird über die Lupe im Kopf, sie findet auch Nachrichten.
  */
-import { cap, CHAT_SORTS, type ChatPlaces, CHATS_ARCHIVE, CHATS_POLLS, dateLocale, fmtDay, fmtStamp, fmtTerms, lastReadChat, markdownToPlain, muteToggle, placeChats, quietGroups, setNotifyLevel, showsArchive, sortChats } from '@clubforge/core';
+import { cap, CHAT_SORTS, type ChatPlaces, CHATS_ARCHIVE, CHATS_POLLS, dateLocale, fmtDay, fmtStamp, fmtTerms, lastReadChat, markdownToPlain, muteToggle, placeChats, quietGroups, setNotifyLevel, showsArchive, softHyphens, sortChats } from '@clubforge/core';
 import { usePowerSync, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -420,7 +420,7 @@ function ChatLine({ c, on, line }: { c: ChatRow; on: boolean; line: LineGesture 
         <View style={stack ? { gap: 2 } : { flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
           <View style={stack ? { gap: 2 } : { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
             <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} testID="chat-title" numberOfLines={stack ? 2 : 1} style={{ color: t.text, fontSize: FS.lg - 1, fontWeight: unread ? '900' : '700', flexShrink: 1 }}>
-              {title}
+              {stack ? softHyphens(title) : title}
             </Text>
             {dated ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: t.muted, fontSize: FS.sm, flexShrink: 0 }}>{day}</Text> : null}
           </View>

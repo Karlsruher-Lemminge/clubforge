@@ -299,7 +299,7 @@
     "oneAndYou": "You and {name} are sharing your locations",
     "many": "{count} people are sharing their location",
     "manyAndYou": "You and {count} people are sharing your locations",
-    "you": "You are sharing your location",
+    "you": "Nobody else is sharing right now",
     "me": "You",
     "over": "Live location ended",
     "gone": "No point is stored any more.",
@@ -320,6 +320,14 @@
     "day1": "1 day"
   },
   "emptyThreadTitle": "No messages yet",
+  "missing": {
+    "membersTitle": "Only for {members}",
+    "join": "Join {the.acc} to read and write here.",
+    "openGroup": "View {the.acc}",
+    "title": "This conversation does not exist for you",
+    "text": "Either deleted, or you are not part of it.",
+    "toChats": "Go to chats"
+  },
   "day": {
     "today": "Today",
     "yesterday": "Yesterday"

@@ -221,7 +221,9 @@ export function RudelList() {
   const next = useRudelNext();
   const listed = (rows: RudelRow[]): ListedGroup[] => rows.map((r) => ({ ...r, next: next.get(r.id), next_at: next.get(r.id)?.start_at }));
   const visible = listed(mine.data.filter((r) => !r.hidden && !r.archived_at));
-  const others = listed(discover.data);
+  // Gerade beigetreten: Die Zeile bleibt mit Bestätigung stehen, statt unter dem Finger zu verschwinden
+  const [joined, setJoined] = useState<RudelRow[]>([]);
+  const others = listed([...discover.data, ...joined.filter((j) => !discover.data.some((r) => r.id === j.id))]);
   const hidden = mine.data.filter((r) => r.hidden && !r.archived_at);
   const archived = mine.data.filter((r) => r.archived_at);
   const [picked, setTab] = useStored<GroupsTab>(groupsTab(me));
@@ -297,7 +299,7 @@ export function RudelList() {
 
       {tab === 'discover' ? <View testID="discover-list" style={{ gap: 12 }}>
         <DiscoverHint />
-        {!discover.isLoading && discover.data.length === 0 ? <EmptyState icon={Users} title={tr('rudel.emptyDiscoverTitle')}>{fmtTerms(tr('rudel.emptyDiscover'), g)}</EmptyState> : null}
+        {!discover.isLoading && others.length === 0 ? <EmptyState icon={Users} title={tr('rudel.emptyDiscoverTitle')}>{fmtTerms(tr('rudel.emptyDiscover'), g)}</EmptyState> : null}
         <SortButton rows={others} />
         <Groups
           rows={others}
@@ -307,7 +309,11 @@ export function RudelList() {
               r={r}
               selected={selected === r.id}
               action={
-                r.request_status === 'pending' ? (
+                joined.some((j) => j.id === r.id) && !discover.data.some((d) => d.id === r.id) ? (
+                  <View accessibilityLiveRegion="polite">
+                    <Tag testID={`joined-${r.id}`} tone="chip" label={tr('rudel.joined')} />
+                  </View>
+                ) : r.request_status === 'pending' ? (
                   <Tag testID={`requested-${r.id}`} tone="dashed" label={tr('rudel.requested')} />
                 ) : (
                   <Button
@@ -315,7 +321,7 @@ export function RudelList() {
                     // Wiederholt sich je Zeile, deshalb nie kräftig gefüllt
                     kind="secondary"
                     label={r.visibility === 'open' ? tr('rudel.join') : tr('rudel.request')}
-                    onPress={() => void joinRudel(db, me, r.id, r.visibility)}
+                    onPress={() => void joinRudel(db, me, r.id, r.visibility).then(() => r.visibility === 'open' && setJoined((cur) => [...cur, r]))}
                   />
                 )
               }

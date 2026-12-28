@@ -77,7 +77,7 @@ const RAIL_FROM = 40;
  * Buchstaben am rechten Rand: Tippen oder Ziehen springt zum Abschnitt. Für Screenreader ausgeblendet, sie springen über die
  * Überschriften.
  */
-function LetterRail({ letters, onPick }: { letters: string[]; onPick: (letter: string) => void }) {
+function LetterRail({ letters, top, onPick }: { letters: string[]; /** Kopf der Seite, den sie frei lässt */ top: number; onPick: (letter: string) => void }) {
   const t = useTheme();
   const box = useRef<View>(null);
   const last = useRef('');
@@ -89,7 +89,7 @@ function LetterRail({ letters, onPick }: { letters: string[]; onPick: (letter: s
       onPick(l);
     });
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, right: 0, justifyContent: 'center' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', top, bottom: 0, right: 0, justifyContent: 'center' }}>
       <View
         ref={box}
         testID="dir-letters"
@@ -143,6 +143,11 @@ export function Directory() {
   const scroll = useRef<(node: View | null) => void>(() => undefined);
   const jump = useCallback((l: string) => scroll.current(heads.current.get(l) ?? null), []);
   const rail = !search.trim() && all && list.data.length >= RAIL_FROM && sections.length > 3;
+  // Platz für die Buchstaben neben Suche, Filtern und Liste; er bleibt beim Tippen, sonst spränge das Suchfeld
+  const [railTop, setRailTop] = useState(0);
+  const railed = useRef(false);
+  if (rail) railed.current = true;
+  const beside = railed.current ? 14 : 0;
   const allLabel = tr('directory.all');
   const accent = t.text;
 
@@ -159,7 +164,7 @@ export function Directory() {
     <Screen testID="directory" remember={`directory.${me}`}>
       <ScreenScroll.Consumer>{(to) => ((scroll.current = to), null)}</ScreenScroll.Consumer>
       <ScreenHeader title={cap(terms.member.other)} />
-      <View style={{ gap: 10 }}>
+      <View onLayout={(e) => setRailTop(Math.round(e.nativeEvent.layout.y))} style={{ gap: 10, paddingRight: beside }}>
         <SearchField testID="dir-search" value={search} onChange={setSearch} label={tr('directory.searchName')} placeholder={tr('directory.searchPlaceholder')} />
         <HScroll>
           {pickers.map((p) => (
@@ -223,7 +228,7 @@ export function Directory() {
         </Text>
       </View>
       {!list.isLoading && list.data.length === 0 ? <EmptyState icon={Search} title={tr('directory.none')}>{tr('directory.noneHelp')}</EmptyState> : null}
-      <View style={{ maxWidth: 720, gap: 14, paddingRight: rail ? 14 : 0 }}>
+      <View style={{ maxWidth: 720, gap: 14, paddingRight: beside }}>
         {shown.map((sec) => (
           <View key={sec.letter} testID={`dir-section-${sec.letter}`} ref={(n) => void (n ? heads.current.set(sec.letter, n) : heads.current.delete(sec.letter))} style={{ gap: 6 }}>
             <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '700', color: t.muted }}>{sec.letter}</Text>
@@ -262,7 +267,7 @@ export function Directory() {
         ))}
       </View>
     </Screen>
-    {rail ? <LetterRail letters={sections.map((x) => x.letter)} onPick={jump} /> : null}
+    {rail ? <LetterRail letters={sections.map((x) => x.letter)} top={railTop} onPick={jump} /> : null}
     </View>
   );
 }

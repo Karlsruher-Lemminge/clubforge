@@ -8,6 +8,8 @@
   "requested": "Requested",
   "join": "Join",
   "request": "Request",
+  "joined": "Joined",
+  "joinedNow": "You’re in",
   "requestJoin": "Request to join",
   "requestedAdmin": "Requested, a {compound} admin decides",
   "create": "Create {one}",

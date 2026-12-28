@@ -210,10 +210,10 @@ export default function EditOccurrence() {
     return (
       <DetailScreen testID="edit-confirm" title={tr('calendar.saveChange')} back={`/events/${o.id}`}>
         {summary}
-        <View testID="edit-consequences" style={{ gap: 8 }}>
+        {p.mode === 'split' || p.verschoben || p.neu || p.entfallen ? <View testID="edit-consequences" style={{ gap: 8 }}>
           <SubLabel>{tr('calendar.form.consequences')}</SubLabel>
           {p.mode === 'split' ? <Effect>{tr('calendar.seriesSplit', { thisDat: E.this.dat })}</Effect> : null}
-          <Effect>{tr('calendar.shifted', { count: p.verschoben, one: E.one, other: E.other })}</Effect>
+          {p.verschoben ? <Effect>{tr('calendar.shifted', { count: p.verschoben, one: E.one, other: E.other })}</Effect> : null}
           {p.neu ? <Effect>{tr('calendar.added', { count: p.neu, one: E.one, other: E.other })}</Effect> : null}
           {p.entfallen ? (
             <Effect warn>
@@ -221,7 +221,7 @@ export default function EditOccurrence() {
               {p.abgesagt_wegen_zusagen ? tr('calendar.droppedCommitted', { count: p.abgesagt_wegen_zusagen }) : ''}.
             </Effect>
           ) : null}
-        </View>
+        </View> : null}
         {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Button kind="secondary" label={tr('common.back')} onPress={() => setPending(null)} style={{ minHeight: 52, paddingHorizontal: 18 }} />

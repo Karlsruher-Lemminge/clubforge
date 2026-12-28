@@ -63,7 +63,7 @@ import { FAMILY, FS } from '../../src/ui/fonts';
 import { GroupAvatar } from '../../src/ui/group-icon';
 import { Eye, EyeOff, Hash, type IconType, LogOut, MoreHorizontal, Timer, Users } from '../../src/ui/icons';
 import { ReportGroupImage, useSaveGroupImage } from '../../src/ui/group-image';
-import { Avatar, Badge, Button, Chip, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, IconButton, ListRow, Loading, NavyHeader, SwitchFace, SwitchRow, Tabs, Tag, Text, TextField, useTightForKeyboard } from '../../src/ui/kit';
+import { Avatar, Badge, Button, Chip, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, IconButton, ListRow, Loading, NavyHeader, SearchToTop, SwitchFace, SwitchRow, Tabs, Tag, Text, TextField, useTightForKeyboard } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
 import { GroupPlugins } from '../../src/ui/extensions';
 import { ImageApprovals } from '../../src/ui/image-approvals';
@@ -171,6 +171,7 @@ function GroupHead({ rudel, archived, member, home, back }: { rudel: RudelRow; a
   };
   const close = () => setMenu(null);
   const ttl = member ? ttlDays(c?.message_ttl) : null;
+  const [joined, setJoined] = useState(false);
   const membership = <Membership rudel={rudel} home={home} onClose={close} />;
   return (
     <>
@@ -188,12 +189,17 @@ function GroupHead({ rudel, archived, member, home, back }: { rudel: RudelRow; a
         }
       >
         {archived ? <Tag testID="rudel-archived-pill" label={tr('rudel.archived')} /> : null}
+        {member && joined ? (
+          <View accessibilityLiveRegion="polite" style={{ alignSelf: 'flex-start' }}>
+            <Tag testID="rudel-joined" label={tr('rudel.joinedNow')} />
+          </View>
+        ) : null}
         {member || archived ? null : (
           <View style={{ alignSelf: 'flex-start' }}>
             {rudel.request_status === 'pending' ? (
               <Tag testID="rudel-requested" label={tr('rudel.requestedAdmin', { compound: g.compound })} />
             ) : (
-              <Button testID="rudel-join" label={joinLabel} onPress={() => void joinRudel(db, me, rudel.id, rudel.visibility)} />
+              <Button testID="rudel-join" label={joinLabel} onPress={() => void joinRudel(db, me, rudel.id, rudel.visibility).then(() => setJoined(true))} />
             )}
           </View>
         )}
@@ -478,7 +484,9 @@ function MembersTab({ rudel, member, canManage }: { rudel: RudelRow; member: boo
       {canManage ? (
         <View style={{ gap: 8 }}>
           <Heading>{tr('rudel.members.add', { one: M.one })}</Heading>
-          <TextField testID="add-member-search" label={tr('rudel.members.searchName')} value={search} onChangeText={setSearch} />
+          <SearchToTop hits={search.trim().length >= 2 ? addable.data.map((a) => a.id).join() : ''}>
+            {(field) => <TextField testID="add-member-search" label={tr('rudel.members.searchName')} value={search} onChangeText={setSearch} {...field} />}
+          </SearchToTop>
           {search.trim().length >= 2 && addable.data.length ? (
             <Group>
               {addable.data.map((a) => (

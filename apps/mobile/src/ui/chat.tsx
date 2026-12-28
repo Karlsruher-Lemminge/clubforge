@@ -74,6 +74,7 @@ import { ReadersSheet, ReceiptLine } from './receipts';
 import { ReplyDragArea, ReplyDragRow } from './reply-drag';
 import { ReportDialog, type ReportTarget } from './report';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, type Theme, useTheme } from './theme';
+import { useReserveToastSpace } from './toast-space';
 
 const READ_DELAY_MS = 1500;
 // Auch direkt nach einem Formatzeichen: `*@Mia`
@@ -198,6 +199,8 @@ export function Chat({ conversationId, occurrenceId, rideId, newsPostId, focusId
  * geschätzt und beim Näherkommen gemessen (alle `SCROLL_RETRY_MS`) */
 const SCROLL_TRIES = 30;
 const SCROLL_RETRY_MS = 120;
+/** So lange folgt der Sprung einer Umfrage, deren Antworten noch nachkommen */
+const POLL_SETTLES_MS = 3000;
 /** Liegt die Nachricht weiter zurück, zeigt die Liste erst ab kurz danach (neuere über „Zu den neuesten“): Hunderte
  * Zeilen bis dorthin zu zeichnen und zu messen dauerte im Web viele Sekunden */
 const JUMP_FAR = 30;
@@ -287,6 +290,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
     setLimit(60);
     setOlder([]);
     setNoMoreOlder(false);
+    setOlderAsked(null);
     setReply(null);
     setEditing(null);
     setPicked({});
@@ -604,7 +608,26 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   };
 
   const localExhausted = local.length < limit;
-  const showOlderButton = localExhausted && !noMoreOlder && data.length > 0;
+  // Ob der Server mehr hat, weiß das Gerät nicht: einmal still nachfragen. Bis zur Antwort steht kein Knopf da, ohne
+  // Verbindung schon, dann sagt er, woran es liegt
+  const [olderAsked, setOlderAsked] = useState<string | null>(null);
+  const oldestId = localExhausted && !messagesLoading ? data[data.length - 1]?.id : undefined;
+  const askOlder = !!oldestId && !noMoreOlder && !older.length && olderAsked !== conversationId;
+  useEffect(() => {
+    if (!askOlder) return;
+    const oldest = data[data.length - 1]!;
+    let live = true;
+    void auth
+      .apiGet<{ messages: unknown[] }>(`/api/v1/conversations/${encodeURIComponent(conversationId)}/messages?before=${encodeURIComponent(oldest.created_at)}&before_id=${oldest.id}&limit=1`)
+      .then((r) => live && !r.messages.length && setNoMoreOlder(true))
+      .catch(() => undefined)
+      .finally(() => live && setOlderAsked(conversationId));
+    return () => {
+      live = false;
+    };
+  }, [askOlder, oldestId, auth, conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reserve = useReserveToastSpace(!blockedReason);
+  const showOlderButton = localExhausted && !noMoreOlder && data.length > 0 && !askOlder;
 
   // Sprung zu einer Nachricht (Suche): Liegt sie auf dem Gerät, zeigt die Liste lokal so weit zurück; sonst holt der
   // Server alles von der ältesten gezeigten bis zu ihr (`until_id`), damit im Verlauf keine Lücke entsteht.
@@ -663,6 +686,10 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   useEffect(() => setGoal(null), [linkedId]); // ein neuer Treffer der Suche geht vor
 
   const scrollTries = useRef(0);
+  // Eine Umfrage ist oft höher als der Platz und wächst noch, wenn ihre Antworten geladen sind: Ihr Anfang mit der Frage
+  // steht oben (`viewPosition` 1, die Liste ist umgedreht), bis jemand selbst rollt oder sie sich gesetzt hat
+  const settling = useRef<{ id: string; until: number } | null>(null);
+  const spot = (index: number, m: MessageRow | undefined) => ({ index, animated: false, ...(m?.poll_kind ? { viewPosition: 1, viewOffset: -8 } : { viewPosition: 0.5 }) });
   useEffect(() => {
     if (!focusId || !inData || jumped.current === focusId) return;
     jumped.current = focusId;
@@ -671,11 +698,13 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
     // Bleibt hervorgehoben, solange die Unterhaltung offen ist: Wer aus der Suche kommt, soll die Stelle wiederfinden
     setFocused(focusId);
     let index = data.findIndex((m) => m.id === focusId);
+    const target = data[index];
+    settling.current = target.poll_kind ? { id: focusId, until: Date.now() + POLL_SETTLES_MS } : null;
     if (index > JUMP_FAR) {
       setFromId(data[index - JUMP_AFTER].id);
       index = JUMP_AFTER;
     }
-    requestAnimationFrame(() => list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: false }));
+    requestAnimationFrame(() => list.current?.scrollToIndex(spot(index, target)));
   }, [focusId, goal, inData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Aktionen stabil halten, damit memoisierte Zeilen nicht bei jedem Tippen neu gezeichnet werden
@@ -828,7 +857,14 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
               // Zeilen unterschiedlicher Höhe: grob in die Nähe, zeichnen und messen lassen, dann erneut genau
               if (scrollTries.current++ >= SCROLL_TRIES) return;
               list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
-              setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: false }), SCROLL_RETRY_MS);
+              setTimeout(() => list.current?.scrollToIndex(spot(info.index, visible[info.index])), SCROLL_RETRY_MS);
+            }}
+            onScrollBeginDrag={() => (settling.current = null)}
+            onContentSizeChange={() => {
+              const s = settling.current;
+              if (!s || Date.now() > s.until) return;
+              const index = visible.findIndex((m) => m.id === s.id);
+              if (index >= 0) requestAnimationFrame(() => settling.current === s && list.current?.scrollToIndex(spot(index, visible[index])));
             }}
             data={visible}
             keyExtractor={(m) => m.id}
@@ -874,7 +910,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
           {rulesBlocked ? <Button testID="rules-open" kind="secondary" label={tr('chat.rulesOpen')} onPress={() => router.push('/profile/rules' as never)} /> : null}
         </View>
       ) : (
-        <View style={[styles.composerWrap, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
+        <View onLayout={reserve} style={[styles.composerWrap, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
           {reply || editing ? (
             // Antwort oder Bearbeiten: Marke im Akzent, darunter der zitierte Text (Entwurf Gruppenchat)
             <View style={styles.replyBar}>

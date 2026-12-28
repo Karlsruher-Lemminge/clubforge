@@ -130,7 +130,7 @@ function Summary({ rudelId, onPending }: { rudelId?: string; onPending?: (n: num
   const [pending, setPending] = useState<ReportGroup[] | null>(null);
   useFocusEffect(
     useCallback(() => {
-      const q = new URLSearchParams({ status: 'pending' });
+      const q = new URLSearchParams({ status: 'pending', limit: '500' });
       if (rudelId) q.set('rudel_id', rudelId);
       auth
         .apiGet<{ reports: ReportGroup[] }>(`/api/v1/reports?${q.toString()}`)

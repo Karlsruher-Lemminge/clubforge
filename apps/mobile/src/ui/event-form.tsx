@@ -8,7 +8,7 @@
  */
 import { cap, dateLocale, fmtDateValue, fmtDay, fmtDuration, fmtTime, fmtWall, isDateValue, isTime, localDate, MAX_OPEN_DAYS, meetingAndPlace, meetingService, meetingText, minutesBetween, OPENS_NOW, type OpensChoice, opensChoice, opensTooLate, opensWall, placeLabel, readInvitation, rsvpOpensOf, shiftWall, todayValue, toRsvpOpens, type UsualTime, usualTimes } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
-import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
 
 import { useGroupTone } from '../group-tones';
@@ -1062,11 +1062,22 @@ export function EventForm({
     </>
   );
 
+  // „Mehr“ klappt eigene Zeilen bis ans Ende der Karte auf: Erst wenn sie gewachsen ist, rollt sie ins Bild
+  const card = useRef<View>(null);
+  const extrasRow = useRef<View>(null);
+  const extrasOpening = useRef(false);
+  const reveal = useContext(ScreenReveal);
+  const cardGrew = () => {
+    if (extrasOpening.current) reveal(extrasRow.current, card.current);
+    extrasOpening.current = false;
+  };
+
   // Ab Tablet-Breite steht das Optionale rechts daneben, sonst hinter „Mehr“
   return (
     <View testID="event-form" style={{ width: '100%', flexDirection: cols ? 'row' : 'column', alignItems: cols ? 'flex-start' : 'stretch', gap: cols ? 28 : 18 }}>
       <View style={[column, { gap: 18 }]}>
         {detailsOnly ? null : whenBlock}
+        <View ref={card} collapsable={false} onLayout={cardGrew}>
         <Group>
           {whereRow}
           {whoRow}
@@ -1075,10 +1086,11 @@ export function EventForm({
               <TemplateList templates={own} selected={tpl} onPick={(tp) => (applyTemplate(tp), toggle('template'))} />
             </FormRow>
           ) : null}
-          {cols ? null : <FormRow id="extras" label={tr('calendar.form.rowExtras')} value={extras || tr(detailsOnly ? 'calendar.form.extrasHintDetails' : 'calendar.form.extrasHint')} open={!!open.extras} onToggle={() => toggle('extras')} />}
+          {cols ? null : <FormRow id="extras" label={tr('calendar.form.rowExtras')} value={extras || tr(detailsOnly ? 'calendar.form.extrasHintDetails' : 'calendar.form.extrasHint')} open={!!open.extras} box={extrasRow} onToggle={() => ((extrasOpening.current = !open.extras), toggle('extras'))} />}
           {!cols && open.extras && intro ? <Text style={{ fontSize: FS.sm, color: t.muted, paddingLeft: 28, paddingRight: 14, paddingVertical: 10 }}>{intro}</Text> : null}
           {!cols && open.extras ? optional : null}
         </Group>
+        </View>
         {setFooter ? null : <View style={{ gap: 8 }}>{footer}</View>}
       </View>
       {cols ? (
@@ -1092,11 +1104,12 @@ export function EventForm({
 }
 
 /** Zeile der Karte mit Bezeichnung und aktuellem Wert; ein Tipp klappt die Eingaben darunter auf. `nested`: unter „Mehr“. */
-function FormRow({ id, label, value, open, nested, onToggle, children }: { id: string; label: string; value: string; open: boolean; nested?: boolean; onToggle: () => void; children?: ReactNode }) {
+function FormRow({ id, label, value, open, nested, box, onToggle, children }: { id: string; label: string; value: string; open: boolean; nested?: boolean; /** eigener Griff auf die Zeile */ box?: RefObject<View | null>; onToggle: () => void; children?: ReactNode }) {
   const t = useTheme();
   const Chevron = open ? ChevronUp : ChevronDown;
   const reveal = useContext(ScreenReveal);
-  const row = useRef<View>(null);
+  const own = useRef<View>(null);
+  const row = box ?? own;
   const opening = useRef(false);
   const inset = nested ? 28 : 14;
   return (

@@ -38,6 +38,7 @@ interface WebCalendar extends Omit<CalendarForm, 'domains'> {
   last_seen_at: string | null;
 }
 interface Links {
+  id: string;
   url: string;
   ics_url: string;
   embed: string;
@@ -63,7 +64,9 @@ export default function WebCalendarAdmin() {
   const [saved, setSaved] = useState<CalendarForm>(EMPTY);
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [links, setLinks] = useState<{ at: string; of: Links } | null>(null);
+  // Je Kalender, bis man sie ausblendet: Der Server nennt sie kein zweites Mal
+  const [links, setLinks] = useState<Record<string, Links>>({});
+  const hide = (id: string) => setLinks(({ [id]: _, ...rest }) => rest);
   const words = { events: terms.event.other, groups: terms.group.other };
   const { wrap } = a;
 
@@ -87,7 +90,7 @@ export default function WebCalendarAdmin() {
     const r = await act(() => auth.apiSend<Links>('POST', BASE, toBody(form)), tr('admin.webcal.created'));
     if (!r) return;
     show(false);
-    setLinks({ at: 'form', of: r.value });
+    setLinks((cur) => ({ ...cur, [r.value.id]: r.value }));
   };
   const update = async (id: string) => {
     const r = await act(() => auth.apiSend<WebCalendar>('PUT', `${BASE}/${id}`, toBody(form)), tr('admin.saved'));
@@ -95,17 +98,16 @@ export default function WebCalendarAdmin() {
   };
   const renew = async (id: string) => {
     const r = await act(() => auth.apiSend<Links>('POST', `${BASE}/${id}/link`, {}), tr('admin.saved'));
-    if (r) setLinks({ at: id, of: r.value });
+    if (r) setLinks((cur) => ({ ...cur, [id]: r.value }));
   };
   const remove = async (id: string) => {
     if (!(await act(() => auth.apiSend('DELETE', `${BASE}/${id}`), tr('admin.webcal.removed')))) return;
     show(false);
-    setLinks(null);
+    hide(id);
   };
   const set = (change: Partial<CalendarForm>) => setForm({ ...form, ...change });
   const edit = (c: WebCalendar) => {
     setEditing(c.id);
-    setLinks(null);
     // eine inzwischen private Gruppe steht nicht mehr zur Wahl und darf das Speichern nicht verhindern
     const next = { name: c.name, rudel_ids: c.rudel_ids.filter((id) => groups.some((g) => g.id === id)), groups_only: c.groups_only, days: c.days, show_location: c.show_location, theme: c.theme, domains: c.domains.join(', ') };
     setForm(next);
@@ -181,16 +183,15 @@ export default function WebCalendarAdmin() {
                     <ConfirmButton testID={`webcal-remove-${c.id}`} label={tr('admin.remove')} confirm={tr('admin.webcal.removeConfirm')} disabled={a.busy} onPress={() => void remove(c.id)} />
                   </View>
                 </Topic>
-                {links?.at === c.id ? <View style={{ padding: 14, paddingTop: 0 }}><LinkBox links={links.of} onDone={() => setLinks(null)} /></View> : null}
+                {links[c.id] ? <View style={{ padding: 14, paddingTop: 0 }}><LinkBox links={links[c.id]!} onDone={() => hide(c.id)} /></View> : null}
               </View>
             ))}
           </Group>
         )}
 
-        {links?.at === 'form' ? <LinkBox links={links.of} onDone={() => setLinks(null)} /> : null}
         {list ? (
           <View testID="webcal-form">
-            <AddPanel testID="webcal-add" label={tr('admin.webcal.new')} open={open && !editing} onOpen={(v) => (setLinks(null), show(v))}>
+            <AddPanel testID="webcal-add" label={tr('admin.webcal.new')} open={open && !editing} onOpen={show}>
               {fields}
             </AddPanel>
           </View>

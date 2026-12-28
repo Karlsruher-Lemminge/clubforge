@@ -34,6 +34,7 @@ import { FAMILY, FS } from '../../src/ui/fonts';
 import { Plus, X } from '../../src/ui/icons';
 import { Button, Group, IconButton, NavyHeader, Screen, SwitchRow, Text, TextField, TextInput, useTextScale } from '../../src/ui/kit';
 import { CARD_RADIUS, focusRing, INPUT_RADIUS, markInk, type Theme, useChoiceLook, useTheme } from '../../src/ui/theme';
+import { useReserveToastSpace } from '../../src/ui/toast-space';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const VISIBILITIES: PollResultsVisibility[] = ['immediate', 'after_vote', 'after_close'];
@@ -70,6 +71,7 @@ export default function PollNew() {
   const dl = dateLocale(locale);
   // Große Schrift: alles untereinander, der Fuß gehört dann zum Inhalt, sonst bliebe zum Ausfüllen kaum Platz
   const stack = useTextScale() >= 1.5;
+  const reserve = useReserveToastSpace(!stack);
   const { conv, occ, ride } = useLocalSearchParams<{ conv: string; occ?: string; ride?: string }>();
   const { conversation } = useConversation(conv ?? '');
   const [kind, setKind] = useState<PollKind>('choice');
@@ -301,7 +303,7 @@ export default function PollNew() {
         </View>
       </Screen>
       {stack ? null : (
-        <View style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
+        <View onLayout={reserve} style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
           <View style={styles.band}>{send}</View>
         </View>
       )}

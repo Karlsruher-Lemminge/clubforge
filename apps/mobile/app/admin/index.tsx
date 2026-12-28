@@ -16,7 +16,7 @@ import { useSession } from '../../src/session';
 import { type AdminArea, AdminPage, AreaSearch, findAreas, Hint, NAV_MIN_WIDTH, OpenBadge, useAdminAreas, useAdminCounts } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Flag, type IconType, ImageIcon, Mail, Plug, RefreshCw, Shield, Users, UserX } from '../../src/ui/icons';
-import { Button, Group, ListRow, Section, Skeleton, Text, useTextScale } from '../../src/ui/kit';
+import { Button, Group, ListRow, SearchToTop, Section, Skeleton, Text, useTextScale } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
 /** Antwort von `/admin/setup`: was vor dem Start noch fehlt */
@@ -84,6 +84,7 @@ export default function AdminHome() {
 
   const waiting = [
     { key: 'reports', icon: Flag, n: open.reports, href: '/admin/reports' },
+    { key: 'images', icon: ImageIcon, n: open.images, href: '/admin/reports' },
     { key: 'conflicts', icon: RefreshCw, n: open.conflicts, href: '/admin/member-source' },
     { key: 'deletions', icon: UserX, n: open.deletions, href: '/admin/deletion-requests' },
     { key: 'plugins', icon: Plug, n: integrations ? incomplete : 0, href: '/admin/plugins' },
@@ -140,7 +141,11 @@ export default function AdminHome() {
 
       <View testID="admin-areas" style={{ gap: 18 }}>
         {/* Breit steht dieselbe Suche schon über dem Menü links */}
-        {wide ? null : <AreaSearch testID="admin-search" value={query} onChange={setQuery} onSubmit={() => found[0] && go(found[0].href)()} />}
+        {wide ? null : (
+          <SearchToTop hits={query.trim() ? found.map((i) => i.testID).join() : 'all'}>
+            {(field) => <AreaSearch testID="admin-search" value={query} onChange={setQuery} onSubmit={() => found[0] && go(found[0].href)()} {...field} />}
+          </SearchToTop>
+        )}
         {query.trim() ? (
           found.length ? <Group>{found.map(area)}</Group> : <Hint>{tr('admin.nav.none')}</Hint>
         ) : (

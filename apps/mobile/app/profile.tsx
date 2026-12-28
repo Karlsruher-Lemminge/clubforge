@@ -7,7 +7,7 @@ import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { useGroupTone } from '../src/group-tones';
 import { useAllTerms, useClubConfig, useModule } from '../src/club-config';
@@ -23,6 +23,7 @@ import { pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
 import { LogoImage } from '../src/ui/brand';
 import { openLink } from '../src/ui/club-links';
+import { DiscardDialog } from '../src/ui/confirm';
 import { ClubSwitcher } from '../src/ui/club-switcher';
 import { MenuItems, ProfilePlugins, useMenuItems } from '../src/ui/extensions';
 import { FAMILY, FS } from '../src/ui/fonts';
@@ -136,11 +137,8 @@ function ClubBlock() {
   const { logout, removeClub } = useSession();
   const { multi, active } = useClubs();
   const [switching, setSwitching] = useState(false);
-  const remove = () =>
-    Alert.alert(tr('profile.club.removeTitle', { name: brand.name }), tr('profile.club.removeBody'), [
-      { text: tr('common.cancel'), style: 'cancel' },
-      { text: tr('profile.remove'), style: 'destructive', onPress: () => void removeClub() },
-    ]);
+  // Kein `Alert`: Der tut im Web und in der Desktop-App nichts
+  const [removing, setRemoving] = useState(false);
   const half = { flexGrow: 1, flexBasis: 0, minWidth: 140, minHeight: 48 } as const;
   return (
     <View testID={multi ? 'club-section' : 'profile-club'} style={{ gap: 10 }}>
@@ -166,9 +164,18 @@ function ClubBlock() {
       </View>
       {multi ? (
         <>
-          <Button kind="ghost" color={t.danger} testID="club-remove" style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} label={tr('profile.club.remove')} onPress={remove} />
+          <Button kind="ghost" color={t.danger} testID="club-remove" style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} label={tr('profile.club.remove')} onPress={() => setRemoving(true)} />
           <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('profile.club.body', { name: brand.name })}</Text>
           <ClubSwitcher visible={switching} onClose={() => setSwitching(false)} />
+          {removing ? (
+            <DiscardDialog
+              testID="club-remove-dialog"
+              title={tr('profile.club.removeTitle', { name: brand.name })}
+              body={tr('profile.club.removeBody')}
+              stay={{ testID: 'club-remove-cancel', label: tr('common.cancel'), onPress: () => setRemoving(false) }}
+              discard={{ testID: 'club-remove-confirm', label: tr('profile.remove'), onPress: () => (setRemoving(false), void removeClub()) }}
+            />
+          ) : null}
         </>
       ) : null}
     </View>

@@ -45,7 +45,8 @@
       "one": ", {count} waiting",
       "other": ", {count} waiting"
     },
-    "none": "No RSVPs yet"
+    "none": "No RSVPs yet",
+    "nobody": "Nobody going"
   },
   "answerNow": "Answer",
   "waitlistPos": "Waitlist {pos}",

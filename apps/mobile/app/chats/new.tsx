@@ -21,8 +21,9 @@ import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Check, Search, X } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
-import { Avatar, Button, KeyboardSafe, NavyHeader, Screen, Tag, Text, TextField, TextInput, useTextScale } from '../../src/ui/kit';
+import { Avatar, Button, KeyboardSafe, NavyHeader, Screen, Tag, Text, TextField, TextInput, useTextScale, useTightForKeyboard } from '../../src/ui/kit';
 import { focusRing, INPUT_RADIUS, markInk, RADIUS, statusFill, type Theme, useTheme } from '../../src/ui/theme';
+import { useReserveToastSpace } from '../../src/ui/toast-space';
 
 const MAX_OTHERS = 9; // zusammen mit mir höchstens 10 Personen
 const FREQUENT_SHOWN = 7;
@@ -42,6 +43,7 @@ export default function NewChat() {
   const topic = useLocalSearchParams<{ thema?: string }>().thema === '1';
   const t = useTheme();
   const stack = useTextScale() >= 1.5;
+  const tight = useTightForKeyboard();
   const tone = useGroupTone();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -138,6 +140,7 @@ export default function NewChat() {
   }
 
   const tokens = rudel ? [{ id: rudel.id, name: rudel.name, testID: `dm-chosen-rudel-${rudel.id}`, remove: () => setRudel(null) }] : chosen.map((c) => ({ ...c, testID: `dm-chosen-${c.id}`, remove: () => toggle(c.id, c.name) }));
+  const reserve = useReserveToastSpace(!tight || tokens.length > 0);
   const searchLabel = fmtTerms(tr(topic ? 'chat.new.searchGroup' : 'chat.new.searchAny'), g, terms);
 
   const hint = note ? (
@@ -234,13 +237,14 @@ export default function NewChat() {
         {/* Bei großer Schrift nähme der Hinweis in der Fußleiste der Liste den Platz */}
         {stack ? hint : null}
       </Screen>
-      <View style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
+      {/* Über der Tastatur gehört der Platz den Personen: ohne Auswahl kein Fuß, mit Auswahl keiner mit Hinweis */}
+      {tight && !tokens.length ? null : <View onLayout={reserve} style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
         <View style={[styles.band, { paddingHorizontal: 0 }]}>
-          {stack ? null : hint}
+          {stack || tight ? null : hint}
           {field}
           <Button testID="dm-start" label={cta} disabled={disabled} onPress={() => void start()} style={{ minHeight: 52, alignSelf: 'stretch' }} />
         </View>
-      </View>
+      </View>}
     </KeyboardSafe>
   );
 }

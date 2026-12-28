@@ -6,11 +6,13 @@ import type { MyApp } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { APP_ICON } from '../../src/ui/app-icons';
 import { openLink } from '../../src/ui/club-links';
+import { MenuItems, useMenuItems } from '../../src/ui/extensions';
 import { FS } from '../../src/ui/fonts';
 import { AppWindow } from '../../src/ui/icons';
 import { whenText } from '../../src/ui/integrations-admin';
@@ -27,6 +29,9 @@ export default function Apps() {
   const [apps, setApps] = useState<MyApp[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // Was die Seitenleiste unter „Apps“ zeigt, steht auch hier: Seiten von Plugins und Links aus Integrationen
+  const menu = useMenuItems();
+  const items = useModule('integrations') ? menu.items : [];
   const load = useCallback(async () => {
     try {
       setApps(await auth.apiGet<MyApp[]>('/api/v1/me/apps'));
@@ -65,7 +70,8 @@ export default function Apps() {
           </>
         ) : null}
         {!apps && !error ? <Loading /> : null}
-        {apps && !apps.length ? <EmptyState testID="apps-none" icon={AppWindow} title={tr('apps.none')} /> : null}
+        <MenuItems items={items} />
+        {apps && !apps.length && !items.length && !menu.isLoading ? <EmptyState testID="apps-none" icon={AppWindow} title={tr('apps.none')} /> : null}
         {(apps ?? []).map((a) => (
           <Panel key={a.id} testID={`app-${a.id}`}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

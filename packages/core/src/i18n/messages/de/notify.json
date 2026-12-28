@@ -185,7 +185,7 @@
   "deletion_request": "Löschanfrage {member.a.gen} (Vereins-Admins)",
   "problem_report": "Fehlerbericht {member.a.gen} (Vereins-Admins)",
   "data_export_ready": "Datenexport bereit",
-  "personal_key_created": "Neuer Key für den Zugriff durch Programme",
+  "personal_key_created": "Neuer Schlüssel für den Zugriff durch Programme",
   "identity_changed": "Anmeldeweg verknüpft oder entfernt",
   "service_events_blocked": "Programm hat zu viele Termine geändert (Vereins-Admins)",
   "plugin_token_expiring": "Zugang eines Plugins läuft ab (Vereins-Admins)",

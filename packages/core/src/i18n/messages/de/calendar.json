@@ -45,7 +45,8 @@
       "one": ", {count} wartet",
       "other": ", {count} warten"
     },
-    "none": "Noch keine Zusagen"
+    "none": "Noch keine Zusagen",
+    "nobody": "Keine Zusagen"
   },
   "answerNow": "Antworten",
   "waitlistPos": "Warteliste {pos}",

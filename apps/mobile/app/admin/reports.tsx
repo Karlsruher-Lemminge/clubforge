@@ -1,6 +1,6 @@
 /** Vereins-Admin › Meldungen (F-CHAT-08, F-ADM-06): was auf eine Entscheidung wartet und, getrennt davon, Verhaltensregeln, Bildfreigabe und Wortfilter. */
 import { imageApproval } from '@clubforge/core';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
@@ -9,7 +9,7 @@ import { useIsClubAdmin, useRules } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useSession } from '../../src/session';
-import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
+import { AdminPage, Hint, toReview, useAdminAction, useShareCounts } from '../../src/ui/admin';
 import { Topic, UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { ImageApprovals } from '../../src/ui/image-approvals';
@@ -29,6 +29,9 @@ export default function AdminReports() {
   const [open, setOpen] = useState<'rules' | 'filter' | null>(null);
   const [pending, setPending] = useState<number | null>(null);
   const [waiting, setWaiting] = useState(0);
+  const share = useShareCounts();
+  const onPending = useCallback((reports: number) => (setPending(reports), share({ reports })), [share]);
+  const onImages = useCallback((images: number) => (setWaiting(images), share({ images })), [share]);
   const toggle = (k: 'rules' | 'filter') => () => setOpen(open === k ? null : k);
   return (
     <AdminPage testID="admin-reports" title={tr('admin.reports.title')} subtitle={isClubAdmin ? tr('admin.reports.subtitle') : undefined} action={images}>
@@ -37,14 +40,14 @@ export default function AdminReports() {
         value={tab}
         onChange={setTab}
         options={[
-          { key: 'queue', label: tr('admin.reports.tabQueue'), count: pending === null ? undefined : pending + waiting, testID: 'reports-tab-queue' },
+          { key: 'queue', label: tr('admin.reports.tabQueue'), count: toReview({ reports: pending ?? undefined, images: waiting }), testID: 'reports-tab-queue' },
           { key: 'rules', label: tr('admin.reports.tabRules'), testID: 'reports-tab-rules' },
         ]}
       />
       {tab === 'queue' ? (
         <>
-          <ImageApprovals onCount={setWaiting} />
-          <ReportQueue summary onPending={setPending} />
+          <ImageApprovals onCount={onImages} />
+          <ReportQueue summary onPending={onPending} />
           {isClubAdmin ? <Hint>{tr('admin.reports.escalates', { compound: g.compound, groups: g.other })}</Hint> : null}
         </>
       ) : (

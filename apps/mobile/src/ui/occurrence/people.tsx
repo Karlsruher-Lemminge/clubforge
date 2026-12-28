@@ -3,7 +3,7 @@ import { seats, statusLabel } from '@clubforge/core';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { type OccurrenceRow, useParticipants } from '../../data';
+import { type OccurrenceRow, useNowIso, useParticipants } from '../../data';
 import { useI18n } from '../../i18n';
 import { useMe } from '../../session';
 import { ExportParticipants } from '../export';
@@ -50,11 +50,13 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
   const joined = rest ? tr('calendar.detail.namesMore', { names: names.join(', '), count: rest }) : names.join(', ');
   const guests = o.guests ? tr('calendar.detail.withGuests', { count: o.guests }) : null;
   const empty = !hidden && people.length === 0 && !taken;
-  const subtitle = hidden ? tr('calendar.listHidden') : empty ? tr('calendar.noRsvps') : (guests ?? joined);
+  // Vorbei oder abgesagt: Niemand kann mehr zusagen, freie Plätze und Aufforderungen führen ins Leere
+  const over = o.end_at <= useNowIso() || !!o.cancelled_at;
+  const subtitle = hidden ? tr('calendar.listHidden') : empty ? (over ? null : tr('calendar.noRsvps')) : (guests ?? joined);
   const shown = all ? people : people.slice(0, PEOPLE_SHOWN);
   // Verantwortliche exportieren auch eine leere Liste
   const foldable = !hidden && (people.length > 0 || !!o.i_am_responsible || !!o.may_edit);
-  const missing = o.min_participants ? o.min_participants - (o.going ?? 0) : 0;
+  const missing = o.min_participants && !over ? o.min_participants - (o.going ?? 0) : 0;
   const going = seats(o, locale);
   return (
     <FoldRow
@@ -69,6 +71,8 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
               {o.capacity ? tr('calendar.ofCapacity', { capacity: o.capacity }) : ''}
               {tr('calendar.goingWord')}
             </>
+          ) : over ? (
+            tr('calendar.seats.nobody')
           ) : o.capacity ? (
             tr('calendar.seats.free', { count: o.capacity })
           ) : (

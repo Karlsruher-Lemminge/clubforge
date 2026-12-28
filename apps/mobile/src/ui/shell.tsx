@@ -126,7 +126,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Brand t={t} size={44} />
           </View>
           {/* In niedrigen Fenstern (auch Handy quer) scrollt nur die Mitte; Verein, Abgleich und „Abmelden“ bleiben erreichbar */}
-          <ScrollView testID="nav-scroll" style={{ flex: 1 }} contentContainerStyle={{ gap: 8 }} alwaysBounceVertical={false}>
+          <SideScroll t={t}>
             <View accessibilityRole="menu" style={{ gap: 2, paddingHorizontal: 12 }}>
               {main.map(side)}
               {modules.integrations ? <SidebarApps /> : null}
@@ -134,7 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
               {own.map(side)}
             </View>
             <ClubLinks variant="sidebar" />
-          </ScrollView>
+          </SideScroll>
           <SyncStatus t={t} />
           <View style={{ paddingHorizontal: 12 }}>
             <Pressable
@@ -260,6 +260,47 @@ const initialsOf = (name: string) =>
     .slice(0, 2)
     .join('')
     .toUpperCase();
+
+/** Mitte der Seitenleiste; liegt darunter noch etwas, sagt es ein Pfeil am unteren Rand, der auch dorthin scrollt. */
+function SideScroll({ t, children }: { t: Theme; children: ReactNode }) {
+  const { t: tr } = useI18n();
+  const ref = useRef<ScrollView>(null);
+  const at = useRef({ y: 0, view: 0, content: 0 });
+  const [more, setMore] = useState(false);
+  const measure = (part: Partial<typeof at.current>) => {
+    Object.assign(at.current, part);
+    const { y, view, content } = at.current;
+    setMore(view > 0 && content - view - y > 8);
+  };
+  return (
+    <View style={{ flex: 1, minHeight: 0 }}>
+      <ScrollView
+        ref={ref}
+        testID="nav-scroll"
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: 8 }}
+        alwaysBounceVertical={false}
+        scrollEventThrottle={50}
+        onScroll={(e) => measure({ y: e.nativeEvent.contentOffset.y })}
+        onLayout={(e) => measure({ view: e.nativeEvent.layout.height })}
+        onContentSizeChange={(_w, h) => measure({ content: h })}
+      >
+        {children}
+      </ScrollView>
+      {more ? (
+        <Pressable
+          testID="nav-more"
+          accessibilityRole="button"
+          accessibilityLabel={tr('nav.more')}
+          onPress={() => ref.current?.scrollTo({ y: at.current.y + at.current.view * 0.8, animated: true })}
+          style={({ pressed, ...s }) => [styles.sideMore, { backgroundColor: navBg(t) }, (s as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
+        >
+          <ChevronDown size={18} color={t.onNavy} strokeWidth={2.2} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
 
 function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | typeof BELL; active: boolean; t: Theme; count: number }) {
   const Icon = item.icon;
@@ -454,13 +495,19 @@ interface Notice {
 const inForeground = (s: string | null | undefined): boolean => s !== 'background' && s !== 'inactive';
 
 /** Ergebnisse von Commands, die die Person wissen muss: Ablehnung oder Warteliste statt Platz. */
+/** So lange am Termin sichtbar, gilt ein Hinweis zur Warteliste als gesehen */
+const SEEN_HERE_MS = 3000;
+
 function ResultToasts() {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
   const db = usePowerSync();
-  const { data: all } = useQuery<ResultRow>(Q_UNSEEN_RESULTS);
+  const { data: unseen } = useQuery<ResultRow>(Q_UNSEEN_RESULTS);
+  // Am Termin gesehen und schon so gespeichert: steht noch, bis jemand den Hinweis schließt oder die Seite verlässt
+  const [kept, setKept] = useState<ResultRow[]>([]);
+  const all = useMemo(() => (kept.length ? [...kept.filter((k) => !unseen.some((r) => r.id === k.id)), ...unseen] : unseen), [kept, unseen]);
   const space = useToastSpace();
   const path = usePathname();
   // Was ein offener Melde-Dialog selbst zeigt, erst nach dem Schließen
@@ -494,7 +541,14 @@ function ResultToasts() {
     return out;
   }, [data, g, terms, tr, locale]);
 
-  const markSeen = useCallback((ids: string[]) => db.execute(`UPDATE command_result SET seen = 1 WHERE id IN (${ids.map(() => '?').join(',')})`, ids), [db]);
+  const store = useCallback((ids: string[]) => db.execute(`UPDATE command_result SET seen = 1 WHERE id IN (${ids.map(() => '?').join(',')})`, ids), [db]);
+  const markSeen = useCallback(
+    async (ids: string[]) => {
+      await store(ids);
+      setKept((cur) => (cur.some((r) => ids.includes(r.id)) ? cur.filter((r) => !ids.includes(r.id)) : cur));
+    },
+    [store],
+  );
   // Erfolgreiche Ergebnisse ohne Hinweis sofort als gesehen markieren
   useEffect(() => {
     const shown = new Set(messages.flatMap((m) => m.ids));
@@ -519,6 +573,18 @@ function ResultToasts() {
     const sub = AppState.addEventListener('change', (s) => setActive(inForeground(s)));
     return () => sub.remove();
   }, []);
+  // Die Warteliste steht auch am Termin selbst: Wer ihn offen hat, weiß Bescheid, nach einem Neustart käme der Hinweis sonst wieder
+  const here = messages.filter((m) => !m.error && !!m.open && m.open !== 'bell' && path === `/events/${m.open.occurrence}`).flatMap((m) => m.ids).join();
+  useEffect(() => {
+    if (!active || !here) return;
+    const timer = setTimeout(() => {
+      const ids = here.split(',');
+      setKept(data.filter((r) => ids.includes(r.id)));
+      void store(ids);
+    }, SEEN_HERE_MS);
+    return () => clearTimeout(timer);
+  }, [active, here]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setKept((cur) => (cur.length ? [] : cur)), [path]);
   const reported = useRef(new Set<string>());
   useEffect(() => {
     if (!active) return;
@@ -575,6 +641,7 @@ const styles = StyleSheet.create({
   sidebar: { flexShrink: 0, width: 276, gap: 8 },
   sideBrand: { padding: 20, paddingBottom: 12 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
+  sideMore: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 32, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.2)' },
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 44, borderRadius: INPUT_RADIUS },
   mark: { borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   activeBar: { position: 'absolute', left: -12, top: 8, bottom: 8, width: 4, borderTopRightRadius: 2, borderBottomRightRadius: 2 },

@@ -2,7 +2,7 @@
  * Glocke: Benachrichtigungen in der App (F-NOT-01). Oben, was auf eine Entscheidung wartet, darunter die Tage; Gleiches
  * steht gebündelt mit Anzahl und lässt sich öffnen (`arrangeBell` in core). Antippen markiert gelesen und öffnet das Ziel.
  */
-import { arrangeBell, type BellBundle, dateLocale, fmtDayLong, fmtTerms, fmtTime, localDate, markAllNotificationsRead, markNotificationsRead } from '@clubforge/core';
+import { arrangeBell, needsReview, type BellBundle, dateLocale, fmtDayLong, fmtTerms, fmtTime, localDate, markAllNotificationsRead, markNotificationsRead } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
@@ -12,6 +12,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useAllTerms } from '../src/club-config';
 import { useIsClubAdmin, useNotifications, useUnreadNotifications } from '../src/data';
 import { useI18n } from '../src/i18n';
+import { useReviews } from '../src/reviews';
 import { useMe } from '../src/session';
 import { FS } from '../src/ui/fonts';
 import { Bell as BellIcon, CalendarDays, Car, ChevronDown, ChevronRight, ChevronUp, Flag, type IconType, ListChecks, MessageCircle, Newspaper, Users, Wrench } from '../src/ui/icons';
@@ -54,7 +55,8 @@ export default function Bell() {
   const clubAdmin = useIsClubAdmin();
   const terms = useAllTerms();
   const dl = dateLocale(locale);
-  const { waiting, days } = useMemo(() => arrangeBell(data, { clubAdmin }), [data, clubAdmin]);
+  const open = useReviews(useMemo(() => data.some(needsReview), [data]));
+  const { waiting, days } = useMemo(() => arrangeBell(data, { clubAdmin, open }), [data, clubAdmin, open]);
   const today = localDate(new Date().toISOString());
   const yesterday = localDate(new Date(Date.now() - 86_400_000).toISOString());
   const readAll = (

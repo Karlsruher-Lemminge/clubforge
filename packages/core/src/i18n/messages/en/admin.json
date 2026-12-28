@@ -80,6 +80,10 @@
         "one": "Review a report",
         "other": "Review reports"
       },
+      "images": {
+        "one": "Approve an image or video",
+        "other": "Approve images and videos"
+      },
       "deletions": {
         "one": "Deletion request",
         "other": "Deletion requests"
@@ -1462,7 +1466,7 @@
       "warning": "The source lists {email} as the first address. Once linked, this person signs in with it and gets the account with all its rights. Confirm only if you are sure it is the same person.",
       "other": "Someone else",
       "saveOther": "Create as a separate person",
-      "savedOther": "The next sync creates this person as a new member.",
+      "savedOther": "The next sync creates this person as a new member. Then decide who uses the shared address.",
       "choose": "Choose a person",
       "save": "Link with {name}",
       "saved": "Linked. The next sync brings in the data."

@@ -17,7 +17,8 @@ export interface BellItem {
 
 /**
  * Regeln, deren Einträge eine Entscheidung brauchen. Ob sie gefallen ist, weiß das Gerät nicht: Es wartet, was noch
- * ungelesen ist; danach steht der Eintrag an seinem Tag. `hours`: Frist, nach der nichts mehr zu entscheiden ist.
+ * ungelesen ist; danach steht der Eintrag an seinem Tag. Für Meldungen und Bilder sagt es der Server (`OpenReviews`).
+ * `hours`: Frist, nach der nichts mehr zu entscheiden ist.
  */
 export const BELL_DECISIONS: Record<string, { hours?: number }> = {
   report_new: {},
@@ -86,6 +87,12 @@ export interface BellBundle<T extends BellItem = BellItem> {
   target: string | null;
 }
 
+/** Was der Server noch als offen nennt, je gemeldetem Inhalt bzw. Bild ein Eintrag. Ohne Verbindung fehlt es. */
+export interface OpenReviews {
+  reports: { id: string; escalated: boolean }[];
+  images: { rudel_id: string | null }[];
+}
+
 export interface BellView<T extends BellItem = BellItem> {
   waiting: BellBundle<T>[];
   days: { day: string; bundles: BellBundle<T>[] }[];
@@ -96,6 +103,18 @@ export function awaitsDecision(n: BellItem, now: number): boolean {
   if (n.read_at || !Object.hasOwn(BELL_DECISIONS, n.type)) return false;
   const { hours } = BELL_DECISIONS[n.type]!;
   return hours === undefined || now - Date.parse(n.created_at) < hours * 3_600_000;
+}
+
+/** Wartet hier etwas, dessen Stand nur der Server kennt? */
+export const needsReview = (n: BellItem): boolean => !n.read_at && ['report_new', 'report_escalated', 'image_pending'].includes(n.type);
+
+/** Offene Bilder hinter einem Eintrag: Er führt zur Gruppe oder, für den ganzen Verein, in die Verwaltung. */
+const imagesAt = (url: string | null, images: OpenReviews['images']) => images.filter((i) => !url?.startsWith('/groups/') || url === `/groups/${i.rudel_id}`).length;
+
+/** Schon entschieden: Der Eintrag gehört an seinen Tag, auch ungelesen. */
+function decided(n: BellItem, open: Partial<OpenReviews>): boolean {
+  if (n.type === 'image_pending') return !!open.images && !imagesAt(n.target_url, open.images);
+  return needsReview(n) && n.type !== 'image_pending' && !!open.reports && !open.reports.some((r) => n.target_url === `/reports/${r.id}`);
 }
 
 const WAITING = 'wait';
@@ -117,7 +136,7 @@ function targetOf(items: BellItem[], clubAdmin: boolean): string | null {
   return clubAdmin ? (ADMIN_OVERVIEW[first.type] ?? null) : null;
 }
 
-function bundle<T extends BellItem>(items: T[], scope: string, clubAdmin: boolean): BellBundle<T>[] {
+function bundle<T extends BellItem>(items: T[], scope: string, clubAdmin: boolean, open: Partial<OpenReviews> = {}): BellBundle<T>[] {
   const by = new Map<string, T[]>();
   for (const n of items) {
     const key = bundleKey(n, scope);
@@ -129,28 +148,32 @@ function bundle<T extends BellItem>(items: T[], scope: string, clubAdmin: boolea
   return [...by].map(([key, list]) => {
     const type = waits ? taskOf(list[0]!.type) : list[0]!.type;
     const reports = waits && type === 'report_new';
+    // Vereins-Admins landen in der Übersicht: Dort und in der Verwaltung muss dieselbe Zahl stehen wie hier
+    const all = waits && clubAdmin ? (reports ? open.reports : type === 'image_pending' ? open.images : undefined) : undefined;
+    const images = waits && type === 'image_pending' && open.images;
+    const count = all ? all.length : reports ? distinct(list) : images ? Math.min(list.length, images.length) : list.length;
     return {
       key,
       type,
       items: list,
       latest: list[0]!,
       unread: list.filter((n) => !n.read_at).length,
-      count: reports ? distinct(list) : list.length,
-      overdue: reports ? distinct(list.filter((n) => n.type === 'report_escalated')) : 0,
-      title: list.length > 1 ? msg(`notify.${waits ? 'task' : 'bundle'}.${type}`, { count: list.length }) : null,
-      target: targetOf(list, clubAdmin),
+      count,
+      overdue: all && reports ? open.reports!.filter((r) => r.escalated).length : reports ? distinct(list.filter((n) => n.type === 'report_escalated')) : 0,
+      title: list.length > 1 || count > 1 ? msg(`notify.${waits ? 'task' : 'bundle'}.${type}`, { count: list.length }) : null,
+      target: all && count > 1 ? ADMIN_OVERVIEW[type]! : targetOf(list, clubAdmin),
     };
   });
 }
 
 /** Einträge der Glocke anordnen. Gebündelt wird über alle wartenden Einträge, sonst nur innerhalb eines Tages (Vereinszeit). */
-export function arrangeBell<T extends BellItem>(items: readonly T[], opts: { clubAdmin: boolean; now?: number }): BellView<T> {
+export function arrangeBell<T extends BellItem>(items: readonly T[], opts: { clubAdmin: boolean; now?: number; open?: Partial<OpenReviews> }): BellView<T> {
   const now = opts.now ?? Date.now();
   const sorted = [...items].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const waiting: T[] = [];
   const days = new Map<string, T[]>();
   for (const n of sorted) {
-    if (awaitsDecision(n, now)) {
+    if (awaitsDecision(n, now) && !decided(n, opts.open ?? {})) {
       waiting.push(n);
       continue;
     }
@@ -160,7 +183,7 @@ export function arrangeBell<T extends BellItem>(items: readonly T[], opts: { clu
     else days.set(day, [n]);
   }
   return {
-    waiting: bundle(waiting, WAITING, opts.clubAdmin),
+    waiting: bundle(waiting, WAITING, opts.clubAdmin, opts.open),
     days: [...days].map(([day, list]) => ({ day, bundles: bundle(list, day, opts.clubAdmin) })),
   };
 }

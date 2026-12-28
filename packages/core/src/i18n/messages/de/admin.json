@@ -80,6 +80,10 @@
         "one": "Meldung prüfen",
         "other": "Meldungen prüfen"
       },
+      "images": {
+        "one": "Bild oder Video freigeben",
+        "other": "Bilder und Videos freigeben"
+      },
       "deletions": {
         "one": "Löschanfrage",
         "other": "Löschanfragen"
@@ -227,8 +231,8 @@
       },
       "personal_api": {
         "label": "Zugriff für Programme",
-        "help": "Eigene Programme und Assistenten greifen mit einem Key in deinem Namen zu. Wer das darf, legst du in den Einstellungen fest.",
-        "off": "Alle Keys ruhen. Nach dem Einschalten gelten sie wieder, solange sie nicht abgelaufen sind."
+        "help": "Eigene Programme und Assistenten greifen mit einem Schlüssel in deinem Namen zu. Wer das darf, legst du in den Einstellungen fest.",
+        "off": "Alle Schlüssel ruhen. Nach dem Einschalten gelten sie wieder, solange sie nicht abgelaufen sind."
       },
       "videos": {
         "label": "Videos",
@@ -533,8 +537,8 @@
     },
     "endSessions": "Alle Sitzungen beenden",
     "keys": {
-      "one": "{count} Key für Programme",
-      "other": "{count} Keys für Programme"
+      "one": "{count} Schlüssel für Programme",
+      "other": "{count} Schlüssel für Programme"
     },
     "assistants": {
       "one": "{count} Assistent",
@@ -543,8 +547,8 @@
     "endTitle": "Alle Sitzungen beenden?",
     "endBody": "Die Person wird überall abgemeldet und bekommt keine Mitteilungen mehr, bis sie sich neu anmeldet.",
     "endKeys": {
-      "one": "{count} Key für Programme wird widerrufen.",
-      "other": "{count} Keys für Programme werden widerrufen."
+      "one": "{count} Schlüssel für Programme wird widerrufen.",
+      "other": "{count} Schlüssel für Programme werden widerrufen."
     },
     "endAssistants": {
       "one": "{count} Assistent wird getrennt.",
@@ -677,7 +681,7 @@
       "app_account": "App-Konten",
       "access": "Freigaben",
       "personal": "Programme",
-      "personal_key": "Keys für Programme",
+      "personal_key": "Schlüssel für Programme",
       "assistant": "Assistenten",
       "app": "Apps",
       "screen": "Bildschirme",
@@ -794,9 +798,9 @@
       "plugin_webhook_enable": "Webhook eines Plugins wieder eingeschaltet",
       "plugin_settings": "Plugin-Einstellungen geändert",
       "access_set": "Freigabe geändert",
-      "personal_key_create": "Key angelegt",
+      "personal_key_create": "Schlüssel angelegt",
       "personal_change": "Änderung über ein Programm",
-      "personal_key_revoke": "Key widerrufen",
+      "personal_key_revoke": "Schlüssel widerrufen",
       "assistant_connect": "Assistent verbunden",
       "assistant_disconnect": "Assistent getrennt",
       "assistant_end_unlisted": "Verbindungen nicht mehr zugelassener Assistenten beendet",
@@ -844,7 +848,7 @@
       "blocked": "gesperrt",
       "reason": "Grund",
       "sessions": "beendete Sitzungen",
-      "keys": "widerrufene Keys",
+      "keys": "widerrufene Schlüssel",
       "connections": "getrennte Assistenten",
       "assistants": "zugelassene Assistenten",
       "local_assistants": "Programme auf dem eigenen Gerät",
@@ -1462,7 +1466,7 @@
       "warning": "In der Quelle steht als erste Adresse {email}. Nach dem Verknüpfen meldet sich diese Person damit an und bekommt das Konto mit allen Rechten. Bestätige nur, wenn du sicher bist, dass es dieselbe Person ist.",
       "other": "Jemand anderes",
       "saveOther": "Als eigene Person anlegen",
-      "savedOther": "Der nächste Abgleich legt diese Person neu an.",
+      "savedOther": "Der nächste Abgleich legt diese Person neu an. Lege danach fest, wer die gemeinsame Adresse benutzt.",
       "choose": "Person wählen",
       "save": "Mit {name} verknüpfen",
       "saved": "Verknüpft. Der nächste Abgleich übernimmt die Daten."

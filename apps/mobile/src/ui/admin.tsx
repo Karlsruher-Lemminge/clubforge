@@ -4,14 +4,15 @@
  */
 import { cap, type ConfigKey, hasSingleAdmin } from '@clubforge/core';
 import { router, useFocusEffect, usePathname } from 'expo-router';
-import { type ReactNode, useCallback, useState } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { fetchJson } from '../auth/types';
 import { useAllTerms, useConfigLoaded, useMarkConfigSent, useModule } from '../club-config';
 import { useClubAdminState } from '../data';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
+import { fetchReviews } from '../reviews';
 import { useSession } from '../session';
 import { leave } from './back';
 import { FAMILY, FS } from './fonts';
@@ -115,34 +116,52 @@ export interface AdminGroup {
 }
 
 export interface AdminCounts {
+  /** Gemeldete Inhalte */
   reports?: number;
+  /** Bilder und Videos vor der Freigabe; sie stehen mit den Meldungen unter „Zu prüfen“ */
+  images?: number;
   deletions?: number;
   conflicts?: number;
 }
 
 // Die Leiste steht auf jeder Seite der Verwaltung: Zahlen höchstens einmal je Minute holen, dazwischen die letzten zeigen
 let counts: { at: number; of: unknown; value: AdminCounts } | null = null;
+const countListeners = new Set<() => void>();
+const keepCounts = (of: unknown, value: AdminCounts, at = Date.now()) => {
+  counts = { at, of, value };
+  countListeners.forEach((l) => l());
+};
+
+/** Alles unter „Zu prüfen“: dieselbe Zahl an der Leiste, in der Übersicht und am Reiter der Seite Meldungen */
+export const toReview = (c: AdminCounts): number | undefined => (c.reports === undefined ? undefined : c.reports + (c.images ?? 0));
+
+/** Die Seite Meldungen lädt selbst: Ihre Zahlen gelten gleich auch in der Leiste. Die übrigen altern weiter. */
+export function useShareCounts(): (part: AdminCounts) => void {
+  const { auth } = useSession();
+  return useCallback((part) => {
+    const cur = counts?.of === auth ? counts : null;
+    keepCounts(auth, { ...cur?.value, ...part }, cur?.at ?? 0);
+  }, [auth]);
+}
 
 /** Was in der Verwaltung wartet, nur online; was nicht lädt, fehlt still. `fresh`: ohne Zwischenstand (Übersicht). */
 export function useAdminCounts(on: boolean, fresh = false): AdminCounts {
   const { auth } = useSession();
   const [value, setValue] = useState<AdminCounts>(counts?.of === auth ? counts.value : {});
+  useEffect(() => {
+    const read = () => counts?.of === auth && setValue(counts.value);
+    countListeners.add(read);
+    return () => void countListeners.delete(read);
+  }, [auth]);
   useFocusEffect(
     useCallback(() => {
       if (!on || (!fresh && counts?.of === auth && Date.now() - counts.at < 60_000)) return;
-      let live = true;
       const get = <T,>(path: string, n: (r: T) => number) => auth.apiGet<T>(path).then(n, () => undefined);
       void Promise.all([
-        get<{ reports: unknown[] }>('/api/v1/reports?status=pending', (r) => r.reports.length),
+        fetchReviews(auth),
         get<{ requests: unknown[] }>('/api/v1/admin/deletion-requests?status=open', (r) => r.requests.length),
         get<{ kind: string; open_conflicts: number }>('/api/v1/admin/member-source', (r) => (r.kind === 'none' ? 0 : r.open_conflicts)),
-      ]).then(([reports, deletions, conflicts]) => {
-        counts = { at: Date.now(), of: auth, value: { reports, deletions, conflicts } };
-        if (live) setValue(counts.value);
-      });
-      return () => {
-        live = false;
-      };
+      ]).then(([reviews, deletions, conflicts]) => keepCounts(auth, { reports: reviews.reports?.length, images: reviews.images?.length, deletions, conflicts }));
     }, [auth, on, fresh]),
   );
   return value;
@@ -173,7 +192,7 @@ export function useAdminAreas(open: AdminCounts = {}): AdminGroup[] {
         area('roles', 'admin-roles-open', ShieldCheck, tr('admin.home.roles'), tr('admin.home.rolesSub')),
         area('member-source', 'admin-quelle', RefreshCw, tr('admin.home.source'), tr('admin.home.sourceSub'), open.conflicts),
         area('sign-in', 'admin-anmeldung', KeyRound, tr('admin.home.auth'), tr('admin.home.authSub')),
-        area('reports', 'admin-meldungen', Flag, tr('admin.home.reports'), tr('admin.home.reportsSub'), open.reports),
+        area('reports', 'admin-meldungen', Flag, tr('admin.home.reports'), tr('admin.home.reportsSub'), toReview(open)),
         area('deletion-requests', 'admin-deletions', UserX, tr('admin.home.deletions'), open.deletions ? tr('admin.home.deletionsOpen', { count: open.deletions }) : tr('admin.home.deletionsSub'), open.deletions),
       ],
     },
@@ -260,6 +279,7 @@ function AdminNav() {
   const t = useTheme();
   const { t: tr } = useI18n();
   const path = usePathname();
+  const { height } = useWindowDimensions();
   const groups = useAdminAreas(useAdminCounts(true));
   const [query, setQuery] = useState('');
   const [, redraw] = useState(0);
@@ -292,7 +312,12 @@ function AdminNav() {
     row({ id: `admin-nav-${a.href.slice('/admin/'.length)}`, label: a.label, icon: a.icon, cur: current(a.href), open: a.open, onPress: () => leave(() => (setQuery(''), router.navigate(a.href as never))) });
   const found = findAreas(groups, query);
   return (
-    <View role="navigation" accessibilityLabel={tr('admin.nav.label')} style={{ width: 252, gap: 8 }}>
+    // Am Rechner bleibt sie beim Scrollen stehen; höher als das Fenster scrollt sie für sich. Der Rand hält den Fokusring frei
+    <View
+      role="navigation"
+      accessibilityLabel={tr('admin.nav.label')}
+      style={[{ width: 252, gap: 8 }, Platform.OS === 'web' ? ({ position: 'sticky', top: 16, maxHeight: Math.max(240, height - 130), overflowY: 'auto', padding: 3, margin: -3, width: 258 } as object) : null]}
+    >
       <AreaSearch testID="admin-nav-search" value={query} onChange={setQuery} onSubmit={() => found[0] && leave(() => (setQuery(''), router.navigate(found[0].href as never)))} />
       {query.trim() ? (
         <View style={{ gap: 2 }}>{found.length ? found.map(link) : <Hint>{tr('admin.nav.none')}</Hint>}</View>
@@ -319,7 +344,7 @@ function AdminNav() {
 }
 
 /** Suchfeld über die Bereiche der Verwaltung (Seitenleiste und Übersicht). */
-export function AreaSearch({ value, onChange, onSubmit, testID }: { value: string; onChange: (v: string) => void; onSubmit?: () => void; testID: string }) {
+export function AreaSearch({ value, onChange, onSubmit, testID, onFocus, onBlur }: { value: string; onChange: (v: string) => void; onSubmit?: () => void; testID: string; onFocus?: () => void; onBlur?: () => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   return (
@@ -331,6 +356,8 @@ export function AreaSearch({ value, onChange, onSubmit, testID }: { value: strin
       value={value}
       onChangeText={onChange}
       onSubmitEditing={onSubmit}
+      onFocus={onFocus}
+      onBlur={onBlur}
       autoCorrect={false}
       autoCapitalize="none"
       style={{ minHeight: 44, paddingHorizontal: 13, borderRadius: INPUT_RADIUS, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, color: t.text, fontSize: Math.max(16, FS.md), fontFamily: FAMILY.regular }}
