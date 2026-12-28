@@ -216,7 +216,7 @@ function Tile({ o: row, now, roomy }: { o: UpcomingRow; now: string; roomy: bool
       style={(s) => [styles.weekItem, { backgroundColor: t.surface2, borderLeftColor: occurrenceColors(o, tone)[0] ?? t.muted }, ...pressed(t)(s as never)]}
     >
       <Text style={{ fontFamily: FAMILY.display, fontSize: FS.md, lineHeight: 20, color: cancelled ? t.muted : t.text }}>{fmtTime(o.start_at, dateLocale(locale))}</Text>
-      <Text numberOfLines={4} style={{ color: cancelled ? t.muted : t.text, fontSize: FS.sm - 1, lineHeight: 17, letterSpacing: -0.2, fontWeight: '700', textDecorationLine: cancelled ? 'line-through' : 'none' }}>
+      <Text numberOfLines={4} style={{ color: cancelled ? t.muted : t.text, fontSize: FS.sm - 1, lineHeight: 17, fontWeight: '700', textDecorationLine: cancelled ? 'line-through' : 'none' }}>
         {softHyphens(o.title, WEEK_WORD)}
       </Text>
       {place ? (

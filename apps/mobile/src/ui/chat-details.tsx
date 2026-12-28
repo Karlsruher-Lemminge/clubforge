@@ -173,6 +173,7 @@ export function ChatDetails({
                   leaveFromSheet(() => router.replace('/chats'));
                 }}
               />
+              {armed ? <ListRow testID="chat-leave-keep" title={tr('common.cancel')} chevron={false} onPress={() => setArmed(false)} /> : null}
             </Group>
           ) : null}
           {children}

@@ -57,12 +57,15 @@ function RemoveButton({ att, onError, testID = 'attachment-remove' }: { att: Att
     await dropAttachmentLocal(db, att.id);
   };
   return (
-    <Button
-      testID={testID}
-      kind={armed ? 'danger' : 'ghost'}
-      label={armed ? tr('attachments.removeConfirm') : tr('attachments.remove')}
-      onPress={() => (armed ? void remove().catch(onError) : setArmed(true))}
-    />
+    <>
+      <Button
+        testID={testID}
+        kind={armed ? 'danger' : 'ghost'}
+        label={armed ? tr('attachments.removeConfirm') : tr('attachments.remove')}
+        onPress={() => (armed ? void remove().catch(onError) : setArmed(true))}
+      />
+      {armed ? <Button testID={`${testID}-keep`} kind="ghost" label={tr('common.cancel')} onPress={() => setArmed(false)} /> : null}
+    </>
   );
 }
 
@@ -235,7 +238,7 @@ function FileTile({ att, canEdit, testID = 'att-file' }: { att: AttachmentRow; c
         </View>
       </Pressable>
       {canEdit ? (
-        <View style={{ alignSelf: 'flex-start' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <RemoveButton att={att} onError={setProblem} />
         </View>
       ) : null}

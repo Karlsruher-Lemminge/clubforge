@@ -49,7 +49,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 - **Suche:** Direkt nach dem Öffnen stand dort „Keine Verbindung“, obwohl die App nur noch verband.
 - **Rote Hinweise:** Eine abgelehnte Aktion blieb auf jeder Seite stehen, bis man sie schloss. Jetzt verschwindet der Hinweis beim Weitergehen.
-- **Mac-App:** Das Menü „Hilfe“ war leer und öffnet jetzt die Anleitung.
+- **Mac-App:** Das Menü „Hilfe“ war leer und öffnet jetzt die Anleitung. Kurze Wörter wie „Gerät“ trennt sie nicht mehr.
+- **Wochenansicht:** In den Titeln fehlten am Rechner teilweise die Wortabstände.
+- **Entfernen und Austreten:** Neben der Rückfrage steht jetzt auch „Abbrechen“, zum Beispiel beim Profilbild, bei Anhängen und beim Austreten aus einer Gruppe.
 
 ## [0.8.19] - 2026-12-28
 

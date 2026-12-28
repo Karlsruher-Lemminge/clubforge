@@ -254,6 +254,7 @@ function Membership({ rudel, home, onClose }: { rudel: RudelRow; home: '/groups'
               leaveFromSheet(() => router.replace(home));
             }}
           />
+          {armed ? <ListRow testID="rudel-leave-keep" title={tr('common.cancel')} chevron={false} onPress={() => setArmed(false)} /> : null}
         </Group>
       ) : rudel.archived_at === null ? (
         <Text style={{ fontSize: FS.sm, lineHeight: 19, color: t.muted }}>{rudel.my_source === 'google' ? tr('rudel.leaveGoogle') : tr('errors.cannot_leave', { thisGroup: g.this.dat })}</Text>
