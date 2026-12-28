@@ -466,7 +466,7 @@ interface MailSummary {
 /** Text der neuesten Anmelde-Mail an `to`, die nach `since` eingegangen ist. */
 export async function loginMail(to: string, since: number, timeout = 60_000): Promise<string> {
   expect(MAILPIT, 'CF_MAILPIT_URL fehlt (Mailpit gehört zum Testsystem, deploy/compose.yaml)').not.toBe('');
-  const query = encodeURIComponent(`subject:"Dein Anmelde-Link" to:${to}`);
+  const query = encodeURIComponent(`subject:"ist dein Code" to:${to}`);
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     const res = await fetch(`${MAILPIT}/api/v1/search?query=${query}`);

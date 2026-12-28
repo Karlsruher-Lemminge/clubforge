@@ -290,7 +290,7 @@ def test_once_per_member_and_period_and_sent_as_mail(owner, member):
     body = json.loads(rows[0].body)
     assert body["freq"] == "weekly" and "Pytest-Digest Training" in titles(body["sections"], "new_events")
     # Versand über die Zustellung (in die Zukunft verschoben, damit der Worker des Stacks ihn nicht nimmt)
-    assert deliver_due(NOW, only=[rows[0].id]) == 1
+    assert deliver_due(NOW + digest.SPREAD, only=[rows[0].id]) == 1
     with owner.connect() as c:
         assert c.execute(text("SELECT status FROM notification_delivery WHERE id = :i"),
                          {"i": rows[0].id}).scalar() == "sent"
@@ -355,7 +355,7 @@ def test_mail_layout_and_escaping(member):
     assert "&lt;b&gt;Thema&lt;/b&gt;" in html and "2 neue Nachrichten" in plain and "Tom:" not in plain
     assert "evil.example" not in html  # nur Pfade in die App
     assert "Bcc" not in m and m["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
-    assert m["Subject"].endswith("Deine Wochenzusammenfassung, KW 42")
+    assert m["Subject"] == ("Deine Wochenzusammenfassung, KW 42")
 
 
 # ---------------------------------------------------------------- Nacharbeiten aus dem Review

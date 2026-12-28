@@ -281,13 +281,13 @@
   },
   "digest": {
     "title": "Mail-Zusammenfassung",
-    "body": "Deine {event.other} der nächsten 7 Tage, neue {event.other}, Neuigkeiten, Mitfahrten, offene Umfragen und ungelesene Nachrichten in einer Mail: täglich um 7 Uhr oder montags um 7 Uhr. Ist nichts Neues dabei, kommt keine Mail.",
+    "body": "Deine {event.other} der nächsten 7 Tage, neue {event.other}, Neuigkeiten, Mitfahrten, offene Umfragen und ungelesene Nachrichten in einer Mail: täglich oder montags, immer zwischen 7 und 8 Uhr. Ist nichts Neues dabei, kommt keine Mail.",
     "daily": "Täglich",
     "weekly": "Wöchentlich",
     "off": "Aus",
     "note": {
-      "daily": "Jeden Morgen um 7 Uhr",
-      "weekly": "Montags um 7 Uhr",
+      "daily": "Jeden Morgen zwischen 7 und 8 Uhr",
+      "weekly": "Montags zwischen 7 und 8 Uhr",
       "off": "Keine Zusammenfassung"
     }
   },

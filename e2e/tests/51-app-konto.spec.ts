@@ -28,7 +28,7 @@ async function signIn(page: Page) {
   await expect
     .poll(
       async () => {
-        const q = encodeURIComponent(`subject:"Dein Anmelde-Link" to:${MAIL}`);
+        const q = encodeURIComponent(`subject:"ist dein Code" to:${MAIL}`);
         const { messages } = (await (await fetch(`${MAILPIT}/api/v1/search?query=${q}`)).json()) as { messages: { ID: string; Created: string }[] };
         const fresh = messages.find((m) => Date.parse(m.Created) >= since - 1000);
         if (!fresh) return '';

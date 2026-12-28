@@ -35,6 +35,7 @@ from .db import tx
 from .errors import Problem
 from .i18n import member_locale, t
 from .ids import stable
+from .mail_look import LOGO_CID, Content, clock, day, lang, look, one_line, para, say, tile, warning
 from .notify_rules import BY_KEY
 from .terms import fmt
 
@@ -216,10 +217,6 @@ def _env() -> Environment:
                        autoescape=select_autoescape(["html"]), trim_blocks=True, lstrip_blocks=True)
 
 
-def _one_line(s: str, n: int) -> str:
-    return re.sub(r"\s+", " ", s).strip()[:n]
-
-
 # Mails mit dem ganzen Text („Wichtig“, F-NEWS-02); sonst gekürzt mit Hinweis auf die App
 FULL_TEXT = {"news_important"}
 BODY_MAX, FULL_TEXT_MAX = 1000, 10_000
@@ -234,92 +231,121 @@ def _mail_body(rule_key: str, body: str | None, locale: str | None = None) -> st
     return b[:BODY_MAX].rstrip() + t(locale, "mail.more", " … weiter in der App")
 
 
-def build_mail(*, to: str, member_id: UUID, rule_key: str, title: str, body: str | None, target_url: str | None,
-               locale: str | None = None) -> EmailMessage:
-    """Eine Benachrichtigungs-Mail (Text und HTML). Titel und Text stammen teils aus Nachrichten anderer Personen:
-    Kopfzeilen bekommen sie nur einzeilig, im HTML werden sie maskiert."""
-    path = target_url if target_url and target_url.startswith("/") else "/"
-    label = rule_label(rule_key, locale)
-    open_key = "common.view" if rule_key in FULL_TEXT else "common.open"
-    open_de = "In der App ansehen" if rule_key in FULL_TEXT else "In der App öffnen"
+def _button(path: str, locale: str | None) -> str:
+    """Der Knopf sagt, was sich öffnet."""
+    if path.startswith("/events/"):
+        return say(locale, "mail.view_event", "{^event.one} ansehen")
+    if path.startswith("/news/"):
+        return t(locale, "mail.view_news", "Neuigkeit ansehen")
+    if path.startswith("/chats/"):
+        return t(locale, "mail.view_chat", "Chat ansehen")
+    return t(locale, "common.open", "In der App öffnen")
+
+
+def _why(rule_key: str, locale: str | None) -> str:
+    """Warum die Mail kommt, in einem Satz; für Regeln ohne eigenen Satz mit ihrer Beschriftung."""
+    if rule_key == "occurrence_changed":
+        return say(locale, "mail.why_changed",
+                   "Diese Mail kommt, wenn sich {event.a.nom} mit deiner Antwort in den nächsten 48 Stunden ändert.")
+    if rule_key == "occurrence_cancelled":
+        return say(locale, "mail.why_cancelled", "Diese Mail kommt, wenn {event.a.nom} mit deiner Antwort ausfällt.")
+    if rule_key == "waitlist_promoted":
+        return t(locale, "mail.why_promoted", "Diese Mail kommt, wenn du von der Warteliste nachrückst.")
+    if rule_key == "mention":
+        return t(locale, "mail.why_mention", "Diese Mail kommt, wenn du eine Erwähnung oder Antwort einen Tag lang "
+                 "nicht gelesen hast.")
+    if rule_key == "news_important":
+        return t(locale, "mail.why_important", "Wichtige Neuigkeiten schickt der Verein an alle in der Zielgruppe, "
+                 "auch wenn Mails sonst aus sind.")
+    if BY_KEY[rule_key].mail_forced:
+        return t(locale, "mail.why_account", "Hinweise zu deinem Konto kommen immer.")
+    return t(locale, "mail.because", "Du bekommst diese Mail, weil für „{rule}“ die Mail-Benachrichtigung an ist.",
+             rule=rule_label(rule_key, locale))
+
+
+def _message(to: str, content: Content, url: str, why: str, locale: str | None, *, button: str,
+             stop: tuple[UUID, str] | None = None, optional: bool = False) -> EmailMessage:
+    """Fertige Mail mit Text- und HTML-Fassung und dem Logo des Vereins. `stop`: Person und Mailtyp für
+    `List-Unsubscribe`; `optional`: Der Fuß verlinkt Einstellungen und Abmeldung (nicht bei Mails, die immer kommen).
+
+    Titel und Texte stammen teils von anderen Personen: Kopfzeilen bekommen sie nur einzeilig, im HTML werden sie
+    maskiert."""
+    style = look()
+    unsubscribe = unsubscribe_url(*stop) if stop else None
     ctx = {
-        "club": settings.club_name, "title": _one_line(title, 200), "body": _mail_body(rule_key, body, locale),
-        "open_label": t(locale, open_key, open_de),
-        "preheader": _one_line(body or title, 120), "open_url": settings.public_url + path,
-        "settings_url": settings.public_url + "/profile/notifications",
-        "unsubscribe_url": unsubscribe_url(member_id, rule_key),
-        "rule_label": label, "lang": "en" if locale == "en" else "de",
-        "because": t(locale, "mail.because",
-                     "Du bekommst diese Mail, weil für „{rule}“ die Mail-Benachrichtigung an ist.", rule=label),
-        "settings_label": t(locale, "mail.settings", "Einstellungen ändern"),
-        "unsubscribe_label": t(locale, "mail.unsubscribe", "Diese Mails abbestellen"),
+        "look": style, "logo_cid": LOGO_CID, "lang": lang(locale), "subject": one_line(content.subject, 120),
+        "heading": one_line(content.heading, 200), "blocks": content.blocks, "after": content.after,
+        "preheader": one_line(content.preheader or content.heading, 120),
+        "button": content.button or button, "url": url, "why": why,
+        "settings_url": settings.public_url + "/profile/notifications" if optional else None,
+        "unsubscribe_url": unsubscribe,
+        "words": {
+            "settings": t(locale, "mail.settings", "Einstellungen ändern"),
+            "or": t(locale, "mail.or", "oder"),
+            "unsubscribe": t(locale, "mail.unsubscribe", "diese Mails abbestellen"),
+            "imprint": t(locale, "mail.imprint", "Impressum"), "privacy": t(locale, "mail.privacy", "Datenschutz"),
+            "before": t(locale, "mail.before", "bisher"),
+        },
     }
     msg = EmailMessage(policy=policy.SMTP)
     msg["From"] = settings.mail_from
     msg["To"] = to
-    msg["Subject"] = _one_line(f"{title}: {body}" if body else title, 120)
+    msg["Subject"] = ctx["subject"]
     msg["Date"] = formatdate(localtime=False)
     msg["Message-ID"] = make_msgid(domain=_domain(settings.mail_from))
     msg["Auto-Submitted"] = "auto-generated"
     msg["X-Auto-Response-Suppress"] = "All"
-    msg["List-Unsubscribe"] = f"<{ctx['unsubscribe_url']}>"
-    msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+    if unsubscribe:
+        msg["List-Unsubscribe"] = f"<{unsubscribe}>"
+        msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
     msg.set_content(_env().get_template("mail.txt").render(**ctx), cte="quoted-printable")
     msg.add_alternative(_env().get_template("mail.html").render(**ctx), subtype="html", cte="quoted-printable")
+    if style.logo:
+        page = msg.get_body(("html",))
+        page.add_related(style.logo, "image", "png", cid=f"<{LOGO_CID}>", disposition="inline", filename="logo.png")
     # Beim Ausgeben keine Kopfzeilen umbrechen: Python kodiert sonst lange Wörter (die Abmelde-Adresse) als
     # „=?utf-8?q?…“, und kein Mailprogramm erkennt dann List-Unsubscribe. Der Inhalt ist schon quoted-printable.
     msg.policy = policy.SMTP.clone(max_line_length=None)
     return msg
 
 
+def build_mail(*, to: str, member_id: UUID, rule_key: str, title: str, body: str | None, target_url: str | None,
+               locale: str | None = None, content: Content | None = None) -> EmailMessage:
+    """Eine Benachrichtigungs-Mail. `content` kommt aus `mail_content.compose`; ohne ihn stehen Titel und Text da."""
+    path = target_url if target_url and target_url.startswith("/") else "/"
+    if content is None:
+        text_ = _mail_body(rule_key, body, locale)
+        content = Content(f"{title}: {body}" if body else title, title, [para(text_)] if text_ else [],
+                          preheader=body)
+    return _message(to, content, settings.public_url + path, _why(rule_key, locale), locale,
+                    button=_button(path, locale), stop=(member_id, rule_key), optional=not BY_KEY[rule_key].mail_forced)
+
+
 def build_notice_mail(*, to: str, title: str, body: str, locale: str | None = None) -> EmailMessage:
     """Hinweis zum eigenen Konto (z. B. geänderte Anmelde-Adresse, SPEC-v2 § 7): keine Benachrichtigung der Matrix,
     deshalb ohne Abmelde-Link; der Fuß sagt, warum."""
-    ctx = {
-        "club": settings.club_name, "title": _one_line(title, 200), "body": body, "notice": True,
-        "preheader": _one_line(body, 120), "open_url": settings.public_url + "/",
-        "open_label": t(locale, "common.open", "In der App öffnen"), "lang": "en" if locale == "en" else "de",
-        "because": t(locale, "mail.notice_because",
-                     "Diese Mail informiert über eine Änderung an deinem Konto und lässt sich nicht abbestellen."),
-    }
-    msg = EmailMessage(policy=policy.SMTP)
-    msg["From"] = settings.mail_from
-    msg["To"] = to
-    msg["Subject"] = _one_line(f"{settings.club_name}: {title}", 120)
-    msg["Date"] = formatdate(localtime=False)
-    msg["Message-ID"] = make_msgid(domain=_domain(settings.mail_from))
-    msg["Auto-Submitted"] = "auto-generated"
-    msg["X-Auto-Response-Suppress"] = "All"
-    msg.set_content(_env().get_template("mail.txt").render(**ctx), cte="quoted-printable")
-    msg.add_alternative(_env().get_template("mail.html").render(**ctx), subtype="html", cte="quoted-printable")
-    msg.policy = policy.SMTP.clone(max_line_length=None)  # siehe build_mail
-    return msg
+    why = t(locale, "mail.notice_because",
+            "Diese Mail informiert über eine Änderung an deinem Konto und lässt sich nicht abbestellen.")
+    return _message(to, Content(title, title, warning(body, locale), preheader=body), settings.public_url + "/", why,
+                    locale, button=t(locale, "common.open", "In der App öffnen"))
 
 
 def build_login_mail(*, to: str, url: str, code: str, locale: str | None = None) -> EmailMessage:
-    """Link und Code der Anmeldung (SPEC-anmeldung § 4.2); geht nur an die eingegebene Adresse."""
-    title = t(locale, "mail.login_title", "Dein Anmelde-Link")
-    body = t(locale, "mail.login_body", "Mit dem Knopf meldest du dich an. Oder gib diesen Code ein: {code}", code=code)
-    ctx = {
-        "club": settings.club_name, "title": title, "body": body, "notice": True, "preheader": f"{code} – {title}",
-        "open_url": url, "open_label": t(locale, "mail.login_open", "Anmelden"),
-        "lang": "en" if locale == "en" else "de",
-        "because": t(locale, "mail.login_because",
-                     "Du bekommst diese Mail, weil jemand mit deiner Adresse eine Anmeldung angefordert hat."),
-    }
-    msg = EmailMessage(policy=policy.SMTP)
-    msg["From"] = settings.mail_from
-    msg["To"] = to
-    msg["Subject"] = _one_line(f"{settings.club_name}: {title}", 120)
-    msg["Date"] = formatdate(localtime=False)
-    msg["Message-ID"] = make_msgid(domain=_domain(settings.mail_from))
-    msg["Auto-Submitted"] = "auto-generated"
-    msg["X-Auto-Response-Suppress"] = "All"
-    msg.set_content(_env().get_template("mail.txt").render(**ctx), cte="quoted-printable")
-    msg.add_alternative(_env().get_template("mail.html").render(**ctx), subtype="html", cte="quoted-printable")
-    msg.policy = policy.SMTP.clone(max_line_length=None)  # siehe build_mail
-    return msg
+    """Link und Code der Anmeldung (SPEC-anmeldung § 4.2); geht nur an die eingegebene Adresse. Der Code steht auch im
+    Betreff: So ist er in der Mitteilung des Geräts zu lesen, ohne die Mail zu öffnen."""
+    spaced = f"{code[:3]} {code[3:]}"
+    hint = t(locale, "mail.login_hint", "Tipp ihn in der App ein. Bist du an diesem Gerät, geht es auch mit dem Knopf. "
+             "Beides gilt 15 Minuten und nur einmal.")
+    content = Content(t(locale, "mail.login_subject", "{code} ist dein Code", code=spaced),
+                      t(locale, "mail.login_title", "Dein Code zum Anmelden"),
+                      [{"kind": "code", "code": code, "label": t(locale, "mail.login_code", "Code")}, para(hint)],
+                      preheader=hint)
+    why = t(locale, "mail.login_because", "Jemand hat mit deiner Adresse eine Anmeldung angefordert. Warst du das "
+            "nicht, musst du nichts tun. Gib den Code nie weiter.")
+    return _message(to, content, url, why, locale, button=t(locale, "mail.login_open", "Hier anmelden"))
 
+
+# ---------------------------------------------------------------- Zusammenfassung
 
 DIGEST_SECTIONS = (  # Reihenfolge und Überschriften der Mail-Zusammenfassung (digest.collect)
     ("upcoming", "Deine nächsten 7 Tage"),
@@ -331,73 +357,68 @@ DIGEST_SECTIONS = (  # Reihenfolge und Überschriften der Mail-Zusammenfassung (
 )
 
 
-def _digest_line(key: str, item: dict, locale: str | None = None) -> tuple[str, str | None]:
-    """Titel und Zusatzzeile eines Eintrags; alles einzeilig (Texte stammen teils von anderen Personen)."""
+def _digest_item(key: str, item: dict, locale: str | None = None) -> dict:
+    """Eintrag mit Zusatzzeile, Kalenderblatt und Marke; alles einzeilig (Texte stammen teils von anderen Personen).
+    `at` (ISO) und `place` fehlen in Aufträgen von vor 0.9.0, dann steht die Zeit als Text (`when`) da."""
+    at = datetime.fromisoformat(item["at"]) if item.get("at") else None
+    when = ", ".join(x for x in (clock(at, locale), item.get("place")) if x) if at else item.get("when")
+    out: dict = {"kind": "item", "title": one_line(item["title"], 120), "sub": None, "chip": None, "on": False,
+                 "tile": tile(at, locale, off=bool(item.get("off"))) if at else None,
+                 "date": day(at, locale) if at else None}
     if key == "upcoming":
-        return _one_line(item["title"], 120), f"{item['when']} · {item['status']}"
-    if key == "new_events":
-        return _one_line(item["title"], 120), item["when"]
-    if key == "news":
-        return _one_line(item["title"], 120), " · ".join(x for x in (item.get("author"), item.get("text")) if x)
-    if key == "rides":
+        chip = t(locale, "digest.answer", "Antworten") if item.get("open") else item["status"]
+        out |= {"sub": when, "chip": chip, "on": bool(item.get("going"))}
+    elif key == "new_events":
+        out["sub"] = when
+    elif key == "news":
+        out["sub"] = ": ".join(x for x in (item.get("author"), item.get("text")) if x)
+    elif key == "rides":
         seats = t(locale, "digest.seat" if item["free"] == 1 else "digest.seats",
                   "Platz" if item["free"] == 1 else "Plätze")
-        line = t(locale, "digest.ride_line", "{driver} fährt {when}, {free} {seats} frei",
-                 driver=item["driver"], when=item["when"], free=item["free"], seats=seats)
-        return _one_line(item["title"], 120), line
-    if key == "polls":
-        if not item.get("until"):
-            return _one_line(item["title"], 120), None
-        return _one_line(item["title"], 120), t(locale, "digest.until", "bis {until}", until=item["until"])
-    n = item["count"]
-    sub = t(locale, "digest.unread_count", "{count} neue Nachrichten" if n != 1 else "{count} neue Nachricht", count=n)
-    if item.get("text"):
-        sub += f" · {item['author']}: {item['text']}"
-    return _one_line(item["title"], 120), sub
+        names = {"driver": item["driver"], "when": when, "free": item["free"], "seats": seats}
+        if at:
+            out["sub"] = t(locale, "digest.ride_at", "Abfahrt {when} mit {driver}, {free} {seats} frei", **names)
+        else:
+            out["sub"] = t(locale, "digest.ride_line", "{driver} fährt {when}, {free} {seats} frei", **names)
+    elif key == "polls":
+        until = f"{day(at, locale)}, {clock(at, locale)}" if at else item.get("until")
+        out |= {"sub": t(locale, "digest.until", "bis {until}", until=until) if until else None, "tile": None,
+                "date": None, "chip": t(locale, "digest.vote", "Abstimmen")}
+    else:
+        n = item["count"]
+        out["sub"] = t(locale, "digest.unread_count",
+                       "{count} neue Nachrichten" if n != 1 else "{count} neue Nachricht", count=n)
+        if item.get("text"):
+            out["sub"] += t(locale, "digest.unread_last", ", zuletzt {author}: {text}", author=item["author"],
+                            text=item["text"])
+    out["sub"] = one_line(out["sub"], 200) if out["sub"] else None
+    path = str(item.get("url") or "")
+    out["url"] = settings.public_url + (path if path.startswith("/") else "/")
+    return out
 
 
 def build_digest_mail(*, to: str, member_id: UUID, title: str, sections: dict[str, list[dict]],
-                      locale: str | None = None) -> EmailMessage:
+                      locale: str | None = None, heading: str | None = None, freq: str | None = None) -> EmailMessage:
     """Mail-Zusammenfassung (F-NOT-01): Abschnitte mit Einträgen, jeder Eintrag verlinkt in die App."""
-    groups = []
-    for key, heading in DIGEST_SECTIONS:
+    blocks: list[dict] = []
+    for key, name in DIGEST_SECTIONS:
         items = sections.get(key) or []
-        if not items:
-            continue
-        rows = []
-        heading = t(locale, f"digest.{key}", heading)
-        for it in items:
-            name, sub = _digest_line(key, it, locale)
-            path = str(it.get("url") or "")
-            rows.append({"title": name, "sub": _one_line(sub, 200) if sub else None,
-                         "url": settings.public_url + (path if path.startswith("/") else "/")})
-        groups.append({"heading": heading, "entries": rows})
-    ctx = {
-        "club": settings.club_name, "title": _one_line(title, 200), "groups": groups,
-        "preheader": " · ".join(g["heading"] for g in groups)[:120], "open_url": settings.public_url + "/",
-        "settings_url": settings.public_url + "/profile/notifications",
-        "unsubscribe_url": unsubscribe_url(member_id, DIGEST_KEY),
-        "lang": "en" if locale == "en" else "de",
-        "open_label": t(locale, "common.open", "In der App öffnen"),
-        "because": t(locale, "mail.digest_because",
-                     "Du bekommst diese Zusammenfassung, weil die Mail-Zusammenfassung an ist."),
-        "settings_label": t(locale, "mail.settings", "Einstellungen ändern"),
-        "unsubscribe_label": t(locale, "mail.unsubscribe", "Diese Mails abbestellen"),
-    }
-    msg = EmailMessage(policy=policy.SMTP)
-    msg["From"] = settings.mail_from
-    msg["To"] = to
-    msg["Subject"] = _one_line(f"{settings.club_name}: {title}", 120)
-    msg["Date"] = formatdate(localtime=False)
-    msg["Message-ID"] = make_msgid(domain=_domain(settings.mail_from))
-    msg["Auto-Submitted"] = "auto-generated"
-    msg["X-Auto-Response-Suppress"] = "All"
-    msg["List-Unsubscribe"] = f"<{ctx['unsubscribe_url']}>"
-    msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
-    msg.set_content(_env().get_template("digest.txt").render(**ctx), cte="quoted-printable")
-    msg.add_alternative(_env().get_template("digest.html").render(**ctx), subtype="html", cte="quoted-printable")
-    msg.policy = policy.SMTP.clone(max_line_length=None)  # siehe build_mail
-    return msg
+        if items and not (key == "upcoming" and heading):  # die Woche steht schon in der Überschrift
+            blocks.append({"kind": "section", "text": t(locale, f"digest.{key}", name)})
+        blocks += [_digest_item(key, it, locale) for it in items]
+    if freq == "weekly":
+        why = t(locale, "mail.digest_weekly", "Diese Übersicht kommt montags zwischen 7 und 8 Uhr.")
+    elif freq == "daily":
+        why = t(locale, "mail.digest_daily", "Diese Übersicht kommt jeden Morgen zwischen 7 und 8 Uhr.")
+    else:
+        why = t(locale, "mail.digest_because",
+                "Du bekommst diese Zusammenfassung, weil die Mail-Zusammenfassung an ist.")
+    content = Content(title, heading or title, blocks,
+                      preheader=", ".join(" ".join(x for x in ((b["tile"] or {}).get("weekday"), b["title"]) if x)
+                                          for b in blocks if b["kind"] == "item"))
+    return _message(to, content, settings.public_url + ("/calendar" if sections.get("upcoming") else "/"), why, locale,
+                    button=t(locale, "mail.view_week", "In der App ansehen"), stop=(member_id, DIGEST_KEY),
+                    optional=True)
 
 
 def _domain(addr: str) -> str:

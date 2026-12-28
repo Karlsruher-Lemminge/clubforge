@@ -45,8 +45,8 @@ def person(owner):
 def mail_to(addr: str, timeout: float = 10.0) -> dict:
     deadline = time.time() + timeout
     while time.time() < deadline:
-        # montags kann vom Worker auch eine Wochenzusammenfassung kommen
-        query = f'to:"{addr}" !subject:"zusammenfassung"'
+        # montags kann vom Worker auch die Wochenübersicht kommen
+        query = f'to:"{addr}" !subject:"Deine Woche"'
         msgs = mailpit("/api/v1/search", params={"query": query}).json()["messages"]
         if msgs:
             return mailpit(f"/api/v1/message/{msgs[0]['ID']}").json()
@@ -70,7 +70,7 @@ def test_email_start_same_answer_for_unknown_and_known(client, person):
     unknown = f"niemand-{secrets.token_hex(4)}@example.org"
     a, b = start(client, unknown), start(client, addr.upper())
     assert a.status_code == b.status_code == 202 and a.json() == b.json() == {"ok": True}
-    assert mail_to(addr)["Subject"].endswith("Dein Anmelde-Link")
+    assert mail_to(addr)["Subject"].endswith(" ist dein Code")
     time.sleep(1)
     assert mailpit("/api/v1/search", params={"query": f'to:"{unknown}"'}).json()["messages"] == []
 

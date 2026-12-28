@@ -36,6 +36,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Suche ohne Suchwort:** Filter allein genügen, zum Beispiel alles von einer Person oder aus der letzten Woche. Die leere Suche zeigt
   Beispiele dafür. Findet sie nichts, schlägt sie ähnliche Wörter vor.
 - **Schnellsuche:** Personen erscheinen mit Bild, Gruppen mit ihrem Symbol.
+- **Mails:** Sie tragen Logo und Farben des Vereins und sind auch im dunklen Modus gut lesbar. Der Betreff sagt schon das Wichtigste, zum
+  Beispiel „Fällt aus: Lauftreff, Do 7. Januar“ oder „482 913 ist dein Code“. Ändert sich ein Termin, stehen alte und neue Zeit
+  nebeneinander.
+- **Übersicht per Mail:** Sie kommt je Person zu einer festen Minute zwischen 7 und 8 Uhr statt für alle um Punkt 7.
 
 ### Behoben
 

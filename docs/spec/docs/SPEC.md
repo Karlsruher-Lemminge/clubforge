@@ -679,7 +679,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 - **Glocke in der App**: Liste aller Benachrichtigungen mit Gelesen-Status und Ungelesen-Badge. „Alle als gelesen markieren“ ist möglich. Einträge verfallen nach 90 Tagen.
 - **Web-Push**: VAPID-basiert; auf iOS ab 16.4 nur bei installierter PWA. Ein Tipp öffnet die Ziel-Seite. Pro Gerät ein Abo, verwaltbar unter Ich › Geräte.
 - **Mail sofort**: für Ereignisse mit hoher Priorität (§ 5).
-- **Mail-Digest**: täglich (07:00) oder wöchentlich (Montag 07:00) oder aus. Enthält:
+- **Mail-Digest**: täglich oder wöchentlich (Montag), je Person zu einer festen Minute zwischen 07:00 und 08:00, oder aus. Enthält:
   - meine Termine der nächsten 7 Tage mit Zusage-Status und offenen Zusagen;
   - neue Termine in meinen Rudeln;
   - Neuigkeiten;

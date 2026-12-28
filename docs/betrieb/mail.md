@@ -47,9 +47,18 @@ erlauben:
 Prüfen lässt sich das mit einer Testmail an ein Postfach bei einem großen Anbieter (Kopfzeilen „SPF: pass“, „DKIM: pass“)
 oder mit einem der frei verfügbaren Prüfdienste für Mailzustellung.
 
+## Aussehen und Zeitpunkt
+
+Mails tragen Name, Logo und Farben des Vereins und unten Links zu Impressum und Datenschutz (Verwaltung › Auftritt).
+Der Betreff sagt schon, worum es geht, zum Beispiel „Fällt aus: Lauftreff, Do 7. Januar“.
+
+Die Übersicht (täglich oder montags) geht nicht an alle gleichzeitig raus: Jede Person hat eine feste Minute zwischen 7
+und 8 Uhr. Das schont die Grenzen des Mailanbieters. Wer noch nie angemeldet war, bekommt keine Mails, solange der Verein
+das so eingestellt hat.
+
 ## Mail der Anmeldung per Link
 
-Die Mail „Dein Anmelde-Link“ schickt die API direkt nach der Anfrage (nicht der Worker), mit Link und sechsstelligem
+Die Mail mit dem Code im Betreff („482 913 ist dein Code“) schickt die API direkt nach der Anfrage (nicht der Worker), mit Link und sechsstelligem
 Code, beides 15 Minuten gültig. Sie kommt nur, wenn die Adresse genau einem aktiven Mitglied gehört; die Anmeldeseite
 antwortet in jedem Fall gleich. Je Adresse höchstens 3 Mails in 15 Minuten und 10 am Tag. Kommt keine Mail an: Adresse in
 der Mitgliederquelle prüfen, Spam-Ordner, dann das Log der API (`docker compose logs api | grep -i mail`).

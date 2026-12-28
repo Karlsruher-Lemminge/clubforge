@@ -61,9 +61,9 @@
     "connectHelp": "Apple, Google or Outlook",
     "digestTitle": "Overview by email",
     "daily": "Every morning",
-    "dailyHelp": "Daily at 7 am",
+    "dailyHelp": "Daily between 7 and 8 am",
     "weekly": "Once a week",
-    "weeklyHelp": "Mondays at 7 am",
+    "weeklyHelp": "Mondays between 7 and 8 am",
     "off": "No email",
     "offHelp": "Everything is in the app too"
   },

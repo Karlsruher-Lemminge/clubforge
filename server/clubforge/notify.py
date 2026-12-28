@@ -5,6 +5,7 @@ Zustellaufträge (`notification_delivery`) für Push und Mail. Versendet wird hi
 Erneutes Abspielen der Outbox erzeugt keine Dubletten.
 """
 
+import json
 import logging
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -91,9 +92,9 @@ def deliver(conn: Connection, source: UUID, rule: Rule, notices: list[Notice], n
                 text("""INSERT INTO notification_delivery
                           (id, member_id, notification_id, rule_key, channel, priority, status, reason, not_before,
                            title, body, target_url, message_id, conversation_id, tag, only_if_unread,
-                           bundle_title, command_id, plugin_id, plugin_to)
+                           bundle_title, command_id, plugin_id, plugin_to, details)
                         VALUES (:id, :m, :nid, :k, :ch, :pr, :st, :re, :nb, :ti, :b, :u, :msg, :conv, :tag, :unread,
-                                :bt, :cmd, :plugin, :pto)
+                                :bt, :cmd, :plugin, :pto, CAST(:det AS jsonb))
                         ON CONFLICT (id) DO NOTHING"""),
                 {"id": stable("delivery", source, n.member_id, rule.key, d.channel), "m": n.member_id, "nid": bell_id,
                  "k": rule.key, "ch": d.channel, "pr": n.priority, "st": d.status, "re": d.reason, "nb": d.not_before,
@@ -101,7 +102,8 @@ def deliver(conn: Connection, source: UUID, rule: Rule, notices: list[Notice], n
                  "b": None if n.no_preview else (n.mail_body if d.channel == "mail" and n.mail_body else n.body),
                  "u": n.url, "msg": n.message_id, "conv": n.conversation_id, "tag": n.tag,
                  "unread": rule.only_if_unread and d.channel == "mail",
-                 "bt": n.bundle_title, "cmd": n.command_id, "plugin": n.plugin_id, "pto": n.plugin_to})
+                 "bt": n.bundle_title, "cmd": n.command_id, "plugin": n.plugin_id, "pto": n.plugin_to,
+                 "det": json.dumps(n.details, ensure_ascii=False) if n.details and d.channel == "mail" else None})
             created += res.rowcount
         created += fresh
     return created
