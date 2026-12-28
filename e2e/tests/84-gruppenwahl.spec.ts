@@ -7,7 +7,8 @@ import { expectLayout, gotoCalendar, openApp, openFormRow, ownerSql, PERSONAS } 
 
 const run = Date.now();
 const ids = Array.from({ length: 12 }, () => randomUUID());
-const name = (i: number) => `E2E Wahl ${String(i + 1).padStart(2, '0')} ${run}`;
+// Der Buchstabe hält die Nummer vom Zeitstempel fern: „12“ allein träfe dort je nach Uhrzeit jede Gruppe
+const name = (i: number) => `E2E Wahl n${String(i + 1).padStart(2, '0')} ${run}`;
 
 test.beforeAll(async () => {
   for (const [i, id] of ids.entries()) {

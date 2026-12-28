@@ -137,6 +137,7 @@ class RolePerson(BaseModel):
     last_name: str | None
     avatar_color: str | None
     listed: bool  # für andere sichtbar
+    google: bool = False  # vergibt der Abgleich mit Google-Gruppen
 
 
 class ClubAdminPerson(RolePerson):
@@ -218,7 +219,8 @@ def members(role_id: UUID, p: CurrentPrincipal) -> list[RolePerson]:
     with tx(p.member_id) as conn:
         _admin(conn, p.member_id)
         return [RolePerson(**r) for r in conn.execute(text("""
-            SELECT m.id, m.display_name, m.first_name, m.last_name, m.avatar_color, m.listed
+            SELECT m.id, m.display_name, m.first_name, m.last_name, m.avatar_color, m.listed,
+                   :r IN (SELECT cf_google_roles(m.id)) AS google
             FROM cf_admin_member_roles() r JOIN member m ON m.id = r.member_id
             WHERE r.club_role_id = :r AND m.status = 'active'
             ORDER BY lower(coalesce(m.last_name, m.display_name)), lower(m.first_name), m.id"""),

@@ -165,7 +165,7 @@
     "webcal": "Kalender für die Website",
     "webcalSub": "Kommende {events} auf der eigenen Website zeigen",
     "ggroups": "Google-Gruppen",
-    "ggroupsSub": "Wer in einer Google-Gruppe ist, kommt automatisch in {groups} des Vereins"
+    "ggroupsSub": "Wer in einer Google-Gruppe ist, kommt automatisch in {groups} und bekommt Rollen"
   },
   "modules": {
     "unavailableNote": "Auf diesem Server nicht verfügbar: Es ist kein Speicher für Dateien (S3) eingerichtet. Die Technik kann ihn nachrüsten.",
@@ -1178,14 +1178,14 @@
     "assignNew": "Kalender zuordnen"
   },
   "ggroups": {
-    "intro": "Wer in einer Google-Gruppe eures Workspace ist, kommt automatisch in {group}, die du hier zuordnest, auch in eine private. Verlässt jemand die Google-Gruppe, endet auch diese Mitgliedschaft. Wer von Hand aufgenommen wurde, bleibt, und Admins {groupGen} ernennt der Abgleich nie.",
+    "intro": "Wer in einer Google-Gruppe eures Workspace ist, kommt automatisch in {group} oder bekommt eine Rolle im Verein, so wie du es hier festlegst. Verlässt jemand die Google-Gruppe, endet auch das. Was von Hand vergeben wurde, bleibt. Admins {groupGen} und Vereins-Admins ernennt der Abgleich nie.",
     "access": "Zugang zu Google",
     "step": {
       "api": "In der Google Cloud Console ein Projekt wählen und die „Admin SDK API“ aktivieren.",
       "account": "Dort unter „IAM und Verwaltung“ › „Dienstkonten“ ein Dienstkonto anlegen und einen JSON-Schlüssel erstellen.",
       "role": "In der Admin-Konsole von Google unter „Konto“ › „Administratorrollen“ bei „Groups Reader“ das Dienstkonto zuweisen. Das kann nur ein Super Admin. Domainweite Delegierung braucht es nicht.",
       "key": "Den Inhalt der JSON-Datei unten einfügen und den Abgleich einschalten. Die Datei danach löschen.",
-      "map": "Die Adresse der Google-Gruppe eintragen und {group} dazu wählen."
+      "map": "Die Domain eures Workspace eintragen, eine Google-Gruppe antippen und {group} oder eine Rolle dazu wählen."
     },
     "stepsMore": "Ausführlich steht es in der Betriebsanleitung unter „Google-Gruppen“.",
     "stepsShow": "Einrichtung bei Google zeigen",
@@ -1202,7 +1202,6 @@
     "last": "Zuletzt abgeglichen: {when}",
     "lastOk": "Letzter Versuch: {when} · zuletzt vollständig: {ok}",
     "none": "Noch nichts zugeordnet.",
-    "add": "Google-Gruppe zuordnen",
     "email": "Adresse der Google-Gruppe",
     "emailHelp": "Die Mailadresse der Gruppe, nicht ihr Name.",
     "private": "privat",
@@ -1250,9 +1249,8 @@
       "other": "{count} Personen entfernen"
     },
     "approved": "Bestätigt. Der nächste Abgleich entfernt sie.",
-    "unmapAsk": "Was passiert mit den Mitgliedern, die aus Google kamen? Entfernte verlieren auch den Zugang zu den Chats {groupGen}.",
-    "unmapKeep": "Bleiben Mitglied",
-    "unmapRemove": "Entfernen",
+    "unmapKeep": "Bleiben dabei",
+    "unmapRemove": "Gehen mit",
     "detail": "Antwort von Google: {detail}",
     "error": {
       "access": "Google lehnt den Schlüssel ab. Vielleicht wurde er gelöscht oder das Dienstkonto gesperrt. Hinterlege einen neuen.",
@@ -1268,7 +1266,53 @@
       "whole_domain": "Die Google-Gruppe enthält „alle in der Organisation“. Wer das ist, verrät Google hier nicht. Nimm stattdessen einzelne Personen oder Gruppen auf.",
       "unknown_member": "Ein Eintrag der Google-Gruppe ließ sich nicht lesen. Deshalb wird niemand entfernt.",
       "internal": "Beim Abgleich ist etwas schiefgegangen. Der nächste Versuch folgt in einer Stunde."
-    }
+    },
+    "domain": "Domain eures Google Workspace",
+    "domainHelp": "Der Teil nach dem @ in euren Adressen. Damit holt die App die Liste eurer Google-Gruppen.",
+    "domainSave": "Google-Gruppen laden",
+    "domainChange": "Domain ändern",
+    "listFailed": "Die Liste eurer Google-Gruppen lässt sich gerade nicht laden. Zugeordnete siehst du trotzdem.",
+    "tab": {
+      "mapped": "Zugeordnet {count}",
+      "free": "Frei {count}",
+      "hidden": "Ausgeblendet {count}"
+    },
+    "search": "Google-Gruppe suchen",
+    "noneFree": "Hier ist keine Google-Gruppe.",
+    "addByAddress": "Adresse eintippen",
+    "choose": "Weiter zur Auswahl",
+    "role": "Rolle",
+    "members": {
+      "one": "{count} Mitglied",
+      "other": "{count} Mitglieder"
+    },
+    "goals": "führt zu {names}",
+    "noGoal": "Noch nichts zugeordnet",
+    "previewWait": "Ich zähle, wen die App erkennt …",
+    "preview": {
+      "one": "Die App erkennt {matched} von {count} Person.",
+      "other": "Die App erkennt {matched} von {count} Personen."
+    },
+    "toGroups": "Kommen in diese {groups}",
+    "toRoles": "Bekommen diese Rollen",
+    "searchRoles": "Rolle suchen",
+    "rolesHelp": "Zur Auswahl stehen Rollen, die noch keine Google-Gruppe haben. Neue legst du unter „Rollen“ an.",
+    "rolesNone": "Es ist keine Rolle mehr frei. Neue legst du unter „Rollen“ an.",
+    "important": "Darf wichtige Neuigkeiten verschicken",
+    "importantWarn": "Wer in Google über diese Gruppe entscheidet, vergibt damit auch das Recht, wichtige Neuigkeiten zu verschicken.",
+    "save": "Zuordnung speichern",
+    "removedAsk": "Du nimmst weg: {names}. Was wird aus den Personen, die über Google dazukamen?",
+    "unmapRemoveHelp": "Sie verlieren auch den Zugang zu den Chats und die Rechte.",
+    "hide": "In der Liste ausblenden",
+    "unhide": "Wieder einblenden",
+    "hiddenDone": "Ausgeblendet. Du findest sie unter „Ausgeblendet“.",
+    "unhidden": "Wieder eingeblendet.",
+    "via": "über Google-Gruppe",
+    "heldRole": {
+      "one": "{count} Person müsste diese Rolle verlieren, denn in Google ist sie nicht mehr. Das ist ungewöhnlich, deshalb ist noch nichts passiert.",
+      "other": "{count} Personen müssten diese Rolle verlieren, denn in Google sind sie nicht mehr. Das ist ungewöhnlich viel, deshalb ist noch nichts passiert."
+    },
+    "offHint": "Der Abgleich ist aus, es ändert sich nichts. Einschalten kannst du ihn unten bei „Zugang zu Google“."
   },
   "integrations": {
     "eventsBlocked": "Dieses Programm darf vorerst keine Termine ändern: In einer Stunde kamen zu viele Absagen, Verschiebungen oder Löschungen. Prüfe erst, was es geändert hat.",

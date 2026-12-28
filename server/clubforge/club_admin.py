@@ -191,6 +191,10 @@ def member_set_roles(conn: Connection, actor: UUID, cmd: MemberRoles) -> dict:
     before = sorted(str(r) for r in conn.execute(
         text("SELECT club_role_id FROM cf_admin_member_roles() WHERE member_id = :m"), {"m": cmd.member_id}).scalars())
     if before != roles:
+        google = conn.execute(text("SELECT cf_google_roles(:m)"), {"m": cmd.member_id}).scalars()
+        if {str(r) for r in google} - {*roles}:
+            raise Problem(409, "google_managed", "Diese Vereinsrolle kommt aus einer Google-Gruppe des Vereins. Ändern "
+                                                 "lässt sie sich nur dort.")
         conn.execute(text("SELECT cf_set_member_roles(:m, CAST(:r AS uuid[]))"), {"m": cmd.member_id, "r": roles})
         audit(conn, actor, "member.set_roles", "member", cmd.member_id, before=before, after=roles)
     return {"member_id": str(cmd.member_id), "role_ids": roles}

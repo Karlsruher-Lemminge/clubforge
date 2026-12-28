@@ -17,6 +17,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Mitgliederquelle auf Wunsch Jahrgang und Geschlecht (Standard aus); sehen kann sie in clubforge niemand.
 - **Geburtstage aus der Mitgliederverwaltung:** Der Verein kann sie aus easyVerein oder der CSV ins Profil übernehmen (Standard aus). Zuerst sieht
   jede Person nur ihren eigenen und gibt ihn selbst frei, das Jahr auf Wunsch.
+- **Rollen aus Google-Gruppen:** Eine Google-Gruppe kann jetzt auch Vereinsrollen vergeben und zu mehreren Gruppen führen. Verwaltung ›
+  Mitglieder › Google-Gruppen zeigt alle Google-Gruppen eures Workspace mit Pfeil zu ihren Zielen; Antippen öffnet die Auswahl.
 - **Plugins:** Mit `ui.share` schlägt ein Plugin einen Text zum Teilen vor. Senden kann nur die Person selbst.
 
 ### Geändert

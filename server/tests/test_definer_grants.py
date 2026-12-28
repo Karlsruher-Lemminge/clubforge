@@ -88,7 +88,7 @@ API_MAY_EXECUTE = {
     "cf_plugin_stats_commitments(uuid,timestamp with time zone,timestamp with time zone,timestamp with time zone,"
     "uuid,integer)",
     "cf_plugin_stats_restricted(uuid,timestamp with time zone,timestamp with time zone)",
-    "cf_google_managed(uuid)", "cf_google_unmap(uuid,boolean)",  # 0108
+    "cf_google_managed(uuid)", "cf_google_unmap(uuid,boolean)", "cf_google_roles(uuid)",  # 0108, 0111
     "cf_meet_credentials()", "cf_meet_note(text)",
     "cf_admin_memberships()", "cf_link_external(uuid,text)", "cf_add_rudel_members(uuid,uuid[],uuid[])",
     "cf_admin_role_grants()",

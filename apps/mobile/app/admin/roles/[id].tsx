@@ -146,12 +146,12 @@ function RolePage({ role }: { role: ClubRole }) {
                   key={p.id}
                   testID={`role-person-${p.id}`}
                   title={memberName(p).full}
-                  sub={p.listed ? undefined : tr('admin.members.hidden')}
+                  sub={[p.google ? tr('admin.ggroups.via') : '', p.listed ? '' : tr('admin.members.hidden')].filter(Boolean).join(', ') || undefined}
                   leading={<Avatar id={p.id} name={memberName(p).full} color={p.avatar_color} size={40} />}
                   leads={p.listed}
                   open={false}
                   onToggle={() => router.push(`/members/${p.id}`)}
-                  trailing={<IconButton testID={`role-remove-${p.id}`} icon={X} label={tr('admin.roles.unassign', { name: memberName(p).full })} disabled={a.busy} onPress={() => assign({ id: p.id, display_name: memberName(p).full }, false)} />}
+                  trailing={p.google ? undefined : <IconButton testID={`role-remove-${p.id}`} icon={X} label={tr('admin.roles.unassign', { name: memberName(p).full })} disabled={a.busy} onPress={() => assign({ id: p.id, display_name: memberName(p).full }, false)} />}
                 />
               ))}
               {people.length > FIRST && !all ? <ListRow testID="role-people-all" icon={Users} title={tr('admin.roles.showAll', { count: people.length })} onPress={() => setAll(true)} /> : null}

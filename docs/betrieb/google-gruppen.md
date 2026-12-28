@@ -2,7 +2,8 @@
 
 Wer im Verein Google Workspace nutzt, kann Google-Gruppen auf Gruppen in der App abbilden: Wer in der Google-Gruppe
 `helfer@example.org` ist, kommt automatisch in die Gruppe „Helferteam“, auch wenn sie privat ist. Standard ist aus.
-Der Abgleich liest nur. In Google ändert er nichts.
+Ebenso bekommen Personen über eine Google-Gruppe eine **Vereinsrolle**, etwa „Vorstand“. Eine Google-Gruppe kann zu
+mehreren Gruppen und Rollen führen. Der Abgleich liest nur. In Google ändert er nichts.
 
 ## Was passiert
 
@@ -14,6 +15,9 @@ Der Abgleich liest nur. In Google ändert er nichts.
 - **Wer schon Mitglied ist,** bleibt unverändert, auch mit seiner Rolle.
 - **Austreten und Entfernen in der App** geht für Mitgliedschaften aus Google nicht, solange der Abgleich eingeschaltet
   ist: Der nächste Lauf nähme es zurück.
+- **Vereinsrollen** folgen denselben Regeln: Wer die Google-Gruppe verlässt, verliert die Rolle, von Hand vergebene bleiben.
+  Solange der Abgleich läuft, lässt sich eine Rolle aus Google in der App nicht wegnehmen. Vereins-Admin wird über Google
+  niemand.
 - **Untergruppen** zählen mit. „Alle in der Organisation“ als Mitglied einer Google-Gruppe geht nicht, weil Google dort
   nicht sagt, wer das ist.
 - **Gruppen einer Abteilung,** die sich aus der Mitgliederquelle füllen, lassen sich auch zuordnen. Es bleibt, wer auf
@@ -47,10 +51,15 @@ Schritt 3 kann nur ein **Super Admin** eures Workspace.
    [Assign specific admin roles](https://knowledge.workspace.google.com/admin/users/assign-specific-admin-roles).
 4. **In der App hinterlegen.** Als Vereins-Admin Verwaltung › Mitglieder › **Google-Gruppen** öffnen, den Inhalt der
    JSON-Datei einfügen und speichern. Die Datei danach löschen.
-5. **Zuordnen und einschalten.** Adresse der Google-Gruppe eintragen, Gruppe wählen, Abgleich einschalten.
+5. **Zuordnen und einschalten.** Die Domain eures Workspace eintragen, dann lädt die Seite eure Google-Gruppen. Unter „Frei“
+   eine antippen, Gruppen und Rollen ankreuzen, speichern und den Abgleich einschalten.
+
+Die Liste zeigt je Google-Gruppe, wohin sie führt: eckige Marken sind Gruppen, runde sind Rollen. Vor dem Speichern steht im
+Blatt, wie viele Personen der Google-Gruppe die App erkennt. Technische Gruppen wie `postmaster` lassen sich ausblenden. Fehlt
+eine in der Liste, etwa aus einer zweiten Domain, geht sie über „Adresse eintippen“.
 
 Eine private Gruppe kann nur zuordnen, wer selbst darin ist. „Alle Mitglieder“ und archivierte Gruppen gehen nicht. Je
-Gruppe in der App ist eine Google-Gruppe möglich; sollen es mehrere sein, in Google eine übergeordnete Gruppe anlegen.
+Gruppe und je Rolle ist eine Google-Gruppe möglich; sollen es mehrere sein, in Google eine übergeordnete Gruppe anlegen.
 
 ### Zur Rolle „Groups Reader“
 
@@ -60,7 +69,8 @@ und erlaubt, einem Dienstkonto jede Rolle außer Super Admin zu geben.
 [Domainweite Delegierung ist nicht nötig](https://workspaceupdates.googleblog.com/2020/08/use-service-accounts-google-groups-without-domain-wide-delegation.html).
 Dass genau diese Rolle für das Lesen der Mitglieder reicht, schreibt Google nirgends ausdrücklich. Meldet die Seite „darf
 diese Gruppe nicht lesen“, obwohl Adresse und Rolle stimmen, hilft eine eigene Rolle mit dem Recht, Gruppen zu lesen. Die
-App fragt immer nur den Zugriff `admin.directory.group.member.readonly` an und kann damit nichts ändern.
+App fragt nur zwei Lesezugriffe an und kann damit nichts ändern: `admin.directory.group.member.readonly` für den Abgleich und
+`admin.directory.group.readonly` für die Liste auf der Seite.
 
 ## Wenn etwas nicht stimmt
 
@@ -85,8 +95,8 @@ Google Aufgenommenen bleiben oder gehen. Wer bleibt, gilt danach als von Hand au
 ## Datenschutz
 
 Wer in Google eine zugeordnete Gruppe verwaltet, entscheidet damit, wer in der App hineinkommt und dort die Chats liest,
-auch bei privaten Gruppen. Prüft vorher, wer das in Google darf und ob dort jemand von selbst beitreten kann.
+auch bei privaten Gruppen. Bei einer Rolle vergibt diese Person deren Rechte, etwa wichtige Neuigkeiten zu verschicken. Prüft vorher, wer das in Google darf und ob dort jemand von selbst beitreten kann.
 
-An Google gehen nur die Adressen der zugeordneten Google-Gruppen und die Kennungen ihrer Untergruppen, nichts über
+An Google gehen nur die Domain, die Adressen der zugeordneten Google-Gruppen und die Kennungen ihrer Untergruppen, nichts über
 Mitglieder der App. Die Mitgliederliste aus Google wird nur im Arbeitsspeicher verglichen; gespeichert werden Zahlen und die
 Mitgliedschaften. Mehr dazu: [Datenschutz](datenschutz.md#google-gruppen).

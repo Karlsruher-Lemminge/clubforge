@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from sqlalchemy import create_engine, text
 
-from clubforge import gcal, google_groups, member_sync, rudel
+from clubforge import club_admin, gcal, google_groups, member_sync, rudel
 from clubforge.config import settings
 from clubforge.errors import Problem
 from clubforge.google_groups import GroupError, collect, too_many
@@ -56,6 +56,8 @@ class FakeDirectory:
         self.page = 200
         self.token_status = 200
         self.calls: list[str] = []
+        self.scopes: list[str] = []
+        self.listed: list[dict] = []
 
     def handle(self, r: httpx.Request) -> httpx.Response:
         if r.url.path == "/token":
@@ -64,10 +66,16 @@ class FakeDirectory:
             form = {k: v[0] for k, v in parse_qs(r.content.decode()).items()}
             claims = jwt.decode(form["assertion"], KEY.public_key(), algorithms=["RS256"],
                                 audience="https://google.example.org/token")
-            assert claims["scope"] == "https://www.googleapis.com/auth/admin.directory.group.member.readonly"
+            self.scopes.append(claims["scope"].rsplit("/", 1)[1])
             assert "sub" not in claims  # keine domainweite Delegierung
             return httpx.Response(200, json={"access_token": "ya29.fake", "expires_in": 3600})
         assert r.method == "GET" and r.headers["Authorization"] == "Bearer ya29.fake"
+        if r.url.path == "/groups":
+            assert r.url.params["domain"] == "example.org"
+            start = int(r.url.params.get("pageToken", 0))
+            more = {"nextPageToken": str(start + self.page)} if start + self.page < len(self.listed) else {}
+            return httpx.Response(200, json={"kind": "admin#directory#groups", **more,
+                                             "groups": self.listed[start:start + self.page]})
         group = unquote(r.url.raw_path.decode().split("?")[0].split("/")[2]).removeprefix("id-")
         self.calls.append(group)
         if group in self.raw:
@@ -88,8 +96,8 @@ class FakeDirectory:
             body["nextPageToken"] = str(start + self.page)
         return httpx.Response(200, json=body)
 
-    def client(self) -> google_groups.Client:
-        return google_groups.Client(gcal.parse_service_account(json.dumps(SA)), "https://google.example.org/token",
+    def client(self, kind=google_groups.Client) -> google_groups.Client:
+        return kind(gcal.parse_service_account(json.dumps(SA)), "https://google.example.org/token",
                                     "https://google.example.org",
                                     httpx.Client(transport=httpx.MockTransport(self.handle)))
 
@@ -162,6 +170,16 @@ def test_brake():
     assert too_many(3, 4, 1) and too_many(3, 11, 8)
     assert not too_many(3, 12, 9)
     assert too_many(26, 100, 74) and not too_many(25, 100, 75)
+
+
+def test_directory_lists_names_and_counts(google):
+    google.page = 1
+    google.listed = [{"email": "Wart@Example.org", "name": "wart", "directMembersCount": "5", "id": "1"},
+                     {"email": HELFER, "name": "Helfer", "description": "geheim"}, {"name": "ohne Adresse"}]
+    assert google.client(google_groups.Directory).groups("example.org") == [
+        {"email": HELFER, "name": "Helfer", "members": None},
+        {"email": "wart@example.org", "name": "wart", "members": 5}]
+    assert google.scopes == ["admin.directory.group.readonly"]
 
 
 # ---------------------------------------------------------------- Abgleich (Wegwerf-Datenbank)
@@ -239,6 +257,18 @@ class Club:
         self.sql("INSERT INTO google_group_map (id, google_email, rudel_id) VALUES (:i, :e, :r)", i=mid, e=email, r=rid)
         return mid
 
+    def role(self, name: str = "Sportwart:in", email: str | None = None) -> uuid.UUID:
+        rid = uuid7()
+        self.sql("INSERT INTO club_role (id, name) VALUES (:i, :n)", i=rid, n=name)
+        if email:
+            self.sql("INSERT INTO google_group_map (id, google_email, club_role_id) VALUES (:i, :e, :r)", i=uuid7(),
+                     e=email, r=rid)
+        return rid
+
+    def holders(self, role) -> dict:
+        return dict(tuple(r) for r in self.sql("SELECT member_id, source FROM member_role WHERE club_role_id = :r",
+                                               r=role))
+
     def enable(self) -> None:
         enc = google_groups._fernet().encrypt(json.dumps(gcal.parse_service_account(json.dumps(SA))).encode()).decode()
         self.sql("""INSERT INTO google_groups_config (id, enabled, service_account_enc, client_email)
@@ -268,8 +298,8 @@ def club(eng, monkeypatch):
     c = Club(eng, worker, api)
     yield c
     c.sql("""TRUNCATE google_group_map, google_groups_config, rudel_membership, rudel_join_request, member_email,
-             member_identity, email_owner, member_department, session, domain_event, audit_log, rudel, department,
-             member CASCADE""")
+             member_identity, email_owner, club_role, member_role, member_department, session, domain_event,
+             audit_log, rudel, department, member CASCADE""")
     c.sql("DELETE FROM auth_provider WHERE id = 'google'")
     worker.dispose()
     api.dispose()
@@ -318,6 +348,66 @@ def test_existing_members_and_roles_stay(club, google):
     google.groups[HELFER] = [user("kim")]  # von Hand Aufgenommene bleiben auch ohne Google
     run(club, google)
     assert club.people(rid) == expected
+
+
+def test_roles_follow_google_next_to_a_group(club, google):
+    """Eine Google-Gruppe, zwei Ziele: Von Hand Vergebenes bleibt, die Bremse gilt auch hier"""
+    rid, role = club.group(), club.role(email=HELFER)
+    club.map(rid)
+    jo, kim, hand = club.member("jo"), club.member("kim"), club.member("hand")
+    club.sql("INSERT INTO member_role (id, member_id, club_role_id) VALUES (:i, :m, :r)", i=uuid7(), m=hand, r=role)
+    club.enable()
+    google.groups = {HELFER: [user("jo"), user("kim"), user("fremd")]}
+    assert run(club, google) == 2 and google.calls == [HELFER]  # einmal gelesen
+    assert set(google.scopes) == {"admin.directory.group.member.readonly"}
+    assert club.holders(role) == {jo: "google", kim: "google", hand: "manual"}
+    assert set(club.people(rid)) == {jo, kim}
+    assert run(club, google) == 2 and len(club.sql("SELECT 1 FROM audit_log WHERE action = 'member.set_roles'")) == 2
+    google.groups[HELFER] = [user("kim")]
+    run(club, google)
+    assert club.holders(role) == {kim: "google", hand: "manual"}
+    log = club.sql("SELECT actor_id, before, after FROM audit_log WHERE action = 'member.set_roles' ORDER BY at")
+    assert tuple(log[-1]) == (None, [str(role)], [])
+    google.groups[HELFER] = []
+    run(club, google)
+    assert club.holders(role) == {kim: "google", hand: "manual"}
+    assert {s.status for s in club.sql("SELECT status FROM google_group_map")} == {"held"}
+
+
+def test_role_from_google_changes_only_there(club):
+    role, other = club.role(email=HELFER), club.role("Trainer:in")
+    jo = club.member("jo")
+    club.sql("INSERT INTO member_role (id, member_id, club_role_id, source) VALUES (:i, :m, :r, 'google')", i=uuid7(),
+             m=jo, r=role)
+    club.enable()
+
+    def save(*roles):
+        with as_member(club, club.admin) as c:
+            club_admin.member_set_roles(c, club.admin, club_admin.MemberRoles(member_id=jo, role_ids=roles))
+            c.commit()
+
+    save(role, other)
+    assert club.holders(role) == {jo: "google"} and club.holders(other) == {jo: "manual"}
+    with pytest.raises(Problem) as e:
+        save(other)
+    assert e.value.code == "google_managed"
+    club.sql("UPDATE google_groups_config SET enabled = false")
+    save(other)
+    assert club.holders(role) == {}
+
+
+@pytest.mark.parametrize("remove", [True, False])
+def test_unmap_a_role(club, remove):
+    role, jo, hand = club.role(email=HELFER), club.member("jo"), club.member("hand")
+    for m, source in ((jo, "google"), (hand, "manual")):
+        club.sql("INSERT INTO member_role (id, member_id, club_role_id, source) VALUES (:i, :m, :r, :s)", i=uuid7(),
+                 m=m, r=role, s=source)
+    mid = club.sql("SELECT id FROM google_group_map")[0].id
+    with as_member(club, club.admin) as c:
+        gone = list(c.execute(text("SELECT cf_google_unmap(:i, :r)"), {"i": mid, "r": remove}).scalars())
+        c.commit()
+    assert gone == ([jo] if remove else [])
+    assert club.holders(role) == ({hand: "manual"} if remove else {jo: "manual", hand: "manual"})
 
 
 def test_only_active_members_with_an_account(club, google):
@@ -577,6 +667,8 @@ def test_only_club_admins(rest):
     for method, path, body in (("GET", "", None), ("PUT", "", {"enabled": True}), ("DELETE", "/key", None),
                                ("POST", "/sync", None), ("DELETE", f"/mappings/{mid}", None),
                                ("POST", "/mappings", {"google_email": HELFER, "rudel_id": str(mid)}),
+                               ("POST", "/targets", {"google_email": HELFER, "role_ids": [str(mid)]}),
+                               ("GET", "/directory", None), ("POST", "/preview", {"google_email": HELFER}),
                                ("POST", f"/mappings/{mid}/confirm", {"held_key": "x"})):
         assert rest("tom", method, path, json=body).status_code == 403, (method, path)
 
@@ -606,6 +698,31 @@ def test_admin_flow_never_returns_the_key(rest, owner):
     assert rest("ada", "DELETE", f"/mappings/{mid}?members=remove").json() == {"removed": 0}
     assert rest("ada", "DELETE", f"/mappings/{mid}").status_code == 404
     assert rest("ada", "DELETE", "/key").json() == {"configured": False}
+
+
+def test_targets_change_together(rest, owner):
+    assert rest("ada", "GET", "/directory").json()["code"] == "not_configured"
+    assert rest("ada", "PUT", json={"service_account": json.dumps(SA)}).status_code == 200
+    assert rest("ada", "GET", "/directory").json()["groups"] == []  # ohne Domain fragt niemand Google
+    assert rest("ada", "PUT", json={"domain": "kaputt"}).status_code == 422
+    assert rest("ada", "PUT", json={"domain": "Example.org", "hidden": ["Post@example.org"]}).status_code == 200
+    s = rest("ada", "GET").json()
+    assert (s["domain"], s["hidden"]) == ("example.org", ["post@example.org"])
+    group, role = s["groups"][0]["id"], s["roles"][0]["id"]
+    body = {"google_email": HELFER, "rudel_ids": [group], "role_ids": [role]}
+    assert rest("ada", "POST", "/targets", json={**body, "role_ids": [role, str(uuid7())]}).status_code == 404
+    assert rest("ada", "GET").json()["mappings"] == []  # alles oder nichts
+    assert rest("ada", "POST", "/targets", json=body).json() == {"removed": 0}
+    s = rest("ada", "GET").json()
+    assert [(m["kind"], m["target_id"]) for m in s["mappings"]] == [("group", group), ("role", role)]
+    assert role not in [r["id"] for r in s["roles"]]
+    again = rest("ada", "POST", "/targets", json={"google_email": "andere@example.org", "role_ids": [role]})
+    assert again.json()["code"] == "google_group_taken"
+    ids = [m["id"] for m in s["mappings"]]
+    foreign = rest("ada", "POST", "/targets", json={"google_email": "andere@example.org", "remove": ids[:1]})
+    assert foreign.status_code == 404
+    assert rest("ada", "POST", "/targets", json={"google_email": HELFER, "remove": ids[1:]}).status_code == 200
+    assert [m["kind"] for m in rest("ada", "GET").json()["mappings"]] == ["group"]
 
 
 def test_groups_an_admin_may_assign(rest, owner):
