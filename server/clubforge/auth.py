@@ -193,7 +193,7 @@ def _load_session(raw: str, rotate: bool, client: dict | None = None,
             # vorigen: Es macht das ausgegebene ungültig, und wer das vorlegt, landet hier.
             # Die Sitzungs-ID allein kennt nur, wer ein Token dieser Sitzung hatte.
             revoke_reason = "token_reuse"
-        elif s.token_hash != h:
+        elif not rotate and s.token_hash != h:
             fail = Problem(401, "invalid_session")
         elif s.expires_at < now or s.max_expires_at < now:
             fail = Problem(401, "session_expired")
