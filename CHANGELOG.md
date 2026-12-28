@@ -18,6 +18,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Google-Gruppen:** Wer in einer Google-Gruppe eures Workspace ist, kommt automatisch in die zugeordnete Gruppe der App, auch in eine private, und
   verlässt sie wieder, wenn die Mitgliedschaft in Google endet. Von Hand Aufgenommene bleiben. Einrichten unter Verwaltung › Mitglieder › Google-Gruppen (Standard aus).
 
+### Behoben
+
+- **Mitgliederverwaltung:** Unverändertes Speichern der Feldauswahl schaltet den täglichen Abgleich nicht mehr ab.
+
 ## [0.8.18] - 2026-12-28
 
 ### Neu

@@ -17,6 +17,10 @@
 &lt;li&gt;&lt;strong&gt;Plugins für eine einzelne Gruppe:&lt;/strong&gt; Ein Plugin kann jetzt genau einer Gruppe gehören, auch einer privaten. Ein Vereins-Admin wählt sie, und nur ihre Mitglieder sehen es.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Beispiel-Plugin „Helferplan“:&lt;/strong&gt; Eine Gruppe plant die Veranstaltungen des Jahres, auch wenn Tag oder Uhrzeit noch offen sind, und trägt sich als Hauptverantwortliche, Helfer oder Lehrlinge ein. Zu jeder Veranstaltung mit festem Tag führt clubforge einen Termin in der Gruppe; Eintragung und Zusage sind dasselbe. Fehlt noch jemand, erinnert clubforge sechs und zwei Wochen vorher.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Google-Gruppen:&lt;/strong&gt; Wer in einer Google-Gruppe eures Workspace ist, kommt automatisch in die zugeordnete Gruppe der App, auch in eine private, und verlässt sie wieder, wenn die Mitgliedschaft in Google endet. Von Hand Aufgenommene bleiben. Einrichten unter Verwaltung › Mitglieder › Google-Gruppen (Standard aus).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Mitgliederverwaltung:&lt;/strong&gt; Unverändertes Speichern der Feldauswahl schaltet den täglichen Abgleich nicht mehr ab.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
   <entry>

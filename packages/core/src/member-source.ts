@@ -129,10 +129,17 @@ export function chosenFields(config: Partial<SourceConfig>, fields: SourceField[
   );
 }
 
-/** Auswahl → Konfiguration. Die Art eines schon eingestellten Zusatzfelds bleibt, denn „Link per Mail“ lässt Arten zu. */
+/** Gespeichertes in seiner Reihenfolge, Neues dahinter */
+function savedFirst<T>(list: T[], saved: string[], key: (x: T) => string): T[] {
+  const at = (x: T) => (saved.includes(key(x)) ? saved.indexOf(key(x)) : saved.length);
+  return [...list].sort((a, b) => at(a) - at(b));
+}
+
+/** Auswahl → Konfiguration. Die Art eines schon eingestellten Zusatzfelds bleibt, denn „Link per Mail“ lässt Arten zu,
+ * und auch die Reihenfolge: Eine andere gälte als Änderung und schaltete den täglichen Abgleich ab. */
 export function fieldConfig(config: Partial<SourceConfig>, fields: SourceField[], chosen: ReadonlySet<string>): Pick<SourceConfig, 'workspace_field' | 'email_fields' | 'skip_fields'> {
   const known = new Map((config.email_fields ?? []).map((f) => [f.field, f.source]));
-  const custom = fields.filter((f) => f.key === 'custom' && chosen.has(sourceFieldId(f)));
+  const custom = savedFirst(fields.filter((f) => f.key === 'custom' && chosen.has(sourceFieldId(f))), [...known.keys()], (f) => f.field ?? '');
   const workspace = config.workspace_field && custom.some((f) => f.field === config.workspace_field) ? config.workspace_field : null;
   return {
     workspace_field: workspace,
@@ -140,7 +147,7 @@ export function fieldConfig(config: Partial<SourceConfig>, fields: SourceField[]
       .filter((f) => f.field !== workspace)
       .map((f) => ({ field: f.field ?? '', source: known.get(f.field ?? '') ?? (/workspace/i.test(f.field ?? '') ? 'workspace' : 'other') })),
     // Ein Feld, das gerade niemand ausgefüllt hat, steht nicht zur Wahl: seine Einstellung bleibt
-    skip_fields: CONTACT_FIELDS.filter((k) => (fields.some((f) => f.key === k) ? !chosen.has(k) : (config.skip_fields ?? []).includes(k))),
+    skip_fields: savedFirst(CONTACT_FIELDS.filter((k) => (fields.some((f) => f.key === k) ? !chosen.has(k) : (config.skip_fields ?? []).includes(k))), config.skip_fields ?? [], (k) => k),
   };
 }
 

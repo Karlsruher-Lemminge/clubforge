@@ -69,7 +69,12 @@ describe('Mitgliederquelle', () => {
     const chosen = chosenFields(config, fields, false);
     expect([...chosen]).toEqual(['primary', 'custom:Notfallkontakt', 'custom:Leeres Feld']);
     // unverändert gespeichert bleibt alles, auch die Einstellung zu einem Feld, das gerade leer ist
-    expect(fieldConfig(config, fields, chosen)).toEqual({ ...config, skip_fields: ['company', 'private'] });
+    expect(fieldConfig(config, fields, chosen)).toEqual(config);
+    // die Reihenfolge der Anzeige zählt nicht, Neues kommt ans Ende
+    const two = { workspace_field: null, email_fields: [{ field: 'Notfallkontakt', source: 'other' as const }, { field: 'Eltern', source: 'other' as const }], skip_fields: [] };
+    const shown = [...['Eltern', 'Notfallkontakt', 'Büro'].map((field) => ({ key: 'custom' as const, field, filled: 1, only: 0, suggested: false }))];
+    expect(fieldConfig(two, shown, new Set(['custom:Eltern', 'custom:Notfallkontakt'])).email_fields).toEqual(two.email_fields);
+    expect(fieldConfig(two, shown, new Set(['custom:Büro', 'custom:Eltern', 'custom:Notfallkontakt'])).email_fields?.map((f) => f.field)).toEqual(['Notfallkontakt', 'Eltern', 'Büro']);
     expect(fieldConfig({}, sourceFields({}, seen), new Set(['primary', 'custom:Workspace E-Mail']))).toEqual({
       workspace_field: null, email_fields: [{ field: 'Workspace E-Mail', source: 'workspace' }], skip_fields: ['private'],
     });
