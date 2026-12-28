@@ -163,7 +163,7 @@ describe('Prüfung', () => {
     const { connect: open } = setup({ plugin: { identity: 'none' }, handlers: answers });
     const b = await open();
     expect(Object.keys(await b.call('context.get', {})).sort()).toEqual(['locale', 'plugin', 'settings', 'theme']);
-    const free = ['access.token', 'context.get', 'ui.navigate', 'ui.openExternal', 'ui.resize', 'ui.toast'];
+    const free = ['access.token', 'context.get', 'ui.navigate', 'ui.openExternal', 'ui.resize', 'ui.share', 'ui.toast'];
     for (const c of fixtures.calls) expect(await code(call(b, c.method, c.params)), c.method).toBe(free.includes(c.method) ? 'ok' : 'identity_none');
   });
   it('ohne Identität gibt es einen Zugang ohne Person, und nur dessen zwei Felder', async () => {
