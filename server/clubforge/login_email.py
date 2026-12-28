@@ -158,8 +158,8 @@ def link_url(token: str) -> str:
 def _send(to: str, token: str, code: str, locale: str) -> None:
     try:
         mail.send_mail(mail.build_login_mail(to=to, url=link_url(token), code=code, locale=locale))
-    except Exception:  # noqa: BLE001 – die Antwort ist längst raus; nur festhalten
-        log.warning("Login-Mail an eine Adresse nicht zugestellt", exc_info=True)
+    except Exception as e:  # noqa: BLE001 – die Antwort ist längst raus; nur festhalten, ohne Adresse (SMTP nennt sie)
+        log.warning("Login-Mail an eine Adresse nicht zugestellt (%s)", type(e).__name__)
 
 
 class EmailStartIn(BaseModel):

@@ -48,10 +48,11 @@ LEASE = timedelta(minutes=5)
 BACKOFF = (timedelta(seconds=30), timedelta(minutes=2), timedelta(minutes=10), timedelta(hours=1))
 MAX_ATTEMPTS = 5
 CANCEL_RULES = ("occurrence_cancelled", "occurrence_uncancelled")
-# Je Person, Termin und Kanal gehen in REPEAT_WINDOW höchstens REPEAT_MAX hinaus, danach später nur die letzte; die
-# Glocke zeigt alle
-REPEAT_RULES = {**dict.fromkeys(CANCEL_RULES, CANCEL_RULES), "occurrence_changed": ("occurrence_changed",),
-                "responsible_assigned": ("responsible_assigned",)}
+# Je Person, Ziel (Termin, Gruppe) und Kanal gehen in REPEAT_WINDOW höchstens REPEAT_MAX hinaus, danach später nur
+# die letzte; die Glocke zeigt alle
+REPEAT_RULES = {**dict.fromkeys(CANCEL_RULES, CANCEL_RULES), **{k: (k,) for k in (
+    "occurrence_changed", "responsible_assigned", "commitment_set_for_me", "track_changed", "carpool_new",
+    "carpool_joined", "carpool_changed", "carpool_cancelled", "rudel_join_request", "rudel_join_decided")}}
 LATER = "repeated"
 REPEAT_MAX, REPEAT_WINDOW = 4, timedelta(hours=1)
 NEWS_RULES = ("news_new", "news_important")

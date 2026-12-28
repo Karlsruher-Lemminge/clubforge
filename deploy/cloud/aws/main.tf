@@ -106,7 +106,8 @@ resource "aws_instance" "clubforge" {
 
   # IMDSv2 erzwingen
   metadata_options {
-    http_tokens = "required"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1 # Container erreichen den Metadatendienst nicht
   }
 
   root_block_device {

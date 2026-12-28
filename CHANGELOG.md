@@ -13,7 +13,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   oder jemand anderes. Dasselbe gilt, wenn der Name nicht passt oder mehrere Einträge dieselbe Adresse nennen.
   Vereine, deren Admins schon verknüpft sind, waren nicht betroffen.
 - Viele gleichzeitige Uploads oder Videos einer Person halten andere nicht mehr auf.
-- Termine lassen sich nicht mehr im schnellen Wechsel absagen und zurücknehmen; überholte Mitteilungen dazu gehen nicht mehr hinaus.
+- Termine lassen sich nicht mehr im schnellen Wechsel absagen und zurücknehmen; überholte Mitteilungen dazu gehen nicht mehr hinaus. Dasselbe gilt
+  für Mitfahrten, Beitritte zu Gruppen und Löschanfragen.
 - **Website-Kalender:** Einwahldaten im Feld „Ort“ und Termine archivierter Gruppen erscheinen dort nicht.
 - **Melden zu zweit:** In einer Direktnachricht zu zweit lässt sich nicht mehr aus den Daten ablesen, dass gemeldet wurde.
 - **Teilen auf gemeinsam genutzten Geräten:** Meldet sich eine andere Person an, ist zuvor Geteiltes gelöscht.

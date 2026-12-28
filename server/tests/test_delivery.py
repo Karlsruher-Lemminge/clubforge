@@ -628,6 +628,20 @@ def test_outdated_cancellations_are_dropped(owner, member, receiver):
     assert sent == delivery.REPEAT_MAX and (last.status, last.reason, last.attempts) == ("pending", "repeated", 0)
 
 
+@pytest.mark.parametrize("key", ["carpool_joined", "carpool_changed", "rudel_join_request", "commitment_set_for_me"])
+def test_the_same_notice_again_and_again_is_slowed_down(owner, member, receiver, key):
+    """Einsteigen und Aussteigen im Wechsel: vier kommen gleich, danach wartet die jüngste, ältere fallen weg"""
+    Device(owner, member, receiver)
+    url = f"/events/{uuid7()}"
+    ids = [make_delivery(owner, member, rule_key=key) for _ in range(delivery.REPEAT_MAX + 2)]
+    with owner.begin() as c:
+        c.execute(text("UPDATE notification_delivery SET target_url = :u WHERE id = ANY(:i)"), {"u": url, "i": ids})
+    for did in ids:
+        go(did)
+    got = [(row(owner, d).status, row(owner, d).reason) for d in ids]
+    assert got == [("sent", None)] * delivery.REPEAT_MAX + [("suppressed", "outdated"), ("pending", "repeated")]
+
+
 def test_inactive_member_gets_nothing(owner, receiver):
     with owner.connect() as c:
         gone = c.execute(text("SELECT id FROM member WHERE status <> 'active' LIMIT 1")).scalar()

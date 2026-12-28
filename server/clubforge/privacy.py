@@ -87,11 +87,16 @@ def request_deletion(body: DeletionIn, p: CurrentPrincipal) -> dict:
                              {"m": p.member_id}).one_or_none()
         if open_ is None:
             rid = uuid7()
+            # Anfragen und Zurückziehen im Wechsel: Mail und Glocke höchstens einmal je Stunde, die Liste zeigt alles
+            told = conn.execute(text("""SELECT 1 FROM deletion_request WHERE member_id = :m
+                                          AND created_at > now() - interval '1 hour' LIMIT 1"""),
+                                {"m": p.member_id}).first()
             conn.execute(text("""INSERT INTO deletion_request (id, member_id, erase_messages, note)
                                  VALUES (:id, :m, :e, :n)"""),
                          {"id": rid, "m": p.member_id, "e": body.erase_messages, "n": note})
-            emit(conn, "DeletionRequested", "member", p.member_id, p.member_id,
-                 {"request_id": rid, "erase_messages": body.erase_messages})
+            if not told:
+                emit(conn, "DeletionRequested", "member", p.member_id, p.member_id,
+                     {"request_id": rid, "erase_messages": body.erase_messages})
             audit.write(conn, p.member_id, "deletion_request.create", "member", p.member_id,
                         after={"erase_messages": body.erase_messages})
         else:

@@ -874,6 +874,13 @@ def test_deletion_request_withdraw_and_audit(owner, monkeypatch):
     assert privacy.withdraw_deletion(p) == {"withdrawn": True}
     assert calls == ["deletion_request.create", "deletion_request.withdraw"]
     assert q(owner, "SELECT status FROM deletion_request WHERE member_id = :m", m=EVA) == [("withdrawn",)]
+    # Gleich noch einmal: Die Liste zeigt die Anfrage, Mail und Glocke gingen schon hinaus
+    told = """SELECT count(*) FROM domain_event WHERE type = 'DeletionRequested' AND aggregate_id = :m
+                AND occurred_at > now() - interval '1 minute'"""
+    before = q(owner, told, m=EVA)
+    privacy.request_deletion(privacy.DeletionIn(erase_messages=False), p)
+    assert q(owner, told, m=EVA) == before
+    assert q(owner, "SELECT count(*) FROM deletion_request WHERE member_id = :m AND status = 'open'", m=EVA) == [(1,)]
 
 
 def test_api_cannot_insert_a_request_for_someone_else(api_engine):
