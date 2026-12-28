@@ -68,8 +68,9 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await ownerSql('UPDATE oidc_app SET client_id = $1, secret_hash = $2 WHERE id = $3', ['app-e2e', createHash('sha256').update('cfs_e2e').digest('hex'), id]);
 
     // Noch ohne Freigabe: nicht im Menü
-    await m.page.goto('/profile/apps');
-    await expect(m.page.getByTestId('apps-none')).toBeVisible();
+    await Promise.all([m.page.waitForResponse((r) => r.url().endsWith('/api/v1/me/apps') && r.ok()), m.page.goto('/profile/apps')]);
+    await expect(m.page.getByTestId('apps')).toBeVisible();
+    await expect(m.page.getByTestId(`app-${id}`)).toHaveCount(0);
     await admin.getByTestId(`admin-app-${id}-access-edit`).click();
     await admin.getByTestId(`admin-app-${id}-access-picker-everyone`).click();
     await admin.getByTestId(`admin-app-${id}-access-save`).click();

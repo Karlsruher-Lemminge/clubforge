@@ -45,7 +45,9 @@ def person(owner):
 def mail_to(addr: str, timeout: float = 10.0) -> dict:
     deadline = time.time() + timeout
     while time.time() < deadline:
-        msgs = mailpit("/api/v1/search", params={"query": f'to:"{addr}"'}).json()["messages"]
+        # montags kann vom Worker auch eine Wochenzusammenfassung kommen
+        query = f'to:"{addr}" subject:"Anmelde-Link"'
+        msgs = mailpit("/api/v1/search", params={"query": query}).json()["messages"]
         if msgs:
             return mailpit(f"/api/v1/message/{msgs[0]['ID']}").json()
         time.sleep(0.3)
