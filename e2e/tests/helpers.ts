@@ -463,7 +463,10 @@ interface MailSummary {
   Created: string;
 }
 
-/** Text der neuesten Anmelde-Mail an `to`, die nach `since` eingegangen ist. */
+// Schon gelieferte Mails: Bei zwei Anmeldungen kurz nacheinander läge die vorige noch im Spielraum von `since`
+const readMails = new Set<string>();
+
+/** Text der neuesten Anmelde-Mail an `to`, die nach `since` eingegangen ist; jede Mail kommt nur einmal. */
 export async function loginMail(to: string, since: number, timeout = 60_000): Promise<string> {
   expect(MAILPIT, 'CF_MAILPIT_URL fehlt (Mailpit gehört zum Testsystem, deploy/compose.yaml)').not.toBe('');
   const query = encodeURIComponent(`subject:"ist dein Code" to:${to}`);
@@ -471,8 +474,9 @@ export async function loginMail(to: string, since: number, timeout = 60_000): Pr
   while (Date.now() < deadline) {
     const res = await fetch(`${MAILPIT}/api/v1/search?query=${query}`);
     const { messages } = (await res.json()) as { messages: MailSummary[] };
-    const fresh = messages.find((m) => Date.parse(m.Created) >= since - 1000);
+    const fresh = messages.find((m) => Date.parse(m.Created) >= since - 1000 && !readMails.has(m.ID));
     if (fresh) {
+      readMails.add(fresh.ID);
       const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${fresh.ID}`)).json()) as { Text: string };
       return msg.Text;
     }
