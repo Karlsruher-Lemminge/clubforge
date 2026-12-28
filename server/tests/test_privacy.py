@@ -9,13 +9,14 @@ import dataclasses
 import io
 import json
 import os
+import time
 import zipfile
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from clubforge import club_config, files, lifecycle, markdown, member_sync, privacy
 from clubforge.auth import Principal, create_session
@@ -66,6 +67,19 @@ def purge(owner) -> None:
     `sample_members`."""
     if not EVENTS and not MEMBERS:
         return
+    for left in (2, 1, 0):
+        try:
+            _purge(owner)
+            break
+        except IntegrityError:  # der Worker hat währenddessen noch eine Mitteilung an eine der Personen geschrieben
+            if not left:
+                raise
+            time.sleep(1)
+    EVENTS.clear()
+    MEMBERS.clear()
+
+
+def _purge(owner) -> None:
     with owner.begin() as c:
         occs = [r[0] for r in c.execute(text("SELECT id FROM occurrence WHERE event_id = ANY(:e)"), {"e": EVENTS})]
         rides = [r[0] for r in c.execute(text("SELECT id FROM ride WHERE occurrence_id = ANY(:o)"), {"o": occs})]
@@ -101,8 +115,6 @@ def purge(owner) -> None:
                     "DELETE FROM sync_conflict WHERE member_ids && CAST(:m AS uuid[])",
                     "DELETE FROM member WHERE id = ANY(:m)"):
             c.execute(text(sql), p)
-    EVENTS.clear()
-    MEMBERS.clear()
 
 
 def make_occurrence(owner, hours: float, capacity: int | None = None) -> UUID:
