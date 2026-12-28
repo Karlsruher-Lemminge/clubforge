@@ -47,11 +47,48 @@
   <div class="wrap">
     <h1>Versionen</h1>
     <p class="lead">Was sich mit jeder Version geändert hat, aus Sicht der Mitglieder und Admins. Hinweise für die Server-Betreuung stehen bei jedem Update in der Betriebsanleitung; welche App zu welchem Server passt, steht unter <a href="../betrieb/#versionen">Betrieb</a>.</p>
-    <p class="meta-row"><a href="#v0.8.17">0.8.17</a> · <a href="#v0.8.16">0.8.16</a> · <a href="#v0.8.15">0.8.15</a> · <a href="#v0.8.14">0.8.14</a> · <a href="#v0.8.13">0.8.13</a> · <a href="#v0.8.12">0.8.12</a> · <a href="#v0.8.11">0.8.11</a> · <a href="#v0.8.10">0.8.10</a> · <a href="#v0.8.9">0.8.9</a> · <a href="#v0.8.8">0.8.8</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
+    <p class="meta-row"><a href="#v0.8.18">0.8.18</a> · <a href="#v0.8.17">0.8.17</a> · <a href="#v0.8.16">0.8.16</a> · <a href="#v0.8.15">0.8.15</a> · <a href="#v0.8.14">0.8.14</a> · <a href="#v0.8.13">0.8.13</a> · <a href="#v0.8.12">0.8.12</a> · <a href="#v0.8.11">0.8.11</a> · <a href="#v0.8.10">0.8.10</a> · <a href="#v0.8.9">0.8.9</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
   </div>
 </section>
 <section class="prose-sec">
   <div class="wrap prose">
+<article class="release" id="v0.8.18">
+<h2>Version 0.8.18 <small>28.12.2026</small></h2>
+<h3>Neu</h3>
+<ul>
+<li><strong>Zeichen in den Listen:</strong> In Chats und Gruppen zeigt ein kleines Zeichen am Bild, was es ist: eine Person für Direktnachrichten, ein Schloss für private Gruppen, eine Raute am Bild der Gruppe für Themen. Direktnachrichten mit mehreren zeigen zwei Gesichter. Hinter dem Namen steht, was gerade gilt: stumm, nur Admins schreiben, Nachrichten löschen sich.</li>
+<li><strong>Telefonnummern übernehmen:</strong> Auf Wunsch kommen neben den Anschriften auch Telefonnummern aus easyVerein oder der CSV ins Profil (Standard aus). Zuerst sieht jede Person nur ihre eigene Nummer und gibt sie selbst frei.</li>
+</ul>
+<h3>Sicherheit</h3>
+<ul>
+<li><strong>Mitgliederverwaltung anbinden:</strong> Nennt ein Eintrag der Mitgliederverwaltung die Adresse eines Vereins-Admins, der dort noch nicht verknüpft ist, ging dessen Konto bisher von selbst auf diesen Eintrag über. Jetzt fragt die Verwaltung nach, und ein Admin bestätigt, dass es dieselbe Person ist oder jemand anderes. Dasselbe gilt, wenn der Name nicht passt oder mehrere Einträge dieselbe Adresse nennen. Vereine, deren Admins schon verknüpft sind, waren nicht betroffen.</li>
+<li>Viele gleichzeitige Uploads oder Videos einer Person halten andere nicht mehr auf.</li>
+<li>Termine lassen sich nicht mehr im schnellen Wechsel absagen und zurücknehmen; überholte Mitteilungen dazu gehen nicht mehr hinaus. Dasselbe gilt für Mitfahrten, Beitritte zu Gruppen und Löschanfragen.</li>
+<li><strong>Website-Kalender:</strong> Einwahldaten im Feld „Ort“ und Termine archivierter Gruppen erscheinen dort nicht.</li>
+<li><strong>Melden zu zweit:</strong> In einer Direktnachricht zu zweit lässt sich nicht mehr aus den Daten ablesen, dass gemeldet wurde.</li>
+<li><strong>Teilen auf gemeinsam genutzten Geräten:</strong> Meldet sich eine andere Person an, ist zuvor Geteiltes gelöscht.</li>
+<li><strong>Live-Standort:</strong> Wer sein App-Konto löscht, ist sofort nicht mehr zu sehen.</li>
+</ul>
+<h3>Behoben</h3>
+<ul>
+<li><strong>Verbindung bricht beim Start ab:</strong> Die App meldet dich danach nicht mehr ab, und noch nicht gesendete Änderungen bleiben erhalten.</li>
+<li><strong>Gruppenkanal auf dem iPhone:</strong> Beim Schreiben machen Neuigkeiten und nächster Termin Platz, die Nachrichten bleiben zu sehen.</li>
+<li><strong>Chatliste:</strong> Nach rechts wischen öffnet den Chat nicht mehr.</li>
+<li><strong>Kalender, Monat:</strong> Die Vorschau zeigt auch Termine anderer Gruppen, wenn sie eingeschaltet sind.</li>
+<li><strong>Termin anlegen:</strong> Lehnt der Server ab, steht der Grund jetzt am Knopf.</li>
+<li><strong>Plätze, „Andere Zahl“:</strong> Du kannst sofort tippen, und ohne Zahl entsteht kein Termin ohne Grenze.</li>
+<li><strong>Anmelden mit Code:</strong> Bei einem falschen Code steht die Meldung am Feld, und du kannst gleich neu tippen.</li>
+<li><strong>Verein entfernen</strong> geht jetzt auch in der Mac- und Windows-App und im Browser.</li>
+<li><strong>Meldungen am unteren Rand</strong> verdecken nicht mehr das Eingabefeld im Chat und den Knopf beim Anlegen.</li>
+<li><strong>Kanal ohne Mitgliedschaft:</strong> Ein Link dorthin zeigt, dass der Kanal nur für Mitglieder der Gruppe ist, statt eines leeren Chats.</li>
+<li><strong>Antwort am Termin:</strong> Nur die gewählte Antwort trägt den Haken.</li>
+<li><strong>Meldungen in Glocke und Verwaltung:</strong> Beide zählen nur, was noch offen ist.</li>
+<li><strong>Website-Kalender:</strong> Code und Links bleiben nach dem Anlegen stehen, bis du sie ausblendest.</li>
+<li><strong>Umfrage öffnen:</strong> Die Frage ist gleich zu sehen. „Ältere Nachrichten laden“ steht nur da, wenn es welche gibt.</li>
+<li><strong>Suche in der Verwaltung und „Mitglied hinzufügen“:</strong> Treffer liegen nicht mehr hinter der Tastatur.</li>
+<li><strong>Seitenleiste am Computer:</strong> Ein Pfeil zeigt, dass es weiter unten noch Einträge gibt.</li>
+</ul>
+</article>
 <article class="release" id="v0.8.17">
 <h2>Version 0.8.17 <small>27.12.2026</small></h2>
 <h3>Neu</h3>
@@ -313,24 +350,6 @@
 <li>Private Gruppen, an die ein Termin oder eine Neuigkeit auch geht, nennt der Server nur noch ihren Mitgliedern.</li>
 <li>Auf eine Gruppe beschränkte Dienstkonten beschriften keine Vereinstermine mehr und liefern keine Mitgliederliste.</li>
 <li><strong>Für Betreiber:</strong> Steht ein eigener Reverse-Proxy vor Caddy, tragt dessen Adresse als <code>CF_TRUSTED_PROXIES</code> ein (Anleitung). <code>CONSOLE_ALLOW</code> prüft dann die echte Adresse. Das Push-Gateway nimmt nur noch kleine Anfragen an.</li>
-</ul>
-</article>
-<article class="release" id="v0.8.8">
-<h2>Version 0.8.8 <small>26.12.2026</small></h2>
-<h3>Geändert</h3>
-<ul>
-<li><strong>„Heute“ nach Tagen:</strong> Termine stehen unter „Heute“, „Morgen“ und dem Wochentag statt in einer langen Liste.</li>
-<li><strong>Unterseiten mit einer hellen Kopfzeile:</strong> Zurück und Titel, mehr Platz für den Inhalt. Suche und Glocke stehen am Handy auf den Hauptseiten.</li>
-<li><strong>Gruppen in zwei Reitern:</strong> „Meine“ und „Entdecken“, jeweils mit Anzahl.</li>
-<li><strong>Mitglieder nach Buchstaben:</strong> Die Liste ist vollständig, am Rand springt eine Leiste zum Anfangsbuchstaben.</li>
-<li><strong>Verein übersichtlicher:</strong> Bereiche als Kacheln, Karten von Plugins als Zeilen, die aufklappen.</li>
-<li><strong>Neuigkeit schreiben:</strong> Zuerst steht, an wen sie geht und wie viele Personen das sind. Eine Leiste setzt fett, kursiv, Überschrift, Liste und Link, auch in Chats. „Veröffentlichen“ bleibt immer sichtbar.</li>
-<li><strong>Profil bearbeiten:</strong> je Angabe eine Zeile mit Wert und Freigabe, die beim Antippen aufklappt.</li>
-<li><strong>Suche vor dem Tippen:</strong> zuletzt Gesuchtes (nur auf dem Gerät), Termine dieser Woche, Erwähnungen und Dateien.</li>
-<li><strong>Fehler melden kürzer:</strong> Was gesendet wird, steht in einem Satz und klappt auf Wunsch ganz auf.</li>
-<li><strong>Protokoll und Meldungen</strong> in der Verwaltung stehen nach Tagen und als Zeilen, die Erinnerung am Termin ist eine Zeile.</li>
-<li><strong>Im Dunkeln</strong> sind sehr dunkle Gruppenfarben aufgehellt, damit man sie erkennt.</li>
-<li><strong>Am Rechner</strong> steht neben der Liste der Gruppen und Mitglieder wieder, was zuletzt offen war. Der Kalender zeigt beim Laden Platzhalter.</li>
 </ul>
 </article>
   </div>

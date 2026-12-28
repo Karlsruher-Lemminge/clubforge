@@ -5,8 +5,48 @@
   <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/feed.xml</id>
   <link rel="self" type="application/atom+xml" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/feed.xml"/>
   <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/"/>
-  <updated>2026-12-27T12:00:00Z</updated>
+  <updated>2026-12-28T12:00:00Z</updated>
   <author><name>clubforge</name></author>
+  <entry>
+    <title>clubforge 0.8.18</title>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.18</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.18"/>
+    <updated>2026-12-28T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Zeichen in den Listen:&lt;/strong&gt; In Chats und Gruppen zeigt ein kleines Zeichen am Bild, was es ist: eine Person für Direktnachrichten, ein Schloss für private Gruppen, eine Raute am Bild der Gruppe für Themen. Direktnachrichten mit mehreren zeigen zwei Gesichter. Hinter dem Namen steht, was gerade gilt: stumm, nur Admins schreiben, Nachrichten löschen sich.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Telefonnummern übernehmen:&lt;/strong&gt; Auf Wunsch kommen neben den Anschriften auch Telefonnummern aus easyVerein oder der CSV ins Profil (Standard aus). Zuerst sieht jede Person nur ihre eigene Nummer und gibt sie selbst frei.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Sicherheit&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Mitgliederverwaltung anbinden:&lt;/strong&gt; Nennt ein Eintrag der Mitgliederverwaltung die Adresse eines Vereins-Admins, der dort noch nicht verknüpft ist, ging dessen Konto bisher von selbst auf diesen Eintrag über. Jetzt fragt die Verwaltung nach, und ein Admin bestätigt, dass es dieselbe Person ist oder jemand anderes. Dasselbe gilt, wenn der Name nicht passt oder mehrere Einträge dieselbe Adresse nennen. Vereine, deren Admins schon verknüpft sind, waren nicht betroffen.&lt;/li&gt;
+&lt;li&gt;Viele gleichzeitige Uploads oder Videos einer Person halten andere nicht mehr auf.&lt;/li&gt;
+&lt;li&gt;Termine lassen sich nicht mehr im schnellen Wechsel absagen und zurücknehmen; überholte Mitteilungen dazu gehen nicht mehr hinaus. Dasselbe gilt für Mitfahrten, Beitritte zu Gruppen und Löschanfragen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Website-Kalender:&lt;/strong&gt; Einwahldaten im Feld „Ort“ und Termine archivierter Gruppen erscheinen dort nicht.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Melden zu zweit:&lt;/strong&gt; In einer Direktnachricht zu zweit lässt sich nicht mehr aus den Daten ablesen, dass gemeldet wurde.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Teilen auf gemeinsam genutzten Geräten:&lt;/strong&gt; Meldet sich eine andere Person an, ist zuvor Geteiltes gelöscht.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Live-Standort:&lt;/strong&gt; Wer sein App-Konto löscht, ist sofort nicht mehr zu sehen.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Verbindung bricht beim Start ab:&lt;/strong&gt; Die App meldet dich danach nicht mehr ab, und noch nicht gesendete Änderungen bleiben erhalten.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Gruppenkanal auf dem iPhone:&lt;/strong&gt; Beim Schreiben machen Neuigkeiten und nächster Termin Platz, die Nachrichten bleiben zu sehen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Chatliste:&lt;/strong&gt; Nach rechts wischen öffnet den Chat nicht mehr.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Kalender, Monat:&lt;/strong&gt; Die Vorschau zeigt auch Termine anderer Gruppen, wenn sie eingeschaltet sind.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Termin anlegen:&lt;/strong&gt; Lehnt der Server ab, steht der Grund jetzt am Knopf.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Plätze, „Andere Zahl“:&lt;/strong&gt; Du kannst sofort tippen, und ohne Zahl entsteht kein Termin ohne Grenze.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Anmelden mit Code:&lt;/strong&gt; Bei einem falschen Code steht die Meldung am Feld, und du kannst gleich neu tippen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Verein entfernen&lt;/strong&gt; geht jetzt auch in der Mac- und Windows-App und im Browser.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Meldungen am unteren Rand&lt;/strong&gt; verdecken nicht mehr das Eingabefeld im Chat und den Knopf beim Anlegen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Kanal ohne Mitgliedschaft:&lt;/strong&gt; Ein Link dorthin zeigt, dass der Kanal nur für Mitglieder der Gruppe ist, statt eines leeren Chats.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Antwort am Termin:&lt;/strong&gt; Nur die gewählte Antwort trägt den Haken.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Meldungen in Glocke und Verwaltung:&lt;/strong&gt; Beide zählen nur, was noch offen ist.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Website-Kalender:&lt;/strong&gt; Code und Links bleiben nach dem Anlegen stehen, bis du sie ausblendest.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Umfrage öffnen:&lt;/strong&gt; Die Frage ist gleich zu sehen. „Ältere Nachrichten laden“ steht nur da, wenn es welche gibt.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Suche in der Verwaltung und „Mitglied hinzufügen“:&lt;/strong&gt; Treffer liegen nicht mehr hinter der Tastatur.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Seitenleiste am Computer:&lt;/strong&gt; Ein Pfeil zeigt, dass es weiter unten noch Einträge gibt.&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
   <entry>
     <title>clubforge 0.8.17</title>
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.17</id>
@@ -295,27 +335,6 @@
 &lt;li&gt;Private Gruppen, an die ein Termin oder eine Neuigkeit auch geht, nennt der Server nur noch ihren Mitgliedern.&lt;/li&gt;
 &lt;li&gt;Auf eine Gruppe beschränkte Dienstkonten beschriften keine Vereinstermine mehr und liefern keine Mitgliederliste.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Für Betreiber:&lt;/strong&gt; Steht ein eigener Reverse-Proxy vor Caddy, tragt dessen Adresse als &lt;code&gt;CF_TRUSTED_PROXIES&lt;/code&gt; ein (Anleitung). &lt;code&gt;CONSOLE_ALLOW&lt;/code&gt; prüft dann die echte Adresse. Das Push-Gateway nimmt nur noch kleine Anfragen an.&lt;/li&gt;
-&lt;/ul&gt;</content>
-  </entry>
-  <entry>
-    <title>clubforge 0.8.8</title>
-    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.8</id>
-    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.8"/>
-    <updated>2026-12-26T12:00:00Z</updated>
-    <content type="html">&lt;h2&gt;Geändert&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;„Heute“ nach Tagen:&lt;/strong&gt; Termine stehen unter „Heute“, „Morgen“ und dem Wochentag statt in einer langen Liste.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Unterseiten mit einer hellen Kopfzeile:&lt;/strong&gt; Zurück und Titel, mehr Platz für den Inhalt. Suche und Glocke stehen am Handy auf den Hauptseiten.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Gruppen in zwei Reitern:&lt;/strong&gt; „Meine“ und „Entdecken“, jeweils mit Anzahl.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Mitglieder nach Buchstaben:&lt;/strong&gt; Die Liste ist vollständig, am Rand springt eine Leiste zum Anfangsbuchstaben.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Verein übersichtlicher:&lt;/strong&gt; Bereiche als Kacheln, Karten von Plugins als Zeilen, die aufklappen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Neuigkeit schreiben:&lt;/strong&gt; Zuerst steht, an wen sie geht und wie viele Personen das sind. Eine Leiste setzt fett, kursiv, Überschrift, Liste und Link, auch in Chats. „Veröffentlichen“ bleibt immer sichtbar.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Profil bearbeiten:&lt;/strong&gt; je Angabe eine Zeile mit Wert und Freigabe, die beim Antippen aufklappt.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Suche vor dem Tippen:&lt;/strong&gt; zuletzt Gesuchtes (nur auf dem Gerät), Termine dieser Woche, Erwähnungen und Dateien.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Fehler melden kürzer:&lt;/strong&gt; Was gesendet wird, steht in einem Satz und klappt auf Wunsch ganz auf.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Protokoll und Meldungen&lt;/strong&gt; in der Verwaltung stehen nach Tagen und als Zeilen, die Erinnerung am Termin ist eine Zeile.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Im Dunkeln&lt;/strong&gt; sind sehr dunkle Gruppenfarben aufgehellt, damit man sie erkennt.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Am Rechner&lt;/strong&gt; steht neben der Liste der Gruppen und Mitglieder wieder, was zuletzt offen war. Der Kalender zeigt beim Laden Platzhalter.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
 </feed>
