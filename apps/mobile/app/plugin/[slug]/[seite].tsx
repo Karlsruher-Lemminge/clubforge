@@ -6,7 +6,7 @@ import { manifestText, pluginEntries, storePluginEntries } from '@clubforge/core
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { ApiError } from '../../../src/auth/types';
@@ -14,10 +14,11 @@ import { useModule } from '../../../src/club-config';
 import { useErrorText, useI18n } from '../../../src/i18n';
 import { useInstalledPlugins } from '../../../src/plugins/data';
 import { PluginFrame } from '../../../src/plugins/frame';
+import { ShareAppSheet } from '../../../src/plugins/share-sheet';
 import { openLink } from '../../../src/ui/club-links';
 import { PluginBlocksPage, usePluginEntries } from '../../../src/ui/extensions';
-import { Blocks } from '../../../src/ui/icons';
-import { EmptyState, Loading, NavyHeader, Screen } from '../../../src/ui/kit';
+import { Blocks, ShareIcon } from '../../../src/ui/icons';
+import { EmptyState, IconButton, Loading, NavyHeader, Screen } from '../../../src/ui/kit';
 import { useTheme } from '../../../src/ui/theme';
 
 const RETRY_MS = 10_000;
@@ -27,6 +28,7 @@ export default function PluginPageScreen() {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const showError = useErrorText();
+  const [sharing, setSharing] = useState(false);
   const { slug, seite, target: ziel } = useLocalSearchParams<{ slug: string; seite: string; target?: string }>();
   const { data, error, reload } = useInstalledPlugins();
   const db = usePowerSync() as AbstractPowerSyncDatabase;
@@ -76,8 +78,11 @@ export default function PluginPageScreen() {
 
   return (
     <View testID="plugin-page" style={{ flex: 1, backgroundColor: t.bg }}>
-      <NavyHeader title={title || tr('plugins.title')} subtitle={name === title ? undefined : name} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <NavyHeader title={title || tr('plugins.title')} subtitle={name === title ? undefined : name} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        actions={plugin && page ? <IconButton testID="plugin-share" icon={ShareIcon} label={tr('plugins.share.open')} onNavy onPress={() => setSharing(true)} /> : undefined}
+      />
       {body}
+      {sharing && plugin && page ? <ShareAppSheet app={{ slug: plugin.slug, page: page.id, group: plugin.group }} onClose={() => setSharing(false)} /> : null}
     </View>
   );
 }

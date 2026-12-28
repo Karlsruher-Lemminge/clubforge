@@ -14,6 +14,7 @@ import { FS } from '../../src/ui/fonts';
 import { KeyRound, Mail } from '../../src/ui/icons';
 import { Button, ConfirmButton, DetailScreen, Skeleton, Text } from '../../src/ui/kit';
 import { IconTile, Panel } from '../../src/ui/profile-kit';
+import { SecondStepPanel } from '../../src/ui/second-step';
 import { SignInAgain } from '../../src/ui/sign-in-again';
 import { useTheme } from '../../src/ui/theme';
 
@@ -138,6 +139,7 @@ export default function Identities() {
             ))}
           </Panel>
         ) : null}
+        <SecondStepPanel />
       </View>
     </DetailScreen>
   );

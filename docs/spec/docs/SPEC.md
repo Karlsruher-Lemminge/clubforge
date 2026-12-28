@@ -215,8 +215,9 @@ Als Mitglied entscheide ich, was andere über mich sehen.
 - AK1: Vorname, Nachname, Status, Abteilungen und Eintrittsjahr kommen aus easyVerein und sind in der App nicht änderbar. Der Hinweis lautet: „Änderungen bitte an die Mitgliederverwaltung“.
 - AK2: Anzeigename, Bild und die optionalen Felder gehören nur der App und werden nicht nach easyVerein zurückgeschrieben.
 - AK3: Vereinseinstellung „Klarnamen verwenden“ (`real_names`, Standard aus): Der Anzeigename ist immer Vor- und Nachname aus der Mitgliederquelle, folgt jeder Änderung dort und lässt sich in der App nicht ändern. Beim Einschalten werden vorhandene Anzeigenamen ersetzt, beim Ausschalten bleiben sie stehen. Fehlt Vor- oder Nachname, wählt die Person ihren Namen selbst.
-- AK4: Einstellung der Mitgliederquelle „Adressen übernehmen“ (`import_address`, Standard aus, nur easyVerein und CSV): Der Abgleich schreibt vollständige Anschriften ins Feld „Adresse“, wenn der Verein es anbietet. Eine neu übernommene sieht nur die Person selbst; freigeben kann nur sie, nie ein Admin oder der Abgleich. Ändert sich die Anschrift, gilt die gewählte Freigabe weiter. In der App ist sie nur lesbar. Eine selbst eingetragene Adresse überschreibt der Abgleich nicht. Schalter aus oder Wechsel zu einer Quelle ohne Anschriften: Übernommene werden gelöscht, selbst eingetragene bleiben. Das Feld abzuwählen löscht nichts, weil ältere Apps es beim Speichern der Profilfelder unbemerkt weglassen; der Abgleich übernimmt dann aber nichts mehr. „Telefonnummern übernehmen“ (`import_phone`, Standard aus) macht dasselbe mit dem Feld „Telefon“: aus easyVerein zuerst die Handynummer, sonst die private, nie die der Firma.
-- AK5: Übernommene Telefonnummern stehen nie in Bericht, Protokoll, Audit-Log und Ereignissen. Die Adresse steht nie in Bericht und Protokoll des Abgleichs, Audit-Log, Ereignissen, Webhooks, Integrations-API oder Suche, auch nicht mit Freigabe für alle.
+- AK4: Einstellung der Mitgliederquelle „Adressen übernehmen“ (`import_address`, Standard aus, nur easyVerein und CSV): Der Abgleich schreibt vollständige Anschriften ins Feld „Adresse“, wenn der Verein es anbietet. Eine neu übernommene sieht nur die Person selbst; freigeben kann nur sie, nie ein Admin oder der Abgleich. Ändert sich die Anschrift, gilt die gewählte Freigabe weiter. In der App ist sie nur lesbar. Eine selbst eingetragene Adresse überschreibt der Abgleich nicht. Schalter aus oder Wechsel zu einer Quelle ohne Anschriften: Übernommene werden gelöscht, selbst eingetragene bleiben. Das Feld abzuwählen löscht nichts, weil ältere Apps es beim Speichern der Profilfelder unbemerkt weglassen; der Abgleich übernimmt dann aber nichts mehr. „Telefonnummern übernehmen“ (`import_phone`, Standard aus) macht dasselbe mit dem Feld „Telefon“: aus easyVerein zuerst die Handynummer, sonst die private, nie die der Firma. „Geburtstage übernehmen“ (`import_birthday`, Standard aus) füllt ebenso das Feld „Geburtstag“; ob andere das Jahr sehen, stellt die Person auch am übernommenen Datum selbst ein (Standard: nur Tag und Monat).
+- AK5: Übernommene Telefonnummern und Geburtsdaten stehen nie in Bericht, Protokoll, Audit-Log und Ereignissen. Die Adresse steht nie in Bericht und Protokoll des Abgleichs, Audit-Log, Ereignissen, Webhooks, Integrations-API oder Suche, auch nicht mit Freigabe für alle.
+- AK6: Einstellung „Jahrgang und Geschlecht übernehmen“ (`import_traits`, Standard aus, nur easyVerein und CSV): Vom Geburtsdatum wird nur das Jahr gespeichert. Die API liest beides nie, niemand sieht es in der App, im Datenexport der Person steht es. Plugins mit `members:checks` fragen nur nach festen Bedingungen aus ihrem freigegebenen Manifest (`members.check`) und erfahren ja, nein oder unbekannt: nur für Personen, die genau dem zugestimmt haben, und nur für das laufende und das nächste Jahr. Schalter aus löscht alle Angaben sofort.
 
 **F-MEM-06: Ansprechpersonen**
 Als Mitglied will ich wissen, wer im Verein wofür da ist und wer bei der App hilft.
@@ -611,6 +612,13 @@ Als Mitglied will ich in Fotos, Browser oder Dateien auf „Teilen“ tippen und
 - AK4: Bis zum Senden bleibt der Inhalt auf dem Gerät und kommt nicht ins Protokoll; hochgeladen werden Dateien erst im gewählten Chat, wie beim Anhängen. Abbrechen, Verlassen der Seite und Abmelden verwerfen ihn, sonst verfällt er nach einer Stunde. Wer nicht angemeldet ist, macht nach der Anmeldung weiter.
 - AK5: Web: `share_target` im Web-Manifest, das Formular nimmt der Service Worker an, nie der Server. Eine fremde Seite kann damit nur die Auswahl öffnen. Android: Activity für `SEND` und `SEND_MULTIPLE`, die keine eigenen Dateien der App annimmt. iOS: Share Extension mit App-Gruppe.
 
+**F-CHAT-13: Vereins-Apps und eigene Seiten im Chat**
+Als Mitglied will ich andere auf eine App des Vereins hinweisen, damit sie sie mit einem Tipp öffnen.
+- AK1: Jede App hat oben rechts „Teilen“: in den Chat ihrer Gruppe (falls sie einer gehört und ich dort schreiben darf), in einen anderen Chat oder als Link. Text und Link kommen als Entwurf in den Chat, gesendet wird nur durch die Person. Ein Plugin kann den Dialog mit einem Textvorschlag öffnen (`ui.share`), aber nie selbst senden.
+- AK2: Ein Link auf eine App erscheint in der Nachricht als Karte mit Symbol, Namen und Gruppe, auch wenn jemand die Adresse nur einfügt. Steht sie am Ende, ersetzt die Karte sie.
+- AK3: Wer die App nicht nutzen darf, sieht „App des Vereins“ und „Für dich nicht freigegeben“, nie Namen oder Gruppe. Der Link gibt niemandem Zugriff.
+- AK4: Links auf Seiten des eigenen Vereins (Termine, Neuigkeiten, Gruppen, Chats, Mitglieder, Vereinsseiten, Apps) öffnen in der App statt in einem neuen Fenster, auch in Beschreibungen und Neuigkeiten.
+
 ### 3.8 Umfragen und Terminfindung (`F-POLL`)
 
 **F-POLL-01: Abstimmung**
@@ -671,7 +679,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 - **Glocke in der App**: Liste aller Benachrichtigungen mit Gelesen-Status und Ungelesen-Badge. „Alle als gelesen markieren“ ist möglich. Einträge verfallen nach 90 Tagen.
 - **Web-Push**: VAPID-basiert; auf iOS ab 16.4 nur bei installierter PWA. Ein Tipp öffnet die Ziel-Seite. Pro Gerät ein Abo, verwaltbar unter Ich › Geräte.
 - **Mail sofort**: für Ereignisse mit hoher Priorität (§ 5).
-- **Mail-Digest**: täglich (07:00) oder wöchentlich (Montag 07:00) oder aus. Enthält:
+- **Mail-Digest**: täglich oder wöchentlich (Montag), je Person zu einer festen Minute zwischen 07:00 und 08:00, oder aus. Enthält:
   - meine Termine der nächsten 7 Tage mit Zusage-Status und offenen Zusagen;
   - neue Termine in meinen Rudeln;
   - Neuigkeiten;

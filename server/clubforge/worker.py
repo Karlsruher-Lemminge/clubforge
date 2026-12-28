@@ -289,7 +289,7 @@ def tick(last: dict[str, float]) -> bool:
         _guarded("dem Löschen abgelaufener Standorte", live_location.sweep_once)
         _guarded("den späten Absagen", late_decline.report_once)
         _guarded("den Zeitplänen der Plugins", schedules_once)
-        _guarded("dem Anlegen der Mail-Zusammenfassungen", digest_once)  # täglich bzw. wöchentlich um 07:00 (F-NOT-01)
+        _guarded("dem Anlegen der Mail-Zusammenfassungen", digest_once)  # täglich bzw. wöchentlich ab 07:00 (F-NOT-01)
         _guarded("Eskalation oder Aufbewahrung der Meldungen", moderation_once)  # nach 24 h (F-CHAT-08)
         last["reminders"] = time.time()
     # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus

@@ -799,6 +799,74 @@ def test_e3_telefon_folgt_der_quelle(ms_db, ms):
 
 
 @needs_db
+def test_e5_geburtstag_folgt_der_quelle(ms_db, ms):
+    """Wie das Telefon; ob andere das Jahr sehen, bleibt die Wahl der Person"""
+    def content(alt: str) -> str:
+        return ("externe_id;vorname;nachname;status;email;email_2;geburtsdatum\n"
+                f"1001;Alt;Bestand;aktiv;{mail('alt')};;{alt}\n1002;Nele;Neu-Name;aktiv;{mail('nele2')};;1990\n"
+                f"1004;Fe;Milie;aktiv;{mail('familie')};;\n1005;Ohne;Adresse;aktiv;{mail('ohne')};;\n"
+                f"1008;Weg;Bestand;aktiv;{mail('weg')};;\n")
+
+    def row() -> tuple | None:
+        r = q(ms, """SELECT f.value, f.visibility, f.origin FROM member_profile_field f JOIN member m
+                     ON m.id = f.member_id WHERE f.field = 'birthday' AND f.origin = 'source'""")
+        return tuple(r[0]) if r else None
+
+    def write(sql: str) -> None:
+        with ms.begin() as c:
+            c.execute(text(sql))
+
+    write("DELETE FROM club_setting WHERE key = 'profile'")
+    _, stats, _ = run_csv(ms_db, ms, content("17.05.1984"), dry_run=False)
+    assert "birthdays" not in stats and row() is None
+    write("UPDATE member_source SET config = config || '{\"import_birthday\": true}'")
+    _, stats, rep = run_csv(ms_db, ms, content("17.05.1984"), dry_run=False)
+    assert stats["birthdays"] == {"delivered": 1, "added": 1, "changed": 0, "removed": 0, "own": 0}
+    assert row() == ({"day": 17, "month": 5, "year": 1984, "day_month_only": True}, "nobody", "source")
+    assert "1984" not in json.dumps([stats, rep])
+    write("""UPDATE member_profile_field SET visibility = 'members', value = value || '{"day_month_only": false}'
+             WHERE field = 'birthday'""")
+    run_csv(ms_db, ms, content("1984-05-18"), dry_run=False)
+    assert row() == ({"day": 18, "month": 5, "year": 1984, "day_month_only": False}, "members", "source")
+    write("UPDATE member_source SET config = config - 'import_birthday'")
+    assert row() is None
+
+
+@needs_db
+def test_e4_jahrgang_und_geschlecht_folgen_der_quelle(ms_db, ms):
+    """Nur mit Schalter, nur das Jahr, ohne Werte im Bericht; wer austritt, verliert die Zeile"""
+    def content(*traits: str) -> str:
+        return ("externe_id;vorname;nachname;status;email;email_2;geburtsdatum;geschlecht\n" + "".join(
+            f"{ext};{name};aktiv;{mail(box)};;{t}\n" for (ext, name, box), t in zip(
+                (("1001", "Alt;Bestand", "alt"), ("1002", "Nele;Neu-Name", "nele2"), ("1004", "Fe;Milie", "familie"),
+                 ("1005", "Ohne;Adresse", "ohne"), ("1008", "Weg;Bestand", "weg")),
+                (*traits, ";", ";", ";", ";", ";"), strict=False)))
+
+    def stored() -> dict:
+        return {r.external_id: (r.birth_year, r.gender) for r in q(ms, """
+            SELECT m.external_id, t.birth_year, t.gender FROM member_trait t JOIN member m ON m.id = t.member_id""")}
+
+    def switch(on: bool) -> None:
+        with ms.begin() as c:
+            c.execute(text("""UPDATE member_source SET config = config
+                                || jsonb_build_object('import_traits', CAST(:on AS boolean))"""), {"on": on})
+
+    first = content("17.05.1984;w", "2001-02-03;m")
+    _, stats, _ = run_csv(ms_db, ms, first, dry_run=False)
+    assert "traits" not in stats and stored() == {}
+    switch(True)
+    _, stats, rep = run_csv(ms_db, ms, first, dry_run=False)
+    assert stats["traits"] == {"delivered": 2, "changed": 2, "removed": 0}
+    assert stored() == {"1001": (1984, "w"), "1002": (2001, "m")} and "1984" not in json.dumps([stats, rep])
+    _, stats, _ = run_csv(ms_db, ms, content("17.05.1985;w"), dry_run=False)
+    assert stats["traits"] == {"delivered": 1, "changed": 1, "removed": 1} and stored() == {"1001": (1985, "w")}
+    _, stats, rep = run_csv(ms_db, ms, content(), dry_run=False)
+    assert stored() == {"1001": (1985, "w")} and "weder Geburtsdatum noch" in rep["warnings"][0]["warning"]
+    switch(False)
+    assert stored() == {}
+
+
+@needs_db
 def test_f_provisionierung_gegen_zitadel(ms_db, ms):
     if not os.path.exists("/zitadel/bootstrap/admin.pat"):
         pytest.skip("Zitadel-Bootstrap nicht eingebunden")

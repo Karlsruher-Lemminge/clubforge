@@ -79,6 +79,7 @@ class Notice:
     command_id: UUID | None = None  # Ergebnis dieses Commands: Push und Mail entfallen, wenn das Gerät es gesehen hat
     plugin_id: UUID | None = None  # Absender ist ein Plugin: Der Versand prüft die Freigabe der Person erneut
     plugin_to: str | None = None  # `person`, `self` oder `role:<rolle>`: Der Versand prüft auch das erneut
+    details: dict | None = None  # nur für die Mail: was beim Versand nicht mehr nachzuschlagen ist (mail_content.py)
     read: bool = False  # Glocke gleich als gelesen anlegen (Ergebnis schon auf dem Gerät gesehen)
 
 

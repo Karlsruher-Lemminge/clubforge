@@ -5,6 +5,7 @@ Aufruf im Container mit Eigentümerrechten (siehe deploy/admin.sh):
   python -m clubforge.admin create-member --email tom@example.org --first Tom --last Beispiel
 Im API-Container (braucht dessen öffentliche Adresse und Schlüssel):
   python -m clubforge.admin login-link --email ada@example.org
+  python -m clubforge.admin second-factor-reset --email ada@example.org
 Beim Zurückgehen von 0.8 auf 0.7 (ruft deploy/update.sh --rollback auf):
   python -m clubforge.admin end-web-sessions --since <Unix-Zeit des Updates>
 Idempotent: Die Mitgliedszeile wird nach E-Mail-Adresse gefunden. `create-admin` setzt `is_club_admin` und
@@ -69,6 +70,25 @@ def login_link(email: str) -> str:
     return url
 
 
+def second_factor_reset(email: str) -> str:
+    """Notzugang: entfernt den zweiten Schritt, beendet die Sitzungen und startet die Frist neu (second_factor.py).
+    Für den Fall, dass kein anderer Vereins-Admin helfen kann."""
+    from sqlalchemy import text
+
+    from .db import tx
+    from .second_factor import reset
+
+    with tx() as conn:
+        member = conn.execute(text("SELECT cf_email_login_member(:e, NULL)"),
+                              {"e": normalize_email(email) or ""}).scalar()
+        if member is None:
+            raise SystemExit(f"Kein aktives Mitglied mit der Adresse {email}")
+    with tx(member) as conn:
+        had = reset(conn, member, None)
+    return ("Zweiter Schritt entfernt, alle Geräte abgemeldet." if had else "Es war keiner eingerichtet.") + (
+        " In den nächsten 7 Tagen geht die Anmeldung ohne ihn.")
+
+
 def end_web_sessions(since: int) -> int:
     """Beendet die Web-Sitzungen, die seit `since` (Unix-Zeit) benutzt wurden, und gibt ihre Zahl zurück.
 
@@ -104,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
         a.add_argument("--last", required=True, help="Nachname")
     a = sub.add_parser("login-link", help="Anmelde-Link ohne Mail ausgeben (Notzugang, 15 Minuten)")
     a.add_argument("--email", required=True)
+    a = sub.add_parser("second-factor-reset", help="zweiten Schritt beim Anmelden zurücksetzen (Gerät verloren)")
+    a.add_argument("--email", required=True)
     a = sub.add_parser("end-web-sessions", help="seit einem Zeitpunkt benutzte Web-Sitzungen beenden (Rollback)")
     a.add_argument("--since", required=True, type=int, help="Unix-Zeit in Sekunden")
     a = sub.add_parser("oidc-rotate-key", help="neuer Schlüssel für die Anmeldung an Apps (docs/betrieb/apps.md)")
@@ -114,6 +136,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "login-link":
         print(login_link(args.email))
+        return 0
+    if args.cmd == "second-factor-reset":
+        print(second_factor_reset(args.email))
         return 0
     if args.cmd == "end-web-sessions":
         print(end_web_sessions(args.since))

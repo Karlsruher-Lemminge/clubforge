@@ -11,6 +11,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Header, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -469,6 +470,28 @@ def members(u: CurrentPluginUser, query: Annotated[str, Query(min_length=2, max_
         known = {r.id: str(registry.subject(conn, u.plugin.id, r.id)) for r in rows
                  if consent.granted(conn, u.plugin.id, r.id, consent.IDENTITY)}
     return {"members": [{"person": known.get(r.id), "display_name": r.display_name[:200]} for r in rows]}
+
+
+class CheckIn(_In):
+    people: list[UUID] = Field(max_length=200)
+    year: int = Field(ge=2000, le=2200)
+
+
+@router.post("/members/check", summary="Bedingungen zu Alter und Geschlecht prüfen (members.check)")
+def member_checks(u: CurrentPluginUser, body: CheckIn) -> dict[str, list[dict]]:
+    """Je Kennung, welche Bedingungen aus `checks` sie erfüllt (`fits`) und welche nicht (`fails`); was in keiner Liste
+    steht, ist unbekannt. Warum, bleibt offen: keine Angabe, keine Zustimmung oder keine Kennung dieses Plugins.
+    Die fragende Person muss nicht zustimmen: Über sie erfährt das Plugin damit nichts."""
+    u.plugin.need("members:checks")
+    if body.year - datetime.now(ZoneInfo("Europe/Berlin")).year not in (0, 1):
+        raise Problem(422, "invalid_query", "Nur für das laufende und das nächste Jahr")
+    with plugin_tx(u) as conn:
+        rows = conn.execute(text("SELECT subject, check_id, ok FROM cf_plugin_member_checks(:p, :s, :y)"),
+                            {"p": u.plugin.id, "s": body.people, "y": body.year}).all()
+    known = {(r.subject, r.check_id): r.ok for r in rows}
+    ids = [c.id for c in u.plugin.manifest.checks]
+    return {"people": [{"person": str(s), "fits": [c for c in ids if known.get((s, c)) is True],
+                        "fails": [c for c in ids if known.get((s, c)) is False]} for s in dict.fromkeys(body.people)]}
 
 
 @router.get("/groups", summary="Nicht private Gruppen (groups.list)")

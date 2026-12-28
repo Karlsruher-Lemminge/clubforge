@@ -101,7 +101,7 @@ Gruppen, in denen der Admin selbst ist. Danach gilt:
 - Nur Mitglieder der Gruppe sehen und öffnen das Plugin. Wer sie verlässt, verliert den Zugang.
 - Alle Sammlungen haben `owner: "rudel"`, sind nur online verfügbar und hängen an dieser Gruppe. Eine andere erreicht das Plugin nicht.
 - Die Seite erfährt die Gruppe in [`context.get`](referenz/bruecke.md#contextget) als `group`, mit `admin` für ihre Admins und die Vereins-Admins.
-- Einen Dienst, öffentliche Formulare, Werkzeuge für Assistenten und Statistik gibt es damit nicht, und als Recht nur `identity:name`: So verlässt nichts aus der Gruppe clubforge.
+- Einen Dienst, öffentliche Formulare, Werkzeuge für Assistenten und Statistik gibt es damit nicht, und als Rechte nur `identity:name` und `members:checks`: So verlässt nichts aus der Gruppe clubforge.
 - Wechseln lässt sich die Gruppe nur, solange das Plugin keine Daten hat.
 
 Dazu passen [verknüpfte Sammlungen](referenz/sammlungen.md#verknüpfte-sammlungen): Sie halten zu jeder Veranstaltung einen Termin in der Gruppe aktuell. Ein ganzes Plugin dafür
@@ -155,7 +155,7 @@ Der Rahmen einer Plugin-Seite hat keinen eigenen Ursprung (`sandbox` ohne `allow
 | Cookies, `localStorage`, IndexedDB | Sammlungen |
 | Formular an eine Adresse abschicken | `submit` im Skript abfangen und die Brücke benutzen |
 | `alert()`, `confirm()`, `prompt()`: tun nichts, `confirm()` liefert immer `false` | Hinweis und Rückfrage auf der Seite selbst, etwa mit `<dialog>`; kurze Meldung mit [`ui.toast`](referenz/bruecke.md#uitoast) |
-| Links und Fenster nach außen | [`ui.openExternal`](referenz/bruecke.md#uiopenexternal), in die App [`ui.navigate`](referenz/bruecke.md#uinavigate) |
+| Links und Fenster nach außen | [`ui.openExternal`](referenz/bruecke.md#uiopenexternal), in die App [`ui.navigate`](referenz/bruecke.md#uinavigate), in einen Chat [`ui.share`](referenz/bruecke.md#uishare) |
 | `focus()`, bevor jemand auf der Seite getippt oder geklickt hat: Chrome übergeht es mit einer Meldung in der Konsole | nur nach einer Bedienung, `if (navigator.userActivation?.hasBeenActive ?? true) …` |
 | zu einer anderen Seite des Pakets weiterleiten | `ui.navigate` auf `/plugin/<id>/<seite>`; ein zweites Dokument im Rahmen beendet die Brücke |
 

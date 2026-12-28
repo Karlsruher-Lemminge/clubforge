@@ -1,5 +1,6 @@
-"""Mail-Digest (SPEC.md F-NOT-01, F-NOT-03, § 5 Spalte „D“): die Zusammenfassung per Mail, täglich um 07:00 oder
-wöchentlich am Montag um 07:00 (Europe/Berlin), je Person einstellbar (`member_setting.digest`, Standard wöchentlich).
+"""Mail-Digest (SPEC.md F-NOT-01, F-NOT-03, § 5 Spalte „D“): die Zusammenfassung per Mail, täglich oder wöchentlich am
+Montag zwischen 07:00 und 08:00 (Europe/Berlin; Inhalt mit Stand 07:00),
+je Person einstellbar (`member_setting.digest`, Standard wöchentlich).
 
 Der Worker-Job `digest_once` legt je Person und Zeitraum genau einen Auftrag in `notification_delivery` an (Regel
 `digest`, `tag` = Zeitraum, ID `stable("digest", Person, Zeitraum)`); verschickt wird wie jede andere Mail
@@ -32,10 +33,11 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from . import club_config
+from . import club_config, meeting
 from .db import engine
 from .i18n import member_locale, t
 from .ids import stable
+from .mail_look import MONTHS, day, lang
 from .markdown import to_plain
 from .notify_model import TZ, fmt_when
 
@@ -47,6 +49,8 @@ FREQUENCIES = ("off", "daily", "weekly")
 DEFAULT = "weekly"
 SEND_AT = 7  # Uhr, Vereinszeit
 CATCH_UP = timedelta(hours=24)
+# Nicht alle auf einmal: Mailanbieter bremsen oder sperren Stöße, und alle öffnen die App sonst im selben Moment
+SPREAD = timedelta(hours=1)
 LIMIT = 10
 CHUNK = 200  # Personen je Transaktion
 KEEP = timedelta(days=30)  # Aufträge danach löschen
@@ -135,7 +139,8 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
 
     upcoming = conn.execute(text("""
         SELECT o.id, coalesce(o.title_override, e.title) AS title, o.start_at, o.cancelled_at, c.status,
-               c.waitlist_pos
+               c.waitlist_pos, coalesce(o.location_override, e.location) AS location,
+               coalesce(o.meeting_override, e.meeting) AS meeting
         FROM occurrence o JOIN event e ON e.id = o.event_id
         LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = :m
         WHERE o.start_at >= :e AND o.start_at < :e + interval '7 days' AND e.deleted_at IS NULL
@@ -148,7 +153,8 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
     out["upcoming"] = [{
         "title": r.title, "when": fmt_when(r.start_at, locale), "url": f"/events/{r.id}",
         "status": _commitment(r, locale),
-        "open": r.status is None,
+        "open": r.status is None, "going": r.status == "going" and r.cancelled_at is None,
+        "off": r.cancelled_at is not None, "at": r.start_at.isoformat(), "place": meeting.label(r.meeting, r.location),
     } for r in upcoming]
 
     events = conn.execute(text("""
@@ -162,7 +168,8 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
                       WHERE er.event_id = e.id AND rm.member_id = :m)
           AND e.id = ANY (ARRAY(SELECT cf_visible_event_ids()))
         ORDER BY nxt.start_at LIMIT :n"""), p).all()
-    out["new_events"] = [{"title": r.title, "when": fmt_when(r.start_at, locale), "url": f"/events/{r.occ}"}
+    out["new_events"] = [{"title": r.title, "when": fmt_when(r.start_at, locale), "url": f"/events/{r.occ}",
+                          "at": r.start_at.isoformat()}
                          for r in events]
 
     news = [] if not on["news"] else conn.execute(text("""
@@ -193,6 +200,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
           AND r.occurrence_id = ANY (ARRAY(SELECT cf_visible_occurrence_ids()))
         ORDER BY r.depart_at LIMIT :n"""), p).all()
     out["rides"] = [{"title": r.title, "when": fmt_when(r.depart_at, locale), "driver": r.driver,
+                     "at": r.depart_at.isoformat(),
                      "free": max(r.free, 0), "url": f"/events/{r.occurrence_id}"} for r in rides]
 
     polls = [] if not on["polls"] else conn.execute(text(f"""
@@ -210,6 +218,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
     out["polls"] = [{
         "title": t(locale, "digest.poll", "Umfrage") if r.expiring else r.question,
         "until": fmt_when(r.deadline, locale) if r.deadline else None,
+        "at": r.deadline.isoformat() if r.deadline else None,
         "url": f"/news/{r.news_post_id}" if r.kind == "news" else f"/chats/{r.conversation_id}",
     } for r in polls]
 
@@ -259,13 +268,38 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
     } for r in unread]
 
 
-def title_for(freq: str, end: datetime, locale: str | None = None) -> str:
-    local = end.astimezone(TZ)
+def heading_for(freq: str, end: datetime, locale: str | None = None) -> str:
+    """„Deine Woche, 4. bis 10. Januar“ bzw. „Deine Übersicht, Di 5. Januar“."""
     if freq == "daily":
-        return t(locale, "digest.title_daily", "Deine Zusammenfassung vom {day}.{month}.",
-                 day=f"{local.day:02d}", month=f"{local.month:02d}")
-    return t(locale, "digest.title_weekly", "Deine Wochenzusammenfassung, KW {week}",
-             week=local.isocalendar()[1])
+        return t(locale, "digest.heading_daily", "Deine Übersicht, {day}", day=day(end, locale))
+    first, last = end.astimezone(TZ), end.astimezone(TZ) + timedelta(days=6)
+    dot, months = "" if locale == "en" else ".", MONTHS[lang(locale)]
+    start = f"{first.day}{dot}" + ("" if first.month == last.month else f" {months[first.month - 1]}")
+    return t(locale, "digest.heading_weekly", "Deine Woche, {first} bis {last}", first=start,
+             last=f"{last.day}{dot} {months[last.month - 1]}")
+
+
+# Womit der Betreff beginnt, wenn in den nächsten Tagen kein Termin ansteht (Schlüssel, Einzahl, Mehrzahl)
+SUBJECT = (("new_events", "1 neuer Termin", "{n} neue Termine"), ("news", "1 Neuigkeit", "{n} Neuigkeiten"),
+           ("polls", "1 offene Umfrage", "{n} offene Umfragen"), ("rides", "1 neue Mitfahrt", "{n} neue Mitfahrten"),
+           ("unread", "ungelesene Nachrichten", "ungelesene Nachrichten"))
+
+
+def title_for(freq: str, sections: dict[str, list[dict]], locale: str | None = None) -> str:
+    """Betreff mit Inhalt: „Deine Woche: 3 Termine, 1 Antwort fehlt“."""
+    def count(name: str, n: int, one: str, many: str) -> str:
+        shown = f"{n}+" if n >= LIMIT else n  # mehr als LIMIT Einträge zählt niemand
+        return t(locale, f"digest.count_{name}_{'one' if n == 1 else 'other'}", one if n == 1 else many, n=shown)
+
+    coming = [x for x in sections.get("upcoming", []) if not x.get("off")]
+    parts = [count("events", len(coming), "1 Termin", "{n} Termine")] if coming else []
+    if missing := sum(1 for x in coming if x.get("open")):
+        parts.append(count("open", missing, "1 Antwort fehlt", "{n} Antworten fehlen"))
+    if not parts:
+        parts = [count(key, len(sections[key]), one, many) for key, one, many in SUBJECT if sections.get(key)][:2]
+    name = t(locale, "digest.your_day", "Deine Übersicht") if freq == "daily" else t(locale, "digest.your_week",
+                                                                                       "Deine Woche")
+    return f"{name}: {', '.join(parts)}" if parts else name
 
 
 def _due(conn: Connection, freq: str, key: str, only: list[UUID] | None) -> list[UUID]:
@@ -310,6 +344,11 @@ def create_digests(conn: Connection, now: datetime, only: list[UUID] | None = No
     return made
 
 
+def send_offset(m: UUID) -> timedelta:
+    """Minute der Person innerhalb von `SPREAD`: gleichmäßig verteilt und bei jeder Zusammenfassung dieselbe."""
+    return timedelta(minutes=stable("digest_minute", m).int % int(SPREAD.total_seconds() // 60))
+
+
 def _create_one(conn: Connection, m: UUID, freq: str, key: str, start: datetime, end: datetime, now: datetime) -> int:
     sections = collect(conn, m, start, end)
     # Sprache nach dem Sammeln: `collect` setzt `app.member_id` erst nach dem Laden der Vereinswerte
@@ -318,11 +357,13 @@ def _create_one(conn: Connection, m: UUID, freq: str, key: str, start: datetime,
     conn.execute(text("""
         INSERT INTO notification_delivery (id, member_id, rule_key, channel, status, reason, title, body, target_url,
                                            tag, not_before, created_at)
-        VALUES (:id, :m, 'digest', 'mail', :st, :r, :t, :b, '/', :k, :nb, :nb)
+        VALUES (:id, :m, 'digest', 'mail', :st, :r, :t, :b, '/', :k, :nb, :at)
         ON CONFLICT (id) DO NOTHING"""),
         {"id": stable("digest", m, key), "m": m, "st": "pending" if sections else "suppressed",
-         "r": None if sections else "empty", "t": title_for(freq, end, loc),
-         "b": json.dumps({"freq": freq, "sections": sections}, ensure_ascii=False), "k": key, "nb": now})
+         "r": None if sections else "empty", "t": title_for(freq, sections, loc),
+         "b": json.dumps({"freq": freq, "sections": sections, "heading": heading_for(freq, end, loc)},
+                         ensure_ascii=False), "k": key, "nb": now + send_offset(m),
+         "at": now})
     return 1 if sections else 0
 
 

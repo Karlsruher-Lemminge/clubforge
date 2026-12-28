@@ -16,7 +16,7 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 
 from clubforge import club_config, files, lifecycle, markdown, member_sync, privacy
 from clubforge.auth import Principal, create_session
@@ -61,20 +61,25 @@ def _cleanup(owner):
     clean()
 
 
+def beside_worker(clean) -> None:
+    """Aufräumen in einer Transaktion, während der Worker weiterläuft: Schreibt er noch etwas dazu oder verklemmen sich
+    beide, von vorn."""
+    for left in (2, 1, 0):
+        try:
+            return clean()
+        except (IntegrityError, OperationalError):
+            if not left:
+                raise
+            time.sleep(1)
+
+
 def purge(owner) -> None:
     """Personen aus `make_member` und Termine aus `make_occurrence` entfernen, samt allem, was an ihnen hängt. Läuft
     nach jeder Testdatei (`conftest._made_here`): Eine übrige aktive Person verschiebt die Stichprobe
     `sample_members`."""
     if not EVENTS and not MEMBERS:
         return
-    for left in (2, 1, 0):
-        try:
-            _purge(owner)
-            break
-        except IntegrityError:  # der Worker hat währenddessen noch eine Mitteilung an eine der Personen geschrieben
-            if not left:
-                raise
-            time.sleep(1)
+    beside_worker(lambda: _purge(owner))
     EVENTS.clear()
     MEMBERS.clear()
 

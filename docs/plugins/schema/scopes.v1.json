@@ -134,6 +134,26 @@
       "in_manifest": true
     },
     {
+      "key": "members:checks",
+      "kind": "read",
+      "label": {
+        "de": "Bedingungen zu Alter und Geschlecht prüfen",
+        "en": "Check conditions on age and gender"
+      },
+      "allows": {
+        "de": "Das Plugin fragt je Person, ob sie eine feste Bedingung aus seinem Manifest erfüllt, etwa für eine Frauen- oder Mastersliga. Antwort ist ja, nein oder unbekannt, nur für Personen, die zugestimmt haben. Geburtsdatum und Geschlecht selbst bekommt es nicht; ein Ja kann sie trotzdem verraten.",
+        "en": "The plugin asks per person whether they meet a fixed condition from its manifest, for example for a women's or masters league. The answer is yes, no or unknown, only for people who agreed. It never gets the date of birth or gender itself; a yes can still reveal them."
+      },
+      "requires": [],
+      "excludes": [],
+      "identity": true,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
       "key": "groups:read",
       "kind": "read",
       "label": {

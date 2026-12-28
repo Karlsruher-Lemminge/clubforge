@@ -164,7 +164,10 @@ def test_only_a_few_routes_accept_a_deleted_account():
     assert documented <= {p for p, _ in _routes(app.routes)}
     lax = {p for p, r in _routes(app.routes)
            if auth.current_any in (calls := _calls(r.dependant)) and auth.current not in calls}
-    assert lax == {"/api/v1/auth/logout", "/api/v1/me/app-deletion", "/api/v1/me/app-deletion/restore"}
+    second = "/api/v1/auth/second-factor"  # bestätigen und einrichten; jede prüft den Stand selbst (test_second_factor)
+    assert lax == {"/api/v1/auth/logout", "/api/v1/me/app-deletion", "/api/v1/me/app-deletion/restore", second,
+                   *(f"{second}/{x}" for x in ("verify", "passkey/options", "passkey/verify", "passkey/register",
+                                               "totp/start", "totp/confirm", "browser", "browser/complete"))}
     # niemand prüft Sitzungen an den Abhängigkeiten vorbei
     src = Path(clubforge.__file__).parent
     direct = {f.name for f in src.rglob("*.py") if any(

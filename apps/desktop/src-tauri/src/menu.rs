@@ -2,9 +2,13 @@
 //! Systems. Die Kürzel bringen die vordefinierten Einträge mit. Windows zeigt keine Menüleiste.
 
 use tauri::menu::{
-    AboutMetadata, Menu, PredefinedMenuItem as Item, Submenu, HELP_SUBMENU_ID, WINDOW_SUBMENU_ID,
+    AboutMetadata, Menu, MenuItem, PredefinedMenuItem as Item, Submenu, HELP_SUBMENU_ID,
+    WINDOW_SUBMENU_ID,
 };
 use tauri::{AppHandle, Wry};
+
+/// Eintrag „Anleitung“ im Hilfe-Menü; öffnet die Webseite im Browser.
+pub const GUIDE: &str = "guide";
 
 pub fn build(app: &AppHandle, en: bool) -> tauri::Result<Menu<Wry>> {
     let t = |de: &'static str, english: &'static str| if en { english } else { de };
@@ -75,6 +79,8 @@ pub fn build(app: &AppHandle, en: bool) -> tauri::Result<Menu<Wry>> {
             &Item::maximize(app, Some(t("Zoomen", "Zoom")))?,
         ],
     )?;
-    let help = Submenu::with_id_and_items(app, HELP_SUBMENU_ID, t("Hilfe", "Help"), true, &[])?;
+    let guide = MenuItem::with_id(app, GUIDE, t("Anleitung", "Guide"), true, None::<&str>)?;
+    let help =
+        Submenu::with_id_and_items(app, HELP_SUBMENU_ID, t("Hilfe", "Help"), true, &[&guide])?;
     Menu::with_items(app, &[&main, &file, &edit, &view, &window, &help])
 }

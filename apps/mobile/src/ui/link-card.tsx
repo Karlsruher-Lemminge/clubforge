@@ -2,7 +2,8 @@
  * Linkvorschau in der Nachricht: Bild, Titel, Beschreibung und die Domain des Links. Die ganze Karte ist der Link. Bild und
  * Texte kommen vom Vereinsserver, das Gerät fragt nie die fremde Seite.
  */
-import { isVideoLink, type LinkPreview } from '@clubforge/core';
+import { isVideoLink, type LinkPreview, ownPath } from '@clubforge/core';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Image, Linking, Platform, Pressable, View } from 'react-native';
 
@@ -16,11 +17,25 @@ import { PlayBadge } from './video';
 /**
  * Link in einer Nachricht. Web: echtes <a> (Mittelklick, Adresse kopieren, Tastatur); das leere `onPress` hält den Klick
  * von der Blase fern, die sonst die Aktionen aufklappt. `href` kennt nur react-native-web.
+ * Seiten des eigenen Vereins (`origin`) öffnen in der App; mit Zusatztaste gilt im Web wie immer ein neuer Tab.
  */
-export const linkProps = (href: string): { onPress: () => void } =>
-  Platform.OS === 'web'
+export function linkProps(href: string, origin: string | null = null): { onPress: () => void } {
+  const path = ownPath(href, origin);
+  if (path) {
+    const open = () => router.push(path as never);
+    if (Platform.OS !== 'web') return { onPress: open };
+    const onPress = (e?: { nativeEvent?: Partial<MouseEvent>; preventDefault?: () => void }) => {
+      const k = e?.nativeEvent;
+      if (k?.metaKey || k?.ctrlKey || k?.shiftKey || k?.altKey) return;
+      e?.preventDefault?.();
+      open();
+    };
+    return { href, onPress } as { onPress: () => void };
+  }
+  return Platform.OS === 'web'
     ? ({ href, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' }, onPress: () => undefined } as { onPress: () => void })
     : { onPress: () => void Linking.openURL(href).catch(() => undefined) };
+}
 
 /** Sehr hohe oder breite Bilder werden beschnitten, damit die Karte im Verlauf nicht zu groß wird. */
 const ratio = (w: number, h: number) => Math.min(2.4, Math.max(1.3, w / h));

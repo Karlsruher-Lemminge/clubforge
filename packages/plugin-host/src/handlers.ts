@@ -39,6 +39,8 @@ export interface HostUi {
   navigate(path: string): void;
   /** Zeigt das vollständige Ziel und öffnet es erst nach Bestätigung */
   openExternal(url: string): Promise<boolean>;
+  /** Fragt, in welchen Chat; `false`: abgebrochen. Fehlt, wo es keine Chats gibt */
+  share?(text: string | undefined, target: string | undefined): Promise<boolean>;
   /** Hosts des Vereins: Ein Link dorthin trüge im Dialog die vertraute Adresse */
   ownHosts: readonly string[];
   /** Plugin oder Seite gibt es für die Person nicht mehr (abgeschaltet, entfernt, Freigabe weg): Seite schließen */
@@ -153,6 +155,12 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
       host.navigate(p.path);
       return {};
     },
+    // Ein Abbruch gilt nur für dieses Mal: Den Dialog öffnet meist ein Knopf auf der Seite
+    'ui.share': async (p) => {
+      if (!host.share) throw new BridgeError('unavailable');
+      if (!(await host.share(p.text, p.target))) throw new BridgeError('cancelled');
+      return {};
+    },
     'ui.openExternal': async (p) => {
       if (!URL.canParse(p.url) || host.ownHosts.includes(new URL(p.url).hostname.replace(/\.$/, ''))) throw new BridgeError('invalid_params');
       if (wasRefused('link')) throw new BridgeError('cancelled');
@@ -200,6 +208,7 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
     },
     'events.list': (p) => get(`/events${query(p)}`),
     'members.search': (p) => get(`/members${query(p)}`),
+    'members.check': ({ people, year }) => call(api.send('POST', `${base}/members/check`, { people, year })),
     'groups.list': () => get('/groups'),
     'stats.series': (p) => get(`/stats/series${query(p)}`),
     'stats.commitments': (p) => get(`/stats/commitments${query(p)}`),

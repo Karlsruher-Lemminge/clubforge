@@ -26,6 +26,11 @@ export interface AuthClient extends AuthProvider {
   listenReturn(onToken: (t: AccessToken) => void, onError: (message: string) => void): () => void;
   /** Weiteren Anmeldeweg mit dem eigenen Konto verknüpfen (Profil › Anmeldewege); `true`, wenn verknüpft. */
   linkIdentity(provider: string): Promise<boolean>;
+  /**
+   * Passkey als zweiter Schritt: bestätigen oder neu einrichten (dann mit Ersatzcodes, wenn es der erste zweite Schritt
+   * ist). Web direkt, App und Desktop auf einer Seite im System-Browser. `null` = abgebrochen.
+   */
+  passkey(purpose: 'verify' | 'register'): Promise<{ codes: string[] | null } | null>;
   /** Beendet die Sitzung serverseitig, im Web nur die von `member`; lokale Daten löscht die Sitzungsschicht. */
   logout(member?: string): Promise<void>;
   /** Web: Person der zuletzt gesehenen Sitzung; ein anderer Tab kann sie gewechselt haben. Sonst null (nur eine Sitzung). */

@@ -95,7 +95,7 @@ describe('Einträge eines Plugins', () => {
   });
 
   it('Unverständliches fällt weg', () => {
-    for (const bad of [null, {}, 'x', [null, 1, { slug: '../x' }, { ...plugin(), name: 'Text' }, { slug: 'leer', name: { de: 'Leer' } }]]) expect(pluginEntries(bad)).toEqual({ entries: [], cards: [], plugins: [] });
+    for (const bad of [null, {}, 'x', [null, 1, { slug: '../x' }, { ...plugin(), name: 'Text' }, { slug: 'leer', name: { de: 'Leer' } }]]) expect(pluginEntries(bad)).toEqual({ apps: [], entries: [], cards: [], plugins: [] });
     const evil = pluginEntries([plugin({ pages: [{ id: 'start', kind: 'link', url: 'javascript:alert(1)', title: { de: 'X' } }] })]);
     expect(evil.entries).toEqual([]);
   });
@@ -103,17 +103,17 @@ describe('Einträge eines Plugins', () => {
   it('gemerkt für offline; ein Entzug wirkt mit der nächsten Antwort', async () => {
     const { db, all } = testDb();
     const read = () => readPluginEntries(all<{ id: string; body: string }>(Q_PLUGIN_ENTRIES, []));
-    expect(read()).toEqual({ entries: [], cards: [], plugins: [] });
+    expect(read()).toEqual({ apps: null, entries: [], cards: [], plugins: [] });
     await storePluginEntries(db, [plugin()]);
     expect(read()).toEqual(pluginEntries([plugin()]));
     await storePluginEntries(db, { code: 'fehler' });
     expect(read().entries).toHaveLength(4);
     await storePluginsOff(db, { slugs: ['auslagen'] });
-    expect(read()).toEqual({ entries: [], cards: [], plugins: [] });
+    expect(read()).toEqual({ apps: [], entries: [], cards: [], plugins: [] });
     await storePluginsOff(db, { slugs: [] });
     expect(read().entries).toHaveLength(4);
     await storePluginEntries(db, []);
-    expect(read()).toEqual({ entries: [], cards: [], plugins: [] });
+    expect(read()).toEqual({ apps: [], entries: [], cards: [], plugins: [] });
     expect(all(`SELECT id FROM server_answer WHERE id = '${PLUGINS_ANSWER}'`, [])).toHaveLength(1);
   });
 

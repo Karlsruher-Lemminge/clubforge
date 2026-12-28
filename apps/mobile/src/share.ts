@@ -47,6 +47,15 @@ export function dropHandover(chat: string): void {
   handover = null;
 }
 
+/** Text aus der App selbst (eine Vereins-App teilen), für dieselbe Auswahl. Nur im Speicher: Nach einem Neuladen ist er weg. */
+let own: SharedContent | null = null;
+let count = 0;
+export function offerText(text: string): string {
+  own = { id: `app-${++count}`, text, files: [] };
+  return own.id;
+}
+export const ownShare = (id: string): SharedContent | null => (own?.id === id ? own : null);
+
 /** Schon gezeigt oder im Chat: nicht noch einmal anbieten. */
 export const isShareInUse = (id: string): boolean => id === shown || id === handover?.id;
 

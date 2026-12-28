@@ -2,8 +2,8 @@
  * Filterleiste der Suche (Entwurf „Suche verfeinern“, A1/A2): Knöpfe für Zeitraum, Gruppe und Person, ungesetzt mit
  * gestricheltem Rahmen, gesetzt gefüllt mit Wert und „entfernen“; dazu die Blätter, in denen man sie wählt.
  */
-import { addMonths, cap, dateLocale, fmtMonth, monthGrid, presetRange, RANGE_PRESETS, type SearchFilters, todayValue } from '@clubforge/core';
-import { useState } from 'react';
+import { addMonths, cap, dateLocale, fmtMonth, monthGrid, presetRange, RANGE_PRESETS, rangeLabel, type SearchFilters, todayValue } from '@clubforge/core';
+import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useGroupTone } from '../group-tones';
@@ -138,6 +138,85 @@ export function RangeSheet({ value, onApply, onClose }: { value: Range; onApply:
       <View style={{ flexDirection: 'row' }}>
         <Button testID="range-reset" kind="ghost" label={tr('search.rangeSheet.reset')} onPress={() => setDraft({})} />
       </View>
+    </Sheet>
+  );
+}
+
+/** Alle Filter in einem Blatt: gilt sofort, „Treffer zeigen“ schließt. Tage, weitere Gruppen und Personen öffnen ihr eigenes. */
+export function FilterSheet({
+  filters,
+  onChange,
+  groupName,
+  authorName,
+  onOpen,
+  onClose,
+}: {
+  filters: SearchFilters;
+  onChange: (f: SearchFilters) => void;
+  groupName: string | null;
+  authorName: string | null;
+  onOpen: (sheet: 'range' | 'group' | 'person') => void;
+  onClose: () => void;
+}) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const terms = useAllTerms();
+  const today = todayValue();
+  const groups = useMyRudel().data.filter((r) => r.kind !== 'all_members' && !r.archived_at && r.id !== filters.rudel);
+  const quick = (['today', 'week', 'last30'] as const).map((k) => ({ k, r: presetRange(k, today) }));
+  const preset = quick.find(({ r }) => r.from === filters.from && r.to === filters.to);
+  const ranged = !!(filters.from || filters.to);
+  const section = (title: string, children: ReactNode) => (
+    <View style={{ gap: 8 }}>
+      <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+        {title}
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{children}</View>
+    </View>
+  );
+  return (
+    <Sheet
+      title={tr('search.filter.title')}
+      testID="filter-sheet"
+      onClose={onClose}
+      footer={<Button testID="filter-show" label={tr('search.filter.show')} onPress={onClose} style={{ alignSelf: 'stretch' }} />}
+    >
+      {section(
+        tr('search.filter.range'),
+        <>
+          <Chip testID="filter-range-any" selected={!ranged} label={tr('search.filter.anytime')} onPress={() => onChange({ ...filters, from: undefined, to: undefined })} />
+          {quick.map(({ k, r }) => (
+            <Chip key={k} testID={`filter-range-${k}`} selected={preset?.k === k} label={tr(`search.preset.${k}`)} onPress={() => onChange({ ...filters, from: r.from, to: r.to })} />
+          ))}
+          <Chip testID="filter-range-pick" selected={ranged && !preset} label={ranged && !preset ? rangeLabel(filters, locale) : tr('search.filter.pickDays')} onPress={() => onOpen('range')} />
+        </>,
+      )}
+      {section(
+        cap(terms.group.one),
+        <>
+          <Chip testID="filter-group-any" selected={!filters.rudel} label={tr('search.groupSheet.any', { groups: terms.group.other })} onPress={() => onChange({ ...filters, rudel: undefined })} />
+          {filters.rudel ? <Chip testID="filter-group-chosen" selected label={groupName ?? cap(terms.group.one)} onPress={() => onOpen('group')} /> : null}
+          {groups.slice(0, filters.rudel ? 2 : 3).map((r) => (
+            <Chip key={r.id} testID={`filter-group-${r.id}`} label={r.name} onPress={() => onChange({ ...filters, rudel: r.id })} />
+          ))}
+          {groups.length > 3 ? <Chip testID="filter-group-pick" label={tr('search.filter.other')} onPress={() => onOpen('group')} /> : null}
+        </>,
+      )}
+      {section(
+        tr('search.filter.person'),
+        <>
+          <Chip testID="filter-person-any" selected={!filters.author} label={tr('search.filter.everyone')} onPress={() => onChange({ ...filters, author: undefined })} />
+          {filters.author ? <Chip testID="filter-person-chosen" selected label={authorName ?? terms.member.one} onPress={() => onOpen('person')} /> : null}
+          <Chip testID="filter-person-pick" label={filters.author ? tr('search.filter.other') : tr('search.filter.pickPerson')} onPress={() => onOpen('person')} />
+        </>,
+      )}
+      {section(
+        tr('search.sort.label'),
+        <>
+          <Chip testID="search-sort-best" selected={filters.sort !== 'date'} label={tr('search.sort.best')} onPress={() => onChange({ ...filters, sort: undefined })} />
+          <Chip testID="search-sort-date" selected={filters.sort === 'date'} label={tr('search.sort.date')} onPress={() => onChange({ ...filters, sort: 'date' })} />
+        </>,
+      )}
     </Sheet>
   );
 }

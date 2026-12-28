@@ -112,6 +112,15 @@ _TABLE = (
           Label("Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen.",
                 "The person's ID in the member source, to match them there."),
           identity=True),
+    Scope("members:checks", "read",
+          Label("Bedingungen zu Alter und Geschlecht prüfen", "Check conditions on age and gender"),
+          Label("Das Plugin fragt je Person, ob sie eine feste Bedingung aus seinem Manifest erfüllt, etwa für eine "
+                "Frauen- oder Mastersliga. Antwort ist ja, nein oder unbekannt, nur für Personen, die zugestimmt "
+                "haben. Geburtsdatum und Geschlecht selbst bekommt es nicht; ein Ja kann sie trotzdem verraten.",
+                "The plugin asks per person whether they meet a fixed condition from its manifest, for example for a "
+                "women's or masters league. The answer is yes, no or unknown, only for people who agreed. It never "
+                "gets the date of birth or gender itself; a yes can still reveal them."),
+          identity=True),
     Scope("groups:read", "read",
           Label("{other} lesen", "Read {other}"),
           Label("Namen und IDs der nicht privaten {other}. Zusammen mit „Mitglieder lesen“ auch, wer dazugehört.",

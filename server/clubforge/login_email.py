@@ -60,6 +60,10 @@ LIMITS = {
     "email": [(timedelta(minutes=15), 3), (timedelta(days=1), 10)],
     "ip": [(timedelta(hours=1), 30)],
     "code": [(timedelta(minutes=15), 5), (timedelta(days=1), 20)],
+    # Zweiter Schritt (second_factor.py): Codes je Person
+    "second_factor": [(timedelta(minutes=15), 5), (timedelta(days=1), 50)],
+    # Ersatzcodes haben 40 Bit und zählen für sich: Wer nur den ersten Schritt kennt, soll sie nicht mit sperren können
+    "second_factor_backup": [(timedelta(minutes=15), 40), (timedelta(days=1), 400)],
     # Assistenten verbinden (personal/oauth.py): Anfragen je Person, abgelehnte Token-Anfragen je IP (Anbieter bündeln
     # viele Personen hinter wenigen Adressen), Erneuerungen je Verbindung
     "oauth_authorize": [(timedelta(minutes=15), 30)],

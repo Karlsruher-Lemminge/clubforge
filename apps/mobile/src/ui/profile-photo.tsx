@@ -109,6 +109,7 @@ export function useProfilePhoto() {
     /** Erster Aufruf setzt `armed`, der zweite entfernt */
     remove,
     armed,
+    keep: () => setArmed(false),
     /** Vorhandene Datei zuschneiden, z. B. das jetzige Bild */
     edit: (file: PickedFile) => {
       start();
@@ -166,6 +167,7 @@ export function ProfilePhoto({ name, color }: { name?: string | null; color?: st
           {photo.take ? <Button testID="profile-photo-take" kind="ghost" label={tr('profile.photo.take')} disabled={photo.busy} onPress={photo.take} /> : null}
           <Button testID="profile-photo-upload" kind="ghost" label={tr('profile.photo.choose')} disabled={photo.busy} onPress={photo.choose} />
           {photo.has ? <Button testID="profile-photo-remove" kind={photo.armed ? 'danger' : 'ghost'} color={photo.armed ? undefined : t.muted} label={photo.armed ? tr('profile.photo.confirm') : tr('profile.photo.remove')} onPress={photo.remove} /> : null}
+          {photo.has && photo.armed ? <Button testID="profile-photo-keep" kind="ghost" label={tr('common.cancel')} onPress={photo.keep} /> : null}
         </View>
       ) : null}
       <ProfilePhotoStatus photo={photo} name={name} />

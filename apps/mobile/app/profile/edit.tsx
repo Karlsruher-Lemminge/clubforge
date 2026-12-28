@@ -254,7 +254,20 @@ function FieldCard({ field, own, row, me, focus, onCleared }: { field: AnyProfil
           {row ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.savedValue', { value: ownText(own, JSON.parse(row.value), (d) => fmtDateValue(d, dateLocale(locale))) })}</Text> : null}
         </View>
       ) : fixed ? (
-        <Text testID={`pf-${field}-fixed`} style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr(field === 'address' ? 'profile.edit.addressFixed' : 'profile.edit.phoneFixed')}</Text>
+        <View style={{ gap: 8 }}>
+          <Text testID={`pf-${field}-fixed`} style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr(field === 'address' ? 'profile.edit.addressFixed' : field === 'birthday' ? 'profile.edit.birthdayFixed' : 'profile.edit.phoneFixed')}</Text>
+          {field === 'birthday' ? (
+            <>
+              <Text testID="pf-birthday-value" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{formatBirthday({ ...(JSON.parse(row!.value) as Birthday), day_month_only: false }, dateLocale(locale))}</Text>
+              <SwitchRow
+                testID="pf-birthday-dayonly"
+                label={tr('profile.edit.dayMonthOnly')}
+                value={bday.onlyDayMonth}
+                onChange={(v) => void setProfileField(db, me, field, { ...(JSON.parse(row!.value) as Birthday), day_month_only: v })}
+              />
+            </>
+          ) : null}
+        </View>
       ) : field === 'address' ? (
         <View style={{ gap: 8 }}>
           <TextField testID="pf-address-street" label={tr('profile.edit.street')} value={home.street} onChangeText={(street) => edit(setHome)({ ...home, street })} maxLength={ADDRESS_MAX.street} autoComplete="street-address" autoCapitalize="words" />

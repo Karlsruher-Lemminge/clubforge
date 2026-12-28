@@ -412,6 +412,9 @@ services:
       CLUB_FAVICON: ${CLUB_FAVICON:-}
       # Name des Vereins in Einladungs-Mails der Zitadel-Provisionierung
       CLUB_NAME: ${CLUB_NAME:-}
+      # Fuß der Mails: Datenschutz und Impressum
+      CF_LEGAL_PRIVACY_URL: ${CF_LEGAL_PRIVACY_URL:-}
+      CF_LEGAL_IMPRINT_URL: ${CF_LEGAL_IMPRINT_URL:-}
       CF_PDFRENDER_DIR: /pdfrender
     volumes:
       # VAPID-Schlüssel für Web Push, nur lesend: angelegt hat ihn die API. Beschreibbar wäre das Volume ein Ziel für

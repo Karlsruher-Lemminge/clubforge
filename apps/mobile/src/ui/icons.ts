@@ -90,6 +90,7 @@ export const VideoIcon = i(L.Video);
 export const Shield = i(L.Shield);
 export const ShieldCheck = i(L.ShieldCheck);
 export const Lock = i(L.Lock);
+export const ShareIcon = i(L.Share);
 export const Hash = i(L.Hash);
 export const Palette = i(L.Palette);
 export const NetworkIcon = i(L.Network);

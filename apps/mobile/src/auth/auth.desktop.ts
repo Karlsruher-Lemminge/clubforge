@@ -88,7 +88,7 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void, sho
   };
 
   const remember = (s: NativeSession): AccessToken => {
-    current = { token: s.token, expires_at: s.expires_at, member_id: s.member_id, endpoint: s.endpoint, account_delete_at: s.account_delete_at, account_blocked: s.account_blocked };
+    current = { token: s.token, expires_at: s.expires_at, member_id: s.member_id, endpoint: s.endpoint, account_delete_at: s.account_delete_at, account_blocked: s.account_blocked, second_factor: s.second_factor, second_factor_due: s.second_factor_due };
     return current;
   };
 
@@ -169,6 +169,10 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void, sho
       const t = await getToken();
       if (!t) return false;
       return flow.linkIdentity(provider, t.token);
+    },
+    async passkey(purpose) {
+      const t = await getToken();
+      return t ? flow.passkey(purpose, t.token) : null;
     },
     lastMember: () => null,
     async logout() {

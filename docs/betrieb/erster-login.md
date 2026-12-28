@@ -36,6 +36,9 @@ werden muss. Das Einmalpasswort steht nur in der Ausgabe; ein zweiter Aufruf mit
 
 Der Befehl ist wiederholbar: Gibt es die Mitgliedszeile schon, wird sie zum Vereinsadmin gemacht.
 
+Als Vereinsadmin brauchst du innerhalb von sieben Tagen einen [zweiten Schritt beim Anmelden](anmeldung.md#zweiter-schritt-passkey-oder-code)
+(Passkey oder Authenticator-App). Die App fragt danach. Bewahre die Ersatzcodes gut auf.
+
 ## Weitere Personen
 
 Am einfachsten kommen alle anderen aus der Mitgliederquelle: easyVerein oder eine CSV-Datei, in der Web-App unter

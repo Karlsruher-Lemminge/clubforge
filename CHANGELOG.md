@@ -6,6 +6,35 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- **Kalender, „Meine“:** Zeigt Termine, für die du verantwortlich bist, jetzt auch dann, wenn sie älter sind und die App sie erst beim
+  Zurückblättern lädt.
+
+## [0.9.0] - 2026-12-28
+
+Die Versionen 0.8.13 bis 0.8.19 waren Zwischenstände ohne eigenes Release. Ihre Änderungen sind in 0.9.0 enthalten und stehen in den
+Abschnitten darunter.
+
+### Neu
+
+- **Zweiter Schritt beim Anmelden:** Zusätzlich zu Mail-Link oder Google lässt sich das Konto mit einem Passkey (Gesicht, Finger oder PIN) oder einer
+  Authenticator-App schützen, dazu gibt es zehn Ersatzcodes. Für Vereins-Admins ist er ab jetzt Pflicht, mit sieben Tagen Zeit
+  zum Einrichten; für andere Vereinsrollen oder alle legt es der Verein unter Verwaltung › Anmeldung fest. Bei verlorenem Gerät
+  setzt ein anderer Vereins-Admin ihn zurück, notfalls ein Befehl auf dem Server.
+- **Apps im Chat teilen:** Jede App des Vereins hat oben rechts „Teilen“. Der Link liegt dann als Entwurf im Chat ihrer Gruppe oder in einem anderen, du
+  ergänzt ihn und sendest selbst. In der Nachricht steht eine Karte mit Namen und Symbol statt der Adresse, auch wenn jemand die Adresse nur
+  einfügt. Wer die App nicht nutzen darf, sieht nur „Für dich nicht freigegeben“.
+- **Links auf den eigenen Verein:** Termine, Neuigkeiten, Gruppen und Apps öffnen in der App und nicht mehr in einem neuen Fenster.
+- **Startberechtigung in Apps:** Eine App kann prüfen, ob jemand eine Bedingung zu Alter oder Geschlecht erfüllt, zum Beispiel für die
+  Frauen- oder Mastersliga. Sie erfährt nur Ja, Nein oder Unbekannt, und nur von Personen, die zustimmen. Dafür übernimmt die
+  Mitgliederquelle auf Wunsch Jahrgang und Geschlecht (Standard aus); sehen kann sie in clubforge niemand.
+- **Geburtstage aus der Mitgliederverwaltung:** Der Verein kann sie aus easyVerein oder der CSV ins Profil übernehmen (Standard aus). Zuerst sieht
+  jede Person nur ihren eigenen und gibt ihn selbst frei, das Jahr auf Wunsch.
+- **Rollen aus Google-Gruppen:** Eine Google-Gruppe kann jetzt auch Vereinsrollen vergeben und zu mehreren Gruppen führen. Verwaltung ›
+  Mitglieder › Google-Gruppen zeigt alle Google-Gruppen eures Workspace mit Pfeil zu ihren Zielen; Antippen öffnet die Auswahl.
+- **Plugins:** Mit `ui.share` schlägt ein Plugin einen Text zum Teilen vor. Senden kann nur die Person selbst.
+
 ### Geändert
 
 - **Seite eines Termins:** Sie ist deutlich ruhiger. Die Beschreibung steht oben, darunter bleiben vier Zeilen für Ort, Teilnehmende, Chat und
@@ -14,8 +43,25 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Gruppen beim Anlegen eines Termins:** Wer in mehr als zehn Gruppen ist, sieht die gewählten und zuletzt verwendeten; alle übrigen stehen in
   einer Liste mit Suche.
 - **Einführung:** Der Schritt mit den Gruppen zeigt auch, wo du schon dabei bist. Dort kannst du auch gleich wieder austreten.
-- **Kalender, „Meine“:** Zeigt jetzt auch Termine, für die du verantwortlich bist, auch ohne eigene Zusage. Das gilt auch für ältere Termine, die
-  die App erst beim Zurückblättern lädt.
+- **Kalender, „Meine“:** Zeigt jetzt auch Termine, für die du verantwortlich bist, auch ohne eigene Zusage.
+- **Suche:** Die Treffer stehen weiter oben. Jede Art kommt nur noch einmal vor, Älteres reiht sich ein, sobald es da ist, und Wörter, die mit
+  dem Suchwort beginnen, stehen vorn: „to“ findet zuerst Tom. Am Handy liegen Zeitraum, Gruppe, Person und Reihenfolge hinter einem
+  Filterknopf, am Rechner ist die Trefferliste breiter und die Vorschau steht rechts, auch am Tablet im Querformat.
+- **Suche ohne Suchwort:** Filter allein genügen, zum Beispiel alles von einer Person oder aus der letzten Woche. Die leere Suche zeigt
+  Beispiele dafür. Findet sie nichts, schlägt sie ähnliche Wörter vor.
+- **Schnellsuche:** Personen erscheinen mit Bild, Gruppen mit ihrem Symbol.
+- **Mails:** Sie tragen Logo und Farben des Vereins und sind auch im dunklen Modus gut lesbar. Der Betreff sagt schon das Wichtigste, zum
+  Beispiel „Fällt aus: Lauftreff, Do 7. Januar“ oder „482 913 ist dein Code“. Ändert sich ein Termin, stehen alte und neue Zeit
+  nebeneinander.
+- **Übersicht per Mail:** Sie kommt je Person zu einer festen Minute zwischen 7 und 8 Uhr statt für alle um Punkt 7.
+
+### Behoben
+
+- **Suche:** Direkt nach dem Öffnen stand dort „Keine Verbindung“, obwohl die App nur noch verband.
+- **Rote Hinweise:** Eine abgelehnte Aktion blieb auf jeder Seite stehen, bis man sie schloss. Jetzt verschwindet der Hinweis beim Weitergehen.
+- **Mac-App:** Das Menü „Hilfe“ war leer und öffnet jetzt die Anleitung. Kurze Wörter wie „Gerät“ trennt sie nicht mehr.
+- **Wochenansicht:** In den Titeln fehlten am Rechner teilweise die Wortabstände.
+- **Entfernen und Austreten:** Neben der Rückfrage steht jetzt auch „Abbrechen“, zum Beispiel beim Profilbild, bei Anhängen und beim Austreten aus einer Gruppe.
 
 ## [0.8.19] - 2026-12-28
 
@@ -1684,7 +1730,11 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.9...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.12...v0.9.0
+[0.8.12]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.11...v0.8.12
+[0.8.11]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.10...v0.8.11
+[0.8.10]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.9...v0.8.10
 [0.8.9]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.8...v0.8.9
 [0.8.8]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
 [0.8.7]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8

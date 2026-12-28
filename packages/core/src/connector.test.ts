@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ClubforgeConnector, MAX_SERVER_ERRORS, ownHeaders, rejectedDraft, REQUEST_TIMEOUT_MS, shouldRetry, WrongMemberError } from './connector';
+import { ClubforgeConnector, MAX_SERVER_ERRORS, ownHeaders, rejectedDraft, REQUEST_TIMEOUT_MS, shouldRetry, WrongMemberError, secondStepAsk, secondStepDaysLeft, secondStepPending } from './connector';
 import { diag } from './diag-log';
 import { testDb } from './test-db';
 
@@ -196,8 +196,19 @@ describe('Daten einer anderen Person', () => {
     expect(await new ClubforgeConnector(auth, 'B').fetchCredentials()).toMatchObject({ token: 't' });
   });
 
-  it('gelöschtes oder gesperrtes App-Konto: kein Sync, der Command bleibt, die Sitzung wird neu geprüft', async () => {
-    for (const [held, code] of [[{ account_delete_at: '2026-01-31T00:00:00Z' }, 'app_deletion_pending'], [{ account_blocked: true }, 'app_blocked']] as const) {
+  it('zweiter Schritt: gebeten wird erst in der letzten Woche, gezählt in ganzen Tagen', () => {
+    const now = Date.parse('2027-01-01T12:00:00Z');
+    const ask = (due: string) => secondStepAsk({ second_factor: 'ask', second_factor_due: due }, now);
+    expect(ask('2027-01-08T12:00:00Z')).toBe('2027-01-08T12:00:00Z');
+    expect(ask('2036-12-29T12:00:00Z')).toBeNull();
+    expect(secondStepAsk({ second_factor: 'verify', second_factor_due: null }, now)).toBeNull();
+    expect(secondStepPending({ second_factor: 'ask' })).toBeNull();
+    expect(secondStepPending({ second_factor: 'setup' })).toBe('setup');
+    expect(['2027-01-08T12:00:00Z', '2027-01-02T13:00:00Z', '2027-01-01T13:00:00Z'].map((d) => secondStepDaysLeft(d, now))).toEqual([7, 2, 1]);
+  });
+
+  it('gelöschtes, gesperrtes oder unbestätigtes Konto: kein Sync, der Command bleibt, die Sitzung wird neu geprüft', async () => {
+    for (const [held, code] of [[{ account_delete_at: '2026-01-31T00:00:00Z' }, 'app_deletion_pending'], [{ account_blocked: true }, 'app_blocked'], [{ second_factor: 'verify' }, 'second_factor_required'], [{ second_factor: 'setup' }, 'second_factor_setup']] as const) {
       let checks = 0;
       let written = 0;
       vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ code }), { status: 403 }));

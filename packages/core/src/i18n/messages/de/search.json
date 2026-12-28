@@ -4,12 +4,10 @@
   "placeholderAll": "{^events}, Nachrichten, {members}",
   "clear": "Suchbegriff löschen",
   "needsConnection": "Die Suche braucht eine Verbindung.",
-  "offline": "Keine Verbindung. Gesucht wird auf diesem Gerät; Älteres, Mitfahrten und Dateien findet der Server, sobald du wieder verbunden bist.",
-  "needsNet": "Braucht eine Verbindung.",
+  "offline": "Keine Verbindung. Älteres, Mitfahrten und Dateien fehlen noch.",
   "unavailable": "Die Suche ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.",
   "running": "Suche läuft …",
   "empty": "Nichts gefunden. Probier einen anderen Begriff.",
-  "emptyHint": "Probier einen anderen Begriff, zum Beispiel nur einen Wortteil.",
   "recent": "Zuletzt gesucht",
   "recentClear": "Leeren",
   "browse": {
@@ -35,7 +33,6 @@
   "files": "Dateien",
   "file": "Datei",
   "rideAt": "Abfahrt {day}, {time}",
-  "best": "{day}, nächster Termin",
   "past": "vorbei",
   "similar": "ähnlich",
   "similarHint": "Gefunden nach Bedeutung, das Wort selbst kommt nicht vor",
@@ -62,7 +59,19 @@
     "range": "Zeitraum",
     "person": "Von",
     "byName": "von {name}",
-    "clear": "{label} entfernen"
+    "clear": "{label} entfernen",
+    "open": "Filter",
+    "title": "Filter",
+    "count": {
+      "one": "Filter, {count} gesetzt",
+      "other": "Filter, {count} gesetzt"
+    },
+    "show": "Treffer zeigen",
+    "anytime": "Jederzeit",
+    "pickDays": "Tage wählen",
+    "other": "Andere wählen",
+    "everyone": "Allen",
+    "pickPerson": "Person wählen"
   },
   "sort": {
     "label": "Sortierung",
@@ -100,10 +109,6 @@
     "group": "Nur in {name}",
     "type": "Nur {label}"
   },
-  "local": "Auf diesem Gerät",
-  "localHint": "sofort, auch offline",
-  "server": "Im Verein, auch Älteres",
-  "serverRunning": "sucht …",
   "time": {
     "today": "Heute",
     "coming": "Kommende",
@@ -124,6 +129,18 @@
     "empty": "Wähle einen Treffer, um ihn hier zu sehen.",
     "label": "Vorschau"
   },
-  "kinds": "Art",
-  "emptyTitle": "Nichts gefunden"
+  "stillSearching": "Sucht noch nach Älterem …",
+  "emptyFor": "Nichts zu „{q}“",
+  "emptyFiltered": "Nichts gefunden",
+  "tryFilter": "Tippe oben auf den Vorschlag, dann gilt er als Filter.",
+  "didYouMean": "Meintest du eins davon?",
+  "lookDirect": "Oder direkt nachsehen",
+  "olderHint": "Mit einem Suchwort findest du auch Älteres.",
+  "tips": {
+    "title": "So findest du mehr",
+    "person": "von {name}",
+    "personHint": "Nur, was {name} geschrieben hat",
+    "lastWeek": "letzte Woche",
+    "lastWeekHint": "Nur aus diesem Zeitraum"
+  }
 }

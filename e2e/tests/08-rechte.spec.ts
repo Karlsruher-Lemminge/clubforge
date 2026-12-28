@@ -52,13 +52,14 @@ test('Suche: Dateien und Nachrichten führen zu Termin und Unterhaltung', async 
   await page.getByTestId('search-input').fill('speiseplan');
   const file = page.getByTestId('search-hit-file').filter({ hasText: 'Speiseplan.pdf' });
   await expect(file).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('search-tab-file')).toBeVisible();
+  // Nur eine Art gefunden: Überschrift statt Reiter
+  await expect(page.getByTestId('search-group-file')).toBeVisible();
   await file.click();
   await expect(page.getByTestId('occurrence')).toContainText('Vereinsabend');
 
   await fromHeader(page, 'nav-suche');
   await page.getByTestId('search-input').fill('kontrollwort');
-  await page.locator('[data-testid="search-group-message"], [data-testid="search-server-message"]').getByTestId('search-hit').first().click();
+  await page.getByTestId('search-group-message').getByTestId('search-hit').first().click();
   await expect(page.getByTestId('conversation-page')).toBeVisible();
   await ctx.close();
 });

@@ -12,7 +12,7 @@ import { FS } from './fonts';
 import { TermsConsent, useTermsConsent } from './publisher';
 import { type IconType, KeyRound, Mail } from './icons';
 import { Button, KeyboardAction, Text } from './kit';
-import { INPUT_RADIUS, useTheme } from './theme';
+import { focusRing, INPUT_RADIUS, markInk, useTheme } from './theme';
 
 /** Wege aus dem Manifest, gleich danach frisch vom Server (gespeicherte Manifeste sind alt oder kennen keine Wege). */
 export function useLoginMethods(apiBase: string, manifest: ClubManifest | null): AuthMethod[] | null {
@@ -60,6 +60,7 @@ export function LoginMethods({
   const [phase, setPhase] = useState<Phase>(onlyEmail ? 'email' : 'choose');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
+  const [focused, setFocused] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
   const codeRef = useRef<TextInput>(null);
@@ -145,6 +146,8 @@ export function LoginMethods({
         value={props.value}
         onChangeText={props.onChange}
         onSubmitEditing={props.onSubmit}
+        onFocus={() => setFocused(props.testID)}
+        onBlur={() => setFocused(null)}
         autoCapitalize="none"
         autoCorrect={false}
         autoFocus={Platform.OS === 'web' || props.code}
@@ -154,7 +157,7 @@ export function LoginMethods({
         textContentType={props.code ? 'oneTimeCode' : 'emailAddress'}
         autoComplete={props.code ? 'one-time-code' : 'email'}
         maxLength={props.code ? 6 : 254}
-        style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: t.border }, props.code && styles.code]}
+        style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: focused === props.testID ? markInk(t) : t.border }, props.code && styles.code, focused === props.testID && { ...focusRing(t), outlineOffset: -1 }]}
       />
     </View>
   );

@@ -66,6 +66,8 @@ def _cleanup(owner):
         urls += [f"/events/{o}" for o in occs]
         c.execute(text("DELETE FROM notification WHERE target_url = ANY(:u)"), {"u": urls})
         c.execute(text("DELETE FROM notification_delivery WHERE target_url = ANY(:u)"), {"u": urls})
+        # erst die Termine sperren, wie überall: Der Worker schreibt ihre Zielgruppe vielleicht gerade noch
+        c.execute(text("SELECT id FROM occurrence WHERE event_id = ANY(:e) ORDER BY id FOR UPDATE"), p)
         for sql in (f"DELETE FROM message_reaction WHERE conversation_id IN ({conv})",
                     f"DELETE FROM message WHERE conversation_id IN ({conv})",  # Umfragen per Kaskade
                     f"DELETE FROM conversation_participant WHERE conversation_id IN ({conv})",

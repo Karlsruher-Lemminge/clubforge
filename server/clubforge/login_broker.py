@@ -34,6 +34,7 @@ from .auth import (
     IDP_AUTH_UNKNOWN,
     IDT_COOKIE,
     OIDC_COOKIE,
+    SECOND_FACTOR,
     NativeSessionOut,
     Principal,
     _hash,
@@ -46,6 +47,7 @@ from .auth import (
     oidc,
     page_principal,
     require_fresh_login,
+    second_factor_state,
     set_session_cookie,
 )
 from .config import settings
@@ -712,8 +714,9 @@ def native_session_out(conn: Connection, member_id: UUID, body: "RedeemIn | obje
     info = client_info(*(getattr(body, k, None) for k in ("app_version", "platform", "os_major")))
     sid, raw = create_session(member_id, "native", getattr(body, "device_name", None), idp_auth_at=idp_auth_at,
                               conn=conn, **info)
-    m = conn.execute(text("SELECT app_deletion_at, app_blocked_at FROM member WHERE id = :m"), {"m": member_id}).one()
-    p = Principal(member_id, sid, m.app_deletion_at, m.app_blocked_at is not None)
+    m = conn.execute(text(f"""SELECT s.member_id, m.app_deletion_at, m.app_blocked_at, {SECOND_FACTOR}
+                              FROM session s JOIN member m ON m.id = s.member_id WHERE s.id = :s"""), {"s": sid}).one()
+    p = Principal(member_id, sid, m.app_deletion_at, m.app_blocked_at is not None, **second_factor_state(conn, m))
     t, exp = issue_access_token(p)
     return NativeSessionOut(token=t, expires_at=exp, member_id=str(member_id), endpoint=settings.sync_url,
                             refresh_token=raw, **account_state(p))

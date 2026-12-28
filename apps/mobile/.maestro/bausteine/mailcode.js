@@ -7,7 +7,7 @@ while (!code && Date.now() < end) {
   var mails = json(http.get(MAILPIT + '/api/v1/search?limit=5&query=' + query).body).messages;
   for (var i = 0; i < mails.length && !code; i++) {
     if (Date.parse(mails[i].Created) < output.seit - 2000) break;
-    // Sechs Ziffern nach dem Doppelpunkt, deutsch wie englisch (server/clubforge/locales/*/mail.json, login_body)
+    // Sechs Ziffern nach dem Doppelpunkt, deutsch wie englisch (server/clubforge/locales/*/mail.json, login_code)
     var hit = /: (\d{6})\s/.exec(json(http.get(MAILPIT + '/api/v1/message/' + mails[i].ID).body).Text);
     if (hit) code = hit[1];
   }

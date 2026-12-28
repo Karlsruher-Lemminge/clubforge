@@ -18,7 +18,7 @@ export type MessageTtlDays = 1 | 7 | 30 | 90 | 365;
 export type CommitmentStatus = 'going' | 'maybe' | 'declined';
 /** Benachrichtigungsstufe je Unterhaltung; null = Standard der Art (F-NOT-02 AK2) */
 export type NotifyLevel = 'all' | 'mentions' | 'muted';
-/** Mail-Zusammenfassung: täglich 07:00, wöchentlich Montag 07:00 oder aus; Standard wöchentlich (F-NOT-01) */
+/** Mail-Zusammenfassung: täglich oder montags zwischen 07:00 und 08:00 oder aus; Standard wöchentlich (F-NOT-01) */
 export type DigestFrequency = 'off' | 'daily' | 'weekly';
 export const DIGEST_DEFAULT: DigestFrequency = 'weekly';
 export type RudelVisibility = 'open' | 'request' | 'private';

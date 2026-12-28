@@ -45,6 +45,7 @@ SENT = {
     ("GET", "events"): {"params": {"from": datetime.now(UTC).isoformat(),
                                    "to": (datetime.now(UTC) + timedelta(days=9)).isoformat()}},
     ("GET", "members"): {"params": {"query": "ab"}},
+    ("POST", "members/check"): {"json": {"people": [], "year": datetime.now(UTC).year}},
     ("GET", "stats/series"): {"params": {"period": "month", "from": "2026-01", "to": "2026-01"}},
     ("GET", "stats/commitments"): {"params": {"from": datetime.now(UTC).isoformat(),
                                               "to": (datetime.now(UTC) + timedelta(days=9)).isoformat()}},

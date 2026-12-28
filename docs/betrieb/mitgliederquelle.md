@@ -36,6 +36,22 @@ eingeschalteter Übernahme. Prüft vorher, ob eure Datenschutzinformation das ab
 jede Person zuerst nur ihre eigene Nummer und gibt sie selbst frei. Aus easyVerein kommt die Handynummer (`mobilePhone`), sonst die private
 (`privatePhone`), nie die der Firma. In der CSV heißt die Spalte „Telefon“, „Handy“ oder „Mobil“.
 
+### Geburtstage übernehmen
+
+„Geburtstage übernehmen“ (Standard aus) füllt das Feld „Geburtstag“ aus dem Geburtsdatum (easyVerein: `dateOfBirth`, CSV: Spalte „Geburtsdatum“). Im Profil steht dabei, dass die
+Angabe aus der Mitgliederverwaltung kommt. Zuerst sieht jede Person nur ihren eigenen Geburtstag und gibt ihn selbst frei; das Jahr sehen andere nur, wenn sie auch das einschaltet.
+
+### Jahrgang und Geschlecht übernehmen
+
+Manche Apps müssen wissen, wer wo starten darf: in der Frauenliga nur Frauen, in der Mastersliga nur, wer im Wettkampfjahr mindestens 40 wird. Dafür gibt es
+„Jahrgang und Geschlecht übernehmen“ (Standard aus). clubforge speichert dann vom Geburtsdatum nur das Jahr, dazu das Geschlecht.
+
+- In clubforge sieht diese Angaben niemand, auch kein Admin. Im Datenexport der Person stehen sie.
+- Eine App bekommt sie nie. Sie fragt nur nach festen Bedingungen, die ihr bei der Freigabe seht, und erfährt ja, nein oder unbekannt, und das nur für Personen, die zugestimmt haben.
+- Aus easyVerein kommen `dateOfBirth` und das Geschlecht aus der Verbandsmeldung (`integrationLsbGender`, sonst `integrationDosbGender`). In der CSV heißen die Spalten „Geburtsdatum“ (oder
+  „Jahrgang“) und „Geschlecht“ (m, w, d).
+- Ausschalten löscht die Angaben sofort, ein Austritt mit dem nächsten Abgleich. Prüft vorher, ob eure Datenschutzinformation das abdeckt.
+
 ## Ablauf eines Abgleichs
 
 1. Die Quelle wird gelesen (easyVerein über die API, CSV aus der hochgeladenen Datei, ein Dienst liefert sie selbst).

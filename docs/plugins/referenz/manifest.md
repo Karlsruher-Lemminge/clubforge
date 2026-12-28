@@ -48,6 +48,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `slots` | nein | Liste aus [Slot](manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](stellen-und-bloecke.md) |
 | `public_forms` | nein | Liste aus [PublicForm](manifest.md#publicform), höchstens 10 | Formulare für Leute ohne Konto: [Öffentliche Formulare](oeffentlich.md) |
 | `notices` | nein | Liste aus [NoticeTemplate](manifest.md#noticetemplate), höchstens 20 | Benachrichtigungen, die eine Seite mit [`notify.send`](bruecke.md#notifysend) auslösen darf |
+| `checks` | nein | Liste aus [Check](manifest.md#check), höchstens 5 | Bedingungen zu Alter und Geschlecht, die [`members.check`](bruecke.md#memberscheck) beantwortet; braucht das Recht `members:checks` |
 | `stats` | nein | [Stats](manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](manifest.md#service) | Eigener Dienst: [Dienst](dienst.md) |
@@ -70,6 +71,8 @@ Nimm die höchste Version aus dieser Tabelle, die du brauchst. Ältere Server le
 | `0.8.6` | Dateien (`files`), `public_forms` |
 | `0.8.7` | Formulare und Tabellen in der App, `stats:read`, `stats:pseudonymous`, `chat:write`, `mode: proxied` |
 | `0.8.9` | `members:sync`; `chat:mentions`, denn vorher kam `BotMentioned` nie an |
+| `0.8.19` | `private_group` |
+| `0.9.0` | `checks` mit `members:checks` und `members.check`, `ui.share` |
 
 ## Text
 
@@ -328,6 +331,29 @@ Eine Vorlage für [`notify.send`](bruecke.md#notifysend).
 | `body` | nein | [Text](manifest.md#text), höchstens 1.000 Zeichen | Text darunter |
 | `page` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Seite des Plugins mit `kind: app`, die sich beim Antippen öffnet |
 <!-- Ende erzeugt -->
+
+## Check
+
+Eine feste Bedingung zu Alter und Geschlecht für [`members.check`](bruecke.md#memberscheck).
+
+<!-- erzeugt: manifest Check -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Name der Bedingung in der Antwort |
+| `label` | ja | [Text](manifest.md#text), höchstens 80 Zeichen | Name für den Admin, etwa „Frauenliga“ |
+| `gender` | nein | `m` \| `w` | nur dieses Geschlecht |
+| `min_age` | nein | Ganzzahl, 1 bis 120 | Mindestalter, das die Person im gefragten Jahr erreicht (Jahr minus Geburtsjahr) |
+| `max_age` | nein | Ganzzahl, 1 bis 120 | Höchstalter, ebenso gerechnet |
+<!-- Ende erzeugt -->
+
+```json
+"checks": [
+  { "id": "frauen", "label": { "de": "Frauenliga" }, "gender": "w" },
+  { "id": "masters", "label": { "de": "Mastersliga" }, "min_age": 40 }
+]
+```
+
+Jede Bedingung braucht `gender`, `min_age` oder `max_age`; nennt sie mehrere, müssen alle zutreffen. Ändert eine neue Fassung eine Bedingung, muss der Admin sie erneut freigeben.
 
 ## Stats
 

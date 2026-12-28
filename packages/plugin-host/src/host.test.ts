@@ -60,7 +60,7 @@ function setup(over: Partial<Omit<HostOptions, 'plugin'>> & { plugin?: Partial<H
   opened.push(host);
   return { app, frame, attributes, host, onClose, onError, post, load: () => load({}), connect: (pathname?: string) => connect({ self: Object.assign(self, pathname ? { location: { pathname } } : {}) as unknown as Window, timeoutMs: 1000 }) };
 }
-const ALL_SCOPES = ['events:read', 'members:read', 'groups:read', 'stats:read', 'stats:pseudonymous', ...ACT_COMMANDS.map((c) => `act:${c}`)];
+const ALL_SCOPES = ['events:read', 'members:read', 'members:checks', 'groups:read', 'stats:read', 'stats:pseudonymous', ...ACT_COMMANDS.map((c) => `act:${c}`)];
 const opened: { close(): void }[] = [];
 afterEach(() => opened.splice(0).forEach((h) => h.close()));
 
@@ -163,7 +163,7 @@ describe('Prüfung', () => {
     const { connect: open } = setup({ plugin: { identity: 'none' }, handlers: answers });
     const b = await open();
     expect(Object.keys(await b.call('context.get', {})).sort()).toEqual(['locale', 'plugin', 'settings', 'theme']);
-    const free = ['access.token', 'context.get', 'ui.navigate', 'ui.openExternal', 'ui.resize', 'ui.toast'];
+    const free = ['access.token', 'context.get', 'ui.navigate', 'ui.openExternal', 'ui.resize', 'ui.share', 'ui.toast'];
     for (const c of fixtures.calls) expect(await code(call(b, c.method, c.params)), c.method).toBe(free.includes(c.method) ? 'ok' : 'identity_none');
   });
   it('ohne Identität gibt es einen Zugang ohne Person, und nur dessen zwei Felder', async () => {

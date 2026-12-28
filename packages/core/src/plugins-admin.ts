@@ -43,6 +43,8 @@ export interface PluginManifest {
   slots?: { slot: string; page?: string; block?: string; icon?: string; visible_to?: string[] }[];
   blocks?: unknown[];
   stats?: { visible_to: string[] };
+  /** Bedingungen zu Alter und Geschlecht, die das Plugin prüft; ältere Server kennen sie nicht */
+  checks?: { id: string; label: ManifestText; gender?: 'm' | 'w' | null; min_age?: number | null; max_age?: number | null }[];
   /** Formulare für Leute ohne Konto */
   public_forms?: { id: string; title: ManifestText; review: string[]; keep_days: number }[];
   /** Feste Benachrichtigungen, die eine Seite auslösen darf; ältere Server kennen sie nicht */
@@ -219,12 +221,22 @@ export function pluginWidened(code: string, m: PluginManifest, { scopes, events 
       return say('setting', { name: manifestText(m.settings.find((s) => s.key === name)?.label, locale) || name });
     case 'tools':
       return say('tool', { name, text: manifestText(m.tools?.find((x) => x.id === name)?.description, locale) });
+    case 'checks':
+      return say('check', { text: checkText(m.checks?.find((c) => c.id === name), locale) || name });
     case 'collections':
       if (part === undefined) return say('collection', { name });
       if (part === 'owner' || part === 'sync' || part === 'link') return say(part, { name });
       if (part === 'read' || part === 'write') return say(part, { name, who: who(ref, m, locale) });
   }
   return code;
+}
+
+/** „Frauenliga (nur Frauen, ab 40 Jahren)“ */
+function checkText(c: NonNullable<PluginManifest['checks']>[number] | undefined, locale: Locale): string {
+  if (!c) return '';
+  const say = (key: string, vars?: Record<string, string>) => translate(locale, `admin.plugins.check.${key}`, vars);
+  const rules = [c.gender ? say(c.gender) : '', c.min_age ? say('from', { n: String(c.min_age) }) : '', c.max_age ? say('to', { n: String(c.max_age) }) : ''];
+  return `${manifestText(c.label, locale)} (${rules.filter(Boolean).join(', ')})`;
 }
 
 const eventName = (type: string, events: PluginEventInfo[]): string => events.find((e) => e.type === type)?.label ?? type;
@@ -251,6 +263,7 @@ export function pluginFacts(m: PluginManifest, events: PluginEventInfo[], locale
   for (const [name, c] of Object.entries(m.collections)) out.push(say('collection', { name, read: list(c.read), write: list(c.write) }));
   if (Object.values(m.collections).some((c) => c.link)) out.push(say('link'));
   for (const x of m.tools ?? []) out.push(say('tool', { name: x.id, text: manifestText(x.description, locale) }));
+  if (m.checks?.length) out.push(say('checks', { list: m.checks.map((c) => checkText(c, locale)).join('; ') }));
   if (m.stats) out.push(say('stats', { who: list(m.stats.visible_to) }));
   return out;
 }

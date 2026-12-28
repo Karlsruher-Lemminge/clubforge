@@ -17,6 +17,7 @@ const OPEN = [
   'src/auth/auth.web.ts: path', // send: Anmelden per Mail
   'src/auth/broker.ts: `${apiUrl}${path}`', // Anmeldung der App, Token als Argument
   'src/auth/broker.ts: `${p.apiUrl}/api/v1/me/identities/link`', // ebenso
+  'src/auth/broker.ts: `${p.apiUrl}/api/v1/auth/second-factor/${path}`', // ebenso
   'src/auth/types.ts: url', // fetchJson selbst
   'src/clubs/context.tsx: SAME_ORIGIN ? MANIFEST_PATH : manifestUrl(host)',
   "src/files.ts: file.uri ?? ''",

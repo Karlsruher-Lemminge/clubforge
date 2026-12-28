@@ -44,7 +44,10 @@ test('Sprung zu einer Nachricht im Kanal, danach beginnt der Reiter wieder unten
   const text = `E2E Sprung ${Date.now()}`;
   await say(page, text);
   await expect(page.getByTestId('pending')).toHaveCount(0, { timeout: 30_000 });
-  const [m] = await ownerSql<{ id: string; conversation_id: string }>('SELECT id, conversation_id FROM message WHERE body = $1', [text]);
+  // `pending` fehlt auch, bevor die App die Nachricht überhaupt eingereiht hat
+  const sent = () => ownerSql<{ id: string; conversation_id: string }>('SELECT id, conversation_id FROM message WHERE body = $1', [text]);
+  await expect.poll(async () => (await sent()).length, { timeout: 30_000 }).toBe(1);
+  const [m] = await sent();
   await page.goto(`/chats/${m.conversation_id}?m=${m.id}`);
   await expect(page.getByTestId('tab-kanal')).toHaveAttribute('aria-selected', 'true', { timeout: 60_000 });
   await expect(page.getByTestId('message').filter({ hasText: text })).toBeInViewport();

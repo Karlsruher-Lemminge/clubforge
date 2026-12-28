@@ -7,7 +7,6 @@
  */
 import { dateLocale, fmtDayLong, fmtTime, type IcsOccurrence, occurrenceIcs, Q_CAN_EXPORT_PARTICIPANTS } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
-import { Share as LucideShare } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 
@@ -18,13 +17,10 @@ import { download, saveCsv } from '../csv';
 import { useErrorText, useI18n } from '../i18n';
 import { useMe, useSession } from '../session';
 import { FS } from './fonts';
-import { CalendarDays, ExternalLink, type IconType } from './icons';
+import { CalendarDays, ExternalLink, ShareIcon } from './icons';
 import { Button, Group, IconButton, ListRow, Text } from './kit';
 import { Sheet } from './sheet';
 import { useTheme } from './theme';
-
-/** Teilen-Symbol (lucide „Share“), mit dem schmalen Typ aus icons.ts. */
-const ShareIcon = LucideShare as unknown as IconType;
 
 export function ExportParticipants({ occurrenceId }: { occurrenceId: string }) {
   const t = useTheme();

@@ -593,10 +593,10 @@ def test_every_change_of_sign_in_methods_is_told(http, idp, owner, paula):
 
     for _ in range(2):  # noch einmal dasselbe Konto: nichts Neues
         assert finish_link(http, idp, link(http, paula, sid)).headers["location"] == "/profile/sign-in"
-    told("Neuer Anmeldeweg verknüpft")
+    told("Testanbieter ist jetzt mit deinem Konto verknüpft")
     mine = http.get("/api/v1/me/identities", headers=bearer(paula, sid)).json()["identities"]
     assert http.delete(f"/api/v1/me/identities/{mine[0]['id']}", headers=bearer(paula, sid)).status_code == 204
-    told("Anmeldeweg entfernt")
+    told("Testanbieter gehört nicht mehr zu deinem Konto")
     assert q(owner, "SELECT title FROM notification WHERE member_id = :m ORDER BY created_at", m=paula) == [
         ("Neuer Anmeldeweg verknüpft",), ("Anmeldeweg entfernt",)]
     assert q(owner, "SELECT action, before, after FROM audit_log WHERE target_id = :m AND action LIKE "

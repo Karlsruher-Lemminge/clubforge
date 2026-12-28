@@ -1096,6 +1096,20 @@ export const Q_LOCAL_SEARCH_NEWS = `
   ORDER BY n.published_at DESC
   LIMIT 30`;
 
+/** Namen und Titel auf dem Gerät, aus denen „Meintest du …“ ähnliche Wörter nimmt; keine Nachrichtentexte. */
+export const Q_SEARCH_VOCABULARY = `
+  SELECT title AS text FROM event WHERE title IS NOT NULL
+  UNION ALL SELECT name FROM rudel WHERE archived_at IS NULL
+  UNION ALL SELECT display_name FROM member WHERE display_name IS NOT NULL
+  UNION ALL SELECT title FROM news_post WHERE published = 1 AND title IS NOT NULL`;
+
+/** Wer zuletzt geschrieben hat, als Beispiel für „von …“ auf der leeren Suche; ?1 = ich. */
+export const Q_RECENT_WRITERS = `
+  SELECT m.id, m.display_name AS name, max(x.created_at) AS at
+  FROM message x JOIN member m ON m.id = x.author_id
+  WHERE x.author_id <> ?1 AND x.deleted_at IS NULL AND x.system_type IS NULL
+  GROUP BY m.id ORDER BY at DESC LIMIT 5`;
+
 export const Q_RECENT_SEARCHES = 'SELECT id, term FROM recent_search ORDER BY searched_at DESC';
 
 /** Schnellzugriff der Suche: Einzeltermine eines Zeitraums auf dem Gerät; ?1/?2 = Zeitraum (ISO, Ende ausschließlich). */

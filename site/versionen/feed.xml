@@ -8,6 +8,43 @@
   <updated>2026-12-28T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
+    <title>clubforge 0.9.0</title>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.9.0</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.9.0"/>
+    <updated>2026-12-28T12:00:00Z</updated>
+    <content type="html">&lt;p&gt;Die Versionen 0.8.13 bis 0.8.19 waren Zwischenstände ohne eigenes Release. Ihre Änderungen sind in 0.9.0 enthalten und stehen in den Abschnitten darunter.&lt;/p&gt;
+&lt;h2&gt;Neu&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Zweiter Schritt beim Anmelden:&lt;/strong&gt; Zusätzlich zu Mail-Link oder Google lässt sich das Konto mit einem Passkey (Gesicht, Finger oder PIN) oder einer Authenticator-App schützen, dazu gibt es zehn Ersatzcodes. Für Vereins-Admins ist er ab jetzt Pflicht, mit sieben Tagen Zeit zum Einrichten; für andere Vereinsrollen oder alle legt es der Verein unter Verwaltung › Anmeldung fest. Bei verlorenem Gerät setzt ein anderer Vereins-Admin ihn zurück, notfalls ein Befehl auf dem Server.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Apps im Chat teilen:&lt;/strong&gt; Jede App des Vereins hat oben rechts „Teilen“. Der Link liegt dann als Entwurf im Chat ihrer Gruppe oder in einem anderen, du ergänzt ihn und sendest selbst. In der Nachricht steht eine Karte mit Namen und Symbol statt der Adresse, auch wenn jemand die Adresse nur einfügt. Wer die App nicht nutzen darf, sieht nur „Für dich nicht freigegeben“.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Links auf den eigenen Verein:&lt;/strong&gt; Termine, Neuigkeiten, Gruppen und Apps öffnen in der App und nicht mehr in einem neuen Fenster.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Startberechtigung in Apps:&lt;/strong&gt; Eine App kann prüfen, ob jemand eine Bedingung zu Alter oder Geschlecht erfüllt, zum Beispiel für die Frauen- oder Mastersliga. Sie erfährt nur Ja, Nein oder Unbekannt, und nur von Personen, die zustimmen. Dafür übernimmt die Mitgliederquelle auf Wunsch Jahrgang und Geschlecht (Standard aus); sehen kann sie in clubforge niemand.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Geburtstage aus der Mitgliederverwaltung:&lt;/strong&gt; Der Verein kann sie aus easyVerein oder der CSV ins Profil übernehmen (Standard aus). Zuerst sieht jede Person nur ihren eigenen und gibt ihn selbst frei, das Jahr auf Wunsch.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Rollen aus Google-Gruppen:&lt;/strong&gt; Eine Google-Gruppe kann jetzt auch Vereinsrollen vergeben und zu mehreren Gruppen führen. Verwaltung › Mitglieder › Google-Gruppen zeigt alle Google-Gruppen eures Workspace mit Pfeil zu ihren Zielen; Antippen öffnet die Auswahl.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Plugins:&lt;/strong&gt; Mit &lt;code&gt;ui.share&lt;/code&gt; schlägt ein Plugin einen Text zum Teilen vor. Senden kann nur die Person selbst.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Geändert&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Seite eines Termins:&lt;/strong&gt; Sie ist deutlich ruhiger. Die Beschreibung steht oben, darunter bleiben vier Zeilen für Ort, Teilnehmende, Chat und Erinnerung. Mitfahrten erscheinen, sobald es eine gibt; vorher genügt der Link „Mitfahrt anbieten“. Bearbeiten, Anhängen und der Änderungsverlauf liegen im Menü „…“.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Gruppen beim Anlegen eines Termins:&lt;/strong&gt; Wer in mehr als zehn Gruppen ist, sieht die gewählten und zuletzt verwendeten; alle übrigen stehen in einer Liste mit Suche.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Einführung:&lt;/strong&gt; Der Schritt mit den Gruppen zeigt auch, wo du schon dabei bist. Dort kannst du auch gleich wieder austreten.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Kalender, „Meine“:&lt;/strong&gt; Zeigt jetzt auch Termine, für die du verantwortlich bist, auch ohne eigene Zusage.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Suche:&lt;/strong&gt; Die Treffer stehen weiter oben. Jede Art kommt nur noch einmal vor, Älteres reiht sich ein, sobald es da ist, und Wörter, die mit dem Suchwort beginnen, stehen vorn: „to“ findet zuerst Tom. Am Handy liegen Zeitraum, Gruppe, Person und Reihenfolge hinter einem Filterknopf, am Rechner ist die Trefferliste breiter und die Vorschau steht rechts, auch am Tablet im Querformat.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Suche ohne Suchwort:&lt;/strong&gt; Filter allein genügen, zum Beispiel alles von einer Person oder aus der letzten Woche. Die leere Suche zeigt Beispiele dafür. Findet sie nichts, schlägt sie ähnliche Wörter vor.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Schnellsuche:&lt;/strong&gt; Personen erscheinen mit Bild, Gruppen mit ihrem Symbol.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Mails:&lt;/strong&gt; Sie tragen Logo und Farben des Vereins und sind auch im dunklen Modus gut lesbar. Der Betreff sagt schon das Wichtigste, zum Beispiel „Fällt aus: Lauftreff, Do 7. Januar“ oder „482 913 ist dein Code“. Ändert sich ein Termin, stehen alte und neue Zeit nebeneinander.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Übersicht per Mail:&lt;/strong&gt; Sie kommt je Person zu einer festen Minute zwischen 7 und 8 Uhr statt für alle um Punkt 7.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Behoben&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Suche:&lt;/strong&gt; Direkt nach dem Öffnen stand dort „Keine Verbindung“, obwohl die App nur noch verband.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Rote Hinweise:&lt;/strong&gt; Eine abgelehnte Aktion blieb auf jeder Seite stehen, bis man sie schloss. Jetzt verschwindet der Hinweis beim Weitergehen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Mac-App:&lt;/strong&gt; Das Menü „Hilfe“ war leer und öffnet jetzt die Anleitung. Kurze Wörter wie „Gerät“ trennt sie nicht mehr.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Wochenansicht:&lt;/strong&gt; In den Titeln fehlten am Rechner teilweise die Wortabstände.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Entfernen und Austreten:&lt;/strong&gt; Neben der Rückfrage steht jetzt auch „Abbrechen“, zum Beispiel beim Profilbild, bei Anhängen und beim Austreten aus einer Gruppe.&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
     <title>clubforge 0.8.19</title>
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.19</id>
     <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.19"/>
@@ -259,60 +296,6 @@
 &lt;li&gt;&lt;strong&gt;Schriftgröße im Betrieb geändert (iPhone, iPad):&lt;/strong&gt; Texte werden sofort neu gesetzt, statt bis zum Neustart abgeschnitten zu bleiben.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Größte Schriftstufe am iPhone:&lt;/strong&gt; Die Antwort auf einen Termin ist wieder erreichbar, der Kopf füllte vorher den ganzen Bildschirm. Tage im Monat sind nicht mehr abgeschnitten, und auf Start, Kalender und Profil stehen Titel und Antwort untereinander. „Anlegen“ steht dann am Ende des Formulars. Knöpfe, Köpfe und Zeilentitel wachsen höchstens auf das Doppelte.&lt;/li&gt;
 &lt;li&gt;**Plugin-Vorlage &lt;code&gt;web-app&lt;/code&gt; und Rezept Kummerkasten:** Das Formular erscheint erst, wenn das Plugin verbunden ist. Wer vorher abschickte, bei dem passierte nichts. Eigene Plugins aus diesen Vorlagen bitte ebenso anpassen.&lt;/li&gt;
-&lt;/ul&gt;</content>
-  </entry>
-  <entry>
-    <title>clubforge 0.8.10</title>
-    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.10</id>
-    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.10"/>
-    <updated>2026-12-27T12:00:00Z</updated>
-    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Beispiel-Plugin Materialausleihe:&lt;/strong&gt; Mitglieder leihen Vereinsmaterial mit einem Tipp aus, der Zeugwart verwaltet es und sieht, wer was hat. Zum Benutzen und Kopieren unter &lt;code&gt;plugins/beispiele/materialausleihe&lt;/code&gt;.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2&gt;Sicherheit&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Grenze je Person:&lt;/strong&gt; höchstens 600 Anfragen, 120 Suchen und 60 Nachrichten pro Minute (&lt;code&gt;CF_APP_RATE_LIMIT&lt;/code&gt;). Das bremst Skripte und gekaperte Konten. Was offline entstand, sendet die App nach einer kurzen Pause weiter. Umfragen zählen als Nachrichten, neue und geänderte Termine sind auf zusammen 20 begrenzt.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Anmeldung am iPhone mit mehreren Vereinen:&lt;/strong&gt; Die App nimmt nur die Rückleitung des eigenen Vereins an. Ein bösartiger Vereinsserver hätte sonst die Anmeldung bei einem anderen Verein abfangen können.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Anmeldelink:&lt;/strong&gt; Eine fremde Seite kann niemanden mehr unbemerkt in ein anderes Konto anmelden.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Bilder mit versteckten Durchgängen:&lt;/strong&gt; Die Grenze aus 0.8.9 ließ sich umgehen, sie zählt jetzt alle.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Mitteilungen:&lt;/strong&gt; Wer eine Gruppe oder Unterhaltung verlassen hat, erfährt nicht mehr, wer dort reagiert. Wer neu dazukommt, bekommt keine Mitteilung über ältere Nachrichten.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Google-Kalender:&lt;/strong&gt; Wird ein Termin während der Übertragung privat, verschwindet er sicher wieder aus Google.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Strecken:&lt;/strong&gt; Umbenennen darf nur, wer den Termin bearbeiten oder im Chat schreiben darf, auch bei der eigenen Datei.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2&gt;Geändert&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Eine Ansicht statt zwei:&lt;/strong&gt; „Minimalistisch“ entfällt, weil der Standard inzwischen selbst ruhig ist. Wer sie gewählt hatte, sieht den Standard; „Gut lesbar“ und hell oder dunkel bleiben eingestellt.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Teilnehmerliste:&lt;/strong&gt; Markiert ist nur noch, wer nicht einfach dabei ist, also Vielleicht und Warteliste.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2&gt;Behoben&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Verwaltung:&lt;/strong&gt; Ungespeicherte Eingaben bleiben stehen, wenn gleichzeitig eine andere Einstellung ankommt. Kurz nach dem Öffnen von „Info-Seiten und Links“ konnte ein neuer Link verschwinden und seine Adresse bei einem anderen landen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Plugins im Chat:&lt;/strong&gt; Ein Schlüssel, der älter als ein Tag ist, gilt weiter als Wiederholung, statt einen Serverfehler auszulösen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Plugin-Daten in der App:&lt;/strong&gt; Sichern und Einlesen steht in den Apps für iOS und Android nicht mehr als Knopf da, der nichts tut, sondern mit dem Hinweis auf den Browser.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Offline zugesagt, aber zu spät:&lt;/strong&gt; Der Hinweis nennt jetzt den Termin und was aus der Antwort wurde, etwa „Lauftreff, Fr., 08.01., 18:00: Der Termin ist inzwischen voll. Deine Zusage kam zu spät, du bist nicht dabei.“ Antippen öffnet den Termin. Er bleibt stehen, bis du ihn schließt, auch nach einem Neustart.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Ein Hinweis statt eines Stapels:&lt;/strong&gt; Haben mehrere Antworten nicht geklappt, steht das in einem Hinweis, der in die Glocke führt. Hinweise haben einen Knopf zum Schließen und verdecken Kopf und Navigation nicht mehr.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Kein falsches „Dabei“ nach einer Ablehnung:&lt;/strong&gt; Bis der Stand vom Server da ist, steht an der Antwort weiter „wird gesendet“. Das gilt auch für die Warteliste, Mitfahrten, Umfragen und Nachrichten.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Glocke bei jeder abgelehnten Zusage:&lt;/strong&gt; Auch wenn ein Termin inzwischen gelöscht ist, „Vielleicht“ nicht mehr geht oder deine Gäste nicht mehr passen, steht das in der Glocke, und ein Push kommt, falls du den Hinweis nicht gesehen hast.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Senden nach Netzwechsel:&lt;/strong&gt; Bleibt eine Anfrage ohne Antwort, versucht die App es nach einer Minute erneut. Bisher hielt sie im Browser und in der Mac-App alle späteren Zusagen und Nachrichten auf.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Wochenansicht in schmalen Fenstern:&lt;/strong&gt; Jede Woche steht dort in zwei Reihen. Bisher brachen Titel mitten im Wort, „Antworten“ ragte aus der Karte.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Pfeile im Kalender:&lt;/strong&gt; Nach dem Klick bleibt kein halber Rahmen mehr stehen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Vereinswechsel in den Apps:&lt;/strong&gt; Schnelles Hin- und Herwechseln meldet nicht mehr ab. Bisher konnte die Sitzung enden, und noch nicht Gesendetes ging verloren.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Safari, iPhone im Browser und Mac-App:&lt;/strong&gt; Änderungen anderer, neue Nachrichten und abgelehnte Zusagen erscheinen sofort. Bisher konnten sie bis zu 20 Sekunden liegen bleiben, auch in der Web-App auf dem Home-Bildschirm. Ein eigener Reverse Proxy vor der Sync-Adresse sollte dafür WebSocket durchlassen (docs/betrieb/fehlerbehebung.md); ohne bleibt es bei der Verzögerung.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Seitenleiste in niedrigen Fenstern:&lt;/strong&gt; Sie lässt sich scrollen; Links des Vereins und „Abmelden“ sind immer erreichbar.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Auswahl von unten auf breiten Bildschirmen:&lt;/strong&gt; Der Hintergrund ist ganz abgedunkelt, auch neben der Auswahl, und ein Klick daneben schließt sie.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Vereinsfarben im Dunkeln:&lt;/strong&gt; Die Leiste mit den Reitern und die Zähler folgen den Farben des Vereins. Bisher waren sie braun und orange, wenn ein Verein seine Farben in der Verwaltung eingestellt hatte.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;App auf Englisch:&lt;/strong&gt; Begriffe des Vereins stehen in Überschriften, Knöpfen und am Satzanfang groß („Groups“ statt „groups“). Das Terminformular, die Datums- und Zeitfelder und die Ruhezeit zeigen Uhrzeiten mit AM/PM wie der Rest der App.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Kalender und Chats beim ersten Öffnen:&lt;/strong&gt; Solange die Daten noch kommen, stehen graue Zeilen da statt einer leeren Seite oder „keine Termine“.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Große Schrift:&lt;/strong&gt; Kacheln unter „Verein“ stehen untereinander und Überschriften über ihrer Aktion, statt Wörter mitten im Wort umzubrechen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Direktnachrichten:&lt;/strong&gt; Liste und Kopf zeigen die Farbe, die die Person gewählt hat, wie im Verlauf. Beim Einschalten selbstlöschender Nachrichten rückt die Bestätigung ins Bild, bisher lag sie am Handy unter dem Rand.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Plugins:&lt;/strong&gt; Heißt eine Seite wie ihr Plugin, steht der Name nur noch einmal da.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Karte im Vollbild auf dem Handy:&lt;/strong&gt; Uhrzeit und Akku sind auch über der hellen Karte lesbar.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;iPhone, Tastatur:&lt;/strong&gt; Sie verdeckt beim Verbinden, Anmelden, Melden und bei Mitfahrten keine Felder und Knöpfe mehr. Der Code aus der Mail bekommt den Ziffernblock, Antworten und Bearbeiten im Chat setzen den Cursor gleich ins Feld.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;iPhone und iPad quer:&lt;/strong&gt; Der Inhalt liegt nicht mehr unter Statusleiste oder Aussparung. Die Seitenleiste lässt sich scrollen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;iPhone, Termine:&lt;/strong&gt; Beim Einstellen der Uhrzeit sind die Minuten wieder ganz zu sehen, ein Gast lässt sich mit der Eingabetaste hinzufügen, der Kopf des Kalenders bleibt in einer Zeile.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Suche nach Zeitraum:&lt;/strong&gt; Die Tage stehen in der App wieder unter dem richtigen Wochentag.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Verwaltung und Neuigkeiten am iPhone:&lt;/strong&gt; keine gequetschten Zeilen und abgeschnittenen Marken mehr, auch bei großer Schrift.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
 </feed>

@@ -44,6 +44,7 @@ FRESH_LOGIN = timedelta(minutes=10)
 # (`fresh`): Seine Sitzung kann beliebig alt sein, die Anmeldung zählt deshalb nie als frisch. NULL heißt dagegen: Link
 # per Mail, oder verlangt und ohne Angabe.
 IDP_AUTH_UNKNOWN = datetime(1970, 1, 1, tzinfo=UTC)
+GRACE = timedelta(days=7)  # so lange darf man einen verlangten zweiten Schritt verschieben (second_factor.py)
 APP_DELETION_GRACE = timedelta(days=30)  # Bedenkzeit, wie lifecycle.ANONYMIZE_AFTER
 IDT_COOKIE = "cf_idt"  # `<weg>|<ID-Token>` als id_token_hint fürs Abmelden beim Anbieter (nur Web, HttpOnly)
 
@@ -160,6 +161,35 @@ class Principal:
     app_deletion_at: datetime | None = None
     # App-Sperre: Die Sitzung taugt nur dazu, das App-Konto zu löschen (`current`)
     app_blocked: bool = False
+    # Zweiter Schritt (second_factor.py): `verify` = noch bestätigen, `setup` = Pflicht und Frist vorbei; bis dahin
+    # taugt die Sitzung nur dafür (`current`). Nur mit Frist: `second_factor_due`, dann hält nichts auf
+    second_factor: Literal["verify", "setup"] | None = None
+    second_factor_due: datetime | None = None
+
+
+# Zu `session s`: hat die Person einen zweiten Schritt, muss sie einen haben, bis wann darf sie warten
+SECOND_FACTOR = """s.second_factor_at,
+    EXISTS (SELECT 1 FROM second_factor f WHERE f.member_id = s.member_id AND f.confirmed_at IS NOT NULL) AS sf_has,
+    cf_second_factor_required(s.member_id) AS sf_required,
+    (SELECT g.due_at FROM second_factor_grace g WHERE g.member_id = s.member_id) AS sf_due"""
+
+
+def second_factor_state(conn: Connection, r: Any) -> dict:
+    """Aus einer Zeile mit `SECOND_FACTOR`. Die Frist beginnt, wenn die Person die App das erste Mal mit Pflicht
+    benutzt, und verfällt mit der Pflicht."""
+    if r.sf_has:
+        return {"second_factor": None if r.second_factor_at else "verify"}
+    if not r.sf_required:
+        if r.sf_due is not None:
+            conn.execute(text("DELETE FROM second_factor_grace WHERE member_id = :m"), {"m": r.member_id})
+        return {}
+    due = r.sf_due
+    if due is None:
+        due = conn.execute(text("""INSERT INTO second_factor_grace (member_id, due_at) VALUES (:m, :d)
+                                   ON CONFLICT (member_id) DO UPDATE SET due_at = second_factor_grace.due_at
+                                   RETURNING due_at"""),
+                           {"m": r.member_id, "d": datetime.now(UTC) + GRACE}).scalar_one()
+    return {"second_factor_due": due} if due > datetime.now(UTC) else {"second_factor": "setup"}
 
 
 def _load_session(raw: str, rotate: bool, client: dict | None = None,
@@ -177,7 +207,7 @@ def _load_session(raw: str, rotate: bool, client: dict | None = None,
     fail: Problem | None = None
     with tx() as conn:
         s = conn.execute(
-            text("""SELECT s.*, m.status AS member_status, m.app_blocked_at, m.app_deletion_at
+            text(f"""SELECT s.*, m.status AS member_status, m.app_blocked_at, m.app_deletion_at, {SECOND_FACTOR}
                     FROM session s JOIN member m ON m.id = s.member_id
                     WHERE s.id = :id FOR UPDATE OF s"""), {"id": sid}
         ).one_or_none()
@@ -222,7 +252,8 @@ def _load_session(raw: str, rotate: bool, client: dict | None = None,
             elif touch:
                 conn.execute(text(f"UPDATE session SET {seen}, last_used_at = now(), expires_at = :exp WHERE id = :id"),
                              params)
-            principal = Principal(s.member_id, sid, s.app_deletion_at, s.app_blocked_at is not None)
+            principal = Principal(s.member_id, sid, s.app_deletion_at, s.app_blocked_at is not None,
+                                  **second_factor_state(conn, s))
     if fail is not None:
         raise fail
     return principal, new_raw
@@ -296,14 +327,16 @@ def session_principal(sid: UUID) -> Principal | None:
     """Zu wem eine gültige Sitzung gehört, sonst None."""
     with tx() as conn:
         r = conn.execute(
-            text("""SELECT s.member_id, m.app_deletion_at, m.app_blocked_at IS NOT NULL AS blocked
+            text(f"""SELECT s.member_id, m.app_deletion_at, m.app_blocked_at IS NOT NULL AS blocked, {SECOND_FACTOR}
                     FROM session s JOIN member m ON m.id = s.member_id
                     WHERE s.id = :id AND s.revoked_at IS NULL AND m.status = 'active'
                       AND (m.app_blocked_at IS NULL OR s.created_at > m.app_blocked_at)
                       AND s.expires_at > now() AND s.max_expires_at > now()"""),
             {"id": sid}
         ).first()
-    return Principal(r.member_id, sid, r.app_deletion_at, r.blocked) if r else None
+        if r is None:
+            return None
+        return Principal(r.member_id, sid, r.app_deletion_at, r.blocked, **second_factor_state(conn, r))
 
 
 # ---------------------------------------------------------------- Access-Tokens
@@ -314,7 +347,7 @@ def issue_access_token(p: Principal) -> tuple[str, int]:
     now = int(time.time())
     exp = now + settings.access_token_ttl_s
     token = jwt.encode(
-        {"sub": str(p.member_id), "sid": str(p.session_id), "aud": ["api", "powersync"],
+        {"sub": str(p.member_id), "sid": str(p.session_id), "aud": ["api"] if p.second_factor else ["api", "powersync"],
          "iss": settings.public_url, "iat": now, "exp": exp},
         key, algorithm="EdDSA", headers={"kid": kid},
     )
@@ -402,11 +435,22 @@ def page_principal(request: Request) -> Principal | None:
 AnyPrincipal = Annotated[Principal, Depends(current_any)]
 
 
+def confirmed(p: Principal) -> Principal:
+    """Zweiter Schritt bestätigt oder keiner da"""
+    if p.second_factor == "verify":
+        raise Problem(403, "second_factor_required", "Bestätige zuerst deine Anmeldung")
+    return p
+
+
 def current(p: AnyPrincipal) -> Principal:
     if p.app_deletion_at is not None:
         raise Problem(403, "app_deletion_pending", "Dein App-Konto ist gelöscht. Du kannst es noch wiederherstellen.")
     if p.app_blocked:
         raise Problem(403, "app_blocked", "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.")
+    confirmed(p)
+    if p.second_factor == "setup":
+        raise Problem(403, "second_factor_setup", "Für deine Rolle ist ein zweiter Schritt beim Anmelden Pflicht. "
+                                                  "Richte ihn zuerst ein.")
     app_limits.check("any", p.member_id)
     return p
 
@@ -436,10 +480,15 @@ class TokenOut(BaseModel):
     account_delete_at: datetime | None = None
     # App-Sperre: Die App zeigt nur den Hinweis und „App-Konto löschen“
     account_blocked: bool = False
+    # Zweiter Schritt: `verify` oder `setup` hält alles andere auf, `ask` bittet nur darum (bis `second_factor_due`)
+    second_factor: Literal["verify", "setup", "ask"] | None = None
+    second_factor_due: datetime | None = None
 
 
 def account_state(p: Principal) -> dict:
-    return {"account_delete_at": account_delete_at(p), "account_blocked": p.app_blocked}
+    return {"account_delete_at": account_delete_at(p), "account_blocked": p.app_blocked,
+            "second_factor": p.second_factor or ("ask" if p.second_factor_due else None),
+            "second_factor_due": p.second_factor_due}
 
 
 def account_delete_at(p: Principal) -> datetime | None:

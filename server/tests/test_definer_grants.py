@@ -78,6 +78,7 @@ def test_powersync_streams_call_no_database_function():
 # Positivliste (Migration 0043): Was cf_api ausführen darf, brauchen Policies oder die API. Eine neue DEFINER-Funktion
 # bekommt cf_api über die Default Privileges automatisch; dann hier eintragen oder in der Migration entziehen.
 API_MAY_EXECUTE = {
+    "cf_plugin_member_checks(uuid,uuid[],integer)",
     "cf_occurrence_history(uuid)", "cf_link_decline_days(uuid)", "cf_plugin_own_group(uuid)",
     "cf_occurrence_has_deps(uuid)", "cf_service_event_ids()", "cf_service_occurrence_ids()",
     "cf_service_responsible(uuid[],uuid[])", "cf_service_live_groups(uuid[])", "cf_service_event_state()",
@@ -87,7 +88,7 @@ API_MAY_EXECUTE = {
     "cf_plugin_stats_commitments(uuid,timestamp with time zone,timestamp with time zone,timestamp with time zone,"
     "uuid,integer)",
     "cf_plugin_stats_restricted(uuid,timestamp with time zone,timestamp with time zone)",
-    "cf_google_managed(uuid)", "cf_google_unmap(uuid,boolean)",  # 0108
+    "cf_google_managed(uuid)", "cf_google_unmap(uuid,boolean)", "cf_google_roles(uuid)",  # 0108, 0111
     "cf_meet_credentials()", "cf_meet_note(text)",
     "cf_admin_memberships()", "cf_link_external(uuid,text)", "cf_add_rudel_members(uuid,uuid[],uuid[])",
     "cf_admin_role_grants()",
@@ -111,6 +112,7 @@ API_MAY_EXECUTE = {
     "cf_news_audience(text,uuid[])", "cf_note_login_rejection(text,text,text,uuid[])", "cf_occurrence_counts(uuid)",
     "cf_participant_visible_occurrence_ids()", "cf_passenger_visible_ride_ids()", "cf_poll_recount(uuid)",
     "cf_poll_cast(uuid,uuid,uuid)",
+    "cf_second_factor_required(uuid)",
     "cf_promote_waitlist(uuid,integer,boolean)", "cf_push_subscribe(uuid,text,text,text,text,text)",
     "cf_remove_attachment(uuid)", "cf_report_scope(uuid,uuid)", "cf_report_threshold(text,uuid,integer)",
     "cf_reported_attachments(uuid)", "cf_reported_message(uuid)", "cf_reported_message_edits(uuid)",

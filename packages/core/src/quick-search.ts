@@ -93,7 +93,7 @@ export function matchEntries<T extends { title: string; words?: string }>(q: str
     .map((x) => x.e);
 }
 
-export const QUICK_KINDS = ['page', 'person', 'group', 'event', 'app', 'club', 'admin', 'message', 'news', 'ride', 'file'] as const;
+export const QUICK_KINDS = ['page', 'person', 'event', 'group', 'app', 'club', 'admin', 'message', 'news', 'ride', 'file'] as const;
 export type QuickKind = (typeof QUICK_KINDS)[number];
 
 /** Zeilen je Art, damit die Liste ohne langes Scrollen zu überblicken ist; alles zeigt die Seite „Suche“. */
@@ -118,6 +118,8 @@ export interface QuickRow {
   kind: QuickKind;
   title: string;
   sub?: string;
+  /** Person oder Gruppe: Bild statt Symbol */
+  face?: { id: string; name: string; color: string | null };
   /** Adresse in der App … */
   href?: string;
   /** … oder ein Link nach außen */

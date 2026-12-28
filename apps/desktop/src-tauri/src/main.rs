@@ -261,7 +261,14 @@ fn main() {
             tauri::async_runtime::spawn(gateway::supervise(handle.clone(), push));
 
             #[cfg(target_os = "macos")]
-            app.set_menu(menu::build(&handle, webview::english())?)?;
+            {
+                app.set_menu(menu::build(&handle, webview::english())?)?;
+                app.on_menu_event(|app, event| {
+                    if event.id().as_ref() == menu::GUIDE {
+                        webview::open_guide(app);
+                    }
+                });
+            }
             webview::build_main(&handle, MAIN)?;
             build_tray(&handle)?;
 
