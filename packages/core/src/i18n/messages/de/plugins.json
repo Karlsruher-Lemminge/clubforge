@@ -30,6 +30,7 @@
     "roles": "Deine Rollen in diesem Plugin und deine {groups}, außer den privaten",
     "member": "Deine Mitglieds-ID in clubforge",
     "externalId": "Deine Nummer aus der Mitgliederverwaltung",
+    "checks": "Ob du Bedingungen zu Alter und Geschlecht erfüllst, etwa für eine Liga. Nicht dein Geburtsdatum",
     "commitments": "Deine Zu- und Absagen ({events})",
     "attendance": "Bei welchen {events} du warst (eingetragene Anwesenheit)",
     "actCommitment": "In deinem Namen zu- und absagen",

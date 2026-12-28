@@ -295,6 +295,13 @@ export const METHODS = {
     s.object({ members: s.array(someone, 50) }),
     { scope: 'members:read' },
   ),
+  // Bedingungen aus `checks` im Manifest, für das laufende oder das nächste Jahr. In keiner Liste: unbekannt, weil die Angabe
+  // oder die Zustimmung fehlt. Ältere clubforge melden `unknown_method`
+  'members.check': method(
+    s.object({ people: s.array(uuid, 200), year: s.integer(2000, 2200) }),
+    s.object({ people: s.array(s.object({ person: uuid, fits: s.array(slug, 5), fails: s.array(slug, 5) }), 200) }),
+    { scope: 'members:checks' },
+  ),
   // Verschickt eine Vorlage aus `notices` im Manifest, nie eigenen Text; `target` landet in `?target=` ihrer Seite. Braucht
   // `notify:member` (Vorlage an `self`) oder `notify:roles`. Wer etwas bekommt, erfährt die Seite nicht. Dieselbe Vorlage mit
   // demselben Ziel geht binnen einer Stunde nur einmal hinaus; `rejected` mit `empty_role`: Die Rolle hat gerade niemand

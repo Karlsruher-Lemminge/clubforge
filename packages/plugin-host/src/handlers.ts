@@ -208,6 +208,7 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
     },
     'events.list': (p) => get(`/events${query(p)}`),
     'members.search': (p) => get(`/members${query(p)}`),
+    'members.check': ({ people, year }) => call(api.send('POST', `${base}/members/check`, { people, year })),
     'groups.list': () => get('/groups'),
     'stats.series': (p) => get(`/stats/series${query(p)}`),
     'stats.commitments': (p) => get(`/stats/commitments${query(p)}`),

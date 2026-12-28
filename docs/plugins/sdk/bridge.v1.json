@@ -1386,6 +1386,86 @@
       }
     },
     {
+      "name": "members.check",
+      "identities": [
+        "required"
+      ],
+      "scope": "members:checks",
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 36,
+              "minLength": 36,
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+            },
+            "maxItems": 200
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 2000,
+            "maximum": 2200
+          }
+        },
+        "required": [
+          "people",
+          "year"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "fits": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "pattern": "^[a-z][a-z0-9_-]*$"
+                  },
+                  "maxItems": 5
+                },
+                "fails": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "pattern": "^[a-z][a-z0-9_-]*$"
+                  },
+                  "maxItems": 5
+                }
+              },
+              "required": [
+                "person",
+                "fits",
+                "fails"
+              ]
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "people"
+        ]
+      }
+    },
+    {
       "name": "notify.send",
       "identities": [
         "required"

@@ -12,6 +12,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   ergänzt ihn und sendest selbst. In der Nachricht steht eine Karte mit Namen und Symbol statt der Adresse, auch wenn jemand die Adresse nur
   einfügt. Wer die App nicht nutzen darf, sieht nur „Für dich nicht freigegeben“.
 - **Links auf den eigenen Verein:** Termine, Neuigkeiten, Gruppen und Apps öffnen in der App und nicht mehr in einem neuen Fenster.
+- **Startberechtigung in Apps:** Eine App kann prüfen, ob jemand eine Bedingung zu Alter oder Geschlecht erfüllt, zum Beispiel für die
+  Frauen- oder Mastersliga. Sie erfährt nur Ja, Nein oder Unbekannt, und nur von Personen, die zustimmen. Dafür übernimmt die
+  Mitgliederquelle auf Wunsch Jahrgang und Geschlecht (Standard aus); sehen kann sie in clubforge niemand.
+- **Geburtstage aus der Mitgliederverwaltung:** Der Verein kann sie aus easyVerein oder der CSV ins Profil übernehmen (Standard aus). Zuerst sieht
+  jede Person nur ihren eigenen und gibt ihn selbst frei, das Jahr auf Wunsch.
 - **Plugins:** Mit `ui.share` schlägt ein Plugin einen Text zum Teilen vor. Senden kann nur die Person selbst.
 
 ### Geändert

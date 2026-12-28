@@ -61,7 +61,7 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "access_grant", "personal_key", "personal_change", "oauth_code", "oauth_connection",
             "plugin_mute", "plugin_notice", "plugin_notice_to", "oidc_code", "oidc_login", "oidc_subject",
             "poll_ballot", "meet_space", "email_owner", "late_decline", "read_receipt",
-            "live_location"]
+            "live_location", "member_trait"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -546,6 +546,9 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                                      FROM member_identity WHERE member_id = :member_id ORDER BY created_at""", **m),
         "profilfelder": _rows(conn, "SELECT field, value, visibility, origin, updated_at FROM member_profile_field "
                                     "WHERE member_id = :member_id", **m),
+        # aus der Mitgliederquelle, nur für Ja/Nein-Fragen von Plugins (Migration 0110)
+        "jahrgang_geschlecht": _rows(conn, "SELECT birth_year AS jahrgang, gender AS geschlecht FROM member_trait "
+                                           "WHERE member_id = :member_id", **m),
         "freigaben_verlauf": _rows(conn, "SELECT field, old_visibility, new_visibility, at FROM consent_log "
                                          "WHERE member_id = :member_id ORDER BY at", **m),
         "abteilungen": _rows(conn, """SELECT d.name FROM member_department md

@@ -22,6 +22,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `attendance:read` | Lesen, wer beim Termin war | Eingetragene Anwesenheit je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder freigegebener Gruppen, die genau dem zugestimmt haben. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen. | `events:read`, Dienst, `identity: required`, Modul `attendance` |
 | `members:read` | Mitglieder lesen | Das Plugin kann die Namen aus dem Mitgliederverzeichnis lesen, dazu Felder mit Freigabe „alle Mitglieder“ und die Mitglieds-ID, ohne App-gesperrte Personen. | – |
 | `members:external_id` | Kennung aus der Mitgliederverwaltung lesen | Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen. | `identity: required` |
+| `members:checks` | Bedingungen zu Alter und Geschlecht prüfen | Das Plugin fragt je Person, ob sie eine feste Bedingung aus seinem Manifest erfüllt, etwa für eine Frauen- oder Mastersliga. Antwort ist ja, nein oder unbekannt, nur für Personen, die zugestimmt haben. Geburtsdatum und Geschlecht selbst bekommt es nicht; ein Ja kann sie trotzdem verraten. | `identity: required` |
 | `groups:read` | Gruppen lesen | Namen und IDs der nicht privaten Gruppen. Zusammen mit „Mitglieder lesen“ auch, wer dazugehört. | – |
 | `news:read` | Ereignisse zu Neuigkeiten empfangen | Meldung, dass eine Neuigkeit veröffentlicht wurde, ohne deren Text. | Dienst, Modul `news` |
 | `news:read:text` | Neuigkeiten lesen | Veröffentlichte Neuigkeiten an den Verein und an nicht private Gruppen mit Titel und Text, ohne die verfassende Person, Anhänge und Kommentare. | Dienst, Modul `news` |
@@ -53,6 +54,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `attendance:read` | – | [`GET /attendance`](dienst.md#anwesenheit-lesen) | – |
 | `members:read` | [`members.search`](bruecke.md#memberssearch), Verantwortliche in [`events.list`](bruecke.md#eventslist) | `GET /members`, Verantwortliche in `GET /events`, Webhooks zu Gruppen | `member_id` |
 | `members:external_id` | – | – | `external_id` |
+| `members:checks` | [`members.check`](bruecke.md#memberscheck) | – | – |
 | `members:sync` | – | [`PUT /member-source`](dienst.md#mitgliederliste-liefern) | – |
 | `groups:read` | [`groups.list`](bruecke.md#groupslist) | `GET /groups`, mit `members:read` auch `GET /groups/{id}/members` | – |
 | `news:read` | – | Webhook `NewsPublished` | – |

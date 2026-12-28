@@ -56,6 +56,7 @@ const KEYS: Record<string, string> = {
   'identity:roles': 'roles',
   'members:read': 'member',
   'members:external_id': 'externalId',
+  'members:checks': 'checks',
   'commitments:read': 'commitments',
   'attendance:read': 'attendance',
   'act:commitment.set': 'actCommitment',

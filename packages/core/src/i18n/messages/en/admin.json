@@ -1659,6 +1659,14 @@
     "addressCsv": "From the next file with street, postal code and city. At first only the person can see theirs. Turning this off deletes the ones taken over.",
     "addressNoField": "First turn on the “Address” field under “Profile and sports”.",
     "phone": "Take over phone numbers",
+    "birthday": "Import birthdays",
+    "birthdayHelp": "From the next sync. At first only the person can see theirs; showing the year is up to them. Turning this off deletes the ones taken over.",
+    "birthdayCsv": "From the next file with a “Geburtsdatum” (date of birth) column. At first only the person can see theirs; showing the year is up to them. Turning this off deletes the ones taken over.",
+    "birthdayNoField": "First turn on the “Birthday” field under “Profile and sports”.",
+    "birthdayHidden": "The “Birthday” field is off under “Profile and sports”: no new ones are added, but those taken over are still saved. Turning this off deletes them.",
+    "traits": "Import year of birth and gender",
+    "traitsHelp": "From the next sync. Apps with the matching permission only learn whether someone meets a condition, for example for the women's league. Nobody sees the details in clubforge. Turning it off deletes them.",
+    "traitsCsv": "From the next file with the columns “Geburtsdatum” (date of birth) and “Geschlecht” (gender). Apps with the matching permission only learn whether someone meets a condition. Nobody sees the details in clubforge. Turning it off deletes them.",
     "phoneHelp": "From the next sync, mobile number first. At first only the person can see theirs. Turning this off deletes the ones taken over.",
     "phoneCsv": "From the next file with a “Phone” column. At first only the person can see theirs. Turning this off deletes the ones taken over.",
     "phoneNoField": "First turn on the “Phone” field under “Profile and sports”.",
@@ -1897,7 +1905,14 @@
     "removedNoService": "Removed.",
     "removing": "Being removed",
     "removingHelp": "The service is still being told to delete the data.",
+    "check": {
+      "m": "men only",
+      "w": "women only",
+      "from": "from age {n}",
+      "to": "up to age {n}"
+    },
     "widened": {
+      "check": "Checks for each person who agrees: {text}.",
       "tool": "An assistant reads with a new or changed tool “{name}”: {text}",
       "identity": "The plugin now recognizes who uses it.",
       "package": "The plugin brings its own pages with its own program code for the first time.",
@@ -1929,6 +1944,7 @@
       "clubAdmin": "club admins"
     },
     "fact": {
+      "checks": "Checks for each person who agrees, with yes, no or unknown: {list}. This needs “Import year of birth and gender” in the member source.",
       "tool": "Offers assistants (MCP) the tool “{name}”: {text}",
       "identity": "Recognizes members by an ID only this plugin has, not by name.",
       "anonymous": "Never learns who uses it.",

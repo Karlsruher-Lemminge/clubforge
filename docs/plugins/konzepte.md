@@ -101,7 +101,7 @@ Gruppen, in denen der Admin selbst ist. Danach gilt:
 - Nur Mitglieder der Gruppe sehen und öffnen das Plugin. Wer sie verlässt, verliert den Zugang.
 - Alle Sammlungen haben `owner: "rudel"`, sind nur online verfügbar und hängen an dieser Gruppe. Eine andere erreicht das Plugin nicht.
 - Die Seite erfährt die Gruppe in [`context.get`](referenz/bruecke.md#contextget) als `group`, mit `admin` für ihre Admins und die Vereins-Admins.
-- Einen Dienst, öffentliche Formulare, Werkzeuge für Assistenten und Statistik gibt es damit nicht, und als Recht nur `identity:name`: So verlässt nichts aus der Gruppe clubforge.
+- Einen Dienst, öffentliche Formulare, Werkzeuge für Assistenten und Statistik gibt es damit nicht, und als Rechte nur `identity:name` und `members:checks`: So verlässt nichts aus der Gruppe clubforge.
 - Wechseln lässt sich die Gruppe nur, solange das Plugin keine Daten hat.
 
 Dazu passen [verknüpfte Sammlungen](referenz/sammlungen.md#verknüpfte-sammlungen): Sie halten zu jeder Veranstaltung einen Termin in der Gruppe aktuell. Ein ganzes Plugin dafür

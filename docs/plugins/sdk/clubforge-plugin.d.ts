@@ -487,6 +487,16 @@ export declare const METHODS: {
             display_name: string;
         } & Partial<{}>)[];
     } & Partial<{}>>;
+    'members.check': Method<{
+        people: string[];
+        year: number;
+    } & Partial<{}>, {
+        people: ({
+            person: string;
+            fits: string[];
+            fails: string[];
+        } & Partial<{}>)[];
+    } & Partial<{}>>;
     'notify.send': Method<{
         notice: string;
     } & Partial<{
@@ -499,7 +509,7 @@ export declare const METHODS: {
         } & Partial<{}>)[];
     } & Partial<{}>>;
     'stats.series': Method<{
-        period: "month" | "quarter" | "year";
+        period: "year" | "month" | "quarter";
         from: string;
         to: string;
     } & Partial<{

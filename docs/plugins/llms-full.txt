@@ -389,7 +389,7 @@ Gruppen, in denen der Admin selbst ist. Danach gilt:
 - Nur Mitglieder der Gruppe sehen und öffnen das Plugin. Wer sie verlässt, verliert den Zugang.
 - Alle Sammlungen haben `owner: "rudel"`, sind nur online verfügbar und hängen an dieser Gruppe. Eine andere erreicht das Plugin nicht.
 - Die Seite erfährt die Gruppe in [`context.get`](referenz/bruecke.md#contextget) als `group`, mit `admin` für ihre Admins und die Vereins-Admins.
-- Einen Dienst, öffentliche Formulare, Werkzeuge für Assistenten und Statistik gibt es damit nicht, und als Recht nur `identity:name`: So verlässt nichts aus der Gruppe clubforge.
+- Einen Dienst, öffentliche Formulare, Werkzeuge für Assistenten und Statistik gibt es damit nicht, und als Rechte nur `identity:name` und `members:checks`: So verlässt nichts aus der Gruppe clubforge.
 - Wechseln lässt sich die Gruppe nur, solange das Plugin keine Daten hat.
 
 Dazu passen [verknüpfte Sammlungen](referenz/sammlungen.md#verknüpfte-sammlungen): Sie halten zu jeder Veranstaltung einen Termin in der Gruppe aktuell. Ein ganzes Plugin dafür
@@ -3536,6 +3536,7 @@ abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
 | [`files.read`](#filesread) | – | nein | nein |
 | [`events.list`](#eventslist) | `events:read` | nein | nein |
 | [`members.search`](#memberssearch) | `members:read` | nein | nein |
+| [`members.check`](#memberscheck) | `members:checks` | nein | nein |
 | [`notify.send`](#notifysend) | – | nein | nein |
 | [`groups.list`](#groupslist) | `groups:read` | nein | nein |
 | [`stats.series`](#statsseries) | `stats:read` | nein | nein |
@@ -4035,6 +4036,48 @@ Besondere Fehler: `missing_scope`, `consent_required`.
 const { members } = await bridge.call('members.search', { query: 'Mia', limit: 10 });
 const usable = members.filter((m) => m.person !== null);
 console.log(usable.map((m) => m.display_name));
+```
+
+## `members.check`
+
+Beantwortet je Person, ob sie eine Bedingung zu Alter oder Geschlecht erfüllt, etwa für eine Frauen- oder Mastersliga. Die Bedingungen stehen fest im Manifest unter
+[`checks`](referenz/manifest.md#check). Geburtsdatum und Geschlecht selbst bekommt das Plugin nicht.
+
+Recht: `members:checks`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `people` | ja | Liste aus UUID, höchstens 200 | Kennungen, etwa `author` aus Datensätzen |
+| `year` | ja | Ganzzahl, 2.000 bis 2.200 | Laufendes oder nächstes Jahr; danach richtet sich das Alter |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `people` | ja | Liste, höchstens 200 | Je Kennung ein Eintrag, in der gefragten Reihenfolge |
+| `people[].person` | ja | UUID | Kennung; `null`, solange die gefundene Person nicht zugestimmt hat |
+| `people[].fits` | ja | Liste aus Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$`, höchstens 5 | `id` der erfüllten Bedingungen |
+| `people[].fails` | ja | Liste aus Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$`, höchstens 5 | `id` der nicht erfüllten; was in keiner Liste steht, ist unbekannt |
+
+**Unbekannt** heißt: Die Bedingung steht weder in `fits` noch in `fails`. Dann fehlt die Angabe im Verein, die Person hat nicht zugestimmt, oder die Kennung gehört niemandem in diesem Plugin.
+Welcher Grund es ist, erfährt die Seite nicht. Behandle es nicht wie ein Nein, sondern lass die Auswahl offen.
+
+- Das Alter ist das Jahr minus das Geburtsjahr, also das Alter am 31. Dezember.
+- Gefragt werden darf nur nach dem laufenden und dem nächsten Jahr.
+- Die Angaben kommen aus der Mitgliederquelle, sobald der Verein dort „Jahrgang und Geschlecht übernehmen“ einschaltet. Vorher ist alles unbekannt.
+- Bei „divers“ bleibt eine Bedingung zum Geschlecht unbekannt.
+- Zustimmen müssen die Personen, nach denen gefragt wird, nicht die fragende.
+
+Besondere Fehler: `missing_scope`, `rejected` mit `invalid_query` bei einem anderen Jahr. Eine ältere clubforge-Version meldet `unknown_method`.
+
+```js
+const { records } = await bridge.call('records.list', { collection: 'meldungen' });
+const people = [...new Set(records.flatMap((r) => (r.author ? [r.author] : [])))].slice(0, 200);
+const answer = await bridge.call('members.check', { people, year: new Date().getFullYear() });
+const notAllowed = answer.people.filter((p) => p.fails.includes('frauen')).map((p) => p.person);
+console.log(notAllowed);
 ```
 
 ## `groups.list`
@@ -4799,7 +4842,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `invalid_file` | 422 | `rejected` mit `details.problem` | „Die Datei ist leer“, „Das Bild lässt sich nicht lesen“ |
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | `invalid_period` | 422 | `rejected` mit `details.problem` | – |
-| `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“, „from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026“, „Der Zeitraum darf höchstens 36 Monate lang sein“, „Diese Gruppe gibt es nicht“, „Zu viele Serien für einen Aufruf, bitte den Zeitraum verkürzen“ |
+| `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“, „Nur für das laufende und das nächste Jahr“, „from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026“, „Der Zeitraum darf höchstens 36 Monate lang sein“, „Diese Gruppe gibt es nicht“, „Zu viele Serien für einen Aufruf, bitte den Zeitraum verkürzen“ |
 | `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
 | `invalid_target` | 422 | `rejected` mit `details.problem` | „Ein Ziel braucht eine Vorlage mit page“ |
 | `no_files` | 422 | `rejected` mit `details.problem` | „Diese Sammlung nimmt keine Dateien an“ |
@@ -5126,6 +5169,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `slots` | nein | Liste aus [Slot](referenz/manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md) |
 | `public_forms` | nein | Liste aus [PublicForm](referenz/manifest.md#publicform), höchstens 10 | Formulare für Leute ohne Konto: [Öffentliche Formulare](referenz/oeffentlich.md) |
 | `notices` | nein | Liste aus [NoticeTemplate](referenz/manifest.md#noticetemplate), höchstens 20 | Benachrichtigungen, die eine Seite mit [`notify.send`](referenz/bruecke.md#notifysend) auslösen darf |
+| `checks` | nein | Liste aus [Check](referenz/manifest.md#check), höchstens 5 | Bedingungen zu Alter und Geschlecht, die [`members.check`](referenz/bruecke.md#memberscheck) beantwortet; braucht das Recht `members:checks` |
 | `stats` | nein | [Stats](referenz/manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](referenz/manifest.md#service) | Eigener Dienst: [Dienst](referenz/dienst.md) |
@@ -5374,6 +5418,27 @@ Eine Vorlage für [`notify.send`](referenz/bruecke.md#notifysend).
 | `body` | nein | [Text](referenz/manifest.md#text), höchstens 1.000 Zeichen | Text darunter |
 | `page` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Seite des Plugins mit `kind: app`, die sich beim Antippen öffnet |
 
+## Check
+
+Eine feste Bedingung zu Alter und Geschlecht für [`members.check`](referenz/bruecke.md#memberscheck).
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Name der Bedingung in der Antwort |
+| `label` | ja | [Text](referenz/manifest.md#text), höchstens 80 Zeichen | Name für den Admin, etwa „Frauenliga“ |
+| `gender` | nein | `m` \| `w` | nur dieses Geschlecht |
+| `min_age` | nein | Ganzzahl, 1 bis 120 | Mindestalter, das die Person im gefragten Jahr erreicht (Jahr minus Geburtsjahr) |
+| `max_age` | nein | Ganzzahl, 1 bis 120 | Höchstalter, ebenso gerechnet |
+
+```json
+"checks": [
+  { "id": "frauen", "label": { "de": "Frauenliga" }, "gender": "w" },
+  { "id": "masters", "label": { "de": "Mastersliga" }, "min_age": 40 }
+]
+```
+
+Jede Bedingung braucht `gender`, `min_age` oder `max_age`; nennt sie mehrere, müssen alle zutreffen. Ändert eine neue Fassung eine Bedingung, muss der Admin sie erneut freigeben.
+
 ## Stats
 
 Wer [`stats.series`](referenz/bruecke.md#statsseries) und [`stats.commitments`](referenz/bruecke.md#statscommitments) aufrufen darf. Die Zahlen gehören keiner Person,
@@ -5547,6 +5612,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `attendance:read` | Lesen, wer beim Termin war | Eingetragene Anwesenheit je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder freigegebener Gruppen, die genau dem zugestimmt haben. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen. | `events:read`, Dienst, `identity: required`, Modul `attendance` |
 | `members:read` | Mitglieder lesen | Das Plugin kann die Namen aus dem Mitgliederverzeichnis lesen, dazu Felder mit Freigabe „alle Mitglieder“ und die Mitglieds-ID, ohne App-gesperrte Personen. | – |
 | `members:external_id` | Kennung aus der Mitgliederverwaltung lesen | Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen. | `identity: required` |
+| `members:checks` | Bedingungen zu Alter und Geschlecht prüfen | Das Plugin fragt je Person, ob sie eine feste Bedingung aus seinem Manifest erfüllt, etwa für eine Frauen- oder Mastersliga. Antwort ist ja, nein oder unbekannt, nur für Personen, die zugestimmt haben. Geburtsdatum und Geschlecht selbst bekommt es nicht; ein Ja kann sie trotzdem verraten. | `identity: required` |
 | `groups:read` | Gruppen lesen | Namen und IDs der nicht privaten Gruppen. Zusammen mit „Mitglieder lesen“ auch, wer dazugehört. | – |
 | `news:read` | Ereignisse zu Neuigkeiten empfangen | Meldung, dass eine Neuigkeit veröffentlicht wurde, ohne deren Text. | Dienst, Modul `news` |
 | `news:read:text` | Neuigkeiten lesen | Veröffentlichte Neuigkeiten an den Verein und an nicht private Gruppen mit Titel und Text, ohne die verfassende Person, Anhänge und Kommentare. | Dienst, Modul `news` |
@@ -5577,6 +5643,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `attendance:read` | – | [`GET /attendance`](referenz/dienst.md#anwesenheit-lesen) | – |
 | `members:read` | [`members.search`](referenz/bruecke.md#memberssearch), Verantwortliche in [`events.list`](referenz/bruecke.md#eventslist) | `GET /members`, Verantwortliche in `GET /events`, Webhooks zu Gruppen | `member_id` |
 | `members:external_id` | – | – | `external_id` |
+| `members:checks` | [`members.check`](referenz/bruecke.md#memberscheck) | – | – |
 | `members:sync` | – | [`PUT /member-source`](referenz/dienst.md#mitgliederliste-liefern) | – |
 | `groups:read` | [`groups.list`](referenz/bruecke.md#groupslist) | `GET /groups`, mit `members:read` auch `GET /groups/{id}/members` | – |
 | `news:read` | – | Webhook `NewsPublished` | – |
@@ -6768,6 +6835,7 @@ Löschwünsche beantwortet und wer das übernimmt, wenn jemand aufhört.
 | Mitgliederliste: Namen, Mitglieds-ID, Eintrittsjahr und Profilfelder, die jemand für „alle Mitglieder“ freigegeben hat | Recht `members:read`. Der **Dienst** liest sie nach der Freigabe durch den Verein **ohne** Zustimmung der einzelnen Personen |
 | Adressen für die Anmeldung | gibt clubforge Plugins nicht |
 | Nummer aus der Mitgliederverwaltung | Recht `members:external_id` und Zustimmung |
+| ob jemand eine Bedingung zu Alter oder Geschlecht erfüllt (ja, nein, unbekannt), etwa für eine Frauenliga | Recht `members:checks`, Zustimmung und die eingeschaltete Übernahme in der Mitgliederquelle. Geburtsdatum und Geschlecht selbst nie; ein Ja kann sie aber verraten |
 | wer zu- oder absagt | Recht `commitments:read`, eine freigegebene Gruppe und eine eigene Zustimmung der Person, die höchstens ein Jahr gilt. Nur der Dienst; nie bei Terminen, deren Teilnehmerliste nur Verantwortliche sehen oder die auch an eine private Gruppe gehen |
 | wer beim Termin war | Recht `attendance:read` und eine eigene Zustimmung; sonst wie bei den Zusagen. In der App sehen das nur die Person selbst, Verantwortliche und Vereins-Admins |
 | Zeitpunkt und Art jeder Zu- und Absage, ohne Namen | Recht `stats:pseudonymous`, **ohne** Zustimmung der Personen. Sehen können es die Rollen, die das Manifest nennt; die Kennung gilt nur für die Statistik |

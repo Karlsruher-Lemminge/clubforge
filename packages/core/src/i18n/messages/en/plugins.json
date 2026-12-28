@@ -30,6 +30,7 @@
     "roles": "Your roles in this plugin and your {groups}, except private ones",
     "member": "Your member ID in clubforge",
     "externalId": "Your number from the membership administration",
+    "checks": "Whether you meet conditions on age and gender, for example for a league. Not your date of birth",
     "commitments": "Your replies ({events})",
     "attendance": "Which {events} you attended (recorded attendance)",
     "actCommitment": "Accept and decline on your behalf",

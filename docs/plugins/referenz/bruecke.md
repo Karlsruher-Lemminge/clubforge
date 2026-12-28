@@ -109,6 +109,7 @@ abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
 | [`files.read`](#filesread) | – | nein | nein |
 | [`events.list`](#eventslist) | `events:read` | nein | nein |
 | [`members.search`](#memberssearch) | `members:read` | nein | nein |
+| [`members.check`](#memberscheck) | `members:checks` | nein | nein |
 | [`notify.send`](#notifysend) | – | nein | nein |
 | [`groups.list`](#groupslist) | `groups:read` | nein | nein |
 | [`stats.series`](#statsseries) | `stats:read` | nein | nein |
@@ -633,6 +634,50 @@ Besondere Fehler: `missing_scope`, `consent_required`.
 const { members } = await bridge.call('members.search', { query: 'Mia', limit: 10 });
 const usable = members.filter((m) => m.person !== null);
 console.log(usable.map((m) => m.display_name));
+```
+
+## `members.check`
+
+Beantwortet je Person, ob sie eine Bedingung zu Alter oder Geschlecht erfüllt, etwa für eine Frauen- oder Mastersliga. Die Bedingungen stehen fest im Manifest unter
+[`checks`](manifest.md#check). Geburtsdatum und Geschlecht selbst bekommt das Plugin nicht.
+
+<!-- erzeugt: methode members.check -->
+Recht: `members:checks`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `people` | ja | Liste aus UUID, höchstens 200 | Kennungen, etwa `author` aus Datensätzen |
+| `year` | ja | Ganzzahl, 2.000 bis 2.200 | Laufendes oder nächstes Jahr; danach richtet sich das Alter |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `people` | ja | Liste, höchstens 200 | Je Kennung ein Eintrag, in der gefragten Reihenfolge |
+| `people[].person` | ja | UUID | Kennung; `null`, solange die gefundene Person nicht zugestimmt hat |
+| `people[].fits` | ja | Liste aus Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$`, höchstens 5 | `id` der erfüllten Bedingungen |
+| `people[].fails` | ja | Liste aus Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$`, höchstens 5 | `id` der nicht erfüllten; was in keiner Liste steht, ist unbekannt |
+<!-- Ende erzeugt -->
+
+**Unbekannt** heißt: Die Bedingung steht weder in `fits` noch in `fails`. Dann fehlt die Angabe im Verein, die Person hat nicht zugestimmt, oder die Kennung gehört niemandem in diesem Plugin.
+Welcher Grund es ist, erfährt die Seite nicht. Behandle es nicht wie ein Nein, sondern lass die Auswahl offen.
+
+- Das Alter ist das Jahr minus das Geburtsjahr, also das Alter am 31. Dezember.
+- Gefragt werden darf nur nach dem laufenden und dem nächsten Jahr.
+- Die Angaben kommen aus der Mitgliederquelle, sobald der Verein dort „Jahrgang und Geschlecht übernehmen“ einschaltet. Vorher ist alles unbekannt.
+- Bei „divers“ bleibt eine Bedingung zum Geschlecht unbekannt.
+- Zustimmen müssen die Personen, nach denen gefragt wird, nicht die fragende.
+
+Besondere Fehler: `missing_scope`, `rejected` mit `invalid_query` bei einem anderen Jahr. Eine ältere clubforge-Version meldet `unknown_method`.
+
+```js
+const { records } = await bridge.call('records.list', { collection: 'meldungen' });
+const people = [...new Set(records.flatMap((r) => (r.author ? [r.author] : [])))].slice(0, 200);
+const answer = await bridge.call('members.check', { people, year: new Date().getFullYear() });
+const notAllowed = answer.people.filter((p) => p.fails.includes('frauen')).map((p) => p.person);
+console.log(notAllowed);
 ```
 
 ## `groups.list`

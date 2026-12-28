@@ -335,6 +335,7 @@ export const METHODS = {
         scope: 'events:read',
     }),
     'members.search': method(s.object({ query: s.string(100, { min: 2 }) }, { limit: s.integer(1, 50) }), s.object({ members: s.array(someone, 50) }), { scope: 'members:read' }),
+    'members.check': method(s.object({ people: s.array(uuid, 200), year: s.integer(2000, 2200) }), s.object({ people: s.array(s.object({ person: uuid, fits: s.array(slug, 5), fails: s.array(slug, 5) }), 200) }), { scope: 'members:checks' }),
     'notify.send': method(s.object({ notice: slug }, { target: s.string(100, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }) }), none),
     'groups.list': method(none, s.object({ groups: s.array(s.object({ id: uuid, name: s.string(200) }), 1000) }), { scope: 'groups:read' }),
     'stats.series': method(s.object({ period: s.oneOf(['month', 'quarter', 'year']), from: period, to: period }, { rudel_id: uuid }), s.object({ members: count, attendance: s.boolean(), rows: s.array(seriesRow, 5000), totals: s.array(totalRow, 500) }), { scope: 'stats:read' }),

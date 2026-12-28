@@ -210,6 +210,73 @@
       "title": "CardLink",
       "type": "object"
     },
+    "Check": {
+      "additionalProperties": false,
+      "description": "Feste Bedingung zu Alter und Geschlecht, die `members.check` je Person beantwortet. Sie steht im Manifest, damit\nder Admin sie sieht und niemand mit immer neuen Grenzen das Alter abzählt.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Text"
+        },
+        "gender": {
+          "anyOf": [
+            {
+              "enum": [
+                "m",
+                "w"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "nur dieses Geschlecht",
+          "title": "Gender"
+        },
+        "min_age": {
+          "anyOf": [
+            {
+              "maximum": 120,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Mindestalter, das die Person im gefragten Jahr erreicht (Jahr minus Geburtsjahr)",
+          "title": "Min Age"
+        },
+        "max_age": {
+          "anyOf": [
+            {
+              "maximum": 120,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Höchstalter, ebenso gerechnet",
+          "title": "Max Age"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "Check",
+      "type": "object"
+    },
     "Collection": {
       "additionalProperties": false,
       "description": "Datensätze des Plugins. `read` und `write` nennen, wer sie sieht und schreibt: `author`, `viewers` (wer den\nBesitzer sieht), `editors` (wer ihn bearbeiten darf), `role:<rolle>`, `plugin` (der Dienst).",
@@ -1754,6 +1821,15 @@
       },
       "maxItems": 20,
       "title": "Notices",
+      "type": "array"
+    },
+    "checks": {
+      "description": "Bedingungen zu Alter und Geschlecht für `members.check`; braucht `members:checks`",
+      "items": {
+        "$ref": "#/$defs/Check"
+      },
+      "maxItems": 5,
+      "title": "Checks",
       "type": "array"
     },
     "stats": {

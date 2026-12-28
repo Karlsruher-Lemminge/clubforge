@@ -210,6 +210,7 @@ def param_problem(schema: dict, v, path: str = "") -> str | None:
     if v is None:
         return None if schema.get("nullable") else f"{path or '/'}: fehlt"
     ok = {"string": isinstance(v, str), "object": isinstance(v, dict), "boolean": isinstance(v, bool),
+          "array": isinstance(v, list),
           "integer": isinstance(v, (int, float)) and not isinstance(v, bool) and v == int(v)}.get(kind, True)
     if not ok:
         return f"{path or '/'}: falscher Typ"
@@ -224,6 +225,10 @@ def param_problem(schema: dict, v, path: str = "") -> str | None:
         return f"{path}: ArrayBuffer bis {schema['maxBytes']} Bytes"
     if kind == "integer" and not schema.get("minimum", -math.inf) <= v <= schema.get("maximum", math.inf):
         return f"{path}: Bereich"
+    if kind == "array":
+        if len(v) > schema["maxItems"]:
+            return f"{path}: höchstens {schema['maxItems']} Einträge"
+        return next(filter(None, (param_problem(schema["items"], x, f"{path}/{i}") for i, x in enumerate(v))), None)
     if kind == "object" and "properties" in schema:
         for name in schema.get("required", []):
             if name not in v:
@@ -282,9 +287,12 @@ GROUPS = {fixed("laufen"): "Laufen", fixed("schwimmen"): "Schwimmen"}
 LAUFEN, SCHWIMMEN = GROUPS
 NOTICES_PER_HOUR = 5  # wie `notices.PAGE_PER_HOUR`
 PEOPLE = {
-    "ada": {"name": "Ada Admin", "admin": True, "groups": {LAUFEN, SCHWIMMEN}, "leads": set()},
-    "mia": {"name": "Mia Beispiel", "admin": False, "groups": {LAUFEN}, "leads": {LAUFEN}},
-    "otto": {"name": "Otto Beispiel", "admin": False, "groups": {SCHWIMMEN}, "leads": set()},
+    "ada": {"name": "Ada Admin", "admin": True, "groups": {LAUFEN, SCHWIMMEN}, "leads": set(),
+            "born": 1980, "gender": "w"},
+    "mia": {"name": "Mia Beispiel", "admin": False, "groups": {LAUFEN}, "leads": {LAUFEN},
+            "born": 2001, "gender": "w"},
+    "otto": {"name": "Otto Beispiel", "admin": False, "groups": {SCHWIMMEN}, "leads": set(),
+             "born": 1975, "gender": "m"},
 }
 
 
@@ -983,6 +991,23 @@ class Club:
         found = [k for k, v in PEOPLE.items() if p["query"].strip().lower() in v["name"].lower()]
         return {"members": [{"person": self.shown(k), "display_name": PEOPLE[k]["name"]}
                             for k in found[:p.get("limit", 20)]]}
+
+    def members_check(self, me: str, p: dict) -> dict:
+        if p["year"] - datetime.now(ZoneInfo(BERLIN)).year not in (0, 1):
+            raise rejected("invalid_query", "Nur für das laufende und das nächste Jahr")
+
+        def fits(who: dict, c: dict) -> bool:
+            age = p["year"] - who["born"]
+            return c.get("gender") in (None, who["gender"]) and (c.get("min_age") or 0) <= age <= (
+                c.get("max_age") or 999)
+
+        out = []
+        for subject in dict.fromkeys(p["people"]):
+            who = self.known(subject)
+            all_ = {c["id"]: fits(PEOPLE[who], c) for c in self.m.get("checks", [])} if who else {}
+            out.append({"person": subject, "fits": [i for i, ok in all_.items() if ok],
+                        "fails": [i for i, ok in all_.items() if not ok]})
+        return {"people": out}
 
     def token(self, me: str | None, origin: str) -> dict:
         """Aufbau wie echt, aber ohne gültige Unterschrift: Ein Dienst muss es ablehnen"""

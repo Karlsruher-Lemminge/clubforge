@@ -19,8 +19,8 @@ from ..outbox import emit
 from .registry import Plugin
 
 IDENTITY = "identity"
-# Rechte, die etwas über die Person ins Token bringen (`tokens.issue`)
-DISCLOSING = ("identity:name", "identity:roles", "members:read", "members:external_id")
+# Rechte, die etwas über die Person verraten: im Token (`tokens.issue`), bei `members:checks` über die Brücke
+DISCLOSING = ("identity:name", "identity:roles", "members:read", "members:external_id", "members:checks")
 # Nutzt nur ein Dienst, also ohne offene Seite: Die Zustimmung gilt immer auch im Hintergrund
 SERVICE_ONLY = ("commitments:read", "attendance:read")
 BACKGROUND_FOR = timedelta(days=365)

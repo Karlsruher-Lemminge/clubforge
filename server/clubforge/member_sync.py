@@ -526,11 +526,13 @@ def sync_identities(conn: Connection, records: list[SourceRecord], providers: li
 FROM_SOURCE = {
     "address": ("addresses", "Die Quelle liefert keine vollständigen Adressen: vorhandene bleiben unverändert"),
     "phone": ("phones", "Die Quelle liefert keine Telefonnummern: vorhandene bleiben unverändert"),
+    "birthday": ("birthdays", "Die Quelle liefert keine Geburtsdaten: vorhandene bleiben unverändert"),
 }
 
 
 def sync_field(conn: Connection, records: list[SourceRecord], name: str) -> dict | None:
-    """Anschrift oder Telefon der Quelle ins Profilfeld (F-MEM-05 AK4), None ohne eingeschaltete Übernahme. Neu immer
+    """Anschrift, Telefon oder Geburtstag der Quelle ins Profilfeld (F-MEM-05 AK4), None ohne eingeschaltete Übernahme.
+    Neu immer
     mit Freigabe „niemand“; eine vorhandene Freigabe und selbst Eingetragenes bleiben. Zurück gehen nur Zahlen: Die
     Werte stehen weder im Bericht noch in Ereignissen. Liefert die Quelle gar keine, fehlen ihr Spalten oder Rechte:
     Dann bleibt alles, sonst gingen alle Freigaben verloren."""
@@ -549,6 +551,8 @@ def sync_field(conn: Connection, records: list[SourceRecord], name: str) -> dict
                 WHERE field = :f AND member_id = ANY(:m)"""), {"f": name, "m": [r.id for r in ids]})}
     for mid, ext in ids:
         new, row = want[ext], have.get(mid)
+        if new and row is not None and name == "birthday":  # ob andere das Jahr sehen, bestimmt die Person
+            new = {**new, "day_month_only": row.value.get("day_month_only", True)}
         p = {"id": stable("profile_field", mid, name), "m": mid, "f": name,
              "v": json.dumps(new, ensure_ascii=False) if new else None}
         if row is not None and row.origin == "self":
@@ -565,6 +569,30 @@ def sync_field(conn: Connection, records: list[SourceRecord], name: str) -> dict
             out["changed"] += conn.execute(text("""UPDATE member_profile_field SET value = CAST(:v AS jsonb),
                                                      updated_at = now() WHERE id = :id AND origin = 'source'"""),
                                            p).rowcount
+    return out
+
+
+def sync_traits(conn: Connection, records: list[SourceRecord]) -> dict | None:
+    """Jahrgang und Geschlecht nach `member_trait` (F-MEM-05 AK6), None ohne eingeschaltete Übernahme. Zurück gehen nur
+    Zahlen. Wer in der Quelle fehlt oder ausgetreten ist, verliert die Zeile; liefert sie gar nichts, bleibt alles."""
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_address_import'))"))
+    if not conn.execute(text("SELECT cf_traits_import()")).scalar():
+        return None
+    want = {r.external_id: r.traits for r in records if r.traits}
+    out = {"delivered": len(want), "changed": 0, "removed": 0}
+    if not want:
+        return out
+    ids = conn.execute(text("""SELECT id, external_id FROM member WHERE external_id = ANY(:x) AND status = 'active'
+                                 AND anonymized_at IS NULL AND app_deletion_at IS NULL"""), {"x": list(want)}).all()
+    for mid, ext in ids:
+        year, gender = want[ext]
+        out["changed"] += conn.execute(text("""
+            INSERT INTO member_trait AS t (member_id, birth_year, gender) VALUES (:m, :y, :g)
+            ON CONFLICT (member_id) DO UPDATE SET birth_year = excluded.birth_year, gender = excluded.gender
+            WHERE (t.birth_year, t.gender) IS DISTINCT FROM (excluded.birth_year, excluded.gender)"""),
+            {"m": mid, "y": year, "g": gender}).rowcount
+    out["removed"] = conn.execute(text("DELETE FROM member_trait WHERE member_id <> ALL(:m)"),
+                                  {"m": [mid for mid, _ in ids]}).rowcount
     return out
 
 
@@ -651,8 +679,9 @@ def fetch_records(src, run, transport=None) -> tuple[list[SourceRecord], list[di
     client = easyverein_client(src, transport)
     today = datetime.now(ZoneInfo(settings.tz)).date()  # Austritt „heute“ nach Vereinszeit
     with engine.connect() as conn:
-        address, phone = conn.execute(text("SELECT cf_address_import(), cf_phone_import()")).one()
-    raw = client.members(today, address, phone)
+        wanted = conn.execute(text(
+            "SELECT cf_address_import(), cf_phone_import(), cf_traits_import(), cf_birthday_import()")).one()
+    raw = client.members(today, *wanted)
     client.refresh_if_needed()
     records, warnings = [], []
     for m in raw:
@@ -722,6 +751,11 @@ def execute(run_id: UUID, transport=None) -> str:
                     stats[key] = n
                     if not n["delivered"]:
                         rep["warnings"] = [{"warning": none}, *rep["warnings"]]
+            if (n := sync_traits(conn, records)) is not None:
+                stats["traits"] = n
+                if not n["delivered"]:
+                    rep["warnings"] = [{"warning": "Die Quelle liefert weder Geburtsdatum noch Geschlecht: vorhandene "
+                                                   "Angaben bleiben unverändert"}, *rep["warnings"]]
             status, error = "ok", None
         # in derselben Transaktion: Ein übernommener Abgleich ohne Bericht sähe wie ein gescheiterter aus
         _finish(run, status, stats, rep, error, conn)

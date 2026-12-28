@@ -1659,6 +1659,14 @@
     "addressCsv": "Ab der nächsten Datei mit Straße, PLZ und Ort. Sehen kann sie zuerst nur die Person selbst. Ausschalten löscht die übernommenen.",
     "addressNoField": "Schalte zuerst unter „Profil und Sportarten“ das Feld „Adresse“ ein.",
     "phone": "Telefonnummern übernehmen",
+    "birthday": "Geburtstage übernehmen",
+    "birthdayHelp": "Ab dem nächsten Abgleich. Sehen kann ihn zuerst nur die Person selbst; das Jahr zeigt sie auf Wunsch. Ausschalten löscht die übernommenen.",
+    "birthdayCsv": "Ab der nächsten Datei mit einer Spalte „Geburtsdatum“. Sehen kann ihn zuerst nur die Person selbst; das Jahr zeigt sie auf Wunsch. Ausschalten löscht die übernommenen.",
+    "birthdayNoField": "Schalte zuerst unter „Profil und Sportarten“ das Feld „Geburtstag“ ein.",
+    "birthdayHidden": "Das Feld „Geburtstag“ ist unter „Profil und Sportarten“ aus: Es kommen keine neuen dazu, die übernommenen sind noch gespeichert. Ausschalten löscht sie.",
+    "traits": "Jahrgang und Geschlecht übernehmen",
+    "traitsHelp": "Ab dem nächsten Abgleich. Apps mit dem passenden Recht erfahren nur, ob jemand eine Bedingung erfüllt, etwa für die Frauenliga. In clubforge sieht die Angaben niemand. Ausschalten löscht sie.",
+    "traitsCsv": "Ab der nächsten Datei mit den Spalten „Geburtsdatum“ und „Geschlecht“. Apps mit dem passenden Recht erfahren nur, ob jemand eine Bedingung erfüllt. In clubforge sieht die Angaben niemand. Ausschalten löscht sie.",
     "phoneHelp": "Ab dem nächsten Abgleich, zuerst die Handynummer. Sehen kann sie zuerst nur die Person selbst. Ausschalten löscht die übernommenen.",
     "phoneCsv": "Ab der nächsten Datei mit einer Spalte „Telefon“. Sehen kann sie zuerst nur die Person selbst. Ausschalten löscht die übernommenen.",
     "phoneNoField": "Schalte zuerst unter „Profil und Sportarten“ das Feld „Telefon“ ein.",
@@ -1897,7 +1905,14 @@
     "removedNoService": "Entfernt.",
     "removing": "Werden entfernt",
     "removingHelp": "Der Dienst bekommt noch die Nachricht, dass er die Daten löschen soll.",
+    "check": {
+      "m": "nur Männer",
+      "w": "nur Frauen",
+      "from": "ab {n} Jahren",
+      "to": "bis {n} Jahre"
+    },
     "widened": {
+      "check": "Prüft je Person, die zustimmt: {text}.",
       "tool": "Ein Assistent liest mit einem neuen oder geänderten Werkzeug „{name}“: {text}",
       "identity": "Das Plugin erkennt jetzt, wer es benutzt.",
       "package": "Das Plugin bringt erstmals eigene Seiten mit eigenem Programmcode mit.",
@@ -1929,6 +1944,7 @@
       "clubAdmin": "Vereins-Admins"
     },
     "fact": {
+      "checks": "Prüft je Person, die zustimmt, mit Ja, Nein oder Unbekannt: {list}. Dafür muss in der Mitgliederquelle „Jahrgang und Geschlecht übernehmen“ an sein.",
       "tool": "Bietet Assistenten (MCP) das Werkzeug „{name}“ an: {text}",
       "identity": "Erkennt Mitglieder an einer Kennung, die nur dieses Plugin hat, nicht am Namen.",
       "anonymous": "Erfährt nie, wer es benutzt.",

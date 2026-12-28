@@ -437,6 +437,18 @@ class Schedule(_Strict):
         default=None, description="genau bei `month`: Tag des Monats, höchstens 28, damit es ihn immer gibt")
 
 
+class Check(_Strict):
+    """Feste Bedingung zu Alter und Geschlecht, die `members.check` je Person beantwortet. Sie steht im Manifest, damit
+    der Admin sie sieht und niemand mit immer neuen Grenzen das Alter abzählt."""
+
+    id: Id
+    label: Text
+    gender: Literal["m", "w"] | None = Field(default=None, description="nur dieses Geschlecht")
+    min_age: int | None = Field(default=None, ge=1, le=120, description=(
+        "Mindestalter, das die Person im gefragten Jahr erreicht (Jahr minus Geburtsjahr)"))
+    max_age: int | None = Field(default=None, ge=1, le=120, description="Höchstalter, ebenso gerechnet")
+
+
 class NoticeTemplate(_Strict):
     """Benachrichtigung, die eine Seite des Plugins auslösen darf (`notify.send`). Der Text steht fest, damit niemand
     über ein Plugin beliebige Nachrichten verschickt."""
@@ -493,6 +505,8 @@ class Manifest(_Strict):
     notices: list[NoticeTemplate] = Field(
         default_factory=list, max_length=20,
         description="Benachrichtigungen, die eine Seite auslösen darf; braucht `notify:member` oder `notify:roles`")
+    checks: list[Check] = Field(default_factory=list, max_length=5, description=(
+        "Bedingungen zu Alter und Geschlecht für `members.check`; braucht `members:checks`"))
     stats: Stats | None = None
     connect_hosts: Annotated[list[Host], AfterValidator(_unique)] = Field(
         default_factory=list, max_length=10,
@@ -748,13 +762,22 @@ def _cross(m: Manifest) -> list[Issue]:
 
         for at, message in _link(m, c):
             bad(f"{path}/link{at}", message)
+    if bool(m.checks) != ("members:checks" in wanted):
+        bad("/checks", "checks und das Recht members:checks gehören zusammen")
+    if len({c.id for c in m.checks}) != len(m.checks):
+        bad("/checks", "Eine ID kommt mehrfach vor")
+    for i, c in enumerate(m.checks):
+        if c.gender is None and c.min_age is None and c.max_age is None:
+            bad(f"/checks/{i}", "Eine Bedingung braucht gender, min_age oder max_age")
+        elif c.min_age is not None and c.max_age is not None and c.min_age > c.max_age:
+            bad(f"/checks/{i}/max_age", "max_age liegt unter min_age")
     if m.private_group:
         for part, there in (("identity", anonymous), ("service", m.service), ("public_forms", m.public_forms),
                             ("tools", m.tools), ("stats", m.stats)):
             if there:
                 bad(f"/{part}", "Das geht nicht zusammen mit private_group")
-        if wanted - {"identity:name"}:
-            bad("/scopes", "Mit private_group gibt es nur das Recht identity:name")
+        if wanted - {"identity:name", "members:checks"}:
+            bad("/scopes", "Mit private_group gibt es nur die Rechte identity:name und members:checks")
         for name, c in m.collections.items():
             if c.owner != "rudel" or c.sync:
                 bad(f"/collections/{name}", "Mit private_group hängt jede Sammlung an der Gruppe, ohne sync")

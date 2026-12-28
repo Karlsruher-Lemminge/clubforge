@@ -271,7 +271,7 @@ async function token() {
   const a = await server('identity.token', {});
   if (a.ok || a.error.code !== 'consent_required') return a;
   if (refused.has(`consent ${person}`)) return bad('consent_denied');
-  const extra = [['identity:name', 'deinen Namen'], ['identity:roles', 'deine Rollen und Gruppen'], ['members:read', 'Namen von Mitgliedern']].filter(([s]) => state.scopes.includes(s)).map(([, t]) => t);
+  const extra = [['identity:name', 'deinen Namen'], ['identity:roles', 'deine Rollen und Gruppen'], ['members:read', 'Namen von Mitgliedern'], ['members:checks', 'ob du Bedingungen zu Alter und Geschlecht erfüllst']].filter(([s]) => state.scopes.includes(s)).map(([, t]) => t);
   const yes = await question(`Darf „${state.plugin.name}“ dich wiedererkennen?`, `Das Plugin erfährt eine Kennung${extra.length ? `, dazu ${extra.join(', ')}` : ''}.`, 'Zustimmen');
   if (yes === null) return bad('busy');
   if (!yes) return refused.add(`consent ${person}`), bad('consent_denied');
