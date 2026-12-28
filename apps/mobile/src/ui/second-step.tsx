@@ -18,7 +18,7 @@ import { LogoTile } from './brand';
 import { FS } from './fonts';
 import { KeyRound, ShieldCheck, Smartphone } from './icons';
 import { useSafeAreaInsets } from './insets';
-import { Button, ConfirmButton, FormScroll, KeyboardRoom, Skeleton, Text, TextField } from './kit';
+import { Button, ConfirmButton, KeyboardAction, KeyboardFormScroll, KeyboardRoom, Skeleton, Text, TextField } from './kit';
 import { useWidthClass } from './layout';
 import { LogoutGuard } from './logout-guard';
 import { IconTile, Panel } from './profile-kit';
@@ -76,9 +76,9 @@ export function SecondStepScreen({ step, due, onLater }: { step: 'verify' | 'set
   const [added, setAdded] = useState(false); // eingerichtet, es fehlt nur noch „Fertig“ unter den Ersatzcodes
   const done = () => act(secondStepDone);
   return (
-    <KeyboardRoom style={{ flex: 1, backgroundColor: t.bg }}>
+    <KeyboardRoom style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
       <StatusBar style={t.dark ? 'light' : 'dark'} />
-      <FormScroll testID={`second-${step}`} contentContainerStyle={[styles.page, { paddingTop: insets.top + (wide ? 64 : 24), paddingBottom: insets.bottom + 24 }]}>
+      <KeyboardFormScroll testID={`second-${step}`} contentContainerStyle={[styles.page, { paddingTop: wide ? 64 : 24, paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.inner}>
           <LogoTile size={48} />
           {step === 'verify' ? <Verify onDone={done} /> : <SetUp gate due={due} onDone={done} onAdded={() => setAdded(true)} />}
@@ -89,7 +89,7 @@ export function SecondStepScreen({ step, due, onLater }: { step: 'verify' | 'set
             <Button testID="second-logout" kind="ghost" label={tr('auth.second.logout')} disabled={busy} onPress={() => void act(() => logout())} />
           )}
         </View>
-      </FormScroll>
+      </KeyboardFormScroll>
       <LogoutGuard />
     </KeyboardRoom>
   );
@@ -107,8 +107,18 @@ function Head({ title, body }: { title: string; body: string }) {
   );
 }
 
+/** Sechs Ziffern gehen von selbst los: Die Zifferntastatur hat keine Eingabetaste. Derselbe Code nur einmal, sonst über den Knopf. */
 function CodeField({ value, onChange, onSubmit, backup, autoFocus }: { value: string; onChange: (v: string) => void; onSubmit: () => void; backup?: boolean; autoFocus?: boolean }) {
   const { t: tr } = useI18n();
+  const submit = useRef(onSubmit);
+  submit.current = onSubmit;
+  const sent = useRef('');
+  const digits = backup ? '' : value.replace(/\s/g, '');
+  useEffect(() => {
+    if (!/^\d{6}$/.test(digits) || sent.current === digits) return;
+    sent.current = digits;
+    submit.current();
+  }, [digits]);
   return (
     <TextField
       key={backup ? 'backup' : 'app'}
@@ -173,7 +183,9 @@ function Verify({ onDone }: { onDone: () => Promise<void> }) {
       {showCode ? (
         <View style={{ gap: 12 }}>
           <CodeField value={code} onChange={setCode} onSubmit={send} backup={asBackup} autoFocus={!passkey || backup} />
-          <Button testID="second-confirm" kind={passkey ? 'secondary' : undefined} label={tr('auth.second.confirm')} disabled={busy || !enough} onPress={send} style={{ minHeight: 48 }} />
+          <KeyboardAction>
+            <Button testID="second-confirm" kind={passkey ? 'secondary' : undefined} label={tr('auth.second.confirm')} disabled={busy || !enough} onPress={send} style={{ minHeight: 48 }} />
+          </KeyboardAction>
         </View>
       ) : null}
       <Problem>{error}</Problem>
@@ -256,7 +268,9 @@ function SetUp({ gate, due, onDone, onAdded, onCancel }: { gate?: boolean; due?:
         </View>
         <CodeField value={code} onChange={setCode} onSubmit={send} />
         <Problem>{error}</Problem>
-        <Button testID="second-confirm" label={tr('auth.second.confirm')} disabled={busy || !enough} onPress={send} style={{ minHeight: 52 }} />
+        <KeyboardAction>
+          <Button testID="second-confirm" label={tr('auth.second.confirm')} disabled={busy || !enough} onPress={send} style={{ minHeight: 52 }} />
+        </KeyboardAction>
         <Button testID="second-back" kind="ghost" label={tr('auth.second.otherWay')} disabled={busy} onPress={() => { setTotp(null); setCode(''); }} />
       </View>
     );

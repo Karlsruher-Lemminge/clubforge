@@ -82,10 +82,8 @@ test('Vereins-Admin: erst „Später“, nach der Frist Pflicht, eingerichtet mi
   await expect(page.getByTestId('second-qr')).toBeVisible();
   await expectLayout(page, 'zweiter Schritt, QR-Code');
   await page.getByTestId('second-code').fill('000000');
-  await page.getByTestId('second-confirm').click();
   await expect(page.getByTestId('second-error')).toContainText('Der Code stimmt nicht');
   await page.getByTestId('second-code').fill(totp((await page.getByTestId('second-secret').textContent())!));
-  await page.getByTestId('second-confirm').click();
   await expect(page.getByTestId('second-code-line')).toHaveCount(10);
   backup = (await page.getByTestId('second-code-line').allTextContents()).map((c) => c.trim());
   await expect(page.getByTestId('second-logout')).toHaveCount(0);
