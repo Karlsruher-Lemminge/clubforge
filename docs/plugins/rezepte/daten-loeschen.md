@@ -90,8 +90,8 @@ Datei `index.html`:
   <body>
     <main>
       <p id="meldung" role="status"></p>
-      <button id="eintragen">Größe M eintragen</button>
-      <button id="loeschen" class="leise">Meine Daten löschen</button>
+      <button id="eintragen" hidden>Größe M eintragen</button>
+      <button id="loeschen" class="leise" hidden>Meine Daten löschen</button>
     </main>
     <script type="module" src="app.js"></script>
   </body>
@@ -110,7 +110,9 @@ const bridge = await connect();
 await useTheme(bridge);
 
 function on(id, action) {
-  document.getElementById(id).onclick = async () => {
+  const button = document.getElementById(id);
+  button.hidden = false; // erst jetzt hat ein Tipp eine Wirkung
+  button.onclick = async () => {
     try {
       await bridge.call('identity.token', {}); // ohne Zustimmung weiß die Seite nicht, was von dieser Person ist
       say(await action());

@@ -46,4 +46,5 @@ run(async () => {
   const context = await useTheme(bridge);
   service = String(context.settings?.dienst ?? '').replace(/\/$/, '');
   if (!service) throw new Error('In den Einstellungen des Plugins fehlt die Adresse des Dienstes');
+  $('oeffnen').hidden = false; // erst jetzt hat ein Tipp eine Wirkung
 });

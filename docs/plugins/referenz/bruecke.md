@@ -22,6 +22,8 @@ Das SDK ist eine Datei zum Hineinkopieren: [Das SDK](../README.md#das-sdk). Meth
 | `bridge.on('context.changed', fn)` | meldet einen neuen Kontext, etwa bei Wechsel zu dunkler Darstellung. Rückgabe: Funktion zum Abmelden |
 | `bridge.close()` | beendet die Brücke; danach scheitert jeder Aufruf mit `closed` |
 
+Zeige Knöpfe erst nach `connect()`, etwa mit `hidden` im HTML: Vorher ist die Seite schon zu sehen, ein Tipp ginge aber verloren.
+
 `connect()` funktioniert nur im Rahmen der App. Öffnest du die HTML-Datei direkt, kommt nach 10 Sekunden `timeout`.
 
 ### Ohne Testverein ausprobieren

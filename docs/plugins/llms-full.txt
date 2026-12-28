@@ -1466,7 +1466,7 @@ Datei `index.html`:
   <body>
     <main>
       <p id="fehler" role="alert"></p>
-      <button id="anfangen">Belege öffnen</button>
+      <button id="anfangen" hidden>Belege öffnen</button>
       <form id="formular" hidden>
         <label>Wofür <input name="zweck" required maxlength="100"></label>
         <label>Foto oder PDF <input name="datei" type="file" accept="image/jpeg,image/png,application/pdf" required></label>
@@ -1587,6 +1587,7 @@ $('anfangen').onclick = () => run(async () => {
 run(async () => {
   bridge = await connect();
   await useTheme(bridge);
+  $('anfangen').hidden = false; // erst jetzt hat ein Tipp eine Wirkung
 });
 ```
 
@@ -2083,8 +2084,8 @@ Datei `index.html`:
   <body>
     <main>
       <p id="meldung" role="status"></p>
-      <button id="eintragen">Größe M eintragen</button>
-      <button id="loeschen" class="leise">Meine Daten löschen</button>
+      <button id="eintragen" hidden>Größe M eintragen</button>
+      <button id="loeschen" class="leise" hidden>Meine Daten löschen</button>
     </main>
     <script type="module" src="app.js"></script>
   </body>
@@ -2103,7 +2104,9 @@ const bridge = await connect();
 await useTheme(bridge);
 
 function on(id, action) {
-  document.getElementById(id).onclick = async () => {
+  const button = document.getElementById(id);
+  button.hidden = false; // erst jetzt hat ein Tipp eine Wirkung
+  button.onclick = async () => {
     try {
       await bridge.call('identity.token', {}); // ohne Zustimmung weiß die Seite nicht, was von dieser Person ist
       say(await action());
@@ -2828,7 +2831,7 @@ Datei `index.html`:
   <body>
     <main>
       <p id="meldung" role="alert"></p>
-      <button id="weiter">Etwas eintragen</button>
+      <button id="weiter" hidden>Etwas eintragen</button>
       <form id="formular" hidden>
         <label>Was bringst du mit? <input name="kuchen" required maxlength="80"></label>
         <label>Dein Name, für alle sichtbar <input name="name" required maxlength="200"></label>
@@ -2932,6 +2935,7 @@ $('formular').addEventListener('submit', (e) => {
 run(async () => {
   bridge = await connect();
   await useTheme(bridge);
+  $('weiter').hidden = false; // erst jetzt hat ein Tipp eine Wirkung
   await load();
 });
 ```
@@ -3443,6 +3447,8 @@ Das SDK ist eine Datei zum Hineinkopieren: [Das SDK](README.md#das-sdk). Methode
 | `bridge.call(methode, parameter)` | ruft eine Methode auf, Ergebnis als Promise. Parameter sind immer ein Objekt, notfalls `{}` |
 | `bridge.on('context.changed', fn)` | meldet einen neuen Kontext, etwa bei Wechsel zu dunkler Darstellung. Rückgabe: Funktion zum Abmelden |
 | `bridge.close()` | beendet die Brücke; danach scheitert jeder Aufruf mit `closed` |
+
+Zeige Knöpfe erst nach `connect()`, etwa mit `hidden` im HTML: Vorher ist die Seite schon zu sehen, ein Tipp ginge aber verloren.
 
 `connect()` funktioniert nur im Rahmen der App. Öffnest du die HTML-Datei direkt, kommt nach 10 Sekunden `timeout`.
 

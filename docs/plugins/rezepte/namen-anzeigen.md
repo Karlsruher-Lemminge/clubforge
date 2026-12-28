@@ -63,7 +63,7 @@ Datei `index.html`:
   <body>
     <main>
       <p id="meldung" role="alert"></p>
-      <button id="weiter">Etwas eintragen</button>
+      <button id="weiter" hidden>Etwas eintragen</button>
       <form id="formular" hidden>
         <label>Was bringst du mit? <input name="kuchen" required maxlength="80"></label>
         <label>Dein Name, für alle sichtbar <input name="name" required maxlength="200"></label>
@@ -167,6 +167,7 @@ $('formular').addEventListener('submit', (e) => {
 run(async () => {
   bridge = await connect();
   await useTheme(bridge);
+  $('weiter').hidden = false; // erst jetzt hat ein Tipp eine Wirkung
   await load();
 });
 ```

@@ -21,6 +21,7 @@
 &lt;h2&gt;Behoben&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Mitgliederverwaltung:&lt;/strong&gt; Unverändertes Speichern der Feldauswahl schaltet den täglichen Abgleich nicht mehr ab.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Vorlagen für Plugins:&lt;/strong&gt; Startknöpfe erscheinen erst, wenn die Seite bereit ist; ein früher Tipp ging sonst verloren.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
   <entry>

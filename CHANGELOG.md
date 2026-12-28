@@ -21,6 +21,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Behoben
 
 - **Mitgliederverwaltung:** Unverändertes Speichern der Feldauswahl schaltet den täglichen Abgleich nicht mehr ab.
+- **Vorlagen für Plugins:** Startknöpfe erscheinen erst, wenn die Seite bereit ist; ein früher Tipp ging sonst verloren.
 
 ## [0.8.18] - 2026-12-28
 

@@ -57,7 +57,7 @@ Datei `index.html`:
   <body>
     <main>
       <p id="fehler" role="alert"></p>
-      <button id="anfangen">Belege öffnen</button>
+      <button id="anfangen" hidden>Belege öffnen</button>
       <form id="formular" hidden>
         <label>Wofür <input name="zweck" required maxlength="100"></label>
         <label>Foto oder PDF <input name="datei" type="file" accept="image/jpeg,image/png,application/pdf" required></label>
@@ -178,6 +178,7 @@ $('anfangen').onclick = () => run(async () => {
 run(async () => {
   bridge = await connect();
   await useTheme(bridge);
+  $('anfangen').hidden = false; // erst jetzt hat ein Tipp eine Wirkung
 });
 ```
 
