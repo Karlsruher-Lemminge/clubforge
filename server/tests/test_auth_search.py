@@ -26,11 +26,23 @@ def test_refresh_rotation_and_reuse_detection(client):
     assert r1.status_code == 200, r1.text
     new = r1.json()["refresh_token"]
     assert new != raw
-    # altes Token erneut vorgelegt → Sitzung gilt als kompromittiert und wird beendet
+    # Antwort verloren: Das vorige Token gilt weiter, auch mehrmals, solange niemand mit dem neuen erneuert hat
     r2 = client.post("/api/v1/auth/refresh", json={"refresh_token": raw})
-    assert r2.status_code == 401 and r2.json()["code"] == "session_revoked"
-    r3 = client.post("/api/v1/auth/refresh", json={"refresh_token": new})
-    assert r3.status_code == 401 and r3.json()["code"] == "session_revoked"
+    r3 = client.post("/api/v1/auth/refresh", json={"refresh_token": raw})
+    assert (r2.status_code, r3.status_code) == (200, 200)
+    # Zwei Seiten mit derselben Sitzung (Diebstahl): Wer das überholte Token vorlegt, beendet sie für beide
+    for old in (new, r3.json()["refresh_token"]):
+        r = client.post("/api/v1/auth/refresh", json={"refresh_token": old})
+        assert r.status_code == 401 and r.json()["code"] == "session_revoked"
+
+
+def test_refresh_after_lost_answer_ends_with_the_next_rotation(client):
+    _, raw = create_session(PERSONAS["ole"], "native", device="pytest")
+    client.post("/api/v1/auth/refresh", json={"refresh_token": raw})  # Antwort kam nie an
+    got = client.post("/api/v1/auth/refresh", json={"refresh_token": raw}).json()["refresh_token"]
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": got}).status_code == 200
+    r = client.post("/api/v1/auth/refresh", json={"refresh_token": raw})
+    assert r.status_code == 401 and r.json()["code"] == "session_revoked"
 
 
 def test_revoked_session_rejects_access_token(client, owner):

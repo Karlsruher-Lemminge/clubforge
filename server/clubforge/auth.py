@@ -165,7 +165,8 @@ class Principal:
 def _load_session(raw: str, rotate: bool, client: dict | None = None,
                   touch: bool = True) -> tuple[Principal, str | None]:
     """Prüft ein Sitzungstoken `<sid>.<secret>`. Mit rotate wird ein neues Secret ausgegeben;
-    ein bereits verbrauchtes Secret beendet die Sitzung (Erkennung gestohlener Refresh-Tokens). `client` (client_info)
+    ein verbrauchtes Secret beendet die Sitzung (Erkennung gestohlener Refresh-Tokens), außer dem direkt vorigen:
+    Reißt die Verbindung ab, bevor die Antwort ankommt, kennt das Gerät nur dieses. `client` (client_info)
     aktualisiert Version und Plattform in derselben Anweisung; fehlt eine Angabe, bleibt der alte Wert.
     Ohne touch bleibt die Sitzung unverändert, also auch ohne Zeitpunkt der letzten Nutzung."""
     try:
@@ -187,8 +188,9 @@ def _load_session(raw: str, rotate: bool, client: dict | None = None,
             fail = Problem(401, "invalid_session")
         elif s.revoked_at is not None:
             fail = Problem(401, "session_revoked", s.revoked_reason or "")
-        elif rotate and s.token_hash != h:
-            # Ein verbrauchtes Secret (auch älter als eine Rotation) zeigt ein kopiertes Refresh-Token: Sitzung beenden.
+        elif rotate and h not in (s.token_hash, s.prev_token_hash):
+            # Ein verbrauchtes Secret zeigt ein kopiertes Refresh-Token: Sitzung beenden. Auch nach einem Diebstahl des
+            # vorigen: Es macht das ausgegebene ungültig, und wer das vorlegt, landet hier.
             # Die Sitzungs-ID allein kennt nur, wer ein Token dieser Sitzung hatte.
             revoke_reason = "token_reuse"
         elif s.token_hash != h:
@@ -213,9 +215,9 @@ def _load_session(raw: str, rotate: bool, client: dict | None = None,
                       "exp": min(now + timedelta(days=settings.session_idle_days), s.max_expires_at)}
             if rotate:
                 new_secret = secrets.token_urlsafe(32)
-                conn.execute(text(f"""UPDATE session SET prev_token_hash = token_hash, token_hash = :h, {seen},
+                conn.execute(text(f"""UPDATE session SET prev_token_hash = :prev, token_hash = :h, {seen},
                                       last_used_at = now(), expires_at = :exp WHERE id = :id"""),
-                             {**params, "h": _hash(new_secret)})
+                             {**params, "prev": h, "h": _hash(new_secret)})
                 new_raw = f"{sid}.{new_secret}"
             elif touch:
                 conn.execute(text(f"UPDATE session SET {seen}, last_used_at = now(), expires_at = :exp WHERE id = :id"),
