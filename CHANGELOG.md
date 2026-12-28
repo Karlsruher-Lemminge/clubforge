@@ -14,7 +14,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Gruppen beim Anlegen eines Termins:** Wer in mehr als zehn Gruppen ist, sieht die gewählten und zuletzt verwendeten; alle übrigen stehen in
   einer Liste mit Suche.
 - **Einführung:** Der Schritt mit den Gruppen zeigt auch, wo du schon dabei bist. Dort kannst du auch gleich wieder austreten.
-- **Kalender, „Meine“:** Zeigt jetzt auch Termine, für die du verantwortlich bist, auch ohne eigene Zusage.
+- **Kalender, „Meine“:** Zeigt jetzt auch Termine, für die du verantwortlich bist, auch ohne eigene Zusage. Das gilt auch für ältere Termine, die
+  die App erst beim Zurückblättern lädt.
 
 ## [0.8.19] - 2026-12-28
 
