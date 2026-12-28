@@ -1,8 +1,9 @@
 """Grenze für Anfragen, die gerade gelesen werden: FastAPI liest den JSON-Inhalt, bevor es die Anmeldung prüft. Ohne
 Grenze füllten viele offene Anfragen den Speicher der API, auch ohne Konto.
 
-Der Inhalt zählt ab dem ersten Byte bis zur Antwort, je Adresse und für alle zusammen, und muss in `READ_S` ankommen.
-Ausgenommen sind Uploads: Sie lesen erst nach der Anmeldung und haben eigene Grenzen (`files.receiving`, `videos`)."""
+Der Inhalt zählt ab dem ersten Byte bis zur Antwort, je Anschluss und für alle zusammen, und muss in `READ_S` ankommen.
+Gezählt wird, was er ausgepackt belegt: Aus 5 MB leerer Objekte werden sonst über 100 MB. Ausgenommen ist, was erst nach
+der Anmeldung liest und eigene Grenzen hat (Dateien, Videos, Plugin-Pakete)."""
 
 import asyncio
 import re
@@ -11,9 +12,15 @@ from collections import Counter
 from starlette.requests import HTTPConnection
 
 from .errors import Problem, problem_handler
+from .login_email import _client_ip
 
 PER_ADDRESS, TOTAL, READ_S = 40 * 1024 * 1024, 300 * 1024 * 1024, 60
-UPLOADS = re.compile(r"/api/v1/(files(/face-check|/videos)?|plugins/[^/]+/files/[^/]+)")
+UPLOADS = re.compile(r"/api/v1/(files(/face-check|/videos)?|plugins/[^/]+/files/[^/]+|admin/plugins)")
+
+
+def weight(raw: bytes) -> int:
+    """Geschätzter Speicher des ausgepackten JSON"""
+    return len(raw) + 160 * raw.count(b"{") + 88 * raw.count(b"[") + 32 * raw.count(b",")
 
 
 class BodyBudget:
@@ -25,7 +32,7 @@ class BodyBudget:
     async def __call__(self, scope, receive, send) -> None:
         if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS") or UPLOADS.fullmatch(scope["path"]):
             return await self.app(scope, receive, send)
-        who, mine, body = (scope.get("client") or ("",))[0], 0, bytearray()
+        who, mine, body = _client_ip(HTTPConnection(scope)), 0, bytearray()
 
         async def refuse() -> None:
             await (await problem_handler(HTTPConnection(scope), Problem(
@@ -40,7 +47,7 @@ class BodyBudget:
                         msg = await receive()
                         if msg["type"] == "http.disconnect":
                             return None
-                        n = len(msg.get("body", b""))
+                        n = weight(msg.get("body", b""))
                         if self.used[who] + n > self.per_address or self.sum + n > self.total:
                             return await refuse()
                         mine, self.sum = mine + n, self.sum + n

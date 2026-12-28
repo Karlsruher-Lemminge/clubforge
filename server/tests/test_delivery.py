@@ -617,14 +617,15 @@ def test_outdated_cancellations_are_dropped(owner, member, receiver):
     assert (row(owner, off).status, row(owner, off).reason) == ("suppressed", "outdated")
     assert row(owner, on).status == "sent"
     sent = 1
-    for _ in range(delivery.CANCEL_MAX + 1):
+    for _ in range(delivery.REPEAT_MAX + 1):
         did = make_delivery(owner, member, rule_key="occurrence_uncancelled")
         with owner.begin() as c:
             c.execute(text("UPDATE notification_delivery SET target_url = :u WHERE id = :i"),
                       {"u": f"/events/{occ}", "i": did})
         go(did)
         sent += row(owner, did).status == "sent"
-    assert sent == delivery.CANCEL_MAX and row(owner, did).reason == "repeated"
+    last = row(owner, did)  # die letzte gilt und kommt später, ohne als Fehlversuch zu zählen
+    assert sent == delivery.REPEAT_MAX and (last.status, last.reason, last.attempts) == ("pending", "repeated", 0)
 
 
 def test_inactive_member_gets_nothing(owner, receiver):

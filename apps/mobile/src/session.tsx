@@ -361,6 +361,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         // Keine Sitzung (mehr): Waren lokale Daten einer Person offen, gehören sie niemandem mehr und werden gelöscht
         // (nativ hat `wipe` das bei beendeter Sitzung schon getan; im Web fehlt dann z. B. nur das Cookie)
         diag.setOwner(null);
+        if (known) keepSharesFor(known);
         await release(known && (auth.lastMember() ?? known) === known ? 'drop' : 'keep');
         const lost = !!known && wasLost(known);
         shownRef.current = null;

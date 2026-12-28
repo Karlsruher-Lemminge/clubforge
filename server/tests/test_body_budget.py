@@ -2,7 +2,7 @@
 
 import asyncio
 
-from clubforge.body_budget import BodyBudget
+from clubforge.body_budget import BodyBudget, weight
 
 
 def ask(app, body: list[bytes], path: str = "/api/v1/commands/x", who: str = "a", stall: bool = False):
@@ -40,6 +40,21 @@ def test_limits_per_address_and_in_total():
         hold.set()
         await task
         assert seen == [b"12345678"] and app.sum == 0 and not app.used
+
+    asyncio.run(run())
+
+
+def test_unpacked_size_counts_and_ipv6_by_network():
+    assert weight(b"[" + b"{}," * 1000 + b"{}]") > 72 * 1000 and weight(b"x" * 1000) == 1000
+
+    async def run():
+        async def inner(scope, receive, send):
+            seen.append(dict(app.used))
+
+        seen: list[dict] = []
+        app = BodyBudget(inner)
+        await ask(app, [b"abc"], who="2001:db8::1:2")[0]
+        assert seen == [{"2001:db8::/64": 3}]
 
     asyncio.run(run())
 

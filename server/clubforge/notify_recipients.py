@@ -1232,7 +1232,7 @@ def personal_key_created(ctx: Ctx) -> Iterable[Notice]:
     if k is None:
         return
     loc = _loc(ctx, k.member_id)
-    yield Notice(k.member_id, _L(loc, "notify.personal_key", "Neuer Key „{name}“", name=k.name),
+    yield Notice(k.member_id, _L(loc, "notify.personal_key", "Neuer Schlüssel „{name}“", name=k.name),
                  _L(loc, "notify.personal_key_body",
                     "Ein Programm kann damit bis {day} in deinem Namen auf den Verein zugreifen. Warst du das nicht? "
                     "Dann widerrufe ihn unter Ich › Zugriff für Programme und sag dem Verein Bescheid.",

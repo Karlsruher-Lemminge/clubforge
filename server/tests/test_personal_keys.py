@@ -215,7 +215,7 @@ def test_mail_and_bell_for_every_key(client, owner, paula):
     finally:
         mailpit("/api/v1/messages", "DELETE", json={"IDs": [msg["ID"]]})
     bell = q(owner, "SELECT title, target_url FROM notification WHERE member_id = :m", m=paula)
-    assert bell == [("Neuer Key „Kalender-Skript“", "/profile/programs")]
+    assert bell == [("Neuer Schlüssel „Kalender-Skript“", "/profile/programs")]
 
 
 # ---------------------------------------------------------------- Wirksam ist die Schnittmenge

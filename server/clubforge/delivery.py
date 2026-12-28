@@ -48,7 +48,12 @@ LEASE = timedelta(minutes=5)
 BACKOFF = (timedelta(seconds=30), timedelta(minutes=2), timedelta(minutes=10), timedelta(hours=1))
 MAX_ATTEMPTS = 5
 CANCEL_RULES = ("occurrence_cancelled", "occurrence_uncancelled")
-CANCEL_MAX = 4  # je Person, Termin und Kanal in einer Stunde; die Glocke zeigt alle
+# Je Person, Termin und Kanal gehen in REPEAT_WINDOW höchstens REPEAT_MAX hinaus, danach später nur die letzte; die
+# Glocke zeigt alle
+REPEAT_RULES = {**dict.fromkeys(CANCEL_RULES, CANCEL_RULES), "occurrence_changed": ("occurrence_changed",),
+                "responsible_assigned": ("responsible_assigned",)}
+LATER = "repeated"
+REPEAT_MAX, REPEAT_WINDOW = 4, timedelta(hours=1)
 NEWS_RULES = ("news_new", "news_important")
 BUNDLE_WINDOW = timedelta(minutes=2)
 STALE = {"push": timedelta(hours=6), "mail": timedelta(days=3)}  # danach ist ein Hinweis nur noch Lärm
@@ -58,7 +63,7 @@ SUB_MAX_FAILURES = 5  # dauerhaft abgelehnte Versuche, bevor ein Abo gelöscht w
 
 @dataclass
 class Outcome:
-    status: str  # sent | suppressed | failed | retry
+    status: str  # sent | suppressed | failed | retry | later
     reason: str | None = None
     error: str | None = None
 
@@ -89,6 +94,8 @@ def deliver_due(now: datetime | None = None, *, only: list[UUID] | None = None, 
 
 def _finish(d, out: Outcome, now: datetime) -> None:
     status, not_before = out.status, d.not_before
+    if status == "later":  # kein Fehlversuch
+        status, not_before = "pending", now + REPEAT_WINDOW
     if status == "retry":
         if d.attempts >= MAX_ATTEMPTS:
             status, out.reason = "failed", "max_attempts"
@@ -97,17 +104,19 @@ def _finish(d, out: Outcome, now: datetime) -> None:
     with engine.begin() as conn:
         conn.execute(
             text("""UPDATE notification_delivery SET reason = :r, last_error = :e, not_before = :nb,
+                      attempts = attempts - CAST(:later AS integer),
                       status = CASE WHEN :s <> 'pending' AND sent_at IS NOT NULL THEN 'sent' ELSE :s END,
                       sent_at = CASE WHEN :s = 'sent' THEN coalesce(sent_at, :now) ELSE sent_at END, updated_at = now()
                     WHERE id = :id"""),
-            {"s": status, "r": out.reason, "e": out.error, "nb": not_before, "now": now, "id": d.id})
+            {"s": status, "r": out.reason, "e": out.error, "nb": not_before, "now": now, "id": d.id,
+             "later": out.status == "later"})
 
 
 def _process(d, now: datetime, signer: Vapid02 | None, extra_hosts: frozenset[str] | None) -> Outcome:
     with engine.begin() as conn:  # nur lesen und vorbereiten; das Netz kommt nach dem Commit
         skip = _precheck(conn, d, now)
         if skip:
-            return Outcome("suppressed", skip)
+            return Outcome("later" if skip == LATER else "suppressed", skip)
         prepared = _prepare_push(conn, d, now) if d.channel == "push" else _prepare_mail(conn, d)
     if isinstance(prepared, Outcome):
         return prepared
@@ -160,25 +169,25 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
                         WHERE n.id::text = :n AND b.member_id = :m"""), {"n": nid, "m": d.member_id}).first():
             return "blocked"
     if d.rule_key in CANCEL_RULES and d.target_url and d.target_url.startswith("/events/"):
-        # Inzwischen zurückgenommen oder wieder abgesagt: Diese Mitteilung stimmt nicht mehr. Von mehreren wartenden
-        # geht nur die letzte hinaus, und wer im Wechsel absagt und zurücknimmt, löst nicht beliebig viele aus
+        # Inzwischen zurückgenommen oder wieder abgesagt: Diese Mitteilung stimmt nicht mehr
         off = conn.execute(text("SELECT cancelled_at IS NOT NULL FROM occurrence WHERE id = CAST(:o AS uuid)"),
                            {"o": d.target_url.removeprefix("/events/")}).scalar()
         if off is None or off != (d.rule_key == "occurrence_cancelled"):
             return "outdated"
+    if d.rule_key in REPEAT_RULES and d.target_url:
+        # `newer` nur bei gleicher Art: Ereignisse eines Stapels tragen dieselbe Zeit, sonst fiele die gültige weg
         same = conn.execute(text("""
-            SELECT count(*) FILTER (WHERE (created_at, id) > (:at, :id)) AS newer,
-                   count(*) FILTER (WHERE status = 'sent' AND sent_at > CAST(:now AS timestamptz) - interval '1 hour'
-                                      AND id <> :id) AS sent
+            SELECT count(*) FILTER (WHERE rule_key = :k AND (created_at, id) > (:at, :id)) AS newer,
+                   count(*) FILTER (WHERE status = 'sent' AND sent_at > :since AND id <> :id) AS sent
             FROM notification_delivery
             WHERE member_id = :m AND channel = :c AND target_url = :u AND rule_key = ANY(:r)
               AND created_at > CAST(:at AS timestamptz) - interval '3 days'"""),
-            {"at": d.created_at, "id": d.id, "now": now, "m": d.member_id, "c": d.channel, "u": d.target_url,
-             "r": list(CANCEL_RULES)}).one()
-        if same.newer:
+            {"at": d.created_at, "id": d.id, "since": now - REPEAT_WINDOW, "m": d.member_id, "c": d.channel,
+             "u": d.target_url, "k": d.rule_key, "r": list(REPEAT_RULES[d.rule_key])}).one()
+        if same.newer and (d.rule_key in CANCEL_RULES or same.sent >= REPEAT_MAX):
             return "outdated"
-        if same.sent >= CANCEL_MAX:
-            return "repeated"
+        if same.sent >= REPEAT_MAX:
+            return LATER
     # Push fragt sonst nicht nach dem Lesestand; hat ein Gerät sie schon, kann sie dort gelesen sein
     check_read = d.only_if_unread or d.sent_at is not None
     if d.message_id is not None:
