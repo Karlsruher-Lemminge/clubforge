@@ -21,6 +21,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Behoben
 
 - **Mitgliederverwaltung:** Unverändertes Speichern der Feldauswahl schaltet den täglichen Abgleich nicht mehr ab.
+- **App für iPhone und Android:** Bei der Suche in der Verwaltung und bei „Mitglied hinzufügen“ rückt das Feld jetzt nach oben, die Treffer
+  sind zu sehen. Ein Tipp auf einen Tag im Kalender springt zu dessen Terminen.
 - **Vorlagen für Plugins:** Startknöpfe erscheinen erst, wenn die Seite bereit ist; ein früher Tipp ging sonst verloren.
 
 ## [0.8.18] - 2026-12-28

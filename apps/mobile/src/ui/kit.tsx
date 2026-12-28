@@ -499,13 +499,9 @@ function useScrollTo(ref: RefObject<ScrollView | null>): (node: View | null) => 
       (node as unknown as { scrollIntoView?: (o: object) => void }).scrollIntoView?.({ block: 'start', behavior: 'smooth' });
       return;
     }
-    const inner = (ref.current as unknown as { getInnerViewNode?: () => number } | null)?.getInnerViewNode?.();
-    if (inner == null) return;
-    node.measureLayout(
-      inner,
-      (_x, y) => ref.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }),
-      () => undefined,
-    );
+    // `measureLayout` mit der Nummer des Inhalts gibt es in der neuen Architektur nicht mehr; Bildschirmkoordinaten gehen überall
+    const area = ref.current as unknown as { getInnerViewRef?: () => View | null } | null;
+    area?.getInnerViewRef?.()?.measureInWindow((_cx, top) => node.measureInWindow((_x, y) => ref.current?.scrollTo({ y: Math.max(0, y - top - 8), animated: true })));
   }, [ref]);
 }
 
