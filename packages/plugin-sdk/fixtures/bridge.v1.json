@@ -378,6 +378,14 @@
    "result": {}
   },
   {
+   "method": "ui.share",
+   "params": {
+    "text": "Bitte tragt bis Sonntag ein, wann ihr könnt.",
+    "target": "mai"
+   },
+   "result": {}
+  },
+  {
    "method": "ui.openExternal",
    "params": {
     "url": "https://example.org/form?x=1"
@@ -480,6 +488,13 @@
    "method": "ui.navigate",
    "params": {
     "path": "/\\example.org"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.share",
+   "params": {
+    "text": "Zwei\nZeilen"
    }
   },
   {
