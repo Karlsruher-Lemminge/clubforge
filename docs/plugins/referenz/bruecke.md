@@ -114,6 +114,7 @@ abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
 | [`stats.series`](#statsseries) | `stats:read` | nein | nein |
 | [`stats.commitments`](#statscommitments) | `stats:pseudonymous` | nein | nein |
 | [`ui.toast`](#uitoast) | – | ja | nein |
+| [`ui.share`](#uishare) | – | ja | ja |
 | [`ui.resize`](#uiresize) | – | ja | nein |
 | [`ui.navigate`](#uinavigate) | – | ja | nein |
 | [`ui.openExternal`](#uiopenexternal) | – | ja | ja |
@@ -895,6 +896,33 @@ Besondere Fehler: `cancelled` (Nein; gilt bis zum Neuladen für alle Links des P
 
 ```js
 await bridge.call('ui.openExternal', { url: 'https://halle.example.org/plan' });
+```
+
+## `ui.share`
+
+Öffnet den Dialog „App teilen“. Die Person wählt einen Chat, dort liegt dein Text mit dem Link auf die Seite als Entwurf. Sie kann ihn ändern und
+sendet ihn selbst; ein Plugin sendet damit nie etwas. Im Chat erscheint statt der Adresse eine Karte. Wer die App nicht öffnen darf, sieht dort
+weder ihren Namen noch ihren Inhalt.
+
+<!-- erzeugt: methode ui.share -->
+Recht: keines. Bei `identity: none`: ja. Dialog der App: ja, der Aufruf wartet ohne Frist.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `text` | nein | Text, 1 bis 500 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Vorschlag für die Nachricht in einer Zeile; der Link kommt darunter |
+| `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Landet als `?target=` im Link auf die Seite |
+
+**Ergebnis**: `{}`.
+<!-- Ende erzeugt -->
+
+Besondere Fehler: `cancelled` (Dialog geschlossen; die Person kann es gleich wieder versuchen), `busy`, `unavailable`, wenn die Seite im Browser
+außerhalb der App läuft, und `unknown_method` bei einem älteren clubforge. Rufe die Methode nur auf einen Knopfdruck auf. Bei den letzten beiden
+Fehlern verweist du auf das Teilen-Symbol oben rechts neben dem Namen der App.
+
+```js
+await bridge.call('ui.share', { text: 'Bitte tragt bis Sonntag ein, wann ihr könnt.', target: 'mai' });
 ```
 
 ## `ui.resize`

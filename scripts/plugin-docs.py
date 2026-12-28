@@ -245,6 +245,8 @@ BRIDGE = {
     "name": "Name",
     "ui.toast:text": "Text in einer Zeile",
     "ui.toast:kind": "Art; Vorgabe `info`",
+    "ui.share:text": "Vorschlag für die Nachricht in einer Zeile; der Link kommt darunter",
+    "ui.share:target": "Landet als `?target=` im Link auf die Seite",
     "ui.resize:height": "Höhe in Pixeln",
     "path": "Pfad in der App, etwa `/calendar`; nicht unter `/plugins` und `/api`",
     "url": "Vollständige Adresse mit `https`",

@@ -228,7 +228,8 @@ Profil. Ihn sieht nur, wer die Seite öffnen darf. Alle Stellen: [Stellen und Bl
 
 Jede Seite hat außerdem eine feste Adresse, `https://verein.example.org/plugin/<id>/<seite>`, hier `/plugin/hallo/start`. Verlinke sie zum
 Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?target=…` öffnest du etwas Bestimmtes; die Seite liest
-den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`.
+den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`. In einem Chat erscheint die Adresse als Karte mit dem Namen der App. Oben rechts
+hat jede Seite ein Symbol zum Teilen, einen eigenen Knopf mit fertigem Text baust du mit [`ui.share`](referenz/bruecke.md#uishare).
 
 ### Am Handy
 
@@ -238,6 +239,7 @@ die Seite geöffnet wird, dann startet sie mit derselben Brücke und demselben `
 
 - Nach 60 Minuten, nach dem Neuladen oder wenn sich die Person in der App abmeldet, ist Schluss. Die Meldung führt zurück in die App.
 - `ui.navigate` wechselt nur zwischen Seiten deines Plugins. Andere Seiten von clubforge gibt es dort nicht.
+- `ui.share` antwortet mit `unavailable`. Teilen geht in der App über das Symbol neben dem Namen der Seite.
 - Ohne Netz bleibt der Menüeintrag stehen, die Seite öffnet sich nicht.
 
 ## Was du brauchst

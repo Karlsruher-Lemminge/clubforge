@@ -57,7 +57,18 @@ export interface PluginBlocks {
   slots: { slot: BlockSlot; block: string }[];
   pages: { id: string; title: ManifestText; blocks: string[]; cards: PluginCard[] }[];
 }
+/** Seite, auf die ein Link im Chat zeigen kann, auch ohne Eintrag im Menü */
+export interface PluginApp {
+  slug: string;
+  name: ManifestText;
+  page: string;
+  icon: PluginIcon | null;
+  /** Gruppe, der das Plugin gehört (`private_group`) */
+  group: string | null;
+}
 export interface PluginEntries {
+  /** `null`: Auszug fehlt oder ist älter als dieses Feld */
+  apps: PluginApp[] | null;
   entries: PluginEntry[];
   cards: PluginCard[];
   plugins: PluginBlocks[];
@@ -76,7 +87,7 @@ const icon = (v: unknown): PluginIcon | null => PLUGIN_ICONS.find((x) => x === v
 
 /** Antwort von `GET /plugins` → was App und Menü zeigen. Jede Seite steht einmal im Menü, auch wenn mehrere Stellen sie nennen. */
 export function pluginEntries(answer: unknown): PluginEntries {
-  const out: PluginEntries = { entries: [], cards: [], plugins: [] };
+  const out = { apps: [] as PluginApp[], entries: [], cards: [], plugins: [] } satisfies PluginEntries as PluginEntries & { apps: PluginApp[] };
   for (const p of list(answer)) {
     const slug = id(p.slug);
     const name = text(p.name);
@@ -86,6 +97,8 @@ export function pluginEntries(answer: unknown): PluginEntries {
       const [page, title, url] = [id(x.id), text(x.title), extHttpsUrl(x.url)];
       if (page && title && (x.kind === 'app' || x.kind === 'blocks' || (x.kind === 'link' && url))) pages.set(page, { title, url: x.kind === 'link' ? url : null });
     }
+    const group = isObj(p.group) && typeof p.group.name === 'string' ? p.group.name : null;
+    for (const page of pages.keys()) out.apps.push({ slug, name, page, icon: icon(list(p.slots).find((s) => s.page === page && s.icon)?.icon), group });
     if (typeof p.submissions === 'number' && p.submissions > 0) out.entries.push({ slug, name, page: '', title: SUBMISSIONS, icon: 'mail', url: null, submissions: true });
     const groupIds = Array.isArray(p.group_ids) ? p.group_ids.filter((g) => typeof g === 'string') : null;
     const card = (block: unknown, slot: PluginCard['slot']): PluginCard | null => {
@@ -177,8 +190,9 @@ export function readPluginEntries(rows: readonly { id: string; body: string | nu
   const kept = parse(rows.find((r) => r.id === PLUGINS_ANSWER)?.body);
   const off = parse(rows.find((r) => r.id === PLUGINS_OFF)?.body);
   const on = (x: { slug: string }) => !Array.isArray(off) || !off.includes(x.slug);
-  if (!isObj(kept)) return { entries: [], cards: [], plugins: [] };
+  if (!isObj(kept)) return { apps: null, entries: [], cards: [], plugins: [] };
   return {
+    apps: Array.isArray(kept.apps) ? (list(kept.apps) as unknown as PluginApp[]).filter(on) : null,
     entries: (list(kept.entries) as unknown as PluginEntry[]).filter(on),
     cards: (list(kept.cards) as unknown as PluginCard[]).filter(on),
     // fehlt in Auszügen von vor 0.8.7

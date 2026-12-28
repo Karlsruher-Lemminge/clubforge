@@ -39,6 +39,8 @@ export interface HostUi {
   navigate(path: string): void;
   /** Zeigt das vollständige Ziel und öffnet es erst nach Bestätigung */
   openExternal(url: string): Promise<boolean>;
+  /** Fragt, in welchen Chat; `false`: abgebrochen. Fehlt, wo es keine Chats gibt */
+  share?(text: string | undefined, target: string | undefined): Promise<boolean>;
   /** Hosts des Vereins: Ein Link dorthin trüge im Dialog die vertraute Adresse */
   ownHosts: readonly string[];
   /** Plugin oder Seite gibt es für die Person nicht mehr (abgeschaltet, entfernt, Freigabe weg): Seite schließen */
@@ -151,6 +153,12 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
     },
     'ui.navigate': async (p) => {
       host.navigate(p.path);
+      return {};
+    },
+    // Ein Abbruch gilt nur für dieses Mal: Den Dialog öffnet meist ein Knopf auf der Seite
+    'ui.share': async (p) => {
+      if (!host.share) throw new BridgeError('unavailable');
+      if (!(await host.share(p.text, p.target))) throw new BridgeError('cancelled');
       return {};
     },
     'ui.openExternal': async (p) => {

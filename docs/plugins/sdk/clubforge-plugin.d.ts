@@ -576,6 +576,10 @@ export declare const METHODS: {
     } & Partial<{
         kind: "info" | "success" | "error";
     }>, {} & Partial<{}>>;
+    'ui.share': Method<{} & Partial<{
+        text: string;
+        target: string;
+    }>, {} & Partial<{}>>;
     'ui.resize': Method<{
         height: number;
     } & Partial<{}>, {} & Partial<{}>>;

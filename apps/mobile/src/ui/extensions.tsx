@@ -32,7 +32,7 @@ type Shown = ExtBlock & {
   fixed?: { page: string | null };
 };
 
-const ICONS: Record<PluginIcon, IconType> = {
+export const PLUGIN_ICON: Record<PluginIcon, IconType> = {
   calendar: CalendarDays, chart: ChartColumn, clipboard: ClipboardList, clock: Clock, file: FileText, flag: Flag, image: ImageIcon, info: Info, key: KeyRound,
   list: ListIcon, mail: Mail, map: MapPin, message: MessageCircle, receipt: Receipt, settings: Settings, shield: Shield, users: Users, wrench: Wrench,
 };
@@ -343,7 +343,7 @@ export function useMenuItems(): { items: MenuItem[]; isLoading: boolean } {
         const name = manifestText(e.name, locale);
         const title = manifestText(e.title, locale);
         // Heißt die Seite wie das Plugin, stünde sonst zweimal dasselbe da
-        return { key: `${e.slug}-${e.submissions ? 'einsendungen' : e.page}`, title, subtitle: e.url ? link(name, e.url) : name === title ? undefined : name, icon: (e.icon && ICONS[e.icon]) || Plug, open: () => openEntry(e) };
+        return { key: `${e.slug}-${e.submissions ? 'einsendungen' : e.page}`, title, subtitle: e.url ? link(name, e.url) : name === title ? undefined : name, icon: (e.icon && PLUGIN_ICON[e.icon]) || Plug, open: () => openEntry(e) };
       }),
       ...extMenus(data).map((m) => ({ key: m.id, title: m.title, subtitle: link(m.source, m.url), icon: Plug, open: () => void Linking.openURL(m.url) })),
     ];

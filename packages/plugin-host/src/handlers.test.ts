@@ -36,6 +36,7 @@ function setup(answer: string[] | null | HostUi['consent'] = [], identity: 'requ
     resize: vi.fn<HostUi['resize']>(),
     navigate: vi.fn<HostUi['navigate']>(),
     openExternal: vi.fn<HostUi['openExternal']>(async () => true),
+    share: vi.fn<NonNullable<HostUi['share']>>(async () => true),
     ownHosts: ['verein.example.org'],
     gone: vi.fn<HostUi['gone']>(),
   };
@@ -113,7 +114,7 @@ describe('Token', () => {
 describe('Ohne Identität', () => {
   it('gibt es nur den Zugang und die Oberfläche', async () => {
     const { h, ui } = setup([], 'none');
-    expect(Object.keys(h).sort()).toEqual(['access.token', 'ui.navigate', 'ui.openExternal', 'ui.resize', 'ui.toast']);
+    expect(Object.keys(h).sort()).toEqual(['access.token', 'ui.navigate', 'ui.openExternal', 'ui.resize', 'ui.share', 'ui.toast']);
     expect(await h['access.token']!({}, ui)).toEqual(TOKEN);
     expect(setup().h['access.token']).toBeUndefined();
   });
@@ -326,6 +327,16 @@ describe('Statistik', () => {
 });
 
 describe('Oberfläche', () => {
+  it('Teilen: Abbrechen gilt nur für dieses Mal, ohne Chats gibt es das nicht', async () => {
+    const { h, ui, host } = setup();
+    host.share.mockResolvedValueOnce(false);
+    expect(await code(h['ui.share']!({ text: 'Bitte melden', target: 'meldung' }, ui))).toBe('cancelled');
+    expect(await code(h['ui.share']!({}, ui))).toBe('ok');
+    expect(host.share.mock.calls).toEqual([['Bitte melden', 'meldung'], [undefined, undefined]]);
+    const browser = pluginHandlers('auslagen', 'required', setup().api, { ...host, share: undefined });
+    expect(await code(browser['ui.share']!({}, ui))).toBe('unavailable');
+  });
+
   it('ein abgelehnter Link nach außen ist ein Abbruch', async () => {
     const { h, ui, host } = setup();
     expect(await code(h['ui.openExternal']!({ url: 'https://example.org/' }, ui))).toBe('ok');

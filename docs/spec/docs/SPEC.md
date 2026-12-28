@@ -611,6 +611,13 @@ Als Mitglied will ich in Fotos, Browser oder Dateien auf „Teilen“ tippen und
 - AK4: Bis zum Senden bleibt der Inhalt auf dem Gerät und kommt nicht ins Protokoll; hochgeladen werden Dateien erst im gewählten Chat, wie beim Anhängen. Abbrechen, Verlassen der Seite und Abmelden verwerfen ihn, sonst verfällt er nach einer Stunde. Wer nicht angemeldet ist, macht nach der Anmeldung weiter.
 - AK5: Web: `share_target` im Web-Manifest, das Formular nimmt der Service Worker an, nie der Server. Eine fremde Seite kann damit nur die Auswahl öffnen. Android: Activity für `SEND` und `SEND_MULTIPLE`, die keine eigenen Dateien der App annimmt. iOS: Share Extension mit App-Gruppe.
 
+**F-CHAT-13: Vereins-Apps und eigene Seiten im Chat**
+Als Mitglied will ich andere auf eine App des Vereins hinweisen, damit sie sie mit einem Tipp öffnen.
+- AK1: Jede App hat oben rechts „Teilen“: in den Chat ihrer Gruppe (falls sie einer gehört und ich dort schreiben darf), in einen anderen Chat oder als Link. Text und Link kommen als Entwurf in den Chat, gesendet wird nur durch die Person. Ein Plugin kann den Dialog mit einem Textvorschlag öffnen (`ui.share`), aber nie selbst senden.
+- AK2: Ein Link auf eine App erscheint in der Nachricht als Karte mit Symbol, Namen und Gruppe, auch wenn jemand die Adresse nur einfügt. Steht sie am Ende, ersetzt die Karte sie.
+- AK3: Wer die App nicht nutzen darf, sieht „App des Vereins“ und „Für dich nicht freigegeben“, nie Namen oder Gruppe. Der Link gibt niemandem Zugriff.
+- AK4: Links auf Seiten des eigenen Vereins (Termine, Neuigkeiten, Gruppen, Chats, Mitglieder, Vereinsseiten, Apps) öffnen in der App statt in einem neuen Fenster, auch in Beschreibungen und Neuigkeiten.
+
 ### 3.8 Umfragen und Terminfindung (`F-POLL`)
 
 **F-POLL-01: Abstimmung**

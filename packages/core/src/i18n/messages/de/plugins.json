@@ -58,6 +58,21 @@
     "warn": "Die Adresse kann Angaben enthalten, die das Plugin mitschickt.",
     "open": "Seite öffnen"
   },
+  "share": {
+    "open": "App teilen",
+    "ofGroup": "Chat {the.gen}",
+    "chat": "In einen Chat",
+    "other": "In einen anderen Chat",
+    "copy": "Link kopieren",
+    "send": "Link teilen",
+    "copied": "Link kopiert",
+    "copyFailed": "Der Link ließ sich nicht kopieren.",
+    "hint": "Der Link kommt als Entwurf in den Chat. Du sendest ihn dort selbst.",
+    "app": "App des Vereins",
+    "groupApp": "App {the.gen} {group}",
+    "locked": "Für dich nicht freigegeben",
+    "openCard": "{name} öffnen"
+  },
   "page": {
     "stolen": "Das Plugin wurde beendet. Es hat die Frage auf dem Bildschirm immer wieder gestört. Zugestimmt wurde nichts.",
     "missing": "Diese Seite gibt es nicht, oder sie ist nicht für dich freigegeben",

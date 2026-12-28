@@ -6,6 +6,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Apps im Chat teilen:** Jede App des Vereins hat oben rechts „Teilen“. Der Link liegt dann als Entwurf im Chat ihrer Gruppe oder in einem anderen, du
+  ergänzt ihn und sendest selbst. In der Nachricht steht eine Karte mit Namen und Symbol statt der Adresse, auch wenn jemand die Adresse nur
+  einfügt. Wer die App nicht nutzen darf, sieht nur „Für dich nicht freigegeben“.
+- **Links auf den eigenen Verein:** Termine, Neuigkeiten, Gruppen und Apps öffnen in der App und nicht mehr in einem neuen Fenster.
+- **Plugins:** Mit `ui.share` schlägt ein Plugin einen Text zum Teilen vor. Senden kann nur die Person selbst.
+
 ### Geändert
 
 - **Seite eines Termins:** Sie ist deutlich ruhiger. Die Beschreibung steht oben, darunter bleiben vier Zeilen für Ort, Teilnehmende, Chat und

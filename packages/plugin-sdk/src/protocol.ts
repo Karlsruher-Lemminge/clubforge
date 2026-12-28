@@ -322,6 +322,14 @@ export const METHODS = {
     interactive: true,
   }),
   'ui.toast': method(s.object({ text: s.string(200, { min: 1, pattern: `^[^${HIDDEN}]*$` }) }, { kind: s.oneOf(['info', 'success', 'error']) }), none, { anonymous: true }),
+  // Die App fragt, in welchen Chat; Text und Link auf die Seite landen dort als Entwurf, gesendet wird nie von selbst.
+  // `target` landet in `?target=` des Links. `cancelled`: Dialog geschlossen, die Person kann es wieder versuchen.
+  // `unavailable`: Die Seite läuft im Browser außerhalb der App. Ältere clubforge melden `unknown_method`
+  'ui.share': method(
+    s.object({}, { text: s.string(500, { min: 1, pattern: `^[^${HIDDEN}]*$` }), target: s.string(100, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }) }),
+    none,
+    { anonymous: true, interactive: true },
+  ),
   'ui.resize': method(s.object({ height: s.integer(0, 20_000) }), none, { anonymous: true }),
   'ui.navigate': method(s.object({ path: s.string(200, { min: 1, pattern: APP_PATH }) }), none, { anonymous: true }),
   // Die App zeigt das vollständige Ziel und fragt nach: die Adresse könnte Daten tragen. Nie die eigene Adresse des

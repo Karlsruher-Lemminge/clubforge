@@ -14,12 +14,14 @@ import { EmptyState, Text } from '../ui/kit';
 import { CARD_RADIUS, useTheme } from '../ui/theme';
 import { pluginApi } from './data';
 import { ConsentDialog, ExternalDialog } from './dialogs';
+import { ShareAppSheet } from './share-sheet';
 import type { PluginFrameProps } from './types';
 
 /** `id` je Frage: Ein neuer Dialog wartet wieder, auch wenn er den alten nahtlos ablöst */
 type Open = { id: number } & (
   | { kind: 'consent'; ask: ConsentAsk; answer: (extra: string[] | null) => void }
   | { kind: 'external'; url: string; answer: (opened: boolean) => void }
+  | { kind: 'share'; text?: string; target?: string; answer: (shared: boolean) => void }
 );
 type Toast = { text: string; kind: 'info' | 'success' | 'error' };
 
@@ -67,6 +69,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
           setOpen({ id: ++asked, kind: 'consent', ask, answer });
         }),
       openExternal: (url) => new Promise((resolve) => setOpen({ id: ++asked, kind: 'external', url, answer: (ok) => (setOpen(null), resolve(ok)) })),
+      share: (text, target) => new Promise((resolve) => setOpen({ id: ++asked, kind: 'share', text, target, answer: (ok) => (setOpen(null), resolve(ok)) })),
       toast: (text, kind) => setToast({ text, kind }),
       resize: () => {}, // die Seite füllt den Platz und scrollt selbst
       navigate: (path) => router.push(path as never),
@@ -131,6 +134,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
       ) : null}
       {open?.kind === 'consent' ? <ConsentDialog key={open.id} plugin={asking} ask={open.ask} onAnswer={open.answer} onStolen={stolen(() => open.answer(null))} /> : null}
       {open?.kind === 'external' ? <ExternalDialog key={open.id} plugin={asking} url={open.url} onAnswer={open.answer} onStolen={stolen(() => open.answer(false))} /> : null}
+      {open?.kind === 'share' ? <ShareAppSheet key={open.id} app={{ slug: plugin.slug, page: page.id, target: open.target, text: open.text, group: plugin.group }} onClose={open.answer} /> : null}
     </View>
   );
 }

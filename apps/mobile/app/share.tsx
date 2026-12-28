@@ -33,7 +33,7 @@ import { useDisplay } from '../src/display';
 import { IMAGE_SOURCE_BYTES } from '../src/files';
 import { useI18n } from '../src/i18n';
 import { useMe } from '../src/session';
-import { handOver, setShownShare, type SharedContent, type SharedFile } from '../src/share';
+import { handOver, ownShare, setShownShare, type SharedContent, type SharedFile } from '../src/share';
 import { loadShare } from '../src/share-inbox';
 import { ChatPicture, chatTitle } from '../src/ui/chat-picture';
 import { FS } from '../src/ui/fonts';
@@ -58,7 +58,7 @@ export default function SharePage() {
   useEffect(() => {
     let live = true;
     setContent(undefined);
-    void (id ? loadShare(id).catch(() => null) : Promise.resolve(null)).then((c) => {
+    void (id ? Promise.resolve(ownShare(id) ?? loadShare(id)).catch(() => null) : Promise.resolve(null)).then((c) => {
       if (!live) return;
       setShownShare(c?.id ?? null);
       setContent(c);

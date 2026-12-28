@@ -58,6 +58,21 @@
     "warn": "The address may contain details that the plugin sends along.",
     "open": "Open page"
   },
+  "share": {
+    "open": "Share app",
+    "ofGroup": "Chat of {the.gen}",
+    "chat": "In a chat",
+    "other": "In another chat",
+    "copy": "Copy link",
+    "send": "Share link",
+    "copied": "Link copied",
+    "copyFailed": "The link could not be copied.",
+    "hint": "The link is added to the chat as a draft. You send it there yourself.",
+    "app": "Club app",
+    "groupApp": "App of {the.gen} {group}",
+    "locked": "Not available to you",
+    "openCard": "Open {name}"
+  },
   "page": {
     "stolen": "The plugin was closed. It kept interfering with the question on the screen. Nothing was agreed to.",
     "missing": "This page does not exist or is not available to you",

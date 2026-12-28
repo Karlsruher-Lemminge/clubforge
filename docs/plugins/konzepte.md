@@ -155,7 +155,7 @@ Der Rahmen einer Plugin-Seite hat keinen eigenen Ursprung (`sandbox` ohne `allow
 | Cookies, `localStorage`, IndexedDB | Sammlungen |
 | Formular an eine Adresse abschicken | `submit` im Skript abfangen und die Brücke benutzen |
 | `alert()`, `confirm()`, `prompt()`: tun nichts, `confirm()` liefert immer `false` | Hinweis und Rückfrage auf der Seite selbst, etwa mit `<dialog>`; kurze Meldung mit [`ui.toast`](referenz/bruecke.md#uitoast) |
-| Links und Fenster nach außen | [`ui.openExternal`](referenz/bruecke.md#uiopenexternal), in die App [`ui.navigate`](referenz/bruecke.md#uinavigate) |
+| Links und Fenster nach außen | [`ui.openExternal`](referenz/bruecke.md#uiopenexternal), in die App [`ui.navigate`](referenz/bruecke.md#uinavigate), in einen Chat [`ui.share`](referenz/bruecke.md#uishare) |
 | `focus()`, bevor jemand auf der Seite getippt oder geklickt hat: Chrome übergeht es mit einer Meldung in der Konsole | nur nach einer Bedienung, `if (navigator.userActivation?.hasBeenActive ?? true) …` |
 | zu einer anderen Seite des Pakets weiterleiten | `ui.navigate` auf `/plugin/<id>/<seite>`; ein zweites Dokument im Rahmen beendet die Brücke |
 
