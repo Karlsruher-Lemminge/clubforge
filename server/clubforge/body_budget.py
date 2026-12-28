@@ -12,7 +12,7 @@ from collections import Counter
 from starlette.requests import HTTPConnection
 
 from .errors import Problem, problem_handler
-from .login_email import _client_ip
+from .login_email import _client_ip, _shared
 
 PER_ADDRESS, TOTAL, READ_S = 40 * 1024 * 1024, 300 * 1024 * 1024, 60
 UPLOADS = re.compile(r"/api/v1/(files(/face-check|/videos)?|plugins/[^/]+/files/[^/]+|admin/plugins)")
@@ -33,6 +33,7 @@ class BodyBudget:
         if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS") or UPLOADS.fullmatch(scope["path"]):
             return await self.app(scope, receive, send)
         who, mine, body = _client_ip(HTTPConnection(scope)), 0, bytearray()
+        most = self.total if _shared(who) else self.per_address  # eigener Proxy davor: Dahinter stehen alle
 
         async def refuse() -> None:
             await (await problem_handler(HTTPConnection(scope), Problem(
@@ -48,7 +49,7 @@ class BodyBudget:
                         if msg["type"] == "http.disconnect":
                             return None
                         n = weight(msg.get("body", b""))
-                        if self.used[who] + n > self.per_address or self.sum + n > self.total:
+                        if self.used[who] + n > most or self.sum + n > self.total:
                             return await refuse()
                         mine, self.sum = mine + n, self.sum + n
                         self.used[who] += n

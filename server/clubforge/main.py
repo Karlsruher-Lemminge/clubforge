@@ -135,6 +135,8 @@ async def _request_locale(request: Request, call_next):
         reset_locale(token)
 
 
+app.add_middleware(BodyBudget)  # innerhalb von CORS, sonst sähe die Desktop-App statt der Antwort einen Netzfehler
+
 # Desktop-App (SPEC-desktop § 2.3): eigene Herkunft, Anmeldung per Bearer-Token wie die Handy-App. Ohne
 # `allow_credentials`: Die Cookie-Sitzung des Webs und ihr CSRF-Schutz (X-CF-CSRF) gelten für diese Herkunft nicht.
 app.add_middleware(
@@ -146,7 +148,6 @@ app.add_middleware(
     max_age=3600,
 )
 
-app.add_middleware(BodyBudget)
 app.add_exception_handler(Problem, problem_handler)
 app.add_exception_handler(RateLimited, personal_api.rate_limited)
 app.add_exception_handler(NotifyLimited, integrations.notify_limited)
