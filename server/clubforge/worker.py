@@ -309,8 +309,14 @@ def delivery_loop(stop: Callable[[], bool], pause: float = 1) -> None:
         time.sleep(pause)
 
 
-def main() -> None:
+def setup_logging() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # httpx nennt auf INFO jede Adresse: Links aus Nachrichten, Webhooks, Push-Endpunkte
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+def main() -> None:
+    setup_logging()
     stop = False
 
     def _stop(*_: object) -> None:

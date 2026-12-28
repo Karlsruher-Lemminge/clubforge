@@ -7,6 +7,9 @@ Verein aus, damit der laufende Worker nicht dazwischenkommt; Consumer und Abruf 
 import gzip
 import io
 import json
+import os
+import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -597,3 +600,14 @@ def test_client_has_no_cookies_and_no_proxy(site):
     assert site.hits == ["/a", "/b"] and all("cookie" not in h for h in site.headers)
     with link_preview._client() as http:  # noqa: SLF001
         assert isinstance(http, httpx.Client) and not http.follow_redirects and not http.trust_env
+
+
+def test_the_worker_log_names_no_addresses(site):
+    """Eigener Prozess: Andere Tests dämpfen httpx für den ganzen Lauf"""
+    code = ("import sys; from clubforge import link_preview, worker; worker.setup_logging(); "
+            "link_preview.fetch(sys.argv[1])")
+    site.routes["/freigabe/geheim"] = (200, {"Content-Type": "text/html"}, b"<title>Datei</title>")
+    r = subprocess.run([sys.executable, "-c", code, f"{site.url}/freigabe/geheim"], capture_output=True, text=True,
+                       timeout=60, env={**os.environ, "CF_LINK_PREVIEW_EXTRA_HOSTS": site.host})
+    assert "/freigabe/geheim" in site.hits, r.stderr
+    assert "geheim" not in r.stdout + r.stderr

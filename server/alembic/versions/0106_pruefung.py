@@ -106,8 +106,15 @@ WHERE owner_type = 'message' AND review_state = 'reported'
 UPDATE message SET link_preview = link_preview, updated_at = now()
 WHERE link_preview->>'held' IS NOT NULL AND link_preview->>'title' IS NOT NULL;"""
 
+# Nie im Sync; die Standardrechte gaben cf_powersync trotzdem Lesezugriff
+UNSYNCED = """live_location, read_receipt, read_receipt_start, service_account, service_token, webhook_subscription,
+  webhook_delivery, session, command_log, notification_delivery, push_subscription, member_email, email_owner,
+  member_source, sync_run, sync_conflict, gcal_config, ical_token, export_job, deletion_request, problem_report,
+  message_edit, message_vector, audit_log, domain_event, file, event_source"""
+
 
 def upgrade() -> None:
+    op.execute(f"REVOKE SELECT ON {UNSYNCED} FROM cf_powersync")
     op.execute(READER % "AND m.app_deletion_at IS NULL")
     op.execute(OCCURRENCES.replace("{live}", "AND r.archived_at IS NULL"))
     op.execute(REPORTED.replace("{pair}", PAIR).replace("{end}", ")"))
@@ -127,14 +134,11 @@ END
 $$;
 REVOKE ALL ON FUNCTION cf_link_external(uuid, text) FROM PUBLIC, cf_api, cf_worker;
 GRANT EXECUTE ON FUNCTION cf_link_external(uuid, text) TO cf_api;
-REVOKE SELECT ON live_location, read_receipt, read_receipt_start, service_account, service_token, webhook_subscription
-  FROM cf_powersync;
 """)
 
 
 def downgrade() -> None:
-    op.execute("GRANT SELECT ON live_location, read_receipt, read_receipt_start, service_account, service_token, "
-               "webhook_subscription TO cf_powersync")
+    op.execute(f"GRANT SELECT ON {UNSYNCED} TO cf_powersync")
     op.execute("DROP FUNCTION cf_link_external(uuid, text)")
     op.execute(OCCURRENCES.replace("{live}", ""))
     op.execute(READER % "")

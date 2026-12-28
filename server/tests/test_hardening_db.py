@@ -213,3 +213,12 @@ def test_display_copies_hide_private_target_rudel(owner):
         assert not c.execute(text("SELECT bool_or(published) FROM news_post_rudel WHERE news_post_id = :n"),
                              {"n": post}).scalar()
         tx.rollback()
+
+
+def test_powersync_reads_no_secrets(owner):
+    """Was nie im Sync ist, darf der Sync-Dienst auch nicht lesen (Migration 0106)"""
+    with owner.connect() as c:
+        for t in ("session", "service_token", "command_log", "member_email", "push_subscription", "gcal_config",
+                  "notification_delivery", "live_location"):
+            q = text("SELECT has_table_privilege('cf_powersync', :t, 'SELECT')")
+            assert not c.execute(q, {"t": t}).scalar(), t
