@@ -308,40 +308,74 @@ function useKeyboardOverlap(ref: RefObject<View | null>, on: boolean) {
 }
 
 /**
- * Kurze Formulare mit einem Knopf unter dem Feld (Verein verbinden, Anmeldung). iOS holt nur das aktive Feld ins Bild, der
- * Knopf bliebe unter der Tastatur; beim Code aus der Mail hat der Ziffernblock nicht einmal eine Eingabetaste. Deshalb
- * scrollt die Seite so weit, dass auch der Knopf aus `KeyboardAction` darüber steht.
+ * Kurze Formulare mit einem Knopf unter dem Feld (Verein verbinden, Anmeldung). iOS und Android holen nur das aktive Feld
+ * ins Bild, der Knopf bliebe unter der Tastatur; beim Code aus der Mail hat der Ziffernblock unter iOS nicht einmal eine
+ * Eingabetaste. Deshalb scrollt die Seite so weit, dass auch der Knopf aus `KeyboardAction` darüber steht.
  */
 const KeyboardActionRef = createContext<RefObject<View | null> | null>(null);
 
 export function KeyboardFormScroll({ children, ...props }: ScrollViewProps) {
   const scroll = useRef<ScrollView>(null);
   const action = useRef<View>(null);
-  const offset = useRef(0);
   const keyboardTop = useRef<number | null>(null);
+  const settled = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reveal = () => {
     const top = keyboardTop.current;
-    if (top === null) return;
-    action.current?.measureInWindow((_x, y, _w, h) => {
-      const hidden = y + h + 12 - top;
-      if (hidden > 0) scroll.current?.scrollTo({ y: offset.current + hidden, animated: true });
-    });
+    const area = scroll.current as unknown as { getNativeScrollRef?: () => View | null; getInnerViewRef?: () => View | null } | null;
+    const frame = area?.getNativeScrollRef?.();
+    const content = area?.getInnerViewRef?.();
+    if (top === null || !frame || !content) return;
+    // Scrollstand messen statt aus `onScroll` merken: Läuft noch eine Bewegung, wäre der gemerkte veraltet
+    frame.measureInWindow((_fx, frameTop) =>
+      content.measureInWindow((_cx, contentTop) =>
+        action.current?.measureInWindow((_x, y, _w, h) => {
+          const hidden = y + h + 12 - top;
+          if (hidden > 0) scroll.current?.scrollTo({ y: frameTop - contentTop + hidden, animated: true });
+        }),
+      ),
+    );
+  };
+  // Auf langsamen Geräten kommt `scrollTo` unter Android vor der neuen Größe an, danach scrollt das System nur bis zum Feld.
+  // Deshalb noch einmal nachsehen, wenn die Seite ruht; wer selbst scrollt, behält seine Stelle.
+  const recheck = () => {
+    if (keyboardTop.current === null) return;
+    clearTimeout(settled.current);
+    settled.current = setTimeout(reveal, 120);
+  };
+  const release = () => {
+    keyboardTop.current = null;
+    clearTimeout(settled.current);
   };
   useEffect(() => {
-    if (Platform.OS !== 'ios') return;
+    if (Platform.OS === 'web') return;
     const show = Keyboard.addListener('keyboardDidShow', (e) => {
       keyboardTop.current = e.endCoordinates.screenY;
       reveal();
     });
-    const hide = Keyboard.addListener('keyboardWillHide', () => (keyboardTop.current = null));
+    // `keyboardWillHide` gibt es nur unter iOS
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', release);
     return () => {
       show.remove();
       hide.remove();
+      release();
     };
   }, []);
   return (
     <KeyboardActionRef.Provider value={action}>
-      <ScrollView ref={scroll} scrollEventThrottle={16} onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)} onContentSizeChange={reveal} {...KEYBOARD_SCROLL} {...props}>
+      {/* onLayout: Unter Android macht `KeyboardRoom` die Fläche erst nach `keyboardDidShow` kleiner und damit scrollbar */}
+      <ScrollView
+        ref={scroll}
+        scrollEventThrottle={16}
+        onScroll={recheck}
+        onScrollBeginDrag={release}
+        onLayout={() => {
+          reveal();
+          recheck();
+        }}
+        onContentSizeChange={reveal}
+        {...KEYBOARD_SCROLL}
+        {...props}
+      >
         {children}
       </ScrollView>
     </KeyboardActionRef.Provider>

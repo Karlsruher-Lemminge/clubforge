@@ -6,6 +6,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- **Anmeldung auf Android:** „Weiter“, „Link senden“ und „Anmelden“ bleiben bei offener Tastatur sichtbar, wie schon auf dem iPhone.
+
 ## [0.8.19] - 2026-12-28
 
 ### Neu
