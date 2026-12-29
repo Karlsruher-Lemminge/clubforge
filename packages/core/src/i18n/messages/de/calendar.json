@@ -413,6 +413,7 @@
     "likeSeries": "{value}, wie in der Serie",
     "unlikeSeries": "{value}, abweichend von der Serie",
     "followSeries": "Wieder wie in der Serie",
+    "partlySaved": "Nur ein Teil ist gespeichert. Deine Eingaben stehen noch hier, „Speichern“ holt den Rest nach.\nGrund: {reason}",
     "cancelRow": "Mit Grund, für alle sichtbar",
     "seriesAllHelp": "Gilt für alle {other} der Serie, auch die vergangenen.",
     "seriesFollowingHelp": "Gilt ab {day} für alle folgenden {other}. Die vergangenen bleiben unverändert.",

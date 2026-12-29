@@ -413,6 +413,7 @@
     "likeSeries": "{value}, as in the series",
     "unlikeSeries": "{value}, different from the series",
     "followSeries": "Same as the series again",
+    "partlySaved": "Only part of this has been saved. Your entries are still here; “Save” will send the rest.\nReason: {reason}",
     "cancelRow": "With a reason everyone can see",
     "seriesAllHelp": "Applies to all {other} of the series, including past ones.",
     "seriesFollowingHelp": "Applies to all {other} from {day}. Earlier ones stay unchanged.",

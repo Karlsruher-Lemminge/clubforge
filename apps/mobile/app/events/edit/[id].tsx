@@ -5,7 +5,7 @@
  */
 import { cap, dateLocale, draftChanged, fmtTime, fmtWhen, type Meeting, meetingAndPlace, meetingText, occurrenceChange, opensChoice, overriddenFields, type RsvpOpens, type SharedField, softHyphens } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAllTerms } from '../../../src/club-config';
@@ -341,25 +341,31 @@ function EditOne({ o, ev, cancelOpen, summary, onDone }: { o: OccurrenceRow; ev:
     const kept = own.filter((k) => k !== 'capacity' || v.capacity).map((k) => takeField(k, base));
     return { ...toFields(Object.assign({ ...v }, ...kept)), title: ev.title, local_start: ev.local_start, duration_min: ev.duration_min };
   };
+  // Bis zu drei Commands nacheinander: Scheitert ein späterer, misst sich „geändert“ beim nächsten Versuch an dem, was schon
+  // gespeichert ist. Sonst bliebe ein Feld stehen, das jemand danach zurückstellt.
+  const saved = useRef({ event: eventFields(initial), occ: occurrenceValues(initial), partly: false }).current;
   const save = async (v: EventValues) => {
     setError(null);
     const after = occurrenceValues(v);
-    const { update, responsibles } = occurrenceChange(occurrenceValues(initial), after, occurrenceValues(base), once ? own : undefined);
+    const { update, responsibles } = occurrenceChange(saved.occ, after, occurrenceValues(base), once ? own : undefined);
     // Ein Link im Ort der Serie ginge mit einem eigenen Ort verloren
     if (update && linked && typeof update.location === 'string' && !('meeting' in update)) update.meeting = after.meeting;
     try {
       const fields = eventFields(v);
-      if (once && draftChanged(eventFields(initial), fields)) {
+      if (once && draftChanged(saved.event, fields)) {
         const body = { scope: 'all', occurrence_id: o.id, fields };
         const { generation } = await auth.apiSend<Preview>('POST', `/api/v1/events/${ev.id}/preview-change`, body);
         await runOnline(auth, 'event.update', { event_id: ev.id, generation, ...body }, intent);
+        Object.assign(saved, { event: fields, partly: true });
       }
-      // Beide setzen Werte statt sie zu verändern: Scheitert einer, wiederholt „Speichern“ das Ganze ohne Schaden
-      if (update) await runOnline(auth, 'occurrence.update', { occurrence_id: o.id, ...update });
+      if (update) {
+        await runOnline(auth, 'occurrence.update', { occurrence_id: o.id, ...update });
+        Object.assign(saved, { occ: { ...after, responsible_ids: saved.occ.responsible_ids }, partly: true });
+      }
       if (responsibles) await runOnline(auth, 'occurrence.set_responsibles', { occurrence_id: o.id, member_ids: responsibles });
       onDone();
     } catch (e) {
-      setError(errorText(e));
+      setError(saved.partly ? tr('calendar.form.partlySaved', { reason: errorText(e) }) : errorText(e));
     }
   };
 
