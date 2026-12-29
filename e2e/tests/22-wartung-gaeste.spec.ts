@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { answer, fixtureId, occMenu, openApp, openOccurrence, unfold, viaClub } from './helpers';
+import { answer, fixtureId, occMenu, openApp, openFormRow, openOccurrence, unfold, viaClub } from './helpers';
 
 test('Wartung: Admin kündigt an, Mitglied sieht den Hinweis; Fenster jetzt → „Wartungsarbeiten im Gange“', async ({ browser }) => {
   const a = await openApp(browser, 'ada');
@@ -75,25 +75,26 @@ test('Gäste: Mia bringt einen Gast mit, er zählt zum Limit und steht bei Ole i
   await b.ctx.close();
 });
 
-test('Gäste je Termin: Tom schaltet sie nur für diesen Termin ab und wieder auf „wie sonst“', async ({ browser }) => {
+test('Gäste beim Bearbeiten: Tom stellt den Zähler auf 0 und wieder hoch', async ({ browser }) => {
   const tom = await openApp(browser, 'tom');
   const mia = await openApp(browser, 'mia');
   const id = await fixtureId(tom.page, 'E2E Gäste');
-  const setGuests = async (mode: 'off' | 'event') => {
+  const setGuests = async (count: string) => {
     await openOccurrence(tom.page, id);
     await occMenu(tom.page, 'occ-edit');
     await expect(tom.page.getByTestId('edit-single')).toBeVisible();
-    await tom.page.getByTestId(`occ-guests-${mode}`).click();
-    await tom.page.getByTestId('occ-save').click();
+    await openFormRow(tom.page, 'guests');
+    await tom.page.getByTestId('ev-guests').fill(count);
+    await tom.page.getByTestId('ev-submit').click();
     await expect(tom.page.getByTestId('occurrence')).toBeVisible();
   };
 
-  await setGuests('off');
+  await setGuests('0');
   await openOccurrence(mia.page, id);
   await answer(mia.page, 'going');
   await expect(mia.page.getByTestId('guest-open')).toHaveCount(0, { timeout: 30_000 });
 
-  await setGuests('event');
+  await setGuests('2');
   await expect(mia.page.getByTestId('guest-open')).toBeVisible({ timeout: 30_000 });
   await answer(mia.page, 'declined');
   await tom.ctx.close();

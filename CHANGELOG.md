@@ -6,6 +6,25 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Einzelner Termin einer Serie:** Unter „Nur diesen Termin“ lassen sich jetzt auch Ort, Verantwortliche, Plätze und Beschreibung ändern,
+  etwa für eine Vertretung. Jede Zeile zeigt, ob sie der Serie folgt; „Wieder wie in der Serie“ nimmt die Änderung zurück.
+- **Vertretung:** Wer nur für einen Termin einer Serie verantwortlich ist, kann ihn in der App bearbeiten und absagen.
+
+### Geändert
+
+- **Termin bearbeiten auf einer Seite:** Ort, Gruppen, Verantwortliche, Gäste und alles Übrige stehen bei einmaligen Terminen direkt unter
+  Titel und Zeit. „Weitere Angaben“ mit eigenem „Speichern“ entfällt, „Absagen“ klappt bei Bedarf auf.
+- **Gäste als Zähler:** Statt „Wie sonst“, „Erlaubt“ und einer Auswahl aus 1, 2, 3 und 5 stellst du 0 bis 10 Gäste pro Zusage ein. Beim Anlegen
+  stehen „Verantwortlich“ und „Gäste“ jetzt oben statt unter „Mehr“.
+
+### Behoben
+
+- **Gäste bei einmaligen Terminen:** Eine Änderung unter „Weitere Angaben“ blieb ohne Wirkung, wenn sie vorher schon am Termin selbst eingestellt
+  waren.
+- **Karte am Termin:** Hat ein einzelner Termin einer Serie einen anderen Ort, zeigt die Karte nicht mehr den Ort der Serie.
+
 ## [0.9.1] - 2026-12-29
 
 ### Geändert

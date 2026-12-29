@@ -47,6 +47,7 @@ test('Termine: Serie anlegen, einen Termin absagen, Uhrzeit für alle ändern (F
   await t.getByTestId(`occ-${await firstOccurrence(t, title)}`).click();
   await occMenu(t, 'occ-edit');
   await t.getByTestId('scope-this').click();
+  await openFormRow(t, 'cancel');
   await t.getByTestId('occ-reason').fill('Halle belegt');
   await t.getByTestId('occ-cancel').click();
   await expect(t.getByTestId('occurrence')).toBeVisible();
@@ -107,8 +108,7 @@ test('Termine: Zusagen erst ab einem Zeitpunkt, absagen geht vorher', async ({ b
   // ab sofort: Der Knopf geht auf, ohne die Seite neu zu laden
   await t.getByTestId(`occ-${await firstOccurrence(t, title)}`).click();
   await occMenu(t, 'occ-edit');
-  await t.getByTestId('occ-details').click();
-  await expect(t.getByTestId('ev-title')).toHaveCount(0);
+  await expect(t.getByTestId('ev-title')).toHaveValue(title);
   await openFormRow(t, 'rsvp');
   await t.getByTestId('ev-opens-now').click();
   await t.getByTestId('ev-submit').click();
@@ -169,6 +169,7 @@ test('Termine: Videotreffen aus einer eingefügten Einladung, teilnehmen vom Ter
   // Abgesagt: keine Schaltfläche mehr
   await t.getByTestId(`occ-${await firstOccurrence(t, title)}`).click();
   await occMenu(t, 'occ-edit');
+  await openFormRow(t, 'cancel');
   await t.getByTestId('occ-reason').fill('Fällt aus');
   await t.getByTestId('occ-cancel').click();
   await expect(row.getByTestId('video-join')).toHaveCount(0, { timeout: 30_000 });

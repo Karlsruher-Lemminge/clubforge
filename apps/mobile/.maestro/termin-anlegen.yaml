@@ -32,12 +32,10 @@ env:
 - tapOn: {text: "${ORT}"}
 - scrollUntilVisible: {element: {text: "${GRUPPE}"}, centerElement: true}
 - tapOn: {text: "${GRUPPE}"}
-- scrollUntilVisible: {element: {id: ev-row-extras-toggle}, centerElement: true}
-- tapOn: {id: ev-row-extras-toggle}
-- scrollUntilVisible: {element: {id: ev-row-more-toggle}, centerElement: true}
-- tapOn: {id: ev-row-more-toggle}
-- scrollUntilVisible: {element: {id: ev-guests}, centerElement: true}
-- tapOn: {id: ev-guests}
+- scrollUntilVisible: {element: {id: ev-row-guests-toggle}, centerElement: true}
+- tapOn: {id: ev-row-guests-toggle}
+- scrollUntilVisible: {element: {id: ev-guests-plus}, centerElement: true}
+- tapOn: {id: ev-guests-plus}
 - tapOn: {id: ev-submit}
 # Danach steht der Termin im Kalender
 - extendedWaitUntil:

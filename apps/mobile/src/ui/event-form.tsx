@@ -3,10 +3,11 @@
  * F-EVT-03 AK3; die Vorschau der nächsten fünf Termine rechnet der Server (dieselbe Logik wie beim Speichern).
  *
  * Aufbau: Titel, Tag als Leiste, Beginn und Ende als Felder mit drei üblichen Zeiten des Vereins, darunter eine Karte mit
- * den Zeilen Ort, Für wen und Mehr. Jede Zeile zeigt ihren Wert und klappt beim Antippen auf; offen ist nur, was zum
- * Anlegen noch fehlt. Der Knopf steht im festen Fuß der Seite (`ScreenFooter`), zurück geht es über den Pfeil im Kopf.
+ * den Zeilen Ort, Für wen, Verantwortlich, Gäste und Mehr. Jede Zeile zeigt ihren Wert und klappt beim Antippen auf; offen
+ * ist nur, was zum Anlegen noch fehlt. Der Knopf steht im festen Fuß der Seite (`ScreenFooter`), zurück geht es über den
+ * Pfeil im Kopf. Ein einmaliger Termin (`once`) und ein einzelner Termin einer Serie (`series`) haben denselben Aufbau.
  */
-import { cap, dateLocale, fmtDateValue, fmtDay, fmtDuration, fmtTime, fmtWall, isDateValue, isTime, localDate, MAX_OPEN_DAYS, meetingAndPlace, meetingService, meetingText, minutesBetween, OPENS_NOW, type OpensChoice, opensChoice, opensTooLate, opensWall, placeLabel, readInvitation, rsvpOpensOf, shiftWall, todayValue, toRsvpOpens, type UsualTime, usualTimes } from '@clubforge/core';
+import { cap, dateLocale, fmtDateValue, fmtDay, fmtDuration, fmtTime, fmtWall, isDateValue, isTime, localDate, MAX_GUESTS, MAX_OPEN_DAYS, meetingAndPlace, meetingService, meetingText, minutesBetween, type OccurrenceValues, OPENS_NOW, type OpensChoice, opensChoice, opensTooLate, opensWall, placeLabel, readInvitation, rsvpOpensOf, sameField, type SharedField, shiftWall, todayValue, toRsvpOpens, type UsualTime, usualTimes, withResponsibles } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
@@ -162,6 +163,33 @@ export function toFields(v: EventValues) {
   };
 }
 
+/** Die Eingaben, die je Termin abweichen dürfen, zum Vergleich mit Serie und altem Stand */
+export function occurrenceValues(v: EventValues): OccurrenceValues {
+  const f = toFields(v) as ReturnType<typeof toFields> & Pick<OccurrenceValues, 'meeting'>;
+  return {
+    title: f.title,
+    location: f.location,
+    description: f.description,
+    ...(v.video === undefined ? {} : { meeting: f.meeting ?? null }),
+    capacity: f.capacity,
+    guests: guestLimit(v),
+    responsible_ids: f.responsible_ids,
+    local_start: f.local_start,
+    duration_min: f.duration_min,
+  };
+}
+
+/** Ein solches Feld mit den Werten von `from` */
+export function takeField(k: SharedField, from: EventValues): Partial<EventValues> {
+  if (k === 'location') return { location: from.location, place_id: from.place_id };
+  if (k === 'meeting') return { video: from.video };
+  if (k === 'guests') return { allow_guests: from.allow_guests, max_guests: from.max_guests };
+  return { [k]: from[k] };
+}
+
+/** Gäste je Zusage, 0 = keine */
+const guestLimit = (v: EventValues) => (v.allow_guests ? (v.max_guests ?? 1) : 0);
+
 // ------------------------------------------------------------------------------------------------- Bausteine des Entwurfs
 
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 6, alignItems: 'center' as const };
@@ -226,6 +254,7 @@ export function Pick({
       style={(s) => [
         {
           minHeight: 44,
+          minWidth: 44,
           maxWidth: '100%',
           borderRadius: 10,
           borderWidth: 1,
@@ -426,17 +455,19 @@ function UsualTimes({ time, duration, onPick }: { time: string; duration: number
   );
 }
 
-/** Zahl mit − und +, in der Mitte das Feld (leer = ohne Grenze). */
-function Stepper({ label, help, value, onChange, testID, placeholder, minusLabel, plusLabel }: { label: string; help: string; value: string; onChange: (v: string) => void; testID: string; placeholder: string; minusLabel: string; plusLabel: string }) {
+/** Zahl mit − und +, in der Mitte das Feld (leer = keine). */
+function Stepper({ label, help, value, onChange, testID, placeholder, minusLabel, plusLabel, max = Infinity }: { label: string; help: string; value: string; onChange: (v: string) => void; testID: string; placeholder: string; minusLabel: string; plusLabel: string; max?: number }) {
   const t = useTheme();
   const n = Number(value) || 0;
+  const set = (next: number) => onChange(next > 0 ? String(Math.min(max, next)) : '');
   const btn = (text: string, a11y: string, next: number, id: string) => (
     <Pressable
       testID={id}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      onPress={() => onChange(next > 0 ? String(next) : '')}
-      style={(s) => [{ width: 44, height: 44, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }, (s as { focused?: boolean }).focused ? focusRing(t) : null]}
+      disabled={next < 0 || next > max}
+      onPress={() => set(next)}
+      style={(s) => [{ width: 44, opacity: next < 0 || next > max ? 0.4 : 1, height: 44, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }, (s as { focused?: boolean }).focused ? focusRing(t) : null]}
     >
       <Text style={{ fontSize: FS.xl, color: t.text }}>{text}</Text>
     </Pressable>
@@ -453,7 +484,7 @@ function Stepper({ label, help, value, onChange, testID, placeholder, minusLabel
           testID={testID}
           accessibilityLabel={label}
           value={value}
-          onChangeText={(x) => onChange(x.replace(/\D/g, ''))}
+          onChangeText={(x) => set(Number(x.replace(/\D/g, '')))}
           placeholder={placeholder}
           placeholderTextColor={t.muted}
           {...NUMERIC}
@@ -574,7 +605,8 @@ export function EventForm({
   resume,
   submitLabel,
   onSubmit,
-  detailsOnly,
+  once,
+  series,
   templates,
   datePinned,
   intro,
@@ -587,8 +619,10 @@ export function EventForm({
   onSubmit: (v: EventValues) => void;
   /** Ablehnung des Servers: steht am Knopf, oben im langen Formular sähe sie niemand */
   error?: string | null;
-  /** Einmaliger Termin: Titel, Zeit und Wiederholung stehen auf der Seite davor, hier nur alles andere */
-  detailsOnly?: boolean;
+  /** Bestehender einmaliger Termin: ohne Wiederholung */
+  once?: boolean;
+  /** Ein einzelner Termin dieser Serie: nur, was je Termin abweichen darf; jede Zeile sagt, ob sie der Serie folgt */
+  series?: EventValues;
   /** Beim Anlegen: frühere eigene Termine als Vorlage anbieten */
   templates?: boolean;
   /** Tag kam von außen (Kalendertag, Terminfindung): Vorlagen lassen ihn stehen */
@@ -624,7 +658,8 @@ export function EventForm({
   const endError = durationError(tr, v.duration_min);
   const untilInvalid = v.repeat.kind !== 'none' && v.repeat.end === 'until' && (!isDateValue(v.repeat.until) || v.repeat.until < v.date);
   const untilError = untilInvalid ? tr('calendar.untilError') : null;
-  const [otherSeats, setOtherSeats] = useState(() => !!initial.capacity && !SEAT_CHIPS.includes(Number(initial.capacity)));
+  const oddSeats = (x: string) => !!x && !SEAT_CHIPS.includes(Number(x));
+  const [otherSeats, setOtherSeats] = useState(() => oddSeats(v.capacity));
   // Sichtbarkeit „Gruppe“ ohne Auswahl lässt der Server nicht zu; ohne Hinweis bleibt „Anlegen“ stumm grau.
   let blockReason: string | null = null;
   if (!v.title.trim()) blockReason = tr('calendar.needTitle');
@@ -632,7 +667,7 @@ export function EventForm({
   else if (!isTime(v.time)) blockReason = tr('calendar.pickTime');
   else if (endError) blockReason = endError;
   else if (untilError) blockReason = untilError;
-  else if (v.visibility === 'rudel' && v.rudel_ids.length === 0) {
+  else if (!series && v.visibility === 'rudel' && v.rudel_ids.length === 0) {
     blockReason = myRudel.length === 0 ? tr('calendar.groupsPending', { other: g.other }) : tr('calendar.needGroup', { group: g.a.acc });
   }
   const video = v.video?.trim() ? readInvitation(v.video) : null;
@@ -648,7 +683,9 @@ export function EventForm({
   if (!blockReason && otherSeats && !Number(v.capacity)) blockReason = tr('calendar.form.needSeats');
   const valid = blockReason == null;
 
+  const single = !!once || !!series;
   useEffect(() => {
+    if (single) return;
     // Dauer außerhalb 1…14 Tage und ein ungültiges Serienende lehnt preview-rule mit 422 ab. Der Hinweis steht
     // schon am Formular; die Anfrage würde nur die Konsole rot färben.
     const untilBad = v.repeat.kind !== 'none' && v.repeat.end === 'until' && (!isDateValue(v.repeat.until) || v.repeat.until < v.date);
@@ -669,7 +706,7 @@ export function EventForm({
         .catch(() => setPreview([]));
     }, 300);
     return () => clearTimeout(id);
-  }, [v, auth]);
+  }, [v, auth, single]);
 
   // Vorlage übernehmen: alles außer dem Tag. Den lässt sie stehen, wenn er gewählt wurde, sonst nimmt sie den nächsten
   // passenden Wochentag. Gruppen nur, in denen die Person noch ist (sonst lehnt der Server ab).
@@ -735,11 +772,12 @@ export function EventForm({
         : firstGroup
           ? `${firstGroup.name}${v.rudel_ids.length > 1 ? ` +${v.rudel_ids.length - 1}` : ''}`
           : tr('calendar.form.noGroupChosen', { none: g.none.nom });
-  const { data: responsibles } = useQuery<{ display_name: string }>('SELECT display_name FROM member WHERE id IN (SELECT value FROM json_each(?)) ORDER BY display_name', [JSON.stringify(v.responsible_ids)]);
+  const { data: responsibles } = useQuery<{ display_name: string }>('SELECT display_name FROM member WHERE id IN (SELECT value FROM json_each(?)) ORDER BY display_name', [JSON.stringify(series && !v.responsible_ids.length ? series.responsible_ids : v.responsible_ids)]);
   const sub = { gap: 8 };
   // Breite statt `flex: 1`: Kommt `flex` oder eine Basis von 0 erst beim Drehen dazu, rechnet Yoga nativ mit der alten Breite
   const column = { width: cols ? ('50%' as const) : ('100%' as const), flexShrink: cols ? 1 : 0, minWidth: 0 };
   const placeName = places.find((p) => p.id === v.place_id)?.name;
+  const isPlace = (p: { id: string; name: string }) => v.place_id === p.id || (!!series && v.location.trim() === p.name);
   const seats = v.capacity ? tr('calendar.form.seatsN', { count: Number(v.capacity) }) : tr('calendar.form.noLimit');
   const deadlineText = isChipDeadline(deadline) && !customDeadline ? deadlineLabel[deadline as 0 | 120 | 1440] : tr('calendar.form.deadlineBefore', { duration: fmtDuration(deadline, locale) });
   // Tag und Uhrzeit am ersten Termin: So sieht man, was „3 Tage vorher um 20:00“ bedeutet
@@ -756,17 +794,15 @@ export function EventForm({
   const more = [
     v.allow_maybe ? tr('calendar.form.maybeOn') : tr('calendar.form.maybeOff'),
     v.participants_visibility === 'responsible' ? tr('calendar.form.listOwn') : null,
-    guests && v.allow_guests ? tr('calendar.form.guestsShort') : null,
     Number(v.min_participants) > 0 ? tr('calendar.form.minN', { count: Number(v.min_participants) }) : null,
   ]
     .filter(Boolean)
     .join(', ');
   // Was vom Üblichen abweicht, steht in der Zeile „Mehr“
   const extras = [
-    v.repeat.kind === 'none' || detailsOnly ? null : tr(`calendar.repeatKind.${v.repeat.kind}`),
+    v.repeat.kind === 'none' ? null : tr(`calendar.repeatKind.${v.repeat.kind}`),
     v.capacity ? seats : null,
     opensText,
-    responsibles.map((m) => m.display_name).join(', '),
     v.description.trim().split('\n')[0],
   ]
     .filter(Boolean)
@@ -796,10 +832,11 @@ export function EventForm({
   }, [setFooter, error, blockReason, endError, untilError, opensError, valid, submitLabel, t]);
   useEffect(() => (setFooter ? () => setFooter(null) : undefined), [setFooter]);
 
+  const dateField = <DateField label={tr('calendar.date')} value={v.date} onChange={setDate} testID="ev-date" error={isDateValue(v.date) ? null : tr('calendar.pickDay')} />;
   const whenBlock = (
     <>
       <TextField testID="ev-title" label={tr('calendar.titleField')} placeholder={tr('calendar.form.what')} value={v.title} onChangeText={(x) => set('title', x)} />
-      <View style={sub}>
+      {single ? dateField : <View style={sub}>
         <SubLabel>{tr('calendar.form.day')}</SubLabel>
         <HScroll contentStyle={{ paddingBottom: 4 }}>
           {dayStrip.map((d) => {
@@ -813,18 +850,38 @@ export function EventForm({
           })}
           <MoreChip testID="ev-daychip-other" label={tr('calendar.form.otherDay')} onPress={() => setOtherDay(true)} />
         </HScroll>
-        {showDate ? <DateField label={tr('calendar.date')} value={v.date} onChange={setDate} testID="ev-date" error={isDateValue(v.date) ? null : tr('calendar.pickDay')} /> : null}
-      </View>
+        {showDate ? dateField : null}
+      </View>}
       <TimeFields prefix="ev" date={v.date} time={v.time} duration={v.duration_min} onTime={(x) => set('time', x)} onDuration={(m) => set('duration_min', m)}>
-        <UsualTimes time={v.time} duration={v.duration_min} onPick={(u) => setV((p) => ({ ...p, time: u.time, duration_min: u.duration_min }))} />
+        {single ? null : <UsualTimes time={v.time} duration={v.duration_min} onPick={(u) => setV((p) => ({ ...p, time: u.time, duration_min: u.duration_min }))} />}
       </TimeFields>
     </>
   );
 
+  // Einzelner Termin einer Serie: Folgt die Zeile ihr? Weicht sie ab, führt ein Knopf zurück
+  const usual = series ? occurrenceValues(series) : null;
+  const now = usual ? withResponsibles(occurrenceValues(v), usual) : null;
+  const follows = (...ks: SharedField[]) => !now || !usual || ks.every((k) => sameField(k, now, usual));
+  const origin = (value: string, ...ks: SharedField[]) => (series ? tr(follows(...ks) ? 'calendar.form.likeSeries' : 'calendar.form.unlikeSeries', { value }) : value);
+  const reset = (id: string, ...ks: SharedField[]) =>
+    series && !follows(...ks) ? (
+      <View style={{ alignSelf: 'flex-start' }}>
+        <Button
+          testID={`ev-reset-${id}`}
+          kind="ghost"
+          label={tr('calendar.form.followSeries')}
+          onPress={() => {
+            if (ks.includes('capacity')) setOtherSeats(oddSeats(series.capacity));
+            setV((p) => Object.assign({ ...p }, ...ks.map((k) => takeField(k, series))));
+          }}
+        />
+      </View>
+    ) : null;
+
   const whereText = [v.location.trim() || placeName, video ? (meetingService(video.url) ?? tr('calendar.video.name')) : null].filter(Boolean).join(', ');
   const whereRow = (
-    <FormRow id="where" label={tr('calendar.place')} value={whereText || tr('calendar.form.noPlace')} open={!!open.where} onToggle={() => toggle('where')}>
-      <Field label={tr('calendar.place')} value={v.location} onChange={(x) => set('location', x)} testID="ev-location" />
+    <FormRow id="where" label={tr('calendar.place')} value={origin(whereText || tr('calendar.form.noPlace'), 'location', 'meeting')} open={!!open.where} onToggle={() => toggle('where')}>
+      <Field label={tr('calendar.place')} value={v.location} onChange={(x) => setV((p) => ({ ...p, location: x, ...(series ? { place_id: null } : {}) }))} testID="ev-location" />
       {places.length ? (
         <View style={{ gap: 6 }}>
           <SubLabel>{tr('calendar.clubPlace')}</SubLabel>
@@ -834,10 +891,11 @@ export function EventForm({
                 key={p.id}
                 testID={`ev-place-${p.id}`}
                 label={p.name}
-                selected={v.place_id === p.id}
+                selected={isPlace(p)}
                 onPress={() => {
-                  const on = v.place_id !== p.id;
-                  setV((x) => ({ ...x, place_id: on ? p.id : null, location: on && !x.location.trim() ? p.name : x.location }));
+                  const on = !isPlace(p);
+                  // Ein einzelner Termin hat nur den Namen des Ortes, die Karte findet ihn darüber (Q_OCCURRENCE)
+                  setV((x) => ({ ...x, place_id: on ? p.id : null, location: series ? (on ? p.name : '') : on && !x.location.trim() ? p.name : x.location }));
                 }}
               />
             ))}
@@ -845,6 +903,7 @@ export function EventForm({
         </View>
       ) : null}
       {v.video === undefined ? null : <VideoField testID="ev-video" meet={meet} value={v.video} onChange={(x) => set('video', x)} />}
+      {reset('where', 'location', 'meeting')}
     </FormRow>
   );
 
@@ -888,10 +947,65 @@ export function EventForm({
     </FormRow>
   );
 
-  const nested = !cols;
-  const optional = (
+  const nested = !cols && !series;
+  const responsibleRow = (
+    <FormRow id="responsible" label={tr('calendar.form.responsible')} value={origin(responsibles.map((m) => m.display_name).join(', ') || tr('calendar.form.none'), 'responsible_ids')} open={!!open.responsible} onToggle={() => toggle('responsible')}>
+      <MemberPicker label={tr('calendar.searchResponsibles')} selected={v.responsible_ids} onChange={(ids) => set('responsible_ids', ids)} testID="ev-responsibles" />
+      {reset('responsible', 'responsible_ids')}
+    </FormRow>
+  );
+  const guestMax = guestLimit(v);
+  const guestsRow = guests ? (
+    <FormRow id="guests" label={tr('calendar.form.rowGuests')} value={origin(guestMax ? tr('calendar.form.guestsUpTo', { count: guestMax }) : tr('calendar.form.none'), 'guests')} open={!!open.guests} onToggle={() => toggle('guests')}>
+      <Stepper
+        testID="ev-guests"
+        label={tr('calendar.form.guestsPerAnswer')}
+        help={tr('calendar.guestsHelp')}
+        placeholder="0"
+        minusLabel={tr('calendar.form.guestsMinus')}
+        plusLabel={tr('calendar.form.guestsPlus')}
+        max={MAX_GUESTS}
+        value={guestMax ? String(guestMax) : ''}
+        onChange={(x) => setV((p) => ({ ...p, allow_guests: !!x, max_guests: Number(x) || 1 }))}
+      />
+      {templates ? null : <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.form.guestsStay')}</Text>}
+      {reset('guests', 'guests')}
+    </FormRow>
+  ) : null;
+  const seatsField = (
+    <View style={sub}>
+      <SubLabel>{tr('calendar.form.seats')}</SubLabel>
+      <View style={wrap}>
+        {/* Leer heißt am einzelnen Termin „wie die Serie“: Hat sie ein Limit, geht „ohne Grenze“ dort nicht */}
+        {series?.capacity ? null : <Pick testID="ev-capacity-none" label={tr('calendar.form.noLimit')} selected={!v.capacity && !otherSeats} onPress={() => (setOtherSeats(false), set('capacity', ''))} />}
+        {SEAT_CHIPS.map((n) => (
+          <Pick key={n} testID={`ev-capacity-${n}`} label={String(n)} selected={!otherSeats && v.capacity === String(n)} onPress={() => (setOtherSeats(false), set('capacity', String(n)))} />
+        ))}
+        <MoreChip testID="ev-capacity-other" label={tr('calendar.form.otherNumber')} onPress={() => setOtherSeats(true)} />
+      </View>
+      {otherSeats ? <TextField testID="ev-capacity" label={tr('calendar.form.seats')} value={v.capacity} onChangeText={(x) => set('capacity', x.replace(/\D/g, ''))} keyboardType="number-pad" autoFocus={!v.capacity} /> : null}
+      {v.capacity && !series ? (
+        <SwitchRow testID="ev-waitlist" label={tr('calendar.waitlist')} help={tr('calendar.form.waitlistHelp')} value={v.waitlist} onChange={(x) => set('waitlist', x)} />
+      ) : null}
+    </View>
+  );
+  const descriptionRow = (
+    <FormRow id="description" nested={nested} label={tr('calendar.description')} value={origin(v.description.trim().split('\n')[0] || tr('calendar.form.none'), 'description')} open={!!open.description} onToggle={() => toggle('description')}>
+      <TextField testID="ev-description" label={tr('calendar.description')} placeholder={tr('calendar.form.descriptionHint')} value={v.description} onChangeText={(x) => set('description', x)} multiline />
+      {reset('description', 'description')}
+    </FormRow>
+  );
+  const optional = series ? (
     <>
-      {!detailsOnly ? (
+      <FormRow id="rsvp" label={tr('calendar.form.seats')} value={origin(seats, 'capacity')} open={!!open.rsvp} onToggle={() => toggle('rsvp')}>
+        {seatsField}
+        {reset('capacity', 'capacity')}
+      </FormRow>
+      {descriptionRow}
+    </>
+  ) : (
+    <>
+      {!once ? (
         <FormRow id="repeat" nested={nested} label={tr('calendar.repeat')} value={tr(`calendar.repeatKind.${v.repeat.kind}`)} open={!!open.repeat} onToggle={() => toggle('repeat')}>
           <Choice testID="ev-repeat" value={v.repeat.kind} onChange={(k) => rep({ kind: k })} options={repeatKinds} />
           {allRepeat ? null : <MoreChip testID="ev-repeat-more" label={tr('calendar.form.repeatMore')} onPress={() => setAllRepeat(true)} />}
@@ -944,20 +1058,7 @@ export function EventForm({
       ) : null}
 
       <FormRow id="rsvp" nested={nested} label={tr('calendar.form.rowRsvp')} value={[seats, opensText, deadlineText].filter(Boolean).join(', ')} open={!!open.rsvp} onToggle={() => toggle('rsvp')}>
-        <View style={sub}>
-          <SubLabel>{tr('calendar.form.seats')}</SubLabel>
-          <View style={wrap}>
-            <Pick testID="ev-capacity-none" label={tr('calendar.form.noLimit')} selected={!v.capacity && !otherSeats} onPress={() => (setOtherSeats(false), set('capacity', ''))} />
-            {SEAT_CHIPS.map((n) => (
-              <Pick key={n} testID={`ev-capacity-${n}`} label={String(n)} selected={!otherSeats && v.capacity === String(n)} onPress={() => (setOtherSeats(false), set('capacity', String(n)))} />
-            ))}
-            <MoreChip testID="ev-capacity-other" label={tr('calendar.form.otherNumber')} onPress={() => setOtherSeats(true)} />
-          </View>
-          {otherSeats ? <TextField testID="ev-capacity" label={tr('calendar.form.seats')} value={v.capacity} onChangeText={(x) => set('capacity', x.replace(/\D/g, ''))} keyboardType="number-pad" autoFocus={!v.capacity} /> : null}
-          {v.capacity ? (
-            <SwitchRow testID="ev-waitlist" label={tr('calendar.waitlist')} help={tr('calendar.form.waitlistHelp')} value={v.waitlist} onChange={(x) => set('waitlist', x)} />
-          ) : null}
-        </View>
+        {seatsField}
         <View style={sub}>
           <SubLabel>{tr('calendar.form.opens')}</SubLabel>
           <View style={wrap}>
@@ -1019,13 +1120,7 @@ export function EventForm({
         </View>
       </FormRow>
 
-      <FormRow id="responsible" nested={nested} label={tr('calendar.form.responsible')} value={responsibles.map((m) => m.display_name).join(', ') || tr('calendar.form.none')} open={!!open.responsible} onToggle={() => toggle('responsible')}>
-        <MemberPicker label={tr('calendar.searchResponsibles')} selected={v.responsible_ids} onChange={(ids) => set('responsible_ids', ids)} testID="ev-responsibles" />
-      </FormRow>
-
-      <FormRow id="description" nested={nested} label={tr('calendar.description')} value={v.description.trim().split('\n')[0] || tr('calendar.form.none')} open={!!open.description} onToggle={() => toggle('description')}>
-        <TextField testID="ev-description" label={tr('calendar.description')} placeholder={tr('calendar.form.descriptionHint')} value={v.description} onChangeText={(x) => set('description', x)} multiline />
-      </FormRow>
+      {descriptionRow}
 
       <FormRow id="more" nested={nested} label={tr('calendar.form.rowMore')} value={more} open={!!open.more} onToggle={() => toggle('more')}>
         <Stepper
@@ -1047,14 +1142,7 @@ export function EventForm({
             value={v.participants_visibility === 'responsible'}
             onChange={(x) => set('participants_visibility', x ? 'responsible' : 'all')}
           />
-          {guests ? <SwitchRow testID="ev-guests" label={tr('calendar.guestsAllowed')} help={tr('calendar.guestsHelp')} value={!!v.allow_guests} onChange={(x) => set('allow_guests', x)} /> : null}
         </Group>
-        {guests && v.allow_guests ? (
-          <View style={{ gap: 6 }}>
-            <SubLabel>{tr('calendar.maxGuests')}</SubLabel>
-            <Choice value={String(v.max_guests ?? 1)} options={[['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]} onChange={(x) => set('max_guests', Number(x))} testID="ev-max-guests" cols={4} />
-          </View>
-        ) : null}
       </FormRow>
     </>
   );
@@ -1073,19 +1161,21 @@ export function EventForm({
   return (
     <View testID="event-form" style={{ width: '100%', flexDirection: cols ? 'row' : 'column', alignItems: cols ? 'flex-start' : 'stretch', gap: cols ? 28 : 18 }}>
       <View style={[column, { gap: 18 }]}>
-        {detailsOnly ? null : whenBlock}
+        {whenBlock}
         <View ref={card} collapsable={false} onLayout={cardGrew}>
         <Group>
           {whereRow}
-          {whoRow}
+          {series ? null : whoRow}
+          {responsibleRow}
+          {guestsRow}
           {templates && own.length ? (
             <FormRow id="template" label={tr('calendar.form.template')} value={own.find((x) => x.id === tpl)?.title ?? tr('calendar.form.templates')} open={!!open.template} onToggle={() => toggle('template')}>
               <TemplateList templates={own} selected={tpl} onPick={(tp) => (applyTemplate(tp), toggle('template'))} />
             </FormRow>
           ) : null}
-          {cols ? null : <FormRow id="extras" label={tr('calendar.form.rowExtras')} value={extras || tr(detailsOnly ? 'calendar.form.extrasHintDetails' : 'calendar.form.extrasHint')} open={!!open.extras} box={extrasRow} onToggle={() => ((extrasOpening.current = !open.extras), toggle('extras'))} />}
+          {cols || series ? null : <FormRow id="extras" label={tr('calendar.form.rowExtras')} value={extras || tr(once ? 'calendar.form.extrasHintDetails' : 'calendar.form.extrasHint')} open={!!open.extras} box={extrasRow} onToggle={() => ((extrasOpening.current = !open.extras), toggle('extras'))} />}
           {!cols && open.extras && intro ? <Text style={{ fontSize: FS.sm, color: t.muted, paddingLeft: 28, paddingRight: 14, paddingVertical: 10 }}>{intro}</Text> : null}
-          {!cols && open.extras ? optional : null}
+          {!cols && (open.extras || series) ? optional : null}
         </Group>
         </View>
         {setFooter ? null : <View style={{ gap: 8 }}>{footer}</View>}
@@ -1101,7 +1191,7 @@ export function EventForm({
 }
 
 /** Zeile der Karte mit Bezeichnung und aktuellem Wert; ein Tipp klappt die Eingaben darunter auf. `nested`: unter „Mehr“. */
-function FormRow({ id, label, value, open, nested, box, onToggle, children }: { id: string; label: string; value: string; open: boolean; nested?: boolean; /** eigener Griff auf die Zeile */ box?: RefObject<View | null>; onToggle: () => void; children?: ReactNode }) {
+export function FormRow({ id, label, value, open, nested, box, onToggle, children }: { id: string; label: string; value: string; open: boolean; nested?: boolean; /** eigener Griff auf die Zeile */ box?: RefObject<View | null>; onToggle: () => void; children?: ReactNode }) {
   const t = useTheme();
   const Chevron = open ? ChevronUp : ChevronDown;
   const reveal = useContext(ScreenReveal);
