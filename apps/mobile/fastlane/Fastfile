@@ -84,12 +84,36 @@ platform :ios do
       output_directory: "#{ROOT}/build",
       output_name: "clubforge.ipa"
     )
+    check_push if PUSH
     upload_to_testflight(app_identifier: APP_ID, skip_waiting_for_build_processing: true) unless ENV["CF_UPLOAD"] == "0"
   end
 
   private_lane :certificate do
-    match(type: "appstore", readonly: true, app_identifier: APP_ID)
+    quietly { match(type: "appstore", readonly: true, app_identifier: APP_ID) }
   end
+end
+
+# In der Quelle steht `development`; erst das Profil macht daraus `production`. Sonst käme aus TestFlight nie eine Mitteilung an.
+def check_push
+  Dir.mktmpdir do |dir|
+    system("unzip", "-q", "#{ROOT}/build/clubforge.ipa", "-d", dir) || UI.user_error!("ipa nicht lesbar")
+    rights = IO.popen(["codesign", "-d", "--entitlements", "-", "--xml", "#{dir}/Payload/clubforge.app"], err: File::NULL, &:read)
+    ok = rights.match?(%r{<key>aps-environment</key>\s*<string>production</string>})
+    UI.user_error!("Paket ohne Mitteilungen für die Produktion") unless ok
+  end
+end
+
+# match zeigt den Namen aus dem Zertifikat als Tabelle, xcodebuild nennt ihn beim Signieren: Tabelle verschlucken, Rest maskieren
+def quietly
+  out = $stdout
+  $stdout = StringIO.new
+  yield
+ensure
+  $stdout = out
+  title = ENV["sigh_#{APP_ID}_appstore_certificate-name"].to_s
+  name = title[/: (.+) \(/, 1]
+  [title, name, ENV["sigh_#{APP_ID}_appstore_team-id"]].compact.reject(&:empty?).each { |v| puts("::add-mask::#{v}") }
+  $stdout.flush
 end
 
 # Legt fehlende IDs an und schaltet Mitteilungen für die App ein; gibt die Team-ID zurück. App-Gruppen kennt die API nicht,
