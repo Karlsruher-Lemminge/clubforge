@@ -51,6 +51,7 @@ export function MenuRow({
   testID,
   trailing,
   danger,
+  action,
 }: {
   icon?: IconType;
   title: string;
@@ -59,6 +60,8 @@ export function MenuRow({
   testID?: string;
   trailing?: ReactNode;
   danger?: boolean;
+  /** Tut gleich etwas, statt eine Seite zu öffnen: ohne Pfeil */
+  action?: boolean;
 }) {
   const t = useTheme();
   const body = (
@@ -69,7 +72,7 @@ export function MenuRow({
         {hint ? <Text style={{ fontSize: FS.sm, lineHeight: 18, color: t.muted }}>{hint}</Text> : null}
       </View>
       {trailing}
-      {onPress ? <ChevronRight size={18} color={t.faint} strokeWidth={2.2} /> : null}
+      {onPress && !action ? <ChevronRight size={18} color={t.faint} strokeWidth={2.2} /> : null}
     </>
   );
   const base: ViewStyle = { ...styles.row, borderBottomColor: t.divider };

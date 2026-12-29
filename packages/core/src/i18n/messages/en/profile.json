@@ -34,7 +34,7 @@
   "gcalHint": "Copy {event.other} to the club's Google calendars automatically.",
   "ical": {
     "title": "Calendar subscription",
-    "body": "Your {event.other} in Apple, Google, or Outlook Calendar. The link is secret: anyone who has it can see these {event.other}.",
+    "body": "Shows your {event.other} in your own calendar. Changes and cancellations follow automatically.",
     "unreachable": "Calendar subscription is not reachable (offline?).",
     "create": "Set up calendar subscription",
     "onlyMine": "Only my RSVPs",
@@ -43,13 +43,26 @@
     "google": "Add to Google Calendar",
     "copy": "Copy link",
     "copied": "Copied",
-    "rotate": "Create a new link, the old one stops working"
+    "rotate": "Create a new link",
+    "hint": "Your {event.other} in Apple, Google, or Outlook Calendar",
+    "what": "What should the calendar show?",
+    "someGroups": "Only selected {other}",
+    "add": "Add to your calendar",
+    "other": "Outlook and others: copy the link and add it there as a calendar subscription.",
+    "manage": "Manage link",
+    "secret": "The link is secret: anyone who has it can see these {event.other}. With a new link you have to add the calendar again.",
+    "rotateConfirm": "Make the old link invalid",
+    "end": "End subscription",
+    "endConfirm": "Yes, end subscription",
+    "ended": "Subscription ended. Now remove it from your calendar as well."
   },
   "club": {
-    "body": "“Sign out” only applies to {name}. If you remove the club, you are signed out and this club's data is deleted from this device.",
     "remove": "Remove club",
     "removeTitle": "Remove {name}?",
-    "removeBody": "You will be signed out and this club's local data will be deleted. Changes that were not sent will be lost."
+    "removeBody": "You will be signed out and this club's local data will be deleted. Changes that were not sent will be lost.",
+    "logoutHint": "Only for {name}",
+    "switchHint": "Or connect another club",
+    "removeHint": "Signs you out and deletes its data from this device"
   },
   "field": {
     "phone": "Phone",
@@ -306,7 +319,6 @@
   "settingsSection": "Settings",
   "adminSection": "Administration",
   "adminNote": "You see this because you are a club admin.",
-  "fromClub": "From the club",
   "helpSection": "Help and your data",
   "displayOpen": "Display",
   "displayHint": "{mode}, {scheme}",
@@ -377,5 +389,9 @@
   },
   "notificationsQuiet": "{level}, quiet hours from {from}",
   "editOpenHint": "Photo, contact details and who sees what",
-  "notificationsHint": "Push, email, quiet hours"
+  "notificationsHint": "Push, email, quiet hours",
+  "unsaved": "Not saved yet",
+  "groupsMore": "{names} and {count} more",
+  "deviceSection": "On this device",
+  "yourClub": "Your club"
 }

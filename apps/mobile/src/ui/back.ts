@@ -90,3 +90,9 @@ export function useDraftGuard(values: unknown, more = false, from: unknown = val
   const [start] = useState(from);
   useLeaveGuard(more || draftChanged(start, values));
 }
+
+/** Blatt: Weicht etwas vom Stand beim Öffnen ab? Für `dirty` am `Sheet`. */
+export function useChanged(values: unknown): boolean {
+  const [start] = useState(values);
+  return draftChanged(start, values);
+}

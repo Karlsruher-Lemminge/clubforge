@@ -163,7 +163,7 @@ Als Verein will ich, dass nur Personen mit aktivem easyVerein-Datensatz die App 
 
 **F-AUTH-04: Onboarding beim ersten Login**
 Als neues Mitglied will ich in unter zwei Minuten startklar sein.
-- AK1: Seite 1 zeigt, wie mich die anderen sehen: Name und Bild zusammen. Der Anzeigename ist änderbar und wird beim Weitergehen gespeichert; gelten im Verein Klarnamen (F-MEM-05 AK3), steht er nur da.
+- AK1: Seite 1 zeigt, wie mich die anderen sehen: Name und Bild zusammen. Der Anzeigename ist änderbar und wird beim Weitergehen gespeichert, mit Verhaltensregeln (AK7) erst nach der Zustimmung; gelten im Verein Klarnamen (F-MEM-05 AK3), steht er nur da.
 - AK2: Das Profilbild ist freiwillig; nach der Auswahl folgt der Zuschnitt (F-MEM-04).
 - AK3: Seite 2 schlägt Gruppen vor, passend zu meinen Abteilungen zuerst; lange Listen sind eingeklappt, keine Gruppe fällt weg. Ich wähle beliebig viele und trete mit einem Knopf allen bei; wo Admins zustimmen, geht eine Anfrage raus.
 - AK4: Seite 3 zeigt Beispiele und bittet um Erlaubnis für Benachrichtigungen. Auf iOS ohne installierte PWA erscheint stattdessen eine Anleitung „Zum Home-Bildschirm hinzufügen“.
@@ -708,14 +708,14 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 ### 3.12 Kalender-Anbindung (`F-CAL`)
 
 **F-CAL-01: Persönliches iCal-Abo**
-- AK1: Unter Ich › Kalender gibt es eine persönliche, geheime URL `webcal://app.verein.example.org/ical/<token>.ics`, mit Knöpfen „In Apple Kalender öffnen“, „Zu Google Kalender hinzufügen“ und „Link kopieren“.
+- AK1: Unter Ich › Einstellungen › Kalender-Abo gibt es eine persönliche, geheime URL `webcal://app.verein.example.org/ical/<token>.ics`, mit Knöpfen „In Apple Kalender öffnen“, „Zu Google Kalender hinzufügen“ und „Link kopieren“.
 - AK2: Inhalt wählbar:
   - „nur meine Zusagen“ (Standard);
   - „alle Termine meiner Rudel“;
   - optional zusätzlich Termine aus einzelnen gewählten Rudeln.
 - AK3: Zeitraum: 3 Monate zurück bis 12 Monate voraus. Serien werden als **einzelne VEVENTs** ausgegeben (robuster als RRULE in den verschiedenen Kalender-Apps). Abgesagte Termine erscheinen mit `STATUS:CANCELLED` und dem Grund im Titel.
 - AK4: Jedes VEVENT enthält: UID (stabil = Termin-ID), Titel, Ort, Beschreibung (gekürzt und mit Link zum Termin in der App), Zusage-Status im Titel-Präfix (z. B. „✓“ bzw. „?“) bei der Auswahl „alle Termine“.
-- AK5: Den Token kann ich neu erzeugen (der alte wird sofort ungültig). Nach Austritt sind die Tokens ungültig.
+- AK5: Den Token kann ich nach Rückfrage neu erzeugen (der alte wird sofort ungültig) oder das Abo beenden. Nach Austritt sind die Tokens ungültig.
 - AK6: Die Antwort wird gecacht (ETag, 5 min); die URL ist rate-limitiert.
 
 **F-CAL-02: Vereinskalender in Google Workspace**
@@ -1044,7 +1044,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | Bereich | Endpunkte |
 |---|---|
 | Auth | `GET /auth/login` (Weiterleitung zu Zitadel), `GET /auth/callback`, `POST /auth/logout`, `GET /me`, `GET/DELETE /me/sessions/{id}` |
-| Ich | `GET/PATCH /me/profile`, `PUT /me/profile/fields/{field}`, `POST /me/avatar`, `GET/PUT /me/notification-prefs`, `POST/DELETE /me/push-subscriptions`, `GET/POST /me/ical-token`, `GET /me/export` (DSGVO-Export) |
+| Ich | `GET/PATCH /me/profile`, `PUT /me/profile/fields/{field}`, `POST /me/avatar`, `GET/PUT /me/notification-prefs`, `POST/DELETE /me/push-subscriptions`, `GET/POST/DELETE /me/ical-token`, `GET /me/export` (DSGVO-Export) |
 | Mitglieder | `GET /members?query&rudel&department&role`, `GET /members/{id}`, `POST /members/{id}/block` |
 | Abteilungen/Rudel | `GET /departments`, `GET/POST /groups`, `GET/PATCH /groups/{id}`, `POST /groups/{id}/join`, `POST /groups/{id}/leave`, `GET/POST/DELETE /groups/{id}/members[/{mid}]`, `GET/PUT /groups/{id}/capabilities`, `GET/POST /groups/{id}/join-requests[/{rid}/decide]` |
 | Events | `GET /occurrences?from&to&rudel&mine` (Kalender), `POST /events`, `GET/PATCH/DELETE /events/{id}` (mit `scope=all\|this_and_following` und `from_occurrence`), `POST /events/{id}/preview` (Vorschau der Folgen, F-EVT-05 AK4), `GET /occurrences/{id}`, `PATCH /occurrences/{id}` (nur dieser Termin), `POST /occurrences/{id}/cancel`, `POST /occurrences/{id}/uncancel`, `GET /occurrences/{id}/history` |

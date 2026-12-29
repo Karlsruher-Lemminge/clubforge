@@ -37,6 +37,7 @@ export default function EventNew() {
     date: p.date ?? soon.date,
     time: p.time ?? (p.date && p.date !== soon.date ? '18:00' : soon.time),
     duration_min: Number(p.duration) || 90,
+    all_day: false,
     repeat: { kind: 'none', interval: 1, days: [], nth: '1', end: 'never', until: '', count: 10 },
     visibility: 'rudel',
     rudel_ids: rudel ? [rudel] : [],

@@ -8,7 +8,7 @@
 import { acceptRules, type DigestFrequency, dismissBanner, dismissHint, finishOnboarding, fmtTerms, joinRudel, leaveRudel, nameIsFixed, type RudelVisibility, setDigest, setDisplayName, SETUP_HINT } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../src/club-config';
@@ -82,17 +82,18 @@ export default function Welcome() {
   const last = at === steps.length - 1;
   const card = useWindowDimensions().width >= CARD_MIN;
 
-  // Eingetippter Name: jeder Weg aus dem ersten Schritt sichert ihn
+  // Eingetippter Name: jeder Weg aus dem ersten Schritt sichert ihn. Gibt es Regeln, nimmt der Server ihn erst nach der
+  // Zustimmung an; bis dahin wartet er hier
   const typed = useRef<string | null>(null);
   const keepName = async () => {
     const name = typed.current;
     typed.current = null;
     if (name) await setDisplayName(db, me, name);
   };
-  const go = (k: number) => {
-    void keepName();
-    setI(k);
-  };
+  useEffect(() => {
+    if (step !== 'hello' && !needsAcceptance) void keepName();
+  }, [step, needsAcceptance]); // eslint-disable-line react-hooks/exhaustive-deps
+  const go = setI;
   const leave = async (finished: boolean) => {
     await keepName();
     await finishOnboarding(db, me);
@@ -138,7 +139,7 @@ export default function Welcome() {
         </View>
         <Button testID="onboarding-skip-all" kind="ghost" color={t.muted} label={tr('onboarding.later')} onPress={() => void leave(false)} />
       </View>
-      {step === 'hello' ? <Hello {...page} onTyped={(name) => (typed.current = name)} /> : null}
+      {step === 'hello' ? <Hello {...page} typed={typed.current} onTyped={(name) => (typed.current = name)} /> : null}
       {step === 'rudel' ? <RudelStep {...page} /> : null}
       {step === 'push' ? <PushStep {...page} /> : null}
       {step === 'rules' ? <RulesStep {...page} /> : null}
@@ -189,7 +190,7 @@ function Head({ children }: { children: string }) {
 }
 
 /** AK1, AK2: wie mich die anderen sehen. Mit Klarnamen steht der Name fest; das Bild ist freiwillig. */
-function Hello({ next, frame, onTyped }: PageProps & { onTyped: (name: string | null) => void }) {
+function Hello({ next, frame, typed, onTyped }: PageProps & { typed: string | null; onTyped: (name: string | null) => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const me = useMe();
@@ -200,7 +201,7 @@ function Hello({ next, frame, onTyped }: PageProps & { onTyped: (name: string | 
   );
   const row = data[0];
   const photo = useProfilePhoto();
-  const [name, setName] = useState<string | null>(null);
+  const [name, setName] = useState(typed);
   const value = name ?? row?.display_name ?? '';
   const fixed = nameIsFixed(cfg, row);
   const short = value.trim().length < 2;

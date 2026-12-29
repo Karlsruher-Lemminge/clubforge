@@ -288,7 +288,8 @@
     "saved": "Angaben zum Datenschutz gespeichert.",
     "reset": "Angaben zum Datenschutz zurückgesetzt.",
     "open": "Seite ansehen",
-    "missing": "Auf der öffentlichen Datenschutzseite fehlt noch: {list}."
+    "missing": "Auf der öffentlichen Datenschutzseite fehlt noch: {list}.",
+    "resetConfirm": "Alle Angaben zurücksetzen"
   },
   "content": {
     "subtitle": "Unter „Ich“ und in der Seitenleiste.",
@@ -340,7 +341,9 @@
     "deleted": "Ort gelöscht.",
     "add": "Ort anlegen",
     "hint": "Archivierte Orte stehen für neue {events} nicht mehr zur Auswahl.",
-    "noneHelp": "Wer {events} anlegt, wählt den Ort dann aus der Liste."
+    "noneHelp": "Wer {events} anlegt, wählt den Ort dann aus der Liste.",
+    "unarchive": "Wieder anbieten",
+    "unarchived": "Der Ort steht wieder zur Auswahl."
   },
   "profile": {
     "removeNamed": "{name} entfernen",
@@ -502,7 +505,9 @@
       "colors": "Name und Farben",
       "look": "Logo und Schrift",
       "terms": "Begriffe"
-    }
+    },
+    "brandResetConfirm": "Name, Farben, Schrift und Logos zurücksetzen",
+    "termsResetConfirm": "Alle Begriffe zurücksetzen"
   },
   "term": {
     "group": "Gruppe",
@@ -610,7 +615,11 @@
     "pickFirst": "Personen ankreuzen",
     "chooseGroup": "{^one} wählen",
     "chosenGroup": "{^one}: {name}, ändern",
-    "add": "Hinzufügen"
+    "add": "Hinzufügen",
+    "blockConfirm": "{name} sperren",
+    "revokeAsk": "{name} das Recht als Vereins-Admin entziehen? Die Person kommt dann nicht mehr in die Verwaltung.",
+    "revokeSelf": "Dir selbst das Recht als Vereins-Admin entziehen? Du kommst dann nicht mehr in die Verwaltung. Zurückgeben kann es dir nur ein anderer Admin.",
+    "revokeYes": "Recht entziehen"
   },
   "search": {
     "synonyms": "Synonyme",
@@ -852,7 +861,8 @@
       "second_factor_remove": "Zweiter Schritt entfernt",
       "second_factor_reset": "Zweiter Schritt zurückgesetzt",
       "second_factor_codes": "Neue Ersatzcodes erstellt",
-      "second_factor_code_used": "Mit Ersatzcode angemeldet"
+      "second_factor_code_used": "Mit Ersatzcode angemeldet",
+      "place_unarchive": "Ort wieder angeboten"
     },
     "field": {
       "name": "Name",
@@ -1781,7 +1791,7 @@
     "byEmail": "Über die Adresse zuordnen",
     "byEmailHelp": "Beim ersten Mal ordnet die bestätigte Adresse des Kontos das Mitglied zu, danach gilt die Kennung des Kontos.",
     "test": "Verbindung prüfen",
-    "testOk": "Der Anbieter antwortet.",
+    "testOk": "Der Aussteller ist erreichbar. Ob Client-ID und Geheimnis stimmen, zeigt erst eine Anmeldung.",
     "deleteConfirm": "Wirklich löschen? Verknüpfte Konten verlieren diesen Weg.",
     "deleted": "Anmeldeweg gelöscht.",
     "created": "Angelegt. Angaben ergänzen, dann einschalten.",
@@ -1800,7 +1810,9 @@
       "redirect": "Diese Adresse dort als Weiterleitungs-URI eintragen:",
       "credentials": "Client-ID und Geheimnis hier einfügen.",
       "test": "Speichern und Verbindung prüfen, danach oben einschalten."
-    }
+    },
+    "saveFirst": "Erst speichern: Geprüft wird, was gespeichert ist.",
+    "secretAgain": "Neuer Aussteller: Das gespeicherte Geheimnis gilt dort nicht. Bitte das neue eingeben."
   },
   "plugins": {
     "earlierEvents": "Aus einer früheren Installation stehen noch Termine ({count}). Übernimm sie, sonst legt der Dienst sie ein zweites Mal an.",

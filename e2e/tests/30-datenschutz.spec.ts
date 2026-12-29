@@ -97,6 +97,7 @@ test('Datenschutz: Ada pflegt die Angaben der Datenschutzseite in der Verwaltung
     expect(html).not.toContain('<b>E2E</b>');
 
     await ada.page.getByTestId('legal-reset').click();
+    await ada.page.getByTestId('legal-reset-confirm').click();
     await expect(ada.page.getByTestId('admin-done')).toHaveText('Angaben zum Datenschutz zurückgesetzt.');
     expect(await (await ada.page.request.get('/privacy')).text()).not.toContain(ADDRESS);
     await ada.ctx.close();

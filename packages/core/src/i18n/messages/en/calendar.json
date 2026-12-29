@@ -440,7 +440,19 @@
     "template": "Template",
     "rowExtras": "More",
     "extrasHint": "Repeat, limit, description",
-    "extrasHintDetails": "Limit, responses, description"
+    "extrasHintDetails": "Limit, responses, description",
+    "allDay": "All day",
+    "lastDay": "Last day",
+    "templateTitle": "Use this template?",
+    "templateBody": "It replaces what you have already filled in. A day you picked stays.",
+    "templateStay": "Keep my entries",
+    "templateTake": "Use template",
+    "seriesQuestion": "Is the series over?",
+    "endSeries": "End series",
+    "endSeriesHelp": "Today is the last day. Later {other} are removed; where someone has already accepted, they are cancelled and everyone involved is notified.",
+    "endSeriesConfirm": "End series from tomorrow",
+    "deleteSeries": "Delete series (only without RSVPs)",
+    "deleteSeriesConfirm": "Delete the whole series permanently"
   },
   "status": {
     "going": "Going",

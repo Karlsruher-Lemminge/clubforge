@@ -7,7 +7,7 @@
  * ist nur, was zum Anlegen noch fehlt. Der Knopf steht im festen Fuß der Seite (`ScreenFooter`), zurück geht es über den
  * Pfeil im Kopf. Ein einmaliger Termin (`once`) und ein einzelner Termin einer Serie (`series`) haben denselben Aufbau.
  */
-import { cap, dateLocale, fmtDateValue, fmtDay, fmtDuration, fmtTime, fmtWall, isDateValue, isTime, localDate, MAX_GUESTS, MAX_OPEN_DAYS, meetingAndPlace, meetingService, meetingText, minutesBetween, type OccurrenceValues, OPENS_NOW, type OpensChoice, opensChoice, opensTooLate, opensWall, placeLabel, readInvitation, rsvpOpensOf, sameField, type SharedField, shiftWall, todayValue, toRsvpOpens, type UsualTime, usualTimes, withResponsibles } from '@clubforge/core';
+import { cap, dateLocale, draftChanged, fmtDateValue, fmtDay, fmtDuration, fmtTime, fmtWall, isDateValue, isTime, localDate, MAX_GUESTS, MAX_OPEN_DAYS, meetingAndPlace, meetingService, meetingText, minutesBetween, type OccurrenceValues, OPENS_NOW, type OpensChoice, opensChoice, opensTooLate, opensWall, placeLabel, readInvitation, rsvpOpensOf, sameField, type SharedField, shiftWall, todayValue, toRsvpOpens, type UsualTime, usualTimes, withResponsibles } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
@@ -20,6 +20,7 @@ import { useI18n } from '../i18n';
 import { useSession } from '../session';
 import { useAllTerms, useModule } from '../club-config';
 import { useDraftGuard } from './back';
+import { DiscardDialog } from './confirm';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { GroupChoice } from './group-choice';
@@ -62,6 +63,8 @@ export interface EventValues {
   date: string; // YYYY-MM-DD (Wandzeit Europe/Berlin)
   time: string; // HH:MM
   duration_min: number;
+  /** Dann zählen nur die Tage; gespeichert von Mitternacht an. Ohne Wert nicht gesendet */
+  all_day?: boolean;
   repeat: Repeat;
   visibility: Visibility;
   rudel_ids: string[];
@@ -143,6 +146,7 @@ export function toFields(v: EventValues) {
     place_id: v.place_id ?? null,
     local_start: `${v.date}T${v.time}:00`,
     duration_min: v.duration_min,
+    ...(v.all_day === undefined ? {} : { all_day: v.all_day }),
     rrule: toRRule(v.repeat, v.date),
     until_local: v.repeat.kind !== 'none' && v.repeat.end === 'until' && v.repeat.until ? v.repeat.until : null,
     visibility: v.visibility,
@@ -564,7 +568,7 @@ function TemplateList({ templates, selected, onPick }: { templates: EventTemplat
           const anchor = tp.last_at ?? tp.next_at;
           const time = tp.local_start.slice(11, 16);
           const wd = weekdayLabel(anchor ? localDate(anchor) : tp.local_start.slice(0, 10), dl);
-          const meta = [`${wd} ${fmtWall(time, dl)}`, placeLabel(tp, tr('calendar.video.name'))].filter(Boolean).join(', ');
+          const meta = [`${wd} ${tp.all_day ? tr('calendar.allDay') : fmtWall(time, dl)}`, placeLabel(tp, tr('calendar.video.name'))].filter(Boolean).join(', ');
           const firstRudel = jsonIds(tp.rudel_ids)
             .map((id) => myRudel.find((r) => r.id === id)?.color)
             .find((c) => HEX.test(c ?? ''));
@@ -708,6 +712,14 @@ export function EventForm({
     return () => clearTimeout(id);
   }, [v, auth, single]);
 
+  // Stand, den eine Vorlage ohne Nachfrage ersetzen darf: das leere Formular oder die Vorlage davor
+  const [untouched, setUntouched] = useState(initial);
+  const [asking, setAsking] = useState<EventTemplate | null>(null);
+  const pickTemplate = (tp: EventTemplate) => {
+    if (draftChanged({ ...untouched, date: v.date }, v)) setAsking(tp);
+    else applyTemplate(tp);
+  };
+
   // Vorlage übernehmen: alles außer dem Tag. Den lässt sie stehen, wenn er gewählt wurde, sonst nimmt sie den nächsten
   // passenden Wochentag. Gruppen nur, in denen die Person noch ist (sonst lehnt der Server ab).
   const applyTemplate = (tp: EventTemplate) => {
@@ -720,8 +732,11 @@ export function EventForm({
     const mine = new Set(myRudel.map((r) => r.id));
     const description = tp.description ?? '';
     setTpl(tp.id);
+    setAsking(null);
+    setOpen((o) => ({ ...o, template: false }));
     if (tp.rsvp_deadline_min != null) setCustomDeadline(!isChipDeadline(tp.rsvp_deadline_min));
-    setV((p) => ({
+    const p = v;
+    const next: EventValues = {
       ...p,
       title: tp.title,
       description,
@@ -730,6 +745,7 @@ export function EventForm({
       date,
       time,
       duration_min: tp.duration_min > 0 ? tp.duration_min : p.duration_min,
+      all_day: !!tp.all_day,
       repeat,
       visibility: tp.visibility === 'club' ? 'club' : 'rudel',
       rudel_ids: jsonIds(tp.rudel_ids).filter((id) => mine.has(id)),
@@ -744,7 +760,10 @@ export function EventForm({
       rsvp_deadline_min: tp.rsvp_deadline_min ?? p.rsvp_deadline_min,
       rsvp_opens: opensChoice(rsvpOpensOf(tp), tp.duration_min, repeat.kind === 'weekly'),
       color: tp.color,
-    }));
+    };
+    setV(next);
+    setUntouched(next);
+    setOtherSeats(oddSeats(next.capacity));
   };
 
   const t = useTheme();
@@ -832,6 +851,14 @@ export function EventForm({
   }, [setFooter, error, blockReason, endError, untilError, opensError, valid, submitLabel, t]);
   useEffect(() => (setFooter ? () => setFooter(null) : undefined), [setFooter]);
 
+  // Ganze Tage in Minuten Wandzeit; gerundet, weil ein Tag mit Zeitumstellung 23 oder 25 Stunden hat
+  const wholeDays = (from: string, to: string) => (Math.round((noon(to).getTime() - noon(from).getTime()) / 86_400_000) + 1) * 1440;
+  const lastDay = startOk ? new Date(noon(v.date).getTime() + (Math.max(1, Math.round(v.duration_min / 1440)) - 1) * 86_400_000).toISOString().slice(0, 10) : '';
+  const clock = useRef({ time: '18:00', duration_min: 90 });
+  const setAllDay = (on: boolean) => {
+    if (on) clock.current = { time: v.time, duration_min: v.duration_min };
+    setV((p) => ({ ...p, all_day: on, ...(on ? { time: '00:00', duration_min: startOk && p.duration_min > 0 ? wholeDays(p.date, shiftWall(p.date, p.time, p.duration_min - 1).date) : 1440 } : clock.current) }));
+  };
   const dateField = <DateField label={tr('calendar.date')} value={v.date} onChange={setDate} testID="ev-date" error={isDateValue(v.date) ? null : tr('calendar.pickDay')} />;
   const whenBlock = (
     <>
@@ -852,9 +879,13 @@ export function EventForm({
         </HScroll>
         {showDate ? dateField : null}
       </View>}
-      <TimeFields prefix="ev" date={v.date} time={v.time} duration={v.duration_min} onTime={(x) => set('time', x)} onDuration={(m) => set('duration_min', m)}>
+      {/* Ein einzelner Termin folgt darin seiner Serie */}
+      {v.all_day === undefined || series ? null : <Group><SwitchRow testID="ev-all-day" label={tr('calendar.form.allDay')} value={v.all_day} onChange={setAllDay} /></Group>}
+      {v.all_day ? (
+        <DateField label={tr('calendar.form.lastDay')} value={lastDay} min={v.date} onChange={(d) => isDateValue(d) && startOk && set('duration_min', wholeDays(v.date, d))} testID="ev-last-day" error={endError} />
+      ) : <TimeFields prefix="ev" date={v.date} time={v.time} duration={v.duration_min} onTime={(x) => set('time', x)} onDuration={(m) => set('duration_min', m)}>
         {single ? null : <UsualTimes time={v.time} duration={v.duration_min} onPick={(u) => setV((p) => ({ ...p, time: u.time, duration_min: u.duration_min }))} />}
-      </TimeFields>
+      </TimeFields>}
     </>
   );
 
@@ -878,7 +909,9 @@ export function EventForm({
       </View>
     ) : null;
 
-  const whereText = [v.location.trim() || placeName, video ? (meetingService(video.url) ?? tr('calendar.video.name')) : null].filter(Boolean).join(', ');
+  // Freitext neben einem Vereinsort bleibt möglich, dann stehen beide da
+  const typedPlace = v.location.trim();
+  const whereText = [typedPlace && placeName && typedPlace !== placeName ? `${typedPlace} (${placeName})` : typedPlace || placeName, video ? (meetingService(video.url) ?? tr('calendar.video.name')) : null].filter(Boolean).join(', ');
   const whereRow = (
     <FormRow id="where" label={tr('calendar.place')} value={origin(whereText || tr('calendar.form.noPlace'), 'location', 'meeting')} open={!!open.where} onToggle={() => toggle('where')}>
       <Field label={tr('calendar.place')} value={v.location} onChange={(x) => setV((p) => ({ ...p, location: x, ...(series ? { place_id: null } : {}) }))} testID="ev-location" />
@@ -895,7 +928,11 @@ export function EventForm({
                 onPress={() => {
                   const on = !isPlace(p);
                   // Ein einzelner Termin hat nur den Namen des Ortes, die Karte findet ihn darüber (Q_OCCURRENCE)
-                  setV((x) => ({ ...x, place_id: on ? p.id : null, location: series ? (on ? p.name : '') : on && !x.location.trim() ? p.name : x.location }));
+                  // Steht im Feld nur der Name eines Vereinsorts, wechselt er mit; eigener Text bleibt
+                  setV((x) => {
+                    const named = !x.location.trim() || places.some((q) => q.name === x.location.trim());
+                    return { ...x, place_id: on ? p.id : null, location: series || named ? (on ? p.name : '') : x.location };
+                  });
                 }}
               />
             ))}
@@ -1160,6 +1197,15 @@ export function EventForm({
   // Ab Tablet-Breite steht das Optionale rechts daneben, sonst hinter „Mehr“
   return (
     <View testID="event-form" style={{ width: '100%', flexDirection: cols ? 'row' : 'column', alignItems: cols ? 'flex-start' : 'stretch', gap: cols ? 28 : 18 }}>
+      {asking ? (
+        <DiscardDialog
+          testID="template-ask"
+          title={tr('calendar.form.templateTitle')}
+          body={tr('calendar.form.templateBody')}
+          stay={{ testID: 'template-stay', label: tr('calendar.form.templateStay'), onPress: () => setAsking(null) }}
+          discard={{ testID: 'template-take', label: tr('calendar.form.templateTake'), onPress: () => applyTemplate(asking) }}
+        />
+      ) : null}
       <View style={[column, { gap: 18 }]}>
         {whenBlock}
         <View ref={card} collapsable={false} onLayout={cardGrew}>
@@ -1170,7 +1216,7 @@ export function EventForm({
           {guestsRow}
           {templates && own.length ? (
             <FormRow id="template" label={tr('calendar.form.template')} value={own.find((x) => x.id === tpl)?.title ?? tr('calendar.form.templates')} open={!!open.template} onToggle={() => toggle('template')}>
-              <TemplateList templates={own} selected={tpl} onPick={(tp) => (applyTemplate(tp), toggle('template'))} />
+              <TemplateList templates={own} selected={tpl} onPick={pickTemplate} />
             </FormRow>
           ) : null}
           {cols || series ? null : <FormRow id="extras" label={tr('calendar.form.rowExtras')} value={extras || tr(once ? 'calendar.form.extrasHintDetails' : 'calendar.form.extrasHint')} open={!!open.extras} box={extrasRow} onToggle={() => ((extrasOpening.current = !open.extras), toggle('extras'))} />}

@@ -2,7 +2,7 @@
  * Verwaltung › Apps: eigene Apps des Vereins, die sich über clubforge anmelden (Server `clubforge/oidc/clients.py`). Je App
  * Adressen, Angaben, Freigabe und Rollen; das Geheimnis zeigt der Server genau einmal. Nur online.
  */
-import { type Access, type AdminApp, APP_CLAIMS, APP_ICONS, APP_ROLE_KEY, type AppInput, appInput, NEW_APP, PERSONAL_RIGHTS, uriLines } from '@clubforge/core';
+import { type Access, type AdminApp, APP_CLAIMS, APP_ICONS, APP_ROLE_KEY, type AppInput, appInput, draftChanged, NEW_APP, PERSONAL_RIGHTS, uriLines } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -13,6 +13,7 @@ import { useSession } from '../../src/session';
 import { AccessTopic } from '../../src/ui/access-picker';
 import { type AdminAction, AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
 import { ClosablePanel, ModuleOff, Topic } from '../../src/ui/admin-forms';
+import { leave, useLeaveGuard } from '../../src/ui/back';
 import { APP_ICON } from '../../src/ui/app-icons';
 import { FS, MONO } from '../../src/ui/fonts';
 import { AppWindow } from '../../src/ui/icons';
@@ -96,7 +97,7 @@ export default function AppsAdmin() {
             <ModuleOff testID="apps-admin-off" module="apps" text={tr('apps.admin.off')} action={a} onDone={() => void load()} />
           )}
           {adding ? (
-            <ClosablePanel testID="app-new" title={tr('apps.admin.addTitle')} onClose={() => setAdding(false)}>
+            <ClosablePanel testID="app-new" title={tr('apps.admin.addTitle')} onClose={() => leave(() => setAdding(false))}>
               <AppForm acts={data.api_enabled} stored={NEW_APP} busy={a.busy} label={tr('apps.admin.create')} onSave={create} />
             </ClosablePanel>
           ) : null}
@@ -109,7 +110,7 @@ export default function AppsAdmin() {
               acts={data.api_enabled}
               a={a}
               open={open === x.id}
-              onToggle={() => setOpen(open === x.id ? null : x.id)}
+              onToggle={() => leave(() => setOpen(open === x.id ? null : x.id))}
               secret={secret?.id === x.id ? secret.value : null}
               onSecret={(value) => setSecret(value ? { id: x.id, value } : null)}
               reload={load}
@@ -196,7 +197,8 @@ function AppPanel({
           <Group>
             <AccessTopic testID={`${id}-access`} title={tr('apps.admin.access')} stored={app.access} busy={a.busy} onSave={(v) => act('PUT', '/access', tr('apps.admin.accessSaved'), v)} />
           </Group>
-          <AppForm acts={acts} stored={appInput(app)} busy={a.busy} label={tr('apps.admin.save')} onSave={(v) => act('PUT', '', tr('apps.admin.saved'), v)} />
+          {/* Ein anderer gespeicherter Stand beginnt neu; Rollen und Freigaben lassen Getipptes stehen */}
+          <AppForm key={JSON.stringify(appInput(app))} acts={acts} stored={appInput(app)} busy={a.busy} label={tr('apps.admin.save')} onSave={(v) => act('PUT', '', tr('apps.admin.saved'), v)} />
           <Section title={tr('apps.admin.roles')} testID={`${id}-roles`}>
             <Hint>{tr('apps.admin.rolesHelp')}</Hint>
             <Group>
@@ -237,6 +239,7 @@ function NewRole({ taken, busy, onSave }: { taken: string[]; busy: boolean; onSa
   const { t: tr } = useI18n();
   const [key, setKey] = useState('');
   const [label, setLabel] = useState('');
+  useLeaveGuard(!!(key || label.trim()));
   const ok = APP_ROLE_KEY.test(key) && !taken.includes(key) && label.trim() !== '';
   return (
     <View style={{ gap: 12 }}>
@@ -261,7 +264,9 @@ function AppForm({ stored, acts, busy, label, onSave }: { stored: AppInput; acts
   const set = (change: Partial<AppInput>) => setD((x) => ({ ...x, ...change }));
   const uri = { autoCapitalize: 'none', autoCorrect: false, keyboardType: 'url', maxLength: 500 } as const;
   const lines = { ...uri, maxLength: undefined, keyboardType: undefined, multiline: true };
-  const value: AppInput = { ...d, name: d.name.trim(), start_url: d.start_url.trim(), backchannel_logout_uri: d.backchannel_logout_uri?.trim() || null, redirect_uris: uriLines(back), post_logout_redirect_uris: uriLines(bye) };
+  const tidy = (x: AppInput, to: string, out: string): AppInput => ({ ...x, name: x.name.trim(), start_url: x.start_url.trim(), backchannel_logout_uri: x.backchannel_logout_uri?.trim() || null, redirect_uris: uriLines(to), post_logout_redirect_uris: uriLines(out) });
+  const value = tidy(d, back, bye);
+  useLeaveGuard(draftChanged(tidy(stored, stored.redirect_uris.join('\n'), stored.post_logout_redirect_uris.join('\n')), value));
   return (
     <View testID="app-form" style={{ gap: 16 }}>
       <TextField testID="app-name" label={tr('apps.admin.name')} value={d.name} onChangeText={(name) => set({ name })} maxLength={60} />

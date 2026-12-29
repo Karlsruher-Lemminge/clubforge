@@ -8,6 +8,7 @@ import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useDepartments } from '../data';
 import { useI18n } from '../i18n';
+import { leave, useDraftGuard } from './back';
 import { FS } from './fonts';
 import { Check } from './icons';
 import { GroupAvatar } from './group-icon';
@@ -128,6 +129,7 @@ export function RudelForm({
   const [v, setV] = useState(initial);
   const image = useGroupImageEdit(rudelId);
   const [uploading, setUploading] = useState(false);
+  useDraftGuard(v, uploading || !!image.change);
   const t = useTheme();
   const { t: tr } = useI18n();
   const g = useTerms();
@@ -231,7 +233,7 @@ export function RudelForm({
       {hint ? <Text style={{ fontSize: 15, lineHeight: 21, color: t.muted }}>{hint}</Text> : null}
 
       <View style={[styles.wrap, { flexWrap: 'nowrap' }]}>
-        {onCancel ? <Button testID="rudel-cancel" kind="ghost" label={tr('common.cancel')} onPress={onCancel} /> : null}
+        {onCancel ? <Button testID="rudel-cancel" kind="ghost" label={tr('common.cancel')} onPress={() => leave(onCancel)} /> : null}
         <Button
           testID="rudel-save"
           label={submitLabel}

@@ -53,6 +53,19 @@ def test_feed_mine_cancelled_etag_and_rotation(owner, client):
     assert client.get(_feed_path(new["url"])).status_code == 200
 
 
+def test_end_subscription(client):
+    auth = {"Authorization": f"Bearer {token_for(PERSONAS['mia'])}"}
+    url = client.post("/api/v1/me/ical-token", json={"mode": "all"}, headers=auth).json()["url"]
+    other = {"Authorization": f"Bearer {token_for(PERSONAS['ole'])}"}
+    kept = client.post("/api/v1/me/ical-token", headers=other).json()["url"]
+    assert client.delete("/api/v1/me/ical-token", headers=auth).status_code == 204
+    assert client.get("/api/v1/me/ical-token", headers=auth).json() is None
+    assert client.get(_feed_path(url)).status_code == 404
+    assert client.get(_feed_path(kept)).status_code == 200  # nur das eigene
+    assert client.delete("/api/v1/me/ical-token", headers=auth).status_code == 204
+    assert client.delete("/api/v1/me/ical-token").status_code == 401
+
+
 def test_feed_all_respects_visibility_and_prefix(owner, client):
     mia = PERSONAS["mia"]
     with owner.connect() as c:

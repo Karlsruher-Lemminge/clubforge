@@ -32,6 +32,7 @@ import { type OccurrenceRow, ridePassengers, type RideRow, usePlaces, useRides }
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { TimeField } from './date-field';
+import { useChanged } from './back';
 import { FAMILY, FS } from './fonts';
 import { Car, type IconType, MessageCircle, Minus, Plus, X } from './icons';
 import { Avatar, Body, Button, Chip, Group, IconButton, ListRow, SwitchRow, Tag, Text, TextField, useTextScale } from './kit';
@@ -293,6 +294,7 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: RideForm; o
   const [backTime, setBackTime] = useState(times.returnTime);
   const [commit, setCommit] = useState(o.my_status !== 'going');
   const [reason, setReason] = useState('');
+  const dirty = useChanged({ time, point, placeId, seats, note, back, backTime, commit, reason });
   const minSeats = Math.max(1, ride?.taken ?? 1);
   // Tag steht fest (rideFormTimes), gewählt wird nur die Uhrzeit; die Rückfahrt muss nach der Abfahrt liegen
   const backEarly = back && isTime(time) && isTime(backTime) && berlinToIso(times.returnDay, backTime) <= berlinToIso(times.departDay, time);
@@ -340,6 +342,7 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: RideForm; o
   return (
     <Sheet
       testID="ride-sheet"
+      dirty={dirty}
       onClose={onClose}
       title={title}
       footer={

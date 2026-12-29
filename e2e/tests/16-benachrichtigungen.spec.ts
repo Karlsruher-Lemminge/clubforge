@@ -14,10 +14,6 @@ test('Profil: Zeilen stehen beim ersten Erscheinen an ihrem Platz, auch wenn der
     await new Promise((done) => setTimeout(done, 800));
     await r.fulfill({ json: plugins });
   });
-  await page.route('**/api/v1/me/ical-token', async (r) => {
-    await new Promise((done) => setTimeout(done, 800));
-    await r.fulfill({ json: null });
-  });
   await page.evaluate(() => {
     const w = window as unknown as { rowTops: Record<string, number[]> };
     w.rowTops = {};
@@ -41,7 +37,7 @@ test('Profil: Zeilen stehen beim ersten Erscheinen an ihrem Platz, auch wenn der
     await answer; // die Seite wartet darauf, damit danach nichts mehr rutscht und keine Lücke bleibt
     await expect(page.getByTestId('profile-my-rudel')).toBeVisible();
     await expect(page.getByTestId('profile-plugins-open')).toHaveCount(rows);
-    await expect(page.getByTestId('ical-create')).toBeVisible();
+    await expect(page.getByTestId('profile-ical-open')).toBeVisible();
     await page.waitForTimeout(500);
     const tops = await page.evaluate(() => (window as unknown as { rowTops: Record<string, number[]> }).rowTops);
     expect(Object.keys(tops)).toHaveLength(4);

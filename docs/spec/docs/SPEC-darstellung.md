@@ -129,6 +129,9 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   Schnellwahl liegt, etwa ein mehrtägiger Termin). Plätze als „ohne Grenze“, 8, 12, 16, 20 und „Andere Zahl“; die
   Warteliste nur mit Grenze. Wiederholung zuerst „Einmalig, Wöchentlich, Täglich“, die übrigen über „Mehr …“.
 - **Gäste:** ein Zähler von 0 bis 10 je Zusage, 0 heißt keine.
+- **Ganztägig:** ein Schalter unter dem Tag; statt Beginn und Dauer steht dann „Letzter Tag“. Ein einzelner Termin folgt darin seiner Serie.
+- **Vorlage:** ersetzt ein ausgefülltes Formular erst nach Rückfrage; ein gewählter Tag bleibt.
+- **Serie:** Auf der Seite mit der Wahl „Nur dieser …“ stehen darunter „Serie beenden“ und „Serie löschen“ (F-EVT-05 AK6), beide mit Rückfrage.
 - **Bearbeiten wie Anlegen:** Ein einmaliger Termin hat dieselbe Seite ohne Wiederholung, darunter „Absagen“ (zugeklappt)
   und „Löschen“. „Nur dieser Termin“ einer Serie zeigt, was je Termin abweichen darf (F-EVT-04 AK1): Ort,
   Verantwortliche, Gäste, Plätze, Beschreibung. Jede Zeile sagt „wie in der Serie“ oder „abweichend von der Serie“; dann führt
@@ -252,3 +255,4 @@ Verein selbst; ihre Dateien liegen nur auf dessen Server, nie im Repo oder im ge
 | 1.4 | 2026-12-26 | Unterseiten mit heller Kopfzeile, Listen nach Tag und Buchstabe, Gruppen in zwei Reitern, Neuigkeit mit Zielgruppe zuerst, Suche vor dem Tippen |
 | 1.5 | 2026-12-26 | Ansicht „Minimalistisch“ entfällt (§ 3.1), „Gut lesbar“ bleibt |
 | 1.6 | 2026-12-29 | Termin bearbeiten auf einer Seite wie das Anlegen, Gäste als Zähler, Verantwortliche und Gäste nicht mehr unter „Mehr“ (§ 1.3) |
+| 1.7 | 2026-12-29 | Ganztägig, Rückfrage vor der Vorlage, Serie beenden (§ 1.3); „Ich“: Gruppen als eine Zeile, „Dein Verein“ und „Auf diesem Gerät“ als eigene Abschnitte; Gruppen unter „Verein“ sortiert |
