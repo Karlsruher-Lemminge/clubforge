@@ -31,6 +31,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Anmeldewege prüfen:** „Prüfen“ geht erst nach dem Speichern, denn es prüft den gespeicherten Stand.
 - **Gäste als Zähler:** Statt „Wie sonst“, „Erlaubt“ und einer Auswahl aus 1, 2, 3 und 5 stellst du 0 bis 10 Gäste pro Zusage ein. Beim Anlegen
   stehen „Verantwortlich“ und „Gäste“ jetzt oben statt unter „Mehr“.
+- **Übliche Zeiten beim Anlegen:** Die Vorschläge haben eine Überschrift und zeigen Beginn und Ende („19:30–20:30“) statt Beginn und Dauer.
 
 ### Behoben
 
