@@ -49,14 +49,18 @@ def _row(r) -> dict:
 
 @router.get("/past")
 def past(p: CurrentPrincipal, from_: Annotated[datetime, Query(alias="from")], to: datetime) -> dict:
-    """Termine mit Beginn in [from, to), höchstens `MAX_SPAN` und nicht in der Zukunft."""
+    """Termine mit Beginn in [from, to), höchstens `MAX_SPAN` und nicht in der Zukunft.
+
+    `responsible_ids` und `created_by` braucht der Filter „Meine“ (`isMyOccurrence`), wie bei Terminen auf dem Gerät."""
     if from_.tzinfo is None or to.tzinfo is None:
         raise Problem(422, "invalid_range", "Zeitraum mit Zeitzone angeben")
     if not from_ < to or to - from_ > MAX_SPAN or to > datetime.now(UTC) + timedelta(days=1):
         raise Problem(422, "invalid_range", "Zeitraum ungültig: höchstens 62 Tage und nicht in der Zukunft")
     with tx(p.member_id) as conn:  # RLS: nur sichtbare Termine
         rows = conn.execute(text(f"""
-            SELECT {COLUMNS}
+            SELECT {COLUMNS}, e.created_by,
+                   CASE WHEN o.responsible_ids <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END
+                     AS responsible_ids
             FROM occurrence o JOIN event e ON e.id = o.event_id
             LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = :m
             WHERE e.deleted_at IS NULL AND o.start_at >= :f AND o.start_at < :t

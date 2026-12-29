@@ -98,6 +98,24 @@ def test_past_range_follows_visibility(client, past):
     assert first.endswith("Z") and first <= row["start_at"]
 
 
+def test_past_range_names_responsibles(client, owner, past):
+    """Für den Filter „Meine“: abweichende Verantwortliche des Einzeltermins vor denen des Events, dazu `created_by`."""
+    def rows() -> dict:
+        day = START.replace(hour=0)
+        got = _range(client, MIA, day, day + timedelta(days=1)).json()["occurrences"]
+        return {o["id"]: (o["responsible_ids"], o["created_by"]) for o in got}
+
+    assert rows() == {str(past["club"]): ([], str(ADA)), str(past["closed"]): ([str(ADA)], str(ADA))}
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO occurrence_responsible (id, occurrence_id, member_id) VALUES (:i, :o, :m)"),
+                  {"i": uuid7(), "o": past["closed"], "m": EVA})
+    try:
+        assert rows()[str(past["closed"])] == ([str(EVA)], str(ADA))
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM occurrence_responsible WHERE occurrence_id = :o"), {"o": past["closed"]})
+
+
 def test_past_range_is_limited(client):
     now = datetime.now(UTC)
     assert _range(client, MIA, now - timedelta(days=63), now - timedelta(days=0.5)).status_code == 422
