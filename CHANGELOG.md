@@ -10,6 +10,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 - **Schnellere Suche:** Die Suche auf dem Server braucht bei 100.000 Nachrichten nur noch rund ein Drittel der Zeit, auch mit Filter nach
   Gruppe.
+- **Suche findet Wortteile auch auf dem Server:** „Training“ findet „Schwimmtraining“ jetzt auch in älteren Inhalten, die nicht auf dem Gerät
+  liegen. Solche Treffer stehen hinter denen, die mit dem Wort beginnen.
+- **Suche erklärt ihre Treffer:** Kommt das Suchwort selbst nicht vor, steht „Synonym“ oder „ähnlich geschrieben“ daran, und das gefundene Wort
+  ist markiert.
+- **„Beste zuerst“** ordnet Treffer vom Gerät und vom Server gleich: Wortanfang vor Synonym vor Wortteil, Titel vor Text, dann das zeitlich
+  Nächste.
+- **Filter beim Tippen:** „von: Name“, „in: Gruppe“, „seit: 1.10.“ gehen auch mit Doppelpunkt und mit einem Suchwort dahinter; das Filterblatt
+  nennt die Möglichkeiten.
+- **Synonyme:** In der Verwaltung sind es jetzt Gruppen von Wörtern zum Antippen statt eines Textfelds, und sie gelten auch ohne Verbindung.
 
 ### Behoben
 

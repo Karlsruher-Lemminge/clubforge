@@ -1,9 +1,14 @@
 # Suche
 
 Die Suche der App findet Termine, Nachrichten, Neuigkeiten, Mitfahrten und Dateien über alle Inhalte, die eine Person
-sehen darf. Grundlage ist eine **Volltextsuche** in Postgres (`pg_search`): Wortstämme („Schwimmen“ findet
-„schwimmt“), Tippfehler und Wortanfänge. Dazu pflegen Vereins-Admins unter Verwaltung › Suche **Synonyme**
-(„Rad = Radsport = Fahrrad“). Das braucht nichts weiter und läuft immer.
+sehen darf. Grundlage ist eine **Volltextsuche** in Postgres (`pg_search`): Wortstämme („Läufe“ findet „Lauf“),
+Wortanfänge und ab drei Buchstaben Wortteile („Training“ findet „Schwimmtraining“); Tippfehler, wenn sonst nichts zu
+finden ist. Dazu pflegen Vereins-Admins unter Verwaltung › Suche **Synonyme** („Rad = Radsport = Fahrrad“), sie gelten
+auch offline. Das braucht nichts weiter und läuft immer.
+
+„Beste zuerst“ ordnet Treffer vom Gerät und vom Server nach derselben Regel: erst das Wort am Wortanfang, dann Synonyme
+und Tippfehler, dann Wortteile, zuletzt Treffer nur nach Bedeutung; darin Titel vor Text und das zeitlich Nächste zuerst.
+Kommt das Suchwort selbst nicht vor, steht am Treffer, warum er da ist („Synonym“, „ähnlich geschrieben“, „ähnlich“).
 
 ## Semantische Suche (optional)
 
