@@ -7,7 +7,33 @@ Für die Person, die die Mehrvereins-App bei Apple einreicht. Vereine, die nur i
 `apps/mobile/scripts/testflight.sh` baut, signiert und lädt hoch (`--no-upload`: nur Archiv und `.ipa`). Die Zugänge und die
 Adressen des Herausgebers stehen außerhalb des Repos, siehe Kopf des Skripts.
 
-**Ein Store-Build braucht `CF_STORE_BUILD=1`.** Nur `testflight.sh` setzt es selbst, und nur dieser Weg ist erprobt. Wer das
+### Über GitHub Actions
+
+`.github/workflows/testflight.yml` baut auf einem macOS-Runner und lädt hoch (`apps/mobile/fastlane/Fastfile`). Start von Hand unter
+Actions › testflight: `upload`, `build` (ohne Hochladen) oder `status` (liest nur). Der Weg passt, wenn das Apple-Konto einer
+Einzelperson gehört: Eingeladene sehen dort App Store Connect, aber weder Zertifikate noch App-IDs. Der Schlüssel bleibt dann im
+Repo, und niemand sonst braucht ihn.
+
+| Secret | Inhalt |
+|---|---|
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` | API-Schlüssel des Teams, Rolle App-Manager |
+| `MATCH_GIT_URL`, `MATCH_DEPLOY_KEY`, `MATCH_PASSWORD` | privates Repo mit dem Verteilungszertifikat (fastlane match); der Lauf liest es nur |
+
+| Variable | Inhalt |
+|---|---|
+| `ASC_BUNDLE_ID` | Bundle-ID der App |
+| `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_SUPPORT_URL`, `EXPO_PUBLIC_TERMS_URL` | Seiten des Herausgebers |
+| `CF_SHARE_EXTENSION` | `1` baut „Teilen“ mit, sonst fehlt es |
+
+Fehlende IDs, die Fähigkeit für Mitteilungen und die Profile „clubforge CI …“ legt der Lauf selbst an. Die Build-Nummer ist die
+aus `app.json`, mindestens aber die höchste in App Store Connect plus eins.
+
+App-Gruppen kennt die Schnittstelle von Apple nicht. Für „Teilen“ legt die Person mit dem Konto im Developer-Portal einmal an: die Gruppe
+`group.<App>`, die ID `<App>.share`, und bei beiden IDs unter „App Groups“ diese Gruppe. Danach `CF_SHARE_EXTENSION=1` setzen.
+
+### Was für jeden Weg gilt
+
+**Ein Store-Build braucht `CF_STORE_BUILD=1`.** `testflight.sh` und der Workflow setzen es selbst. Wer das
 Archiv in Xcode oder über EAS baut, setzt die Variable zusammen mit `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_SUPPORT_URL` und
 `EXPO_PUBLIC_TERMS_URL` selbst, und zwar für `expo prebuild` **und** für den Build: Der Bündel-Schritt liest die Konfiguration
 ein zweites Mal. Für EAS fehlt in `eas.json` noch ein Profil für den Store.

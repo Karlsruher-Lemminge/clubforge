@@ -13,6 +13,7 @@ Runner wird nichts installiert (Docker, `curl`, `openssl` und `python3` bringt `
 | `.github/workflows/full.yml` | manuell, `release.yml` | `server` und `e2e` zusammen |
 | `.github/workflows/release.yml` | Tags `v*` | baut und veröffentlicht die Images, erst nach grünem `full` auf demselben Commit ([Versionen](versionen.md)) |
 | `.github/workflows/desktop.yml` | Tags `v*`, manuell (`workflow_dispatch`) | Windows-Installer der Desktop-App (NSIS, ohne Signatur) als Artefakt |
+| `.github/workflows/testflight.yml` | manuell | iOS-App bauen und nach TestFlight hochladen ([App Store](app-store.md)) |
 | `.github/ci/changes.sh` | `checks` | entscheidet, ob `app` und die Prüfung der Caddyfiles laufen |
 | `.github/actions/stack-up/` | von `server` und `e2e` genutzt | Image bauen (`clubforge:dev`), Testzertifikat und `deploy/.env` erzeugen, Stack starten, auf Bereitschaft warten, Testverein anlegen |
 | `.github/ci/compose.ci.yaml` | von `stack-up` | Compose-Ergänzung: die API vertraut dem selbstsignierten Testzertifikat |

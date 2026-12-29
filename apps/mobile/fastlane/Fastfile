@@ -90,6 +90,8 @@ platform :ios do
 
   private_lane :certificate do
     quietly { match(type: "appstore", readonly: true, app_identifier: APP_ID) }
+    # build_app nähme sonst das Profil von match statt unseres, dem fehlen die Mitteilungen
+    lane_context.delete(SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING)
   end
 end
 
@@ -113,7 +115,7 @@ ensure
   $stdout = out
   title = ENV["sigh_#{APP_ID}_appstore_certificate-name"].to_s
   name = title[/: (.+) \(/, 1]
-  [title, name, ENV["sigh_#{APP_ID}_appstore_team-id"]].compact.reject(&:empty?).each { |v| puts("::add-mask::#{v}") }
+  [title, name, ENV["sigh_#{APP_ID}_appstore_team-id"]].compact.reject(&:empty?).each { |v| $stdout.puts("::add-mask::#{v}") } # `puts` allein ist hier eine Aktion mit Zeitstempel davor
   $stdout.flush
 end
 
