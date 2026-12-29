@@ -1050,19 +1050,21 @@ export const Q_SEARCH_CONVERSATIONS = `
   WHERE c.id IN (SELECT value FROM json_each(?2))`;
 
 // Suche auf dem Gerät (Entwurf „Suche verfeinern“, A1): sofort beim Tippen und auch offline, für das, was im Sync liegt.
-// Jedes Wort muss vorkommen, irgendwo im Text (wie `instr`). SQLite senkt nur ASCII; große Umlaute am Wortanfang von Hand.
+// ?1 = je Suchwort eine Liste aus Wort und Synonymen (`wordGroups`): Von jeder muss eines vorkommen, irgendwo im Text (wie
+// `instr`); Synonyme mitten im Wort sortiert `matchOf` danach aus. SQLite senkt nur ASCII; große Umlaute von Hand.
 const LOW = (expr: string) => `lower(replace(replace(replace(${expr}, 'Ä', 'ä'), 'Ö', 'ö'), 'Ü', 'ü'))`;
-const ALL_WORDS = (hay: string) => `NOT EXISTS (SELECT 1 FROM json_each(?1) w WHERE instr(${LOW(hay)}, w.value) = 0)`;
+const ALL_WORDS = (hay: string) => `NOT EXISTS (SELECT 1 FROM json_each(?1) g WHERE NOT EXISTS (SELECT 1 FROM json_each(g.value) w WHERE instr(${LOW(hay)}, w.value) > 0))`;
 const RANGE = (col: string) => `(?2 IS NULL OR ${col} >= ?2) AND (?3 IS NULL OR ${col} < ?3)`;
 
 /**
- * Einzeltermine, deren Titel, Beschreibung oder Ort alle Wörter enthält; ?1 = Wörter (JSON), ?2/?3 = Zeitraum (ISO,
+ * Einzeltermine, deren Titel, Beschreibung oder Ort alle Wörter enthält; ?1 = Wörter mit Synonymen (JSON), ?2/?3 = Zeitraum (ISO,
  * Ende ausschließlich) oder NULL, ?4 = Person (angelegt oder verantwortlich), ?5 = Gruppe, ?6 = jetzt. Je Event nimmt
  * die App den ersten (kommend vor vergangen, wie `NEXT_OCCURRENCE` auf dem Server).
  */
 export const Q_LOCAL_SEARCH_OCCURRENCES = `
   SELECT o.id AS occurrence_id, e.id AS event_id, coalesce(o.title_override, e.title) AS title,
-         coalesce(o.description_override, e.description, '') AS description, o.start_at
+         coalesce(o.description_override, e.description, '') AS description,
+         coalesce(o.location_override, e.location, '') AS location, o.start_at
   FROM occurrence o JOIN event e ON e.id = o.event_id
   WHERE ${ALL_WORDS("coalesce(o.title_override, e.title, '') || ' ' || coalesce(o.description_override, e.description, '') || ' ' || coalesce(o.location_override, e.location, '')")}
     AND ${RANGE('o.start_at')}

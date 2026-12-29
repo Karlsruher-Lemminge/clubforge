@@ -46,6 +46,11 @@ describe('Markierung der Suchwörter', () => {
 });
 
 describe('Ausschnitt vom Gerät', () => {
+  it('ohne Wortanfang um die Stelle mitten im Wort', () => {
+    expect(snippetOf(`${'Vorab '.repeat(60)}Schwimmtraining heute ${'danach '.repeat(60)}`, ['training'])).toContain('Schwimmtraining');
+  });
+
+
   it('wie auf dem Server: kurz ganz, lang um die Fundstelle', () => {
     expect(snippetOf('Kurzer  Text', ['text'])).toBe('Kurzer Text');
     const s = snippetOf(`${'Wort '.repeat(60)}Treffpunkt am Bahnhof ${'danach '.repeat(30)}`, ['treffpunkt']);

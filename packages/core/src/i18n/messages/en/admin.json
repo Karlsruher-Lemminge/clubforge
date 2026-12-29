@@ -614,11 +614,8 @@
   },
   "search": {
     "synonyms": "Synonyms",
-    "label": "One group per line, words separated by commas",
-    "placeholder": "bike, bicycle, cycling\nswimming, lanes",
     "badWord": "“{word}”: only one word of letters, digits, or a hyphen",
-    "badCount": "“{line}”: 2 to 10 words per line",
-    "badLimit": "At most 200 lines",
+    "badLimit": "At most 200 groups",
     "saved": "Synonyms saved.",
     "reindex": "Reindex",
     "reindexHint": "Rebuilds the search indexes for {events}, messages, and news in the background, without blocking the app. Only needed when results are missing.",
@@ -635,11 +632,17 @@
     "semanticSavedOn": "Semantic search switched on.",
     "semanticSavedOff": "Semantic search switched off.",
     "semanticUnavailable": "Not set up on this server. The operators set it up with deploy/embeddings.sh.",
-    "intro": "Synonyms widen every search: with the line “bike, bicycle, cycling”, “bike” also finds “Bicycle”.",
-    "count": {
-      "one": "1 line with {words} words",
-      "other": "{count} lines with {words} words"
-    }
+    "intro": "Synonyms widen every search, even without a connection: with “bike” and “bicycle” in one group, “bike” also finds “bicycle”. Single typos, inflected words and parts of words are found anyway.",
+    "group": "Group {n}",
+    "addWord": "Add a word",
+    "addWordLabel": "Add a word to group {n}",
+    "removeWord": "Remove “{word}”",
+    "addGroup": "New group",
+    "removeGroup": "Delete group {n}",
+    "tooFew": "One more word, so that the group has an effect",
+    "tooMany": "At most 10 words per group",
+    "none": "No synonyms yet.",
+    "inputHint": "Enter or a comma adds the word."
   },
   "audit": {
     "subtitle": "Who changed what, and when.",

@@ -217,6 +217,9 @@ export function FilterSheet({
           <Chip testID="search-sort-date" selected={filters.sort === 'date'} label={tr('search.sort.date')} onPress={() => onChange({ ...filters, sort: 'date' })} />
         </>,
       )}
+      <Text testID="filter-typed" style={{ fontSize: FS.sm, lineHeight: 20, color: t.muted }}>
+        {tr('search.filter.typed', { group: terms.group.one, events: terms.event.other })}
+      </Text>
     </Sheet>
   );
 }
