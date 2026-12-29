@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.9.1] - 2026-12-29
+
 ### Geändert
 
 - **Schnellere Suche:** Die Suche auf dem Server braucht bei 100.000 Nachrichten nur noch rund ein Drittel der Zeit, auch mit Filter nach
@@ -1745,7 +1747,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.0...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.12...v0.9.0
 [0.8.12]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.11...v0.8.12
 [0.8.11]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.10...v0.8.11
