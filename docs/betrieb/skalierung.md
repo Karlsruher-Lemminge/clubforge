@@ -279,7 +279,13 @@ API-p95 bei 250 Mitgliedern von 4,7 s auf 1,7 s.
 Auffällig: Der BM25-Index von `message` hat bei 125.000 Nachrichten nur 11 MB und 3 Segmente, eine Suche nach
 „training“ berührt aber 6.000–13.000 Puffer-Seiten (lokal 55–110 ms im Leerlauf, fast alles unter „Other“ im
 ParadeDB-Scan). Sie liest also dieselben Seiten vielfach. Die Sichtbarkeit geht dabei als Filter auf `conversation_id`
-in den Index (`cf_my_conversation_ids()`, siehe 6.). Ursache nicht weiter untersucht.
+in den Index (`cf_my_conversation_ids()`, siehe 6.).
+
+**Ursache und Abhilfe (Migration `0114`):** Schuld war das ODER über `participant_ids` in der Lese-Policy von `message`.
+ParadeDB machte daraus zwei Teilabfragen über „all“ und las bei jeder Suche alle Nachrichten, unabhängig vom Suchwort. Als
+ein Ausdruck (`IS TRUE`) prüft es nur die Fundstellen. Lokal im Leerlauf mit 100.000 Nachrichten (96 Anfragen
+nacheinander, mit semantischer Suche): p50 84 → 31 ms, p95 92 → 35 ms. Der Lasttest ist damit noch nicht wiederholt; die
+Zahlen oben stammen von davor. `test_search_plan.py` hält den Plan fest.
 
 ### 6. Schreibpfad der Commands: RLS-Funktion je Anweisung neu berechnet
 
