@@ -187,13 +187,14 @@ class Filters:
 # Je Art (Tabelle als `x`): Zeitpunkt, Person und Gruppe eines Treffers. Termine zählen über ihre Einzeltermine,
 # Kanäle und Themen über `rudel_id`, Termin-Chats, Fahrten und Dateien über die Zielgruppe ihres Besitzers.
 _AT = {"message": "x.created_at", "news": "x.published_at", "ride": "x.depart_at", "file": "x.created_at"}
-_BY = {"event": "(x.created_by = :author OR x.responsible_ids @> jsonb_build_array(CAST(:author AS text)))",
+# ODER nur als ein Ausdruck (`IS TRUE`): sonst sucht ParadeDB je Zweig über alle Zeilen (Migration 0114)
+_BY = {"event": "(x.created_by = :author OR x.responsible_ids @> jsonb_build_array(CAST(:author AS text))) IS TRUE",
        "message": "x.author_id = :author", "news": "x.author_id = :author", "ride": "x.driver_id = :author",
        "file": "x.created_by = :author"}
 _IN = "jsonb_build_array(CAST(:rudel AS text))"
 # Zielgruppe statt Anzeige-Kopie: rudel_ids nennt keine privaten Rudel (0045)
 _GROUP = {"event": f"x.aud_rudel @> {_IN}", "news": f"x.aud_rudel @> {_IN}", "ride": f"x.aud_rudel @> {_IN}",
-          "message": f"(x.rudel_id = CAST(:rudel AS uuid) OR x.aud_rudel @> {_IN})",
+          "message": f"(x.rudel_id = CAST(:rudel AS uuid) OR x.aud_rudel @> {_IN}) IS TRUE",
           "file": f"(x.rudel_id = CAST(:rudel AS uuid) OR x.aud_rudel @> {_IN})"}
 
 
