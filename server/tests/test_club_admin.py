@@ -256,6 +256,11 @@ def test_places(client, owner):
     ok(cmd(client, ADA, "place.create", {"id": pid2, "name": "Pytest-Platz"}))
     ok(cmd(client, ADA, "place.archive", {"id": pid2}))
     assert one(owner, "SELECT archived_at FROM place WHERE id = :i", i=pid2).archived_at
+    assert cmd(client, MIA, "place.unarchive", {"id": pid2}).status_code == 403
+    ok(cmd(client, ADA, "place.unarchive", {"id": pid2}))
+    ok(cmd(client, ADA, "place.unarchive", {"id": pid2}))  # Wiederholung ändert nichts
+    assert one(owner, "SELECT archived_at FROM place WHERE id = :i", i=pid2).archived_at is None
+    assert len(audited(owner, "place.unarchive", pid2)) == 1
 
 
 def audited(owner, action: str, target: UUID | str | None = None) -> list:

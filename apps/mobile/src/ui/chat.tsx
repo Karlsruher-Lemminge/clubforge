@@ -237,6 +237,16 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   const [wide, setWide] = useState(false); // Eingabezeile breit genug für alle Knöpfe
   const [editing, setEditing] = useState<Msg | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>({});
+  // Angefangener Text wartet, solange eine alte Nachricht bearbeitet wird. Refs, weil die Aktionen der Zeilen stabil bleiben
+  const typing = useRef({ draft, picked, editing });
+  typing.current = { draft, picked, editing };
+  const parked = useRef<{ draft: string; picked: Record<string, string> } | null>(null);
+  const endEdit = useCallback(() => {
+    setDraft(parked.current?.draft ?? '');
+    setPicked(parked.current?.picked ?? {});
+    parked.current = null;
+    setEditing(null);
+  }, []);
   const [shown, setShown] = useState<Record<string, boolean>>({});
   const [older, setOlder] = useState<OlderMsg[]>([]);
   const [noMoreOlder, setNoMoreOlder] = useState(false);
@@ -299,6 +309,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
     setOlderAsked(null);
     setReply(null);
     setEditing(null);
+    parked.current = null;
     setPicked({});
     setOlderFailed(false);
     setFocused(null);
@@ -471,9 +482,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
       const keep = parseIds(editing.mention_ids).filter((x) => x !== '*');
       const all = parseIds(editing.mention_ids).includes('*') || mentionAll;
       void editMessage(db, editing.id, body, { mentionIds: [...new Set([...keep, ...mentionIds])], mentionAll: all });
-      setDraft('');
-      setPicked({});
-      setEditing(null);
+      endEdit();
       return;
     }
     atBottom.current = true;
@@ -726,10 +735,11 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
       },
       reply: (m) => {
         setReply(m);
-        setEditing(null);
+        if (typing.current.editing) endEdit();
         composer.current?.focus();
       },
       edit: (m) => {
+        if (!typing.current.editing) parked.current = { draft: typing.current.draft, picked: typing.current.picked };
         setEditing(m);
         setReply(null);
         setDraft(m.body);
@@ -764,7 +774,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
           });
       },
     };
-  }, [db, me, tr]);
+  }, [db, me, tr, endEdit]);
   const ctx = useMemo<ItemCtx>(
     () => ({ me, t, canModerate: isAdmin && (conv?.kind === 'channel' || conv?.kind === 'topic'), canReply: !blockedReason, canVote, blockedIds, reported, actions, receipts, dm: conv?.kind === 'dm', origin }),
     [me, t, isAdmin, conv?.kind, blockedReason, canVote, blockedIds, reported, actions, receipts, origin],
@@ -935,7 +945,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
                 testID="composer-cancel"
                 accessibilityRole="button"
                 accessibilityLabel={editing ? tr('chat.composer.cancelEdit') : tr('chat.composer.cancelReply')}
-                onPress={() => (editing ? (setEditing(null), setDraft('')) : setReply(null))}
+                onPress={() => (editing ? endEdit() : setReply(null))}
                 style={({ pressed, ...st }) => [styles.squareBtn, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
               >
                 <X size={18} color={t.muted} strokeWidth={2.2} />

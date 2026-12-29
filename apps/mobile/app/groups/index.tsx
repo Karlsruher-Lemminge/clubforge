@@ -2,10 +2,10 @@
  * Gruppen-Übersicht (F-RUD-01): eigene Gruppen in gewählter Reihenfolge, ausgeblendete, „Entdecken“ mit Beitreten/Anfragen und
  * archivierte. „Meine“ und „Entdecken“ sind zwei Reiter mit Anzahl; wer noch in keiner Gruppe ist, beginnt bei „Entdecken“.
  */
-import { cap, dateLocale, fmtStart, fmtTerms, forAll, type GroupSort, groupSortFor, groupSorts, joinRudel, sortGroups } from '@clubforge/core';
+import { cap, dateLocale, fmtStart, fmtTerms, joinRudel } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { RudelView } from './[id]';
@@ -13,45 +13,19 @@ import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms } from '../../src/club-config';
 import { useGroupImage } from '../../src/attachment-context';
 import { useTerms } from '../../src/clubs/branding';
-import { type NextStart, type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel, useRudelNext } from '../../src/data';
-import { useDisplay } from '../../src/display';
+import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel, useRudelNext } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import { ArrowUpDown, Lock, Users } from '../../src/ui/icons';
+import { Lock, Users } from '../../src/ui/icons';
 import { Marked, StateMarks } from '../../src/ui/list-marks';
 import { GroupAvatar } from '../../src/ui/group-icon';
+import { Groups, type ListedGroup, listGroups, SortButton, SubHeading } from '../../src/ui/group-list';
 import { Button, CONTROL_TEXT_MAX, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Segmented, Tag, Text, useTextScale } from '../../src/ui/kit';
 import { groupsTab, type GroupsTab, useStored } from '../../src/ui/remember';
 import { VISIBILITY } from '../../src/ui/rudel-meta';
-import { SortSheet } from '../../src/ui/sort-sheet';
 import { RestingPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
-
-/** Gruppe mit ihrem nächsten Termin, soweit bekannt; `next_at` für die Reihenfolge */
-type ListedGroup = RudelRow & { next?: NextStart; next_at?: string };
-
-/** Schlüssel für Gruppen ohne Abteilung; angezeigt als „Für alle Abteilungen“ */
-const NONE = '';
-
-function group(rows: ListedGroup[]): [string, ListedGroup[]][] {
-  const map = new Map<string, ListedGroup[]>();
-  for (const r of rows) map.set(r.department_name ?? NONE, [...(map.get(r.department_name ?? NONE) ?? []), r]);
-  // Abteilungen in Reihenfolge ihrer Sortierung, die ohne Abteilung zuletzt
-  return [...map.entries()].sort(([a, x], [b, y]) =>
-    a === NONE ? 1 : b === NONE ? -1 : (x[0].department_sort ?? 0) - (y[0].department_sort ?? 0),
-  );
-}
-
-/** Abteilung über ihren Gruppen: leise und halbfett wie im Entwurf. */
-function SubHeading({ children }: { children: string }) {
-  const t = useTheme();
-  return (
-    <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '700', color: t.muted, marginTop: 4 }}>
-      {children}
-    </Text>
-  );
-}
 
 /** Ausgeblendete und archivierte Gruppen: Kürzel im Rahmen statt Farbfläche (archiviert gestrichelt). */
 function GhostAvatar({ id, name, dashed }: { id: string; name: string; dashed?: boolean }) {
@@ -127,44 +101,6 @@ function GroupPicture({ r }: { r: RudelRow }) {
   );
 }
 
-/** Reihenfolge wählen (gilt für dieses Gerät); bei wenigen Gruppen lohnt sich der Knopf nicht. */
-function SortButton({ rows }: { rows: ListedGroup[] }) {
-  const { t: tr } = useI18n();
-  const { department: D, event: E } = useAllTerms();
-  const { prefs, set } = useDisplay();
-  const [open, setOpen] = useState(false);
-  if (rows.length < 4) return null;
-  const sort = groupSortFor(rows, prefs.groupSort);
-  const label = (s: GroupSort) => tr(`rudel.sort.${s}`, { department: D.one, events: E.other });
-  return (
-    <View style={{ alignSelf: 'flex-start' }}>
-      <Button testID="rudel-sort" kind="ghost" icon={ArrowUpDown} label={tr('rudel.sort.by', { sort: label(sort) })} onPress={() => setOpen(true)} />
-      {open ? (
-        <SortSheet testID="rudel-sort" title={tr('rudel.sort.title')} options={groupSorts(rows)} value={sort} label={label} onPick={(s) => set({ groupSort: s })} onClose={() => setOpen(false)} />
-      ) : null}
-    </View>
-  );
-}
-
-/** Gruppen in der gewählten Reihenfolge; nur nach Abteilung stehen Überschriften darüber. */
-function Groups({ rows, render }: { rows: ListedGroup[]; render: (r: ListedGroup) => ReactNode }) {
-  const { locale } = useI18n();
-  const sort = groupSortFor(rows, useDisplay().prefs.groupSort);
-  const groups = useMemo(() => group(sort === 'department' ? rows : []), [rows, sort]);
-  const none = forAll(useAllTerms().department);
-  if (sort !== 'department') return rows.length ? <Group>{sortGroups(rows, sort, dateLocale(locale)).map(render)}</Group> : null;
-  return (
-    <>
-      {groups.map(([name, items]) => (
-        <View key={name || 'none'} style={{ gap: 6 }}>
-          <SubHeading>{name || none}</SubHeading>
-          <Group>{sortGroups(items, 'name', dateLocale(locale)).map(render)}</Group>
-        </View>
-      ))}
-    </>
-  );
-}
-
 /**
  * Zeile unter „Entdecken“: Name und Angaben öffnen die Gruppe, der Knopf rechts tritt bei. Zwei getrennte Flächen statt
  * eines Knopfs im Knopf (im Web wären das verschachtelte `<button>`). Bei großer Schrift steht der Knopf darunter.
@@ -221,7 +157,7 @@ export function RudelList() {
   const discover = useDiscoverRudel();
   const isAdmin = useIsClubAdmin();
   const next = useRudelNext();
-  const listed = (rows: RudelRow[]): ListedGroup[] => rows.map((r) => ({ ...r, next: next.get(r.id), next_at: next.get(r.id)?.start_at }));
+  const listed = (rows: RudelRow[]) => listGroups(rows, next);
   const visible = listed(mine.data.filter((r) => !r.hidden && !r.archived_at));
   // Gerade beigetreten: Die Zeile bleibt mit Bestätigung stehen, statt unter dem Finger zu verschwinden
   const [joined, setJoined] = useState<RudelRow[]>([]);

@@ -288,7 +288,8 @@
     "saved": "Privacy details saved.",
     "reset": "Privacy details reset.",
     "open": "View page",
-    "missing": "Still missing on the public privacy page: {list}."
+    "missing": "Still missing on the public privacy page: {list}.",
+    "resetConfirm": "Reset all details"
   },
   "content": {
     "subtitle": "Under “Me” and in the sidebar.",
@@ -340,7 +341,9 @@
     "deleted": "Place deleted.",
     "add": "Add place",
     "hint": "Archived places are no longer offered for new {events}.",
-    "noneHelp": "People creating {events} can then pick the place from the list."
+    "noneHelp": "People creating {events} can then pick the place from the list.",
+    "unarchive": "Offer again",
+    "unarchived": "The place can be chosen again."
   },
   "profile": {
     "removeNamed": "Remove {name}",
@@ -502,7 +505,9 @@
       "colors": "Name and colors",
       "look": "Logo and font",
       "terms": "Terms"
-    }
+    },
+    "brandResetConfirm": "Reset name, colors, font and logos",
+    "termsResetConfirm": "Reset all terms"
   },
   "term": {
     "group": "Group",
@@ -610,7 +615,11 @@
     "pickFirst": "Tick people",
     "chooseGroup": "Choose {one}",
     "chosenGroup": "{^one}: {name}, change",
-    "add": "Add"
+    "add": "Add",
+    "blockConfirm": "Block {name}",
+    "revokeAsk": "Remove club admin rights from {name}? They will no longer have access to the administration.",
+    "revokeSelf": "Remove your own club admin rights? You will no longer have access to the administration. Only another admin can give them back.",
+    "revokeYes": "Remove rights"
   },
   "search": {
     "synonyms": "Synonyms",
@@ -852,7 +861,8 @@
       "second_factor_remove": "Second step removed",
       "second_factor_reset": "Second step reset",
       "second_factor_codes": "New backup codes created",
-      "second_factor_code_used": "Signed in with a backup code"
+      "second_factor_code_used": "Signed in with a backup code",
+      "place_unarchive": "Place offered again"
     },
     "field": {
       "name": "Name",
@@ -1781,7 +1791,7 @@
     "byEmail": "Match by address",
     "byEmailHelp": "The first time, the verified address of the account finds the member; after that the account's ID counts.",
     "test": "Check connection",
-    "testOk": "The provider responds.",
+    "testOk": "The issuer can be reached. Only a sign-in shows whether client ID and secret are correct.",
     "deleteConfirm": "Really delete? Linked accounts lose this method.",
     "deleted": "Sign-in method deleted.",
     "created": "Created. Fill in the details, then switch it on.",
@@ -1800,7 +1810,9 @@
       "redirect": "Enter this address there as the redirect URI:",
       "credentials": "Paste the client ID and secret here.",
       "test": "Save and check the connection, then switch it on above."
-    }
+    },
+    "saveFirst": "Save first: the check uses what is saved.",
+    "secretAgain": "New issuer: the saved secret does not apply there. Please enter the new one."
   },
   "plugins": {
     "earlierEvents": "Events from an earlier installation still exist ({count}). Take them over, otherwise the service creates them again.",

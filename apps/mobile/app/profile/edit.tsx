@@ -42,6 +42,7 @@ import { useTerms } from '../../src/clubs/branding';
 import { type MyFieldRow, useMyConsentLog, useMyProfileFields, useProfile } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
+import { useLeaveGuard } from '../../src/ui/back';
 import { FS } from '../../src/ui/fonts';
 import { ChevronUp, type IconType, Pencil } from '../../src/ui/icons';
 import { DateField } from '../../src/ui/date-field';
@@ -112,8 +113,9 @@ function rowValue(field: AnyProfileField, row: MyFieldRow | undefined, own: OwnF
 }
 
 /** Zeile mit Bezeichnung, Wert und Freigabe; ein Tipp klappt die Eingabe darunter auf. Zugeklappt bleibt Getipptes stehen. */
-function EditRow({ testID, label, value, note, start = false, onClose, children }: { testID: string; label: string; value: string; note?: string; /** gleich offen */ start?: boolean; onClose?: () => void; children: ReactNode }) {
+function EditRow({ testID, label, value, note, unsaved, start = false, onClose, children }: { testID: string; label: string; value: string; note?: string; /** Getipptes wartet noch auf „Speichern“ */ unsaved?: boolean; /** gleich offen */ start?: boolean; onClose?: () => void; children: ReactNode }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
   const [open, setOpen] = useState(start);
   const [used, setUsed] = useState(start);
   const muted = { fontSize: FS.sm, color: t.muted };
@@ -140,6 +142,7 @@ function EditRow({ testID, label, value, note, start = false, onClose, children 
               {note ? <Text testID={`${testID}-vis-tag`} style={muted}>{note}</Text> : null}
             </Text>
           ) : null}
+          {unsaved && !open ? <Text testID={`${testID}-unsaved`} style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{tr('profile.unsaved')}</Text> : null}
         </View>
         {open ? <ChevronUp size={20} color={t.muted} strokeWidth={2} /> : <Pencil size={18} color={t.muted} strokeWidth={2} />}
       </Pressable>
@@ -155,22 +158,24 @@ function FieldRow({ field: { key, own, label, row }, me, start, onGone }: { fiel
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const disciplines = disciplinesOf(useClubConfig());
+  const [unsaved, setUnsaved] = useState(false);
   return (
     <EditRow
       testID={`pf-${key}`}
       label={label}
       value={rowValue(key, row, own, disciplines, dateLocale(locale))}
       note={row ? fmtTerms(tr(`profile.visibilityShort.${row.visibility}`), g) : undefined}
+      unsaved={unsaved}
       start={start}
-      onClose={row ? undefined : onGone}
+      onClose={row || unsaved ? undefined : onGone}
     >
-      <FieldCard field={key} own={own} row={row} me={me} focus={start} onCleared={onGone} />
+      <FieldCard field={key} own={own} row={row} me={me} focus={start} onDirty={setUnsaved} onCleared={onGone} />
     </EditRow>
   );
 }
 
 /** Eingabe, Freigabe, Speichern und Entfernen eines Feldes. */
-function FieldCard({ field, own, row, me, focus, onCleared }: { field: AnyProfileField; own?: OwnField; row: MyFieldRow | undefined; me: string; focus: boolean; onCleared: () => void }) {
+function FieldCard({ field, own, row, me, focus, onDirty, onCleared }: { field: AnyProfileField; own?: OwnField; row: MyFieldRow | undefined; me: string; focus: boolean; onDirty: (dirty: boolean) => void; onCleared: () => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -188,6 +193,8 @@ function FieldCard({ field, own, row, me, focus, onCleared }: { field: AnyProfil
   const [error, setError] = useState<Msg | null>(null);
   const [done, setDone] = useState(false);
   const [dirty, setDirty] = useState(false);
+  useLeaveGuard(dirty);
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
   const [focused, setFocused] = useState(false);
   const visibility = row?.visibility ?? pendingVis;
   const fixed = row?.origin === 'source';
@@ -399,6 +406,9 @@ export default function EditProfile() {
     if (row?.display_name) setName(row.display_name);
   }, [row?.display_name]);
 
+  const nameDirty = !fixed && !!row && !!name && name.trim() !== row.display_name;
+  useLeaveGuard(nameDirty);
+
   const entries: Entry[] = [
     ...offered.map((key) => ({ key: key as AnyProfileField, label: fieldLabel(tr, key, []) })),
     ...own.map((f) => ({ key: ownKey(f), own: f, label: f.label })),
@@ -420,7 +430,7 @@ export default function EditProfile() {
 
         <Section title={tr('profile.edit.share')}>
           <Group>
-        <EditRow testID="pf-display-name" label={tr('profile.edit.displayName')} value={row?.display_name ?? ''}>
+        <EditRow testID="pf-display-name" label={tr('profile.edit.displayName')} value={row?.display_name ?? ''} unsaved={nameDirty}>
           {fixed ? <Text testID="pf-display-name-fixed" style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr('profile.edit.nameFixed')}</Text> : (
           <>
           <TextField

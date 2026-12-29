@@ -13,6 +13,7 @@ import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { AddPanel, GroupPicker, Topic, UnsavedBar } from '../../src/ui/admin-forms';
+import { leave, useLeaveGuard } from '../../src/ui/back';
 import { FS, MONO } from '../../src/ui/fonts';
 import { Globe } from '../../src/ui/icons';
 import { whenText } from '../../src/ui/integrations-admin';
@@ -64,6 +65,8 @@ export default function WebCalendarAdmin() {
   const [saved, setSaved] = useState<CalendarForm>(EMPTY);
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  // Bearbeiten meldet `UnsavedBar`, Anlegen hat keine
+  useLeaveGuard(open && !editing && !sameValue(form, EMPTY));
   // Je Kalender, bis man sie ausblendet: Der Server nennt sie kein zweites Mal
   const [links, setLinks] = useState<Record<string, Links>>({});
   const hide = (id: string) => setLinks(({ [id]: _, ...rest }) => rest);
@@ -174,7 +177,7 @@ export default function WebCalendarAdmin() {
                   title={c.name}
                   sub={!c.active ? tr('admin.webcal.off') : c.last_seen_at ? tr('admin.screens.seen', { when: whenText(c.last_seen_at, tr, locale) }) : tr('admin.screens.never')}
                   open={editing === c.id}
-                  onToggle={() => (editing === c.id ? show(false) : edit(c))}
+                  onToggle={() => leave(() => (editing === c.id ? show(false) : edit(c)))}
                   trailing={<Switch testID={`webcal-active-${c.id}`} label={tr('admin.webcal.active', { name: c.name })} value={c.active} disabled={a.busy} onChange={(active) => void act(() => auth.apiSend('PUT', `${BASE}/${c.id}/active`, { active }), tr(active ? 'admin.webcal.on' : 'admin.webcal.off'))} />}
                 >
                   {fields}
@@ -191,7 +194,7 @@ export default function WebCalendarAdmin() {
 
         {list ? (
           <View testID="webcal-form">
-            <AddPanel testID="webcal-add" label={tr('admin.webcal.new')} open={open && !editing} onOpen={show}>
+            <AddPanel testID="webcal-add" label={tr('admin.webcal.new')} open={open && !editing} onOpen={(v) => leave(() => show(v))}>
               {fields}
             </AddPanel>
           </View>

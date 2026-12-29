@@ -10,6 +10,7 @@ import { View } from 'react-native';
 import { useAllTerms } from '../../src/club-config';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
+import { useLeaveGuard } from '../../src/ui/back';
 import { FS } from '../../src/ui/fonts';
 import { KeyRound, Plug } from '../../src/ui/icons';
 import { SecretBox, whenText } from '../../src/ui/integrations-admin';
@@ -191,6 +192,7 @@ function NewKey({ allowed, busy, onCreate }: { allowed: PersonalRight[]; busy: b
   // ohne Vorauswahl: Wer einen Key anlegt, soll jedes Recht bewusst geben
   const [picked, setPicked] = useState<PersonalRight[]>([]);
   const [days, setDays] = useState<(typeof DAYS)[number]>(30);
+  useLeaveGuard(!!name.trim() || picked.length > 0);
   // eine inzwischen entzogene Freigabe fällt aus der Auswahl
   const rights = picked.filter((r) => allowed.includes(r));
   const label = { fontSize: FS.sm + 1, color: t.muted };
@@ -219,7 +221,7 @@ function NewKey({ allowed, busy, onCreate }: { allowed: PersonalRight[]; busy: b
           options={DAYS.map((d) => ({ key: String(d), label: tr('personal.new.daysOption', { count: d }), testID: `key-days-${d}` }))}
         />
       </View>
-      <Button testID="key-create" label={tr('personal.new.create')} disabled={busy || !name.trim() || !rights.length} onPress={() => void onCreate(name.trim(), rights, days)} />
+      <Button testID="key-create" label={tr('personal.new.create')} disabled={busy || !name.trim() || !rights.length} onPress={() => void onCreate(name.trim(), rights, days).then((ok) => ok && (setName(''), setPicked([])))} />
     </Panel>
   );
 }

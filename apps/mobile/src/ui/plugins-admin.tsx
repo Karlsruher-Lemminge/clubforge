@@ -46,6 +46,7 @@ import { AccessPicker, Q_OPEN_GROUPS } from './access-picker';
 import { type AdminAction, Hint } from './admin';
 import { GroupPicker } from './admin-forms';
 import { MemberPicker } from './event-form';
+import { leave, useDraftGuard, useLeaveGuard } from './back';
 import { FS } from './fonts';
 import { Blocks, ChevronDown, Plus, TriangleAlert } from './icons';
 import { EventsBlocked, EventsFate } from './integrations-admin';
@@ -221,7 +222,7 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
     <View testID={`plugin-${p.slug}`} style={[styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
       <Pressable
         testID={`plugin-expand-${p.slug}`}
-        onPress={() => setOpen(!open)}
+        onPress={() => (open ? leave(() => setOpen(false)) : setOpen(true))}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         style={({ pressed }) => [styles.head, pressed && { backgroundColor: t.surface2 }]}
@@ -261,7 +262,8 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
 
           {p.pending ? (
             <Review
-              key={`${p.pending.version}-${p.updated_at}`}
+              // Neu beginnen nur bei anderer gespeicherter Auswahl: Ein Schalter daneben ändert auch `updated_at`
+              key={`${p.pending.version}-${JSON.stringify(pluginChoice(p, p.pending.manifest))}`}
               p={p}
               pending={p.pending}
               data={data}
@@ -291,7 +293,7 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
               {p.manifest.public_forms?.length ? <PublicForms p={p} busy={busy} onChange={(ids) => void patch({ public_forms: ids })} /> : null}
               <PluginData p={p} a={a} />
               {p.updates ? <Updates p={p} busy={busy} send={send} onCheck={(v) => void patch({ update_check: v })} /> : null}
-              <Configure key={`active-${p.updated_at}`} p={p} m={p.manifest} data={data} busy={busy} onSave={(c) => void patch(choiceBody(p, c, p.manifest!, data.scopes))} />
+              <Configure key={`active-${p.service_url}-${JSON.stringify(pluginChoice(p, p.manifest))}`} p={p} m={p.manifest} data={data} busy={busy} onSave={(c) => void patch(choiceBody(p, c, p.manifest!, data.scopes))} />
             </>
           ) : null}
 
@@ -364,6 +366,7 @@ function Review({ p, pending, data, busy, onApprove, onReject }: { p: AdminPlugi
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const [choice, setChoice] = useState(() => pluginChoice(p, pending.manifest));
+  useDraftGuard(choice);
   const m = pending.manifest;
   const urls = pluginServiceChoice(p, m);
   return (
@@ -411,6 +414,7 @@ function Configure({ p, m, data, busy, onSave }: { p: AdminPlugin; m: PluginMani
   const [open, setOpen] = useState(false);
   // die gespeicherte Adresse gilt vor der aus dem Manifest: Der Admin kann sie geändert haben
   const [choice, setChoice] = useState(() => ({ ...pluginChoice(p, m), service_url: p.service_url ?? '' }));
+  useDraftGuard(choice);
   return (
     <View style={{ gap: 12 }}>
       <Pressable testID={`plugin-configure-${p.slug}`} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} style={styles.fold}>
@@ -651,6 +655,8 @@ function SettingsForm({ p, busy, send }: { p: AdminPlugin; busy: boolean; send: 
       live = false;
     };
   }, [auth, any, p.slug, p.version]);
+  const changed = Object.fromEntries(rows.map((s) => [s.key, pluginSettingInput(s, input[s.key])] as const).filter(([, v]) => v !== undefined));
+  useLeaveGuard(Object.keys(changed).length > 0);
   if (!any || !rows.length) return null;
 
   const store = async (values: Record<string, unknown>) => {
@@ -659,7 +665,6 @@ function SettingsForm({ p, busy, send }: { p: AdminPlugin; busy: boolean; send: 
     setRows(r.settings);
     setInput((cur) => Object.fromEntries(Object.entries(cur).filter(([k]) => !(k in values))));
   };
-  const changed = Object.fromEntries(rows.map((s) => [s.key, pluginSettingInput(s, input[s.key])] as const).filter(([, v]) => v !== undefined));
   const text = (s: PluginSetting) => (input[s.key] as string | undefined) ?? (s.value === null ? '' : String(s.value));
   const put = (key: string, v: string | boolean) => setInput((cur) => ({ ...cur, [key]: v }));
   return (

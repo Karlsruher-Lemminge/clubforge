@@ -48,6 +48,7 @@ export const QUICK_PAGES: QuickPage[] = [
   { id: 'devices', href: '/profile/devices', label: 'profile.devicesOpen', hint: 'profile.devicesOpenHint' },
   { id: 'identities', href: '/profile/sign-in', label: 'profile.identities.title', hint: 'profile.identities.hint' },
   { id: 'plugins', href: '/profile/plugins', label: 'plugins.title', hint: 'plugins.hint', module: 'integrations' },
+  { id: 'ical', href: '/profile/calendar', label: 'profile.ical.title', module: 'ical' },
   { id: 'display', href: '/profile/appearance', label: 'profile.displayOpen', hint: 'quick.page.displayWords' },
   { id: 'rules', href: '/profile/rules', label: 'profile.help', hint: 'profile.helpHint' },
   { id: 'reports', href: '/profile/reports', label: 'profile.reportsOpen', hint: 'profile.reportsOpenHint' },

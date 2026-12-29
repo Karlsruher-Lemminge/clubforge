@@ -268,12 +268,18 @@ test('Plugin finden: Menü, Karte, Browser des Handys, offline, ausgeblendet', a
   await expect(p.getByTestId('plugin-frame').frameLocator('iframe').locator('#context')).toBeVisible({ timeout: 60_000 });
 
   // Am Termin reicht die Karte den Termin weiter
-  await p.goto('/');
-  await p.getByTestId('nav-kalender').click();
-  await p.locator('[data-testid^="occ-"]').first().click();
+  // (nicht der erste im Kalender: Bei Terminen privater Gruppen zeigen Plugins nichts)
+  const [{ id: occurrence }] = await ownerSql<{ id: string }>(
+    `SELECT o.id FROM occurrence o JOIN event e ON e.id = o.event_id JOIN event_rudel er ON er.event_id = e.id
+     JOIN rudel r ON r.id = er.rudel_id AND r.visibility <> 'private'
+     JOIN rudel_membership rm ON rm.rudel_id = r.id AND rm.member_id = (SELECT id FROM member WHERE email = $1)
+     WHERE o.start_at > now() AND o.start_at < now() + interval '14 days' AND o.cancelled_at IS NULL AND e.deleted_at IS NULL AND e.visibility <> 'private'
+     ORDER BY o.start_at LIMIT 1`,
+    [PERSONAS.mia],
+  );
+  await p.goto(`/events/${occurrence}`);
   const section = p.getByTestId(`ext-section-${slug}-hinweis`);
   await expect(section).toBeVisible({ timeout: 60_000 });
-  const occurrence = /\/events\/([0-9a-f-]{36})/.exec(p.url())![1];
   await section.getByTestId(`ext-section-${slug}-hinweis-link`).click();
   await expect(p).toHaveURL(new RegExp(`/plugin/${slug}/start\\?target=${occurrence}$`));
 

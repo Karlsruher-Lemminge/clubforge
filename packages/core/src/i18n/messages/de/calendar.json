@@ -440,7 +440,19 @@
     "template": "Vorlage",
     "rowExtras": "Mehr",
     "extrasHint": "Wiederholung, Limit, Beschreibung",
-    "extrasHintDetails": "Limit, Zusagen, Beschreibung"
+    "extrasHintDetails": "Limit, Zusagen, Beschreibung",
+    "allDay": "Ganztägig",
+    "lastDay": "Letzter Tag",
+    "templateTitle": "Vorlage übernehmen?",
+    "templateBody": "Sie ersetzt, was du schon ausgefüllt hast. Ein Tag, den du gewählt hast, bleibt.",
+    "templateStay": "Eingaben behalten",
+    "templateTake": "Vorlage übernehmen",
+    "seriesQuestion": "Geht die Serie nicht weiter?",
+    "endSeries": "Serie beenden",
+    "endSeriesHelp": "Heute ist der letzte Tag. Spätere {other} fallen weg; wo schon jemand zugesagt hat, werden sie abgesagt und alle Beteiligten bekommen Bescheid.",
+    "endSeriesConfirm": "Serie ab morgen beenden",
+    "deleteSeries": "Serie löschen (nur ohne Zusagen)",
+    "deleteSeriesConfirm": "Ganze Serie endgültig löschen"
   },
   "status": {
     "going": "Dabei",

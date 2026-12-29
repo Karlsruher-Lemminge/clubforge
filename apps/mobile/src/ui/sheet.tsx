@@ -3,14 +3,14 @@
  * schließt es auch durch Herunterziehen, am Kopf immer, am Inhalt nur, wenn er ganz oben steht. Im Web ohne Griff und Geste.
  */
 import { isSheetPull, SHEET_OVERSCROLL, sheetCloses } from '@clubforge/core';
-import { type ReactNode, useMemo, useRef } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { Animated, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, PanResponder, Platform, Pressable, StyleSheet, TextInput, type TextStyle, View, type ViewStyle } from 'react-native';
 
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { X } from './icons';
 import { useSafeAreaInsets } from './insets';
-import { IconButton, KeyboardRoom, SheetScroll, Text, useReduceMotion } from './kit';
+import { Button, IconButton, KeyboardRoom, SheetScroll, Text, useReduceMotion } from './kit';
 import { AppModal, useTopModal } from './modal';
 import { FONT, RADIUS, useTheme } from './theme';
 
@@ -33,18 +33,36 @@ export interface SheetProps {
   contentStyle?: ViewStyle;
   /** Aus, wenn der Inhalt selbst senkrecht gezogen wird (Rad für die Uhrzeit); der Kopf zieht weiter */
   dragContent?: boolean;
+  /** Ungespeicherte Eingaben: Schließen fragt erst nach. Im Fuß statt als eigenes Fenster, das iOS über einem Blatt nicht zeigt */
+  dirty?: boolean;
 }
 
-export function Sheet({ visible, ...props }: SheetProps) {
+export function Sheet({ visible, dirty = false, ...props }: SheetProps) {
+  const [asked, setAsked] = useState(false);
+  const asking = asked && dirty;
+  const close = dirty ? () => setAsked(true) : props.onClose;
   return (
-    <AppModal visible={visible} transparent animationType="fade" onRequestClose={props.onClose} statusBarTranslucent>
-      <Frame {...props} />
+    <AppModal visible={visible} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+      <Frame {...props} onClose={close} held={dirty} footer={asking ? <AskDiscard onStay={() => setAsked(false)} onDiscard={props.onClose} /> : props.footer} />
     </AppModal>
   );
 }
 
+function AskDiscard({ onStay, onDiscard }: { onStay: () => void; onDiscard: () => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <View testID="sheet-leave" accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ gap: 8 }}>
+      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('nav.leave.title')}</Text>
+      <Text style={{ fontSize: FS.sm, lineHeight: 19, color: t.muted }}>{tr('nav.leave.body')}</Text>
+      <Button testID="sheet-stay" label={tr('nav.leave.stay')} onPress={onStay} />
+      <Button testID="sheet-discard" kind="ghost" color={t.danger} label={tr('nav.leave.discard')} onPress={onDiscard} />
+    </View>
+  );
+}
+
 /** Erst im Modal, damit jedes Öffnen wieder an seinem Platz beginnt */
-function Frame({ testID, title, onClose, children, leading, titleStyle, footer, background, contentStyle, dragContent = true }: Omit<SheetProps, 'visible'>) {
+function Frame({ testID, title, onClose, children, leading, titleStyle, footer, background, contentStyle, dragContent = true, held }: Omit<SheetProps, 'visible' | 'dirty'> & { /** Bleibt beim Herunterziehen stehen; `onClose` fragt dann */ held: boolean }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const insets = useSafeAreaInsets();
@@ -54,15 +72,19 @@ function Frame({ testID, title, onClose, children, leading, titleStyle, footer, 
   const height = useRef(0);
   const atTop = useRef(true);
   const closing = useRef(false);
-  const latest = useRef({ onClose, reduce, dragContent, onTop });
-  latest.current = { onClose, reduce, dragContent, onTop };
+  const latest = useRef({ onClose, reduce, dragContent, onTop, held });
+  latest.current = { onClose, reduce, dragContent, onTop, held };
 
   const { head, body, close } = useMemo(() => {
     const settle = () => Animated.spring(y, { toValue: 0, useNativeDriver: NATIVE, bounciness: 0 }).start();
     const shut = () => {
       if (closing.current) return;
-      closing.current = true;
       Keyboard.dismiss();
+      if (latest.current.held) {
+        settle();
+        return latest.current.onClose();
+      }
+      closing.current = true;
       if (latest.current.reduce) return latest.current.onClose();
       Animated.timing(y, { toValue: height.current || 600, duration: 160, useNativeDriver: NATIVE }).start(() => latest.current.onClose());
     };

@@ -14,9 +14,10 @@ import { runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
 import { AdminPage, Hint, SingleAdminWarning, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
 import { CheckFace, GroupPicker, type PickItem, SelectionBar } from '../../src/ui/admin-forms';
+import { leave, useLeaveGuard } from '../../src/ui/back';
 import { FS } from '../../src/ui/fonts';
 import { Check, Search } from '../../src/ui/icons';
-import { Avatar, Button, Chip, EmptyState, Skeleton, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
+import { Avatar, Button, Chip, ConfirmButton, EmptyState, Skeleton, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
 import { Sheet } from '../../src/ui/sheet';
 import { SecondStepOfMember } from '../../src/ui/second-step-admin';
 import { CARD_RADIUS, focusRing, useTheme } from '../../src/ui/theme';
@@ -94,8 +95,13 @@ export default function AdminMembers() {
   const [open, setOpen] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [confirm, setConfirm] = useState<string | null>(null);
+  /** Vereins-Admin ernennen oder entziehen: erst nach Rückfrage */
+  const [admin, setAdmin] = useState<{ id: string; on: boolean } | null>(null);
+  // Grund und Rückfragen gelten der offenen Person, nie der nächsten
+  const show = (id: string | null) => (setOpen(id), setReason(''), setConfirm(null), setAdmin(null), setEnding(null));
   const [ending, setEnding] = useState<{ id: string; unlink: boolean } | null>(null);
   const dl = dateLocale(locale);
+  useLeaveGuard(!!reason.trim());
 
   // Die Suche geht über alle, auch wenn ein anderer Reiter offen ist
   const query = q.trim();
@@ -226,7 +232,7 @@ export default function AdminMembers() {
                 <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
                   <PickBox testID={`pick-${m.id}`} label={tr('admin.members.pick', { name: m.display_name })} checked={sel.includes(m.id)} disabled={!pickable.includes(m)} onPress={() => flip(m.id)} />
                   <Pressable
-                    onPress={() => setOpen(open === m.id ? null : m.id)}
+                    onPress={() => leave(() => show(open === m.id ? null : m.id))}
                     accessibilityRole="button"
                     accessibilityState={{ expanded: open === m.id }} aria-expanded={open === m.id}
                     style={(st) => [
@@ -288,8 +294,30 @@ export default function AdminMembers() {
                       label={tr('admin.members.clubAdmin')}
                       help={m.id === me ? tr('admin.members.youAdmin') : tr('admin.members.adminHelp')}
                       value={m.is_club_admin}
-                      onChange={(v) => void a.run('member.set_club_admin', { member_id: m.id, admin: v }, v ? tr('admin.members.nowAdmin') : tr('admin.members.notAdmin')).then(after)}
+                      onChange={(on) => setAdmin({ id: m.id, on })}
                     />
+                    {admin?.id === m.id ? (
+                      <View testID="member-admin-ask" accessibilityRole="alert" style={{ gap: 8, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface }}>
+                        <Text style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>
+                          {admin.on ? tr('admin.roles.appointAsk', { name: m.display_name }) : m.id === me ? tr('admin.members.revokeSelf') : tr('admin.members.revokeAsk', { name: m.display_name })}
+                        </Text>
+                        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                          <Button
+                            testID="member-admin-yes"
+                            kind={admin.on ? 'secondary' : 'danger'}
+                            label={admin.on ? tr('admin.roles.appoint') : tr('admin.members.revokeYes')}
+                            disabled={a.busy}
+                            onPress={() =>
+                              void a.run('member.set_club_admin', { member_id: m.id, admin: admin.on }, admin.on ? tr('admin.members.nowAdmin') : tr('admin.members.notAdmin')).then((r) => {
+                                setAdmin(null);
+                                after(r);
+                              })
+                            }
+                          />
+                          <Button testID="member-admin-cancel" kind="ghost" label={tr('common.cancel')} onPress={() => setAdmin(null)} />
+                        </View>
+                      </View>
+                    ) : null}
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <Text style={{ fontSize: FS.sm, color: t.muted }}>{[tr('admin.members.sessions', { count: m.sessions }), m.keys ? tr('admin.members.keys', { count: m.keys }) : '', m.assistants ? tr('admin.members.assistants', { count: m.assistants }) : ''].filter(Boolean).join(' · ')}</Text>
                       {ending?.id === m.id ? null : (
@@ -395,10 +423,10 @@ export default function AdminMembers() {
                         <View style={{ flex: 1, minWidth: 220 }}>
                           <TextField testID="member-block-reason" label={tr('admin.members.blockReason')} value={reason} onChangeText={setReason} maxLength={300} />
                         </View>
-                        <Button
+                        <ConfirmButton
                           testID="member-block"
-                          kind="danger"
                           label={tr('admin.members.blockApp')}
+                          confirm={tr('admin.members.blockConfirm', { name: m.display_name })}
                           disabled={!reason.trim() || a.busy}
                           onPress={() =>
                             void a.run('member.set_app_access', { member_id: m.id, blocked: true, reason: reason.trim() }, tr('admin.members.blockedDone')).then((r) => {

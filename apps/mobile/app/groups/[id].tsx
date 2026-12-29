@@ -55,7 +55,7 @@ import {
 } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
-import { leaveFromSheet } from '../../src/ui/back';
+import { leave, leaveFromSheet } from '../../src/ui/back';
 import { NextEventBar } from '../../src/ui/channel-bar';
 import { Chat } from '../../src/ui/chat';
 import { ChatDetails, type DetailsView } from '../../src/ui/chat-details';
@@ -136,10 +136,13 @@ export function RudelView({ id, home, focusId, resting }: { id: string; home: '/
       <GroupHead rudel={{ ...rudel, color: tone(rudel.id, rudel.color) }} archived={archived} member={member} home={home} back={back} />
       <Tabs
         value={active}
-        onChange={(k) => {
-          setTab(k);
-          if (k !== 'kanal') setFocus(undefined);
-        }}
+        onChange={(k) =>
+          // „Gruppe bearbeiten“ steht im Reiter „Infos“ und verschwindet mit ihm
+          leave(() => {
+            setTab(k);
+            if (k !== 'kanal') setFocus(undefined);
+          })
+        }
         options={tabs}
       />
 

@@ -1,15 +1,14 @@
 /**
- * Profil: eigenes Konto, Einstellungen, Hilfe, Kalender-Abo (SPEC.md F-CAL-01) und Verein. Aufbau nach dem
- * Entwurf „Startblock“; das Abo braucht eine Verbindung.
+ * „Ich“: eigene Karte, Einstellungen, alles vom Verein in einer Fläche, Hilfe und ganz unten, was nur dieses Gerät
+ * betrifft (SPEC-darstellung). Aufbau nach dem Entwurf „Startblock“.
  */
-import { fmtTerms } from '@clubforge/core';
+import { dateLocale, fmtTerms } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 
-import { useGroupTone } from '../src/group-tones';
 import { useAllTerms, useClubConfig, useModule } from '../src/club-config';
 import { useBranding, useTerms } from '../src/clubs/branding';
 import { useClubs } from '../src/clubs/context';
@@ -25,11 +24,13 @@ import { LogoImage } from '../src/ui/brand';
 import { openLink } from '../src/ui/club-links';
 import { DiscardDialog } from '../src/ui/confirm';
 import { ClubSwitcher } from '../src/ui/club-switcher';
-import { MenuItems, ProfilePlugins, useMenuItems } from '../src/ui/extensions';
+import { ProfilePlugins, useMenuItems } from '../src/ui/extensions';
 import { FAMILY, FS } from '../src/ui/fonts';
 import {
   AppWindow,
   Bell,
+  CalendarDays,
+  ChevronRight,
   Download,
   ExternalLink,
   FileText,
@@ -38,19 +39,21 @@ import {
   Plug,
   type IconType,
   KeyRound,
+  LogOut,
   Pencil,
   Shield,
   Smartphone,
+  Trash2,
 } from '../src/ui/icons';
 import { Avatar, Button, CONTROL_TEXT_MAX, Loading, Screen, ScreenHeader, Text, useTextScale } from '../src/ui/kit';
 import { useDesktop } from '../src/ui/layout';
 import { LanguageSwitch } from '../src/ui/language';
-import { IcalCard } from '../src/ui/ical-card';
 import { PhotoHint } from '../src/ui/photo-hint';
 import { MyReceiptsRow } from '../src/ui/receipts';
 import { MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
-import { CARD_RADIUS, RADIUS, useTheme } from '../src/ui/theme';
+import { focusRing, RADIUS, useTheme } from '../src/ui/theme';
 
+const ArrowLeftRight = L.ArrowLeftRight as unknown as IconType;
 const Eye = L.Eye as unknown as IconType;
 const CircleHelp = L.CircleHelp as unknown as IconType;
 const CirclePlay = L.CirclePlay as unknown as IconType;
@@ -61,17 +64,20 @@ interface MemberRow {
   avatar_color: string | null;
 }
 
-/** Kopf des Profils: Avatar, Name, Abteilungen, eigene Gruppen und „Profil bearbeiten“ als Hauptaktion. */
+/** Bis zu so vielen Gruppen stehen mit Namen da, sonst zwei und „… weitere“ */
+const NAMED = 3;
+
+/** Kopf des Profils: Avatar, Name, Abteilungen, eine Zeile zu den eigenen Gruppen und „Profil bearbeiten“ als Hauptaktion. */
 function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<typeof useProfile> }) {
-  const tone = useGroupTone();
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
   const me = useMe();
   const { row, rudel } = profile;
   const stack = useTextScale() >= 1.5;
   const mine = rudel.filter((r) => r.role);
+  const names = mine.map((r) => r.name).sort((a, b) => a.localeCompare(b, dateLocale(locale)));
   return (
     <Panel testID="profile-card" style={{ gap: 14 }}>
       <View style={stack ? { gap: 10 } : { flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -89,33 +95,59 @@ function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<t
         </View>
       </View>
       {mine.length ? (
-        <View testID="profile-my-rudel" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {mine.map((r) => (
-            <View key={r.id} style={{ minHeight: 30, paddingHorizontal: 10, borderRadius: RADIUS, backgroundColor: t.chip, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <View style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: tone(r.id, r.color) ?? t.muted }} />
-              <Text numberOfLines={1} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, color: t.onChip }}>
-                {r.name}
-              </Text>
-            </View>
-          ))}
-        </View>
+        <Pressable
+          testID="profile-my-rudel"
+          accessibilityRole="link"
+          onPress={() => router.push('/groups')}
+          style={(st) => [
+            { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.divider },
+            (st as { focused?: boolean }).focused && focusRing(t),
+            st.pressed && { opacity: 0.8 },
+          ]}
+        >
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{`${mine.length} ${mine.length === 1 ? g.one : g.other}`}</Text>
+            <Text numberOfLines={2} style={{ fontSize: FS.sm, lineHeight: 18, color: t.muted }}>
+              {mine.length > NAMED ? tr('profile.groupsMore', { names: names.slice(0, NAMED - 1).join(', '), count: mine.length - NAMED + 1 }) : names.join(', ')}
+            </Text>
+          </View>
+          <ChevronRight size={18} color={t.faint} strokeWidth={2.2} />
+        </Pressable>
       ) : null}
       <Button testID="profile-edit-open" kind="secondary" icon={Pencil} label={tr('profile.editOpen')} onPress={() => router.push('/profile/edit')} style={{ minHeight: 48 }} />
     </Panel>
   );
 }
 
-/** Info-Seiten und Links des Vereins (wie `ClubLinks`, hier als Zeilen des Profils). */
-function FromClub() {
+/** Alles vom Verein in einer Fläche: wer er ist, dann Apps, Einträge von Plugins, Info-Seiten und Links. */
+function ClubSection({ menu }: { menu: ReturnType<typeof useMenuItems>['items'] }) {
+  const t = useTheme();
   const { t: tr } = useI18n();
+  const brand = useBranding();
+  const { active } = useClubs();
   const cfg = useClubConfig();
   const pages = cfg.info_pages?.pages ?? [];
   const links = cfg.menu_links?.links ?? [];
   const apps = useModule('apps');
-  if (!apps && !pages.length && !links.length) return null;
   return (
-    <MenuSection title={tr('profile.fromClub')} testID="club-links">
+    <MenuSection title={tr('profile.yourClub')} testID="club-links">
+      <View testID="profile-club-head" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.divider }}>
+        <View style={{ width: 44, height: 44, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          {brand.logo ? <LogoImage uri={brand.logo} size={38} /> : <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.onNavy }}>{brand.name.slice(0, 1)}</Text>}
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{brand.name}</Text>
+          {active?.host ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{active.host}</Text> : null}
+        </View>
+      </View>
       {apps ? <MenuRow testID="profile-apps-open" icon={AppWindow} title={tr('apps.title')} hint={tr('apps.hint')} onPress={() => router.push('/profile/apps' as never)} /> : null}
+      {menu.length ? (
+        <View testID="ext-menu">
+          {menu.map((m) => (
+            <MenuRow key={m.key} testID={`ext-menu-${m.key}`} icon={m.icon} title={m.title} hint={m.subtitle} onPress={m.open} />
+          ))}
+        </View>
+      ) : null}
       {pages.map((p) => (
         <MenuRow key={`info-${p.id}`} testID={`info-${p.id}`} icon={FileText} title={p.title} onPress={() => router.navigate(`/info/${p.id}` as never)} />
       ))}
@@ -126,46 +158,22 @@ function FromClub() {
   );
 }
 
-/** Verein: Abmelden, bei mehreren Vereinen wechseln und von diesem Gerät entfernen. */
-/** „Wie System“ mitten in der Zeile: „Standard, wie System“ */
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-
-function ClubBlock() {
-  const t = useTheme();
+/** Was nur dieses Gerät betrifft, ganz unten: abmelden, bei mehreren Vereinen wechseln und entfernen. */
+function DeviceSection() {
   const { t: tr } = useI18n();
   const brand = useBranding();
   const { logout, removeClub } = useSession();
-  const { multi, active } = useClubs();
+  const { multi } = useClubs();
   const [switching, setSwitching] = useState(false);
   // Kein `Alert`: Der tut im Web und in der Desktop-App nichts
   const [removing, setRemoving] = useState(false);
-  const half = { flexGrow: 1, flexBasis: 0, minWidth: 140, minHeight: 48 } as const;
   return (
-    <View testID={multi ? 'club-section' : 'profile-club'} style={{ gap: 10 }}>
-      <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
-        {tr('profile.clubSection')}
-      </Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider, backgroundColor: t.surface }}>
-        <View style={{ width: 40, height: 40, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-          {brand.logo ? (
-            <LogoImage uri={brand.logo} size={34} />
-          ) : (
-            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.onNavy }}>{brand.name.slice(0, 1)}</Text>
-          )}
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{brand.name}</Text>
-          {active?.host ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{active.host}</Text> : null}
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        <Button kind="secondary" testID="profile-logout" style={half} label={tr('nav.logout')} onPress={() => void logout()} />
-        {multi ? <Button kind="secondary" testID="profile-club-switch" style={half} label={tr('auth.login.switchClub')} onPress={() => setSwitching(true)} /> : null}
-      </View>
+    <MenuSection title={tr('profile.deviceSection')} testID={multi ? 'club-section' : 'profile-club'}>
+      {multi ? <MenuRow action testID="profile-club-switch" icon={ArrowLeftRight} title={tr('auth.login.switchClub')} hint={tr('profile.club.switchHint')} onPress={() => setSwitching(true)} /> : null}
+      <MenuRow action testID="profile-logout" icon={LogOut} title={tr('nav.logout')} hint={multi ? tr('profile.club.logoutHint', { name: brand.name }) : undefined} onPress={() => void logout()} />
       {multi ? (
         <>
-          <Button kind="ghost" color={t.danger} testID="club-remove" style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} label={tr('profile.club.remove')} onPress={() => setRemoving(true)} />
-          <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('profile.club.body', { name: brand.name })}</Text>
+          <MenuRow action danger testID="club-remove" icon={Trash2} title={tr('profile.club.remove')} hint={tr('profile.club.removeHint')} onPress={() => setRemoving(true)} />
           <ClubSwitcher visible={switching} onClose={() => setSwitching(false)} />
           {removing ? (
             <DiscardDialog
@@ -178,9 +186,12 @@ function ClubBlock() {
           ) : null}
         </>
       ) : null}
-    </View>
+    </MenuSection>
   );
 }
+
+/** „Wie System“ mitten in der Zeile: „Standard, wie System“ */
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** So lange wartet die Seite höchstens auf lokale Datenbank und Plugins. Danach zeigt sie, was da ist: „Abmelden“ ist dann der Ausweg. */
 const DB_WAIT_MS = 2500;
@@ -207,6 +218,7 @@ export default function Profile() {
     return () => clearTimeout(timer);
   }, []);
   const ical = useModule('ical');
+  const terms = useAllTerms();
   const integrations = useModule('integrations');
   const programs = useModule('personal_api');
   const { active } = useClubs();
@@ -242,15 +254,16 @@ export default function Profile() {
       </Screen>
     );
 
+  const club = <ClubSection menu={integrations ? menu.items : []} />;
   return (
     <Screen testID="profile">
       <ScreenHeader title={tr('nav.me')} />
-      {/* Am Rechner steht die Karte mit Verein und „Abmelden“ neben den Einstellungen */}
+      {/* Am Rechner steht der Verein unter der eigenen Karte, neben den Einstellungen */}
       <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: 24, maxWidth: 1080, width: '100%' } : { gap: 22 }}>
         <View style={columns ? { width: 320, gap: 22 } : { gap: 22 }}>
           <MeCard member={member.data[0]} profile={profile} />
           <PhotoHint name={member.data[0]?.display_name} />
-          {columns ? <ClubBlock /> : null}
+          {columns ? club : null}
         </View>
         <View style={columns ? { flex: 1, minWidth: 0, gap: 22 } : { gap: 22 }}>
 
@@ -281,6 +294,7 @@ export default function Profile() {
           {programs ? (
             <MenuRow testID="profile-programs-open" icon={KeyRound} title={tr('personal.title')} hint={tr('personal.hint')} onPress={() => router.push('/profile/programs' as never)} />
           ) : null}
+          {ical ? <MenuRow testID="profile-ical-open" icon={CalendarDays} title={tr('profile.ical.title')} hint={fmtTerms(tr('profile.ical.hint'), terms.group, terms)} onPress={() => router.push('/profile/calendar' as never)} /> : null}
           <MenuRow testID="profile-display-open" icon={Eye} title={tr('profile.displayOpen')} hint={displayHint} onPress={() => router.push('/profile/appearance' as never)} />
           {/* Sprache: LanguageSwitch, nicht entfernen */}
           <LanguageSwitch />
@@ -290,8 +304,7 @@ export default function Profile() {
           ) : null}
         </MenuSection>
 
-        <FromClub />
-        {integrations ? <MenuItems items={menu.items} /> : null}
+        {columns ? null : club}
         {integrations ? <ProfilePlugins /> : null}
 
         {/* F-CHAT-08 AK10: Verhaltensregeln und Kontakt jederzeit erreichbar; eigene Meldungen mit Stand (AK7) */}
@@ -355,10 +368,7 @@ export default function Profile() {
           </View>
         </MenuSection>
 
-        {columns ? null : <ClubBlock />}
-
-        {/* Zuletzt: Die Karte wächst mit der Antwort des Servers, je nach Link verschieden weit, und schöbe „Abmelden“ weg */}
-        {ical ? <IcalCard /> : null}
+        <DeviceSection />
         </View>
       </View>
     </Screen>

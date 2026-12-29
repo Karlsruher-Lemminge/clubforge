@@ -45,7 +45,7 @@ import { AdminPage, Hint, useAdminAction, useAdminWide, useUpload } from '../../
 import { Topic, UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS, useFaces } from '../../src/ui/fonts';
 import { Check } from '../../src/ui/icons';
-import { Button, Group, Section, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
+import { Button, ConfirmButton, Group, Section, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
 import { ChoiceGrid } from '../../src/ui/profile-kit';
 import { accentText, ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, RADIUS, useTheme } from '../../src/ui/theme';
 
@@ -174,10 +174,10 @@ export default function AdminClub() {
               })}
             </Group>
             <View style={{ alignSelf: 'flex-start' }}>
-              <Button
+              <ConfirmButton
                 testID="terms-reset"
-                kind="ghost"
                 label={tr('admin.resetStart')}
+                confirm={tr('admin.club.termsResetConfirm')}
                 disabled={a.busy}
                 onPress={() => void a.run('config.unset', { key: 'terms' }, tr('admin.club.termsReset')).then((r) => r && (termsDraft.reset(), setEditing(null)))}
               />
@@ -292,7 +292,7 @@ export default function AdminClub() {
               </>
             )}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-              <Button testID="brand-reset" kind="ghost" label={tr('admin.resetStart')} disabled={a.busy} onPress={() => void a.run('config.unset', { key: 'brand' }, tr('admin.club.brandReset')).then((r) => r && brandDraft.reset())} />
+              <ConfirmButton testID="brand-reset" label={tr('admin.resetStart')} confirm={tr('admin.club.brandResetConfirm')} disabled={a.busy} onPress={() => void a.run('config.unset', { key: 'brand' }, tr('admin.club.brandReset')).then((r) => r && brandDraft.reset())} />
               <Hint>{tr('admin.club.auditNote')}</Hint>
             </View>
           </View>

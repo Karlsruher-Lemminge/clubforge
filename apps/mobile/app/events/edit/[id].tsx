@@ -3,7 +3,7 @@
  * Vor dem Speichern einer Serienänderung zeigt der Dialog die Folgen, die der Server berechnet (AK4). Ein einmaliger und
  * ein einzelner Termin (`EditOne`) haben eine Seite mit demselben Formular wie das Anlegen.
  */
-import { cap, dateLocale, draftChanged, fmtTime, fmtWhen, type Meeting, meetingAndPlace, meetingText, occurrenceChange, opensChoice, overriddenFields, type RsvpOpens, type SharedField, softHyphens } from '@clubforge/core';
+import { cap, dateLocale, draftChanged, fmtDay, fmtTime, fmtWhen, type Meeting, meetingAndPlace, meetingText, occurrenceChange, opensChoice, overriddenFields, type RsvpOpens, type SharedField, softHyphens, todayValue } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -32,6 +32,7 @@ interface EventFull {
   place_id: string | null;
   local_start: string;
   duration_min: number;
+  all_day?: boolean;
   rrule: string | null;
   until_local: string | null;
   visibility: 'club' | 'rudel' | 'private';
@@ -83,6 +84,7 @@ function eventValues(ev: EventFull, start: string): EventValues {
     date: start.slice(0, 10),
     time: start.slice(11, 16),
     duration_min: ev.duration_min,
+    all_day: ev.all_day,
     repeat: fromRRule(ev.rrule, ev.until_local),
     visibility: ev.visibility,
     rudel_ids: ev.rudel_ids,
@@ -104,11 +106,11 @@ function eventValues(ev: EventFull, start: string): EventValues {
 }
 
 /** Kopf aller Bearbeiten-Ansichten (Entwurf): Farbmarke, Titel, Tag und Zeit, ob Serie, ob abgesagt. */
-function EventSummary({ title, start, end, series, cancelled, color }: { title: string; start: string; end: string; series: boolean; cancelled: boolean; color: string | null }) {
+function EventSummary({ title, start, end, allDay, series, cancelled, color }: { title: string; allDay: boolean; start: string; end: string; series: boolean; cancelled: boolean; color: string | null }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
-  const line = [`${fmtWhen(start, dl)}–${fmtTime(end, dl)}`, series ? tr('calendar.form.partOfSeries') : null].filter(Boolean).join(', ');
+  const line = [allDay ? `${fmtDay(start, dl)}, ${tr('calendar.allDay')}` : `${fmtWhen(start, dl)}–${fmtTime(end, dl)}`, series ? tr('calendar.form.partOfSeries') : null].filter(Boolean).join(', ');
   return (
     <View testID="edit-summary" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>
       <View style={{ width: 10, height: 36, borderRadius: 2, flexShrink: 0, backgroundColor: HEX.test(color ?? '') ? (color as string) : t.border }} />
@@ -163,9 +165,17 @@ export default function EditOccurrence() {
   if (!ev.can_edit && !(ev.rrule && o.i_am_responsible)) return plain(<EmptyState icon={CalendarDays} title={tr('calendar.cannotEdit', { thisAcc: E.this.acc })} />);
   const back = () => router.replace(`/events/${o.id}`);
   const day = dayText(berlin(o.start_at, DAY), dateLocale(locale));
-  const summary = <EventSummary title={o.title} start={o.start_at} end={o.end_at} series={!!ev.rrule} cancelled={!!o.cancelled_at} color={ev.color} />;
+  const summary = <EventSummary title={o.title} start={o.start_at} end={o.end_at} allDay={!!o.all_day} series={!!ev.rrule} cancelled={!!o.cancelled_at} color={ev.color} />;
   const source = ev.source?.active ? <SourceNote source={ev.source} onFollow={() => runOnline(auth, 'event.follow_source', { event_id: ev.id }).then(() => setEv({ ...ev, source: { ...ev.source!, hand: [] } })).catch((e) => setError(errorText(e)))} /> : null;
   const chevron = <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />;
+
+  const ongoing = !ev.until_local || ev.until_local > todayValue();
+  const stop = (command: 'event.end_series' | 'event.delete') => {
+    setError(null);
+    void runOnline(auth, command, { event_id: ev.id }, intent)
+      .then(() => router.replace('/calendar'))
+      .catch((e) => setError(errorText(e)));
+  };
 
   if (!scope)
     return (
@@ -192,6 +202,15 @@ export default function EditOccurrence() {
               <Button testID="scope-cancel" kind="secondary" color={t.signal} label={tr('calendar.form.cancelOn', { one: E.one, day })} onPress={() => (setCancelling(true), setScope('this'))} style={{ minHeight: 52 }} />
             </View>
           ) : null}
+          <View testID="series-end-section" style={{ gap: 8, marginTop: 14 }}>
+            <SubLabel>{tr('calendar.form.seriesQuestion')}</SubLabel>
+            {ongoing ? <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>{tr('calendar.form.endSeriesHelp', { other: E.other })}</Text> : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginLeft: -8 }}>
+              {ongoing ? <ConfirmButton testID="series-end" label={tr('calendar.form.endSeries')} confirm={tr('calendar.form.endSeriesConfirm')} onPress={() => stop('event.end_series')} /> : null}
+              <ConfirmButton testID="series-delete" label={tr('calendar.form.deleteSeries')} confirm={tr('calendar.form.deleteSeriesConfirm')} onPress={() => stop('event.delete')} />
+            </View>
+            {error ? <Text testID="series-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
+          </View>
         </View>
       </DetailScreen>
     );
@@ -337,9 +356,10 @@ function EditOne({ o, ev, cancelOpen, summary, onDone }: { o: OccurrenceRow; ev:
 
   // Einmalig: Titel und Zeit bleiben am Termin, ebenso, was dort schon abweicht. Das Event bekommt dafür seine alten Werte;
   // „ohne Grenze“ braucht beide, denn am Termin heißt leer „wie das Event“.
+  // „Ganztägig“ gehört dem Event: Wechselt es, wechselt dort auch die Zeit.
   const eventFields = (v: EventValues) => {
     const kept = own.filter((k) => k !== 'capacity' || v.capacity).map((k) => takeField(k, base));
-    return { ...toFields(Object.assign({ ...v }, ...kept)), title: ev.title, local_start: ev.local_start, duration_min: ev.duration_min };
+    return { ...toFields(Object.assign({ ...v }, ...kept)), title: ev.title, ...(v.all_day === base.all_day ? { local_start: ev.local_start, duration_min: ev.duration_min } : {}) };
   };
   const save = async (v: EventValues) => {
     setError(null);

@@ -10,12 +10,25 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 - **Einzelner Termin einer Serie:** Unter „Nur diesen Termin“ lassen sich jetzt auch Ort, Verantwortliche, Plätze und Beschreibung ändern,
   etwa für eine Vertretung. Jede Zeile zeigt, ob sie der Serie folgt; „Wieder wie in der Serie“ nimmt die Änderung zurück.
+- **Ganztägige Termine:** „Ganztägig“ steht beim Anlegen und Bearbeiten unter dem Tag, auch über mehrere Tage.
+- **Serie beenden oder löschen:** Unter „Bearbeiten“ einer Serie, nach Rückfrage. Beendet fallen spätere Termine weg; wo schon jemand zugesagt hat,
+  werden sie abgesagt.
+- **Kalender-Abo beenden:** Der persönliche Link lässt sich abschalten, bisher ging nur ein neuer. Das Abo hat jetzt eine eigene Seite unter
+  Ich › Einstellungen.
+- **Archivierte Orte zurückholen:** In der Verwaltung unter Orte.
 - **Vertretung:** Wer nur für einen Termin einer Serie verantwortlich ist, kann ihn in der App bearbeiten und absagen.
 
 ### Geändert
 
 - **Termin bearbeiten auf einer Seite:** Ort, Gruppen, Verantwortliche, Gäste und alles Übrige stehen bei einmaligen Terminen direkt unter
   Titel und Zeit. „Weitere Angaben“ mit eigenem „Speichern“ entfällt, „Absagen“ klappt bei Bedarf auf.
+- **„Ich“ aufgeräumt:** Die eigenen Gruppen sind eine Zeile statt vieler Marken. Apps, Seiten und Links des Vereins stehen zusammen unter „Dein
+  Verein“, Verein wechseln, Abmelden und Entfernen unter „Auf diesem Gerät“ am Ende.
+- **Deine Gruppen unter „Verein“** sind sortiert wie auf der Gruppenseite, die Reihenfolge lässt sich dort umstellen.
+- **Rückfrage bei ungespeicherten Eingaben:** Auch Profil, Löschanfrage, eigene Programme, Blätter für Gäste und Fahrten und die Seiten der Verwaltung
+  fragen nach, bevor sie Getipptes verwerfen. Eine Vorlage fragt, bevor sie ein ausgefülltes Formular ersetzt.
+- **Rückfrage in der Verwaltung:** Vereins-Admin ernennen oder entziehen, App sperren sowie Marke, Begriffe und Datenschutztext zurücksetzen.
+- **Anmeldewege prüfen:** „Prüfen“ geht erst nach dem Speichern, denn es prüft den gespeicherten Stand.
 - **Gäste als Zähler:** Statt „Wie sonst“, „Erlaubt“ und einer Auswahl aus 1, 2, 3 und 5 stellst du 0 bis 10 Gäste pro Zusage ein. Beim Anlegen
   stehen „Verantwortlich“ und „Gäste“ jetzt oben statt unter „Mehr“.
 
@@ -23,6 +36,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 - **Gäste bei einmaligen Terminen:** Eine Änderung unter „Weitere Angaben“ blieb ohne Wirkung, wenn sie vorher schon am Termin selbst eingestellt
   waren.
+- **Ganztägige Termine** wurden beim Bearbeiten in der App zu Terminen mit Uhrzeit.
+- **Vereinsort im Termin:** Wer einen anderen Vereinsort wählte, behielt den Namen des ersten im Textfeld.
+- **Chat:** Wer beim Schreiben eine frühere Nachricht bearbeitete, verlor den angefangenen Text.
+- **Einführung:** Der geänderte Name ging verloren, wenn der Verein Verhaltensregeln hat.
+- **Anmeldewege:** Ein abgelehntes Speichern leerte das Client-Geheimnis.
 - **Karte am Termin:** Hat ein einzelner Termin einer Serie einen anderen Ort, zeigt die Karte nicht mehr den Ort der Serie.
 
 ## [0.9.1] - 2026-12-29

@@ -34,7 +34,7 @@
   "gcalHint": "{^event.other} automatisch in die Google-Kalender des Vereins übertragen.",
   "ical": {
     "title": "Kalender-Abo",
-    "body": "Deine {event.other} in Apple, Google oder Outlook Kalender. Der Link ist geheim: Wer ihn kennt, sieht diese {event.other}.",
+    "body": "Zeigt deine {event.other} im eigenen Kalender. Änderungen und Absagen kommen von selbst nach.",
     "unreachable": "Kalender-Abo nicht erreichbar (offline?).",
     "create": "Kalender-Abo einrichten",
     "onlyMine": "Nur meine Zusagen",
@@ -43,13 +43,26 @@
     "google": "Zu Google Kalender hinzufügen",
     "copy": "Link kopieren",
     "copied": "Kopiert",
-    "rotate": "Neuen Link erzeugen, der alte wird ungültig"
+    "rotate": "Neuen Link erzeugen",
+    "hint": "Deine {event.other} in Apple, Google oder Outlook Kalender",
+    "what": "Was soll im Kalender stehen?",
+    "someGroups": "Nur ausgewählte {other}",
+    "add": "Zum Kalender hinzufügen",
+    "other": "Outlook und andere: Link kopieren und dort als Kalender-Abo einfügen.",
+    "manage": "Link verwalten",
+    "secret": "Der Link ist geheim: Wer ihn kennt, sieht diese {event.other}. Bei einem neuen Link musst du den Kalender neu hinzufügen.",
+    "rotateConfirm": "Alten Link ungültig machen",
+    "end": "Abo beenden",
+    "endConfirm": "Ja, Abo beenden",
+    "ended": "Abo beendet. Entferne es jetzt noch in deinem Kalender."
   },
   "club": {
-    "body": "„Abmelden“ betrifft nur {name}. Entfernst du den Verein, wirst du abgemeldet und die Daten dieses Vereins werden von diesem Gerät gelöscht.",
     "remove": "Verein entfernen",
     "removeTitle": "{name} entfernen?",
-    "removeBody": "Du wirst abgemeldet und die lokalen Daten dieses Vereins werden gelöscht. Nicht gesendete Änderungen gehen verloren."
+    "removeBody": "Du wirst abgemeldet und die lokalen Daten dieses Vereins werden gelöscht. Nicht gesendete Änderungen gehen verloren.",
+    "logoutHint": "Nur bei {name}",
+    "switchHint": "Oder einen weiteren Verein verbinden",
+    "removeHint": "Meldet dich ab und löscht seine Daten von diesem Gerät"
   },
   "field": {
     "phone": "Telefon",
@@ -306,7 +319,6 @@
   "settingsSection": "Einstellungen",
   "adminSection": "Verwaltung",
   "adminNote": "Siehst du, weil du Vereins-Admin bist.",
-  "fromClub": "Vom Verein",
   "helpSection": "Hilfe und deine Daten",
   "displayOpen": "Darstellung",
   "displayHint": "{mode}, {scheme}",
@@ -377,5 +389,9 @@
   },
   "notificationsQuiet": "{level}, Ruhezeit ab {from}",
   "editOpenHint": "Bild, Kontakt und wer was sieht",
-  "notificationsHint": "Push, Mail, Ruhezeit"
+  "notificationsHint": "Push, Mail, Ruhezeit",
+  "unsaved": "Noch nicht gespeichert",
+  "groupsMore": "{names} und {count} weitere",
+  "deviceSection": "Auf diesem Gerät",
+  "yourClub": "Dein Verein"
 }
