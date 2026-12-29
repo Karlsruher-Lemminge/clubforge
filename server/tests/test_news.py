@@ -221,8 +221,7 @@ def test_update_published_emits_updated_without_notification(client, owner):
 
 
 def test_club_admin_deletes_foreign_post_and_it_is_audited(client, owner):
-    nid, r = create(TOM, client, publish="now")
-    ok(r)
+    nid = insert_published(owner, TOM, "club", [])  # an eine Gruppe ohne Ada sähe sie es nicht
     ok(cmd(client, ADA, "news.delete", {"news_post_id": str(nid)}))
     own, r = create(TOM, client, publish="now")
     ok(r)
