@@ -106,7 +106,8 @@ end
 # match zeigt den Namen aus dem Zertifikat als Tabelle, xcodebuild nennt ihn beim Signieren: Tabelle verschlucken, Rest maskieren
 def quietly
   out = $stdout
-  $stdout = StringIO.new
+  # echte Datei statt StringIO: match fragt per ioctl nach der Breite des Terminals
+  $stdout = File.open(File::NULL, "w")
   yield
 ensure
   $stdout = out
@@ -117,7 +118,7 @@ ensure
 end
 
 # Legt fehlende IDs an und schaltet Mitteilungen für die App ein; gibt die Team-ID zurück. App-Gruppen kennt die API nicht,
-# die für „Teilen“ legt man einmal von Hand im Developer-Portal an (docs/app-store.md).
+# die für "Teilen" legt man einmal von Hand im Developer-Portal an (docs/app-store.md).
 def register_ids
   push = Spaceship::ConnectAPI::BundleIdCapability::Type::PUSH_NOTIFICATIONS
   apps = TARGETS.map do |target, id|
