@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dayStartIso, filterParams, filtersFromParams, presetRange, rangeIso, rangeLabel, suggest, type SuggestContext } from './search-filters';
+import { dayStartIso, filterParams, filtersFromParams, personTerm, presetRange, rangeIso, rangeLabel, suggest, type SuggestContext } from './search-filters';
 
 // Samstag, 24.10.2026 (wie im Entwurf)
 const TODAY = '2026-10-24';
@@ -52,6 +52,26 @@ describe('Vorschläge beim Tippen', () => {
   it('Wochentag: der nächste nach heute', () => {
     const [s] = suggest('lauftreff samstag', CTX);
     expect(s).toMatchObject({ kind: 'date', filters: { from: '2026-10-31', to: '2026-10-31' }, rest: 'lauftreff' });
+  });
+
+  it('Doppelpunkt hinter dem Schlüsselwort', () => {
+    for (const q of ['lauftreff von: tom', 'lauftreff von:tom', 'lauftreff Von : Tom'])
+      expect(suggest(q, CTX)).toEqual([expect.objectContaining({ kind: 'person', filters: { author: 'p-tom' }, rest: 'lauftreff' })]);
+    expect(suggest('in: lauf', CTX)[0]).toMatchObject({ kind: 'group', filters: { rudel: 'g-lauf' }, rest: '' });
+    expect(suggest('plan seit: 1.10.', CTX)[0]).toMatchObject({ filters: { from: '2026-10-01' }, rest: 'plan' });
+    expect(suggest('plan until:15.11.', { ...CTX, locale: 'en' })[0]).toMatchObject({ filters: { to: '2026-11-15' }, rest: 'plan' });
+  });
+
+  it('Suchwort hinter dem Namen: nur, wenn der Name ganz dasteht', () => {
+    expect(suggest('von: tom training', CTX)[0]).toMatchObject({ kind: 'person', name: 'Tom Trainer', rest: 'training' });
+    expect(suggest('von Tom  Trainer plan', CTX)[0]).toMatchObject({ name: 'Tom Trainer', rest: 'plan' });
+    expect(suggest('von to training', CTX)).toEqual([]);
+  });
+
+  it('fragt das Verzeichnis nach dem ersten Wort des Namens', () => {
+    expect(personTerm('plan von: Tom Tr', 'de')).toBe('Tom');
+    expect(personTerm('from:mia', 'en')).toBe('mia');
+    expect(personTerm('davon tom', 'de')).toBe('');
   });
 
   it('Person nach Namensanfang, höchstens drei', () => {

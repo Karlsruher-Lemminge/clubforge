@@ -2,11 +2,11 @@
  * Suche, die die Seite „Suche“ und die Schnellsuche teilen (SPEC-v2 § 6): Treffer vom Server und vom Gerät in einem Format und
  * ihr Sprungziel.
  */
-import { addDays, filterParams, markdownToPlain, type ModuleKey, mondayOf, Q_BROWSE_FILES, Q_BROWSE_MENTIONS, Q_BROWSE_WEEK, rangeIso, type SearchFilters, snippetOf, startsWords, todayValue } from '@clubforge/core';
+import { addDays, compareHits, filterParams, markdownToPlain, MATCH_RANK, matchOf, type ModuleKey, mondayOf, Q_BROWSE_FILES, Q_BROWSE_MENTIONS, Q_BROWSE_WEEK, type Rankable, rangeIso, type SearchFilters, snippetOf, todayValue, wordGroups } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
-import { useModules } from './club-config';
+import { useClubConfig, useModules } from './club-config';
 import { type useLocalSearch, useNowIso } from './data';
 import { useMe, useSession } from './session';
 
@@ -29,6 +29,10 @@ export interface Hit {
   local?: boolean;
   /** Suchwort nur mitten in einem Wort gefunden („to“ in „Protokoll“): steht hinter den Wortanfängen */
   inside?: boolean;
+  /** Das Suchwort selbst kommt nicht vor: gefunden über ein Synonym oder ähnlich geschrieben */
+  reason?: 'synonym' | 'typo' | null;
+  /** Wörter im Text, die außer den Suchwörtern zu markieren sind (gebeugt, ähnlich geschrieben) */
+  marks?: string[];
 }
 
 /** Treffer je Art vom Server und Schritt für „Weitere laden“; mehr als `SERVER_MAX` gibt der Server nicht her. */
@@ -46,19 +50,60 @@ export function hitTarget(h: Hit): string | null {
   return null;
 }
 
+/** Suchwörter mit den Synonymen des Vereins, wie sie auch der Server nimmt; sie gelten damit offline. */
+export function useWordGroups(words: string[]): string[][] {
+  const synonyms = useClubConfig().search?.synonyms;
+  return useMemo(() => wordGroups(words, synonyms ?? []), [words, synonyms]);
+}
+
+/** Rang eines Treffers für `compareHits`; Nachrichten und Mitfahrten haben keinen eigenen Titel. */
+export function hitRank(h: Hit, groups: string[][]): Rankable {
+  const title = matchOf(h.title, groups);
+  const rank =
+    h.match === 'meaning'
+      ? MATCH_RANK.meaning
+      : h.inside || (h.type === 'file' && title === 'inside') // Dateinamen sucht der Server ohne Angabe auch mitten im Wort
+        ? MATCH_RANK.inside
+        : h.reason
+          ? MATCH_RANK.other
+          : MATCH_RANK.word;
+  const low = h.title.toLowerCase();
+  return { rank, title: h.type !== 'message' && h.type !== 'ride' && (title !== null || !!h.marks?.some((m) => low.includes(m))), at: h.at };
+}
+
+/** „Beste zuerst“, gleich ob vom Gerät oder vom Server. */
+export function bestFirst(hits: Hit[], groups: string[][], nowIso: string): Hit[] {
+  return hits
+    .map((h) => ({ h, r: hitRank(h, groups) }))
+    .sort((a, b) => compareHits(a.r, b.r, nowIso))
+    .map((x) => x.h);
+}
+
 /** Treffer vom Gerät im Format des Servers, damit dieselben Zeilen sie zeigen; je Event der erste Einzeltermin. */
-export function deviceHits(local: ReturnType<typeof useLocalSearch>, words: string[]): Hit[] {
+export function deviceHits(local: ReturnType<typeof useLocalSearch>, groups: string[][]): Hit[] {
+  const words = groups.flat();
+  const how = (text: string) => {
+    const m = matchOf(text, groups);
+    // Ein Synonym nur mitten im Wort zählt nicht, das weiß erst `matchOf`
+    return m && { local: true, inside: m === 'inside', reason: m === 'synonym' ? ('synonym' as const) : null };
+  };
   const seen = new Set<string>();
   const out: Hit[] = [];
   for (const o of local.occurrences) {
     if (seen.has(o.event_id)) continue;
+    const m = how(`${o.title} ${o.description ?? ''} ${o.location}`);
+    if (!m) continue;
     seen.add(o.event_id);
-    out.push({ type: 'event', id: o.event_id, title: o.title, snippet: o.description ? snippetOf(markdownToPlain(o.description), words) : '', occurrence_id: o.occurrence_id, at: o.start_at, local: true, inside: !startsWords(`${o.title} ${o.description ?? ''}`, words) });
+    out.push({ ...m, type: 'event', id: o.event_id, title: o.title, snippet: o.description ? snippetOf(markdownToPlain(o.description), words) : '', occurrence_id: o.occurrence_id, at: o.start_at });
   }
-  for (const m of local.messages)
-    out.push({ type: 'message', id: m.id, title: '', snippet: snippetOf(markdownToPlain(m.body, { chat: true }), words), conversation_id: m.conversation_id, author_id: m.author_id, source_name: m.source_name, at: m.created_at, local: true, inside: !startsWords(m.body, words) });
-  for (const n of local.news)
-    out.push({ type: 'news', id: n.id, title: n.title, snippet: snippetOf(markdownToPlain(n.body), words), news_id: n.id, author_id: n.author_id, at: n.published_at, local: true, inside: !startsWords(`${n.title} ${n.body}`, words) });
+  for (const m of local.messages) {
+    const w = how(m.body);
+    if (w) out.push({ ...w, type: 'message', id: m.id, title: '', snippet: snippetOf(markdownToPlain(m.body, { chat: true }), words), conversation_id: m.conversation_id, author_id: m.author_id, source_name: m.source_name, at: m.created_at });
+  }
+  for (const n of local.news) {
+    const w = how(`${n.title} ${n.body}`);
+    if (w) out.push({ ...w, type: 'news', id: n.id, title: n.title, snippet: snippetOf(markdownToPlain(n.body), words), news_id: n.id, author_id: n.author_id, at: n.published_at });
+  }
   return out;
 }
 

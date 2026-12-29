@@ -664,7 +664,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 **F-SRCH-01: Globale Suche**
 - AK1: Ein Suchfeld steht oben auf der Startseite, im Chats-Tab und als Lupe in jeder Kopfzeile. Am Desktop öffnet `/` die Suche.
 - AK2: Die Suche läuft schon beim Tippen (ab 2 Zeichen, mit 150 ms Verzögerung). Ergebnisse kommen in < 100 ms serverseitig, gruppiert nach **Termine, Nachrichten, Themen, Personen, Rudel, Mitfahrten, Neuigkeiten, Dateien**. Streckennamen (F-EVT-11) zählen zum Termin.
-- AK3: Sie toleriert Tippfehler („schwimen“ findet „Schwimmen“) und deutsche Wortformen und Komposita, soweit Meilisearch das kann. Synonyme werden von Admins gepflegt (z. B. Rad = Radsport = Velo, Tri = Triathlon, SLL = Skilanglauf).
+- AK3: Sie toleriert Tippfehler („schwimen“ findet „Schwimmen“) und deutsche Wortformen und Komposita, soweit Meilisearch das kann. Synonyme werden von Admins gepflegt (z. B. Rad = Radsport = Velo, Tri = Triathlon, SLL = Skilanglauf). Wortteile („training“ in „Schwimmtraining“) finden Gerät und Server gleich, sie stehen hinter den Wortanfängen. Kommt das Suchwort selbst nicht vor, sagt der Treffer, warum er dasteht (Synonym, ähnlich geschrieben, ähnlich).
 - AK4: Facetten bzw. Filter: Typ, Rudel, Zeitraum (kommend, letzte 30 Tage, Jahr), von Person.
 - AK5: Treffer zeigen hervorgehobene Ausschnitte. Ein Tipp springt an die Stelle: zur Nachricht im Verlauf (mit Hervorhebung), zum Termin, ins Profil.
 - AK6: **Berechtigungen:** Es werden **nur** Inhalte gefunden, die die suchende Person auch öffnen dürfte. Das wird serverseitig erzwungen (§ 8.5); Grenzfälle wie Rudelaustritt oder Sichtbarkeitsänderung greifen spätestens nach 60 s.

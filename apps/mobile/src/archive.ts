@@ -27,6 +27,9 @@ interface ApiRow {
   location: string | null;
   color: string | null;
   my_status: string | null;
+  /** nur in der Liste (`/past`) und erst ab Server 0.8.20 */
+  responsible_ids?: string[];
+  created_by?: string | null;
   groups: { id: string; name: string; color: string | null }[];
 }
 
@@ -68,6 +71,7 @@ function toRow(r: ApiRow): UpcomingRow {
   return {
     ...r,
     groups: JSON.stringify(r.groups ?? []),
+    responsible_ids: JSON.stringify(r.responsible_ids ?? []),
     capacity: null,
     visibility: 'club',
     rrule: null,

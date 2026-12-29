@@ -75,7 +75,7 @@ def test_typo_tolerance_follows_word_length(client):
     """Kurze Wörter nur als Wortanfang, ohne Tippfehler: „rad“ findet die Radausfahrt, „zum“ und „wer“ treffen nicht
     jeden zweiten Termin (vorher galt Abstand 2 mit Präfix für fast jede Anfrage). Lange Wörter vertragen Fehler, aber
     erst, wenn genau nichts zu finden ist."""
-    m, p = search.matcher([["wer"], ["baden"], ["schwimen"], ["schwimmtrainig"]], fuzzy=True)
+    m, p = search.matcher([["wer"], ["baden"], ["schwimen"], ["schwimmtrainig"]], "typo")
     assert p == {"r0_0": "wer.*", "r1_0": "baden.*", "r2_0": "schwimen.*", "f2_0": "schwimen",
                  "r3_0": "schwimmtrainig.*", "f3_0": "schwimmtrainig"}
     assert m("title", "description").count(" AND ") == 3

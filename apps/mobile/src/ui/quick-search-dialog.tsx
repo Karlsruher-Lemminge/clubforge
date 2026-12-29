@@ -35,7 +35,7 @@ import { useAllTerms, useClubConfig, useModules } from '../club-config';
 import { type DirectoryRow, useDirectory, useDiscoverRudel, useIsClubAdmin, useLocalSearch, useMyRudel, useSearchContext } from '../data';
 import { useGroupTone } from '../group-tones';
 import { useI18n } from '../i18n';
-import { deviceHits, type Hit, hitTarget, useServerSearch } from '../search';
+import { bestFirst, deviceHits, type Hit, hitTarget, useServerSearch, useWordGroups } from '../search';
 import { useMe } from '../session';
 import { useAdminAreas } from './admin';
 import { leaveFromSheet } from './back';
@@ -128,7 +128,8 @@ function useQuickResults(typed: string): { sections: QuickSection[]; pending: bo
   const ask = settled.length >= 2 ? settled : '';
 
   const words = useMemo(() => searchWords(ask).filter((w) => w.length >= 2), [ask]);
-  const local = useLocalSearch(words, NO_FILTERS);
+  const groups = useWordGroups(words);
+  const local = useLocalSearch(groups, NO_FILTERS);
   const people = useDirectory(ask && modules.directory ? ask : NONE, '', '', '');
   const mine = useMyRudel().data;
   const discover = useDiscoverRudel().data;
@@ -136,10 +137,10 @@ function useQuickResults(typed: string): { sections: QuickSection[]; pending: bo
   const remote = deep && server.answered === typed ? server.hits : NO_HITS;
 
   const device = useMemo(() => {
-    const hits = deviceHits(local, words);
+    const hits = bestFirst(deviceHits(local, groups), groups, new Date().toISOString());
     const first = (type: Hit['type'], n: number) => hits.filter((h) => h.type === type).slice(0, n);
     return { shown: [...first('event', QUICK_LIMIT.event), ...first('message', QUICK_LIMIT.message), ...first('news', QUICK_LIMIT.news)], keys: new Set(hits.map((h) => `${h.type}-${h.id}`)) };
-  }, [local, words]);
+  }, [local, groups]);
   // Was das Gerät auch hat, aber wegen der Grenze nicht zeigt, soll nicht als Fund des Servers erscheinen
   const extra = useMemo(() => remote.filter((h) => !device.keys.has(`${h.type}-${h.id}`)), [remote, device]);
   const ids = useMemo(() => {
@@ -162,13 +163,13 @@ function useQuickResults(typed: string): { sections: QuickSection[]; pending: bo
   const rowsOf = (hits: Hit[]) => hits.map(row).filter((r) => r !== null);
 
   if (!typed) return { sections: [{ kind: 'page', rows: entries.filter((e) => e.kind === 'page').slice(0, START_PAGES) }], pending: false, searching: false, failed: false, offline: !online };
-  const groups = [...mine, ...discover]
+  const clubGroups = [...mine, ...discover]
     .filter((r, i, a) => a.findIndex((x) => x.id === r.id) === i && r.kind !== 'all_members' && !r.archived_at)
     .map((r): Entry => ({ key: `rudel-${r.id}`, kind: 'group', title: r.name, face: { id: r.id, name: r.name, color: r.color }, href: `/groups/${r.id}` }));
   const fixed = (['page', 'app', 'club', 'admin'] as const).flatMap((kind) => matchEntries(typed, entries.filter((e) => e.kind === kind), QUICK_LIMIT[kind]));
   const rows: QuickRow[] = [
     ...fixed,
-    ...matchEntries(typed, groups, QUICK_LIMIT.group),
+    ...matchEntries(typed, clubGroups, QUICK_LIMIT.group),
     ...(deep && ask ? [...people.data.map((p): QuickRow => ({ key: `person-${p.id}`, kind: 'person', title: p.display_name, sub: personSub(p), face: { id: p.id, name: p.display_name, color: p.avatar_color }, href: `/members/${p.id}` })), ...rowsOf(device.shown)] : []),
   ];
   return {

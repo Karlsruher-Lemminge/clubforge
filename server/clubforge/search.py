@@ -5,7 +5,7 @@ Sortierung nach Datum kommen aus der Filterleiste der App (`Filters`)."""
 
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -26,8 +26,6 @@ from .markdown import to_plain
 router = APIRouter(prefix="/api/v1")
 # Bedeutung in eigener Verbindung neben dem Volltext: beide brauchen etwa gleich lang, nacheinander lag p95 über 300 ms
 _SEMANTIC = ThreadPoolExecutor(max_workers=4, thread_name_prefix="search-semantic")
-# Durchgang mit Tippfehlern ebenso daneben: nacheinander verdoppelte er die Dauer jeder Suche mit Tippfehler
-_TYPO = ThreadPoolExecutor(max_workers=4, thread_name_prefix="search-typo")
 
 
 class Hit(BaseModel):
@@ -47,6 +45,13 @@ class Hit(BaseModel):
     source_name: str | None = None  # Nachricht eines Plugins: sein Name statt einer Person
     # Woher der Treffer kommt: Wort (Volltext), Bedeutung (Vektor) oder beides; die App kennzeichnet „nur Bedeutung“
     match: Literal["word", "meaning", "both"] = "word"
+    # Ein Suchwort steht nur mitten in einem Wort („training“ in „Schwimmtraining“); solche Treffer stehen hinten
+    inside: bool = False
+    # Warum der Treffer dasteht, wenn das Suchwort nicht vorkommt: über ein Synonym oder ähnlich geschrieben
+    reason: Literal["synonym", "typo"] | None = None
+    # Wörter des Textes, die zählen, obwohl sie nicht mit einem Suchwort beginnen (gebeugt, ähnlich); die App markiert
+    # sie
+    marks: list[str] = []
 
 
 class SearchOut(BaseModel):
@@ -64,17 +69,29 @@ def _terms(q: str) -> str:
     return " ".join(list(dict.fromkeys(re.findall(r"[\wäöüß]+", q.lower())))[:10])[:200]
 
 
-def matcher(groups: list[list[str]], fuzzy: bool = False) -> tuple[Callable[..., str], dict[str, str]]:
+Mode = Literal["exact", "inside", "typo"]
+# Mitten im Wort erst ab so vielen Buchstaben („rad“ in „Rennrad“), sonst passt fast alles („to“ in „Protokoll“)
+INSIDE_MIN = 3
+# Der Wortstamm nur am Wortende und etwas länger: „zeiten“ findet „Schwimmzeit“
+INSIDE_STEM_MIN = 4
+
+
+def matcher(groups: list[list[str]], mode: Mode = "exact",
+            stem: Mapping[str, str] | None = None) -> tuple[Callable[..., str], dict[str, str]]:
     """Bedingung über die Spalten eines Treffers und ihre Parameter. Jedes Suchwort muss vorkommen (in irgendeiner der
     Spalten, auch als eines seiner Synonyme), wie in der Suche auf dem Gerät (`ALL_WORDS`). Bis 0.4.1 reichte eines:
     „baden marathon“ fand alles mit „baden“ oder „marathon“.
 
-    Zuerst genau (`fuzzy=False`): das Wort wie im Index gestemmt (`|||`, „schwimmtraining“ → „schwimmtrain“) oder als
-    Wortanfang (`pdb.regex`, „schwimm“; Suchwörter bestehen nur aus Buchstaben und Ziffern, siehe `_terms`). Erst wenn
-    das nichts findet, mit Tippfehlern je Wortlänge (SPEC.md § 8.5, F-SRCH-01 AK3): bis 5 Zeichen keiner, bis 9 einer,
-    darüber zwei. Tippfehler immer zuzulassen machte die Suche unscharf: Der Index stemmt auch die Anfrage, „baden“ wird
-    zu „bad“, und mit einem Fehler als Wortanfang traf das jede „Radausfahrt“; deshalb eine Stelle später als bei
-    Meilisearch."""
+    Zuerst genau (`exact`): das Wort wie im Index gestemmt (`|||`, „läufe“ → „lauf“) oder als
+    Wortanfang (`pdb.regex`, „schwimm“; Suchwörter bestehen nur aus Buchstaben und Ziffern, siehe `_terms`).
+    Daneben mit Wortteilen (`inside`), wie auf dem Gerät: „training“ findet auch „Schwimmtraining“, `stem` ergänzt die
+    Grundform am Wortende. Das liest nur die Wortliste des Index (bei 100.000 Nachrichten wenige Millisekunden).
+    Synonyme zählen nur am Wortanfang.
+
+    Erst wenn beides nichts findet, mit Tippfehlern je Wortlänge (SPEC.md § 8.5, F-SRCH-01 AK3): bis 5 Zeichen keiner,
+    bis 9 einer, darüber zwei. Tippfehler immer zuzulassen machte die Suche unscharf: Der Index stemmt auch die Anfrage,
+    „baden“ wird zu „bad“, und mit einem Fehler als Wortanfang traf das jede „Radausfahrt“; deshalb eine Stelle später
+    als bei Meilisearch."""
     params: dict[str, str] = {}
     alts: list[list[str]] = []
     for i, words in enumerate(groups):
@@ -83,10 +100,17 @@ def matcher(groups: list[list[str]], fuzzy: bool = False) -> tuple[Callable[...,
             k = f"{i}_{j}"
             params[f"r{k}"] = f"{w}.*"
             ops.append(f"@@@ pdb.regex(CAST(:r{k} AS text))")
-            if fuzzy and len(w) >= 6:
+            if mode == "inside" and j == 0 and len(w) >= INSIDE_MIN:
+                params[f"i{k}"] = f".+{w}.*"
+                ops.append(f"@@@ pdb.regex(CAST(:i{k} AS text))")
+                base = (stem or {}).get(w, w)
+                if base != w and len(base) >= INSIDE_STEM_MIN:
+                    params[f"s{k}"] = f".+{base}"
+                    ops.append(f"@@@ pdb.regex(CAST(:s{k} AS text))")
+            if mode == "typo" and len(w) >= 6:
                 params[f"f{k}"] = w
                 ops.append(f"||| CAST(CAST(:f{k} AS text) AS pdb.fuzzy({1 if len(w) <= 9 else 2}, t))")
-            elif not fuzzy:
+            elif mode != "typo":
                 params[f"e{k}"] = w
                 ops.append(f"||| CAST(:e{k} AS text)")
         alts.append(ops)
@@ -101,6 +125,65 @@ def matcher(groups: list[list[str]], fuzzy: bool = False) -> tuple[Callable[...,
 def alternatives(terms: str, groups: list[list[str]]) -> list[list[str]]:
     """Je Suchwort das Wort und seine Synonyme (F-ADM-08); eines davon muss vorkommen."""
     return [list(dict.fromkeys([w] + [s for g in groups if w in g for s in g])) for w in terms.split()]
+
+
+def _stems(conn, words: set[str]) -> dict[str, str]:
+    """Grundform je Wort, wie der Index sie bildet (derselbe Tokenizer, keine zweite Fassung in Python)."""
+    if not words:
+        return {}
+    return {r.w: r.s for r in conn.execute(text("""
+        SELECT w, (CAST(w AS pdb.simple('stemmer=german'))::text[])[1] AS s FROM unnest(CAST(:w AS text[])) w"""),
+        {"w": list(words)}) if r.s}
+
+
+WORD = re.compile(r"[\wäöüß]+")
+
+
+def _typos(word: str) -> int:
+    """Wie viele Tippfehler `matcher` für ein Wort dieser Länge zulässt."""
+    return 0 if len(word) < 6 else 1 if len(word) <= 9 else 2
+
+
+def _near(a: str, b: str, most: int) -> bool:
+    """Ist `a` bis auf `most` Tippfehler ein Anfang von `b`? Nur zum Markieren; gefunden hat den Treffer der Index."""
+    prev = list(range(len(a) + 1))
+    for y in b[:len(a) + most]:
+        row = [prev[0] + 1]
+        for j, x in enumerate(a, 1):
+            row.append(min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (x != y)))
+        prev = row
+        if prev[-1] <= most:
+            return True
+    return False
+
+
+@dataclass
+class Why:
+    """Womit ein Text die Suchwörter enthält, die nicht am Wortanfang darin stehen (`Hit.reason`, `Hit.marks`)."""
+
+    marks: list[str]
+    reason: Literal["synonym", "typo"] | None = None
+
+
+def explain(body: str, groups: list[list[str]], stem: Mapping[str, str]) -> Why:
+    found = dict.fromkeys(WORD.findall(body.lower()))
+    out = Why([])
+    for w, *synonyms in groups:
+        if any(t.startswith(w) for t in found):
+            continue
+        base = stem.get(w)
+        if same := [t for t in found if base and stem.get(t) == base]:
+            out.marks += same
+        elif other := [t for t in found if any(t.startswith(x) or stem.get(x, x) == stem.get(t) for x in synonyms)]:
+            out.marks += other
+            out.reason = out.reason or "synonym"
+        elif part := [t for t in found if w in t or base and len(base) >= INSIDE_STEM_MIN
+                      and stem.get(t, t).endswith(base)]:
+            out.marks += [t for t in part if w not in t]  # sonst markiert die App den Wortteil selbst
+        elif near := [t for t in found if (n := _typos(w)) and (_near(w, t, n) or base and _near(base, t, n))]:
+            out.marks += near
+            out.reason = "typo"
+    return out
 
 
 def expand(terms: str, groups: list[list[str]]) -> str:
@@ -130,11 +213,12 @@ LEAD = 40
 
 
 def snippet(body: str, words: list[str], size: int = SNIPPET) -> str:
-    """Ausschnitt um die erste Fundstelle eines Suchworts (Wortanfang, wie das Präfix der Suche), mit „…“ an den
+    """Ausschnitt um die erste Fundstelle eines Suchworts (Wortanfang, sonst mitten im Wort), mit „…“ an den
     Schnitten. Ohne wörtliche Fundstelle (Tippfehler, Treffer nach Bedeutung) der Anfang."""
     text = " ".join(body.split())
     low = text.lower()
     found = [m.start() for w in words if (m := re.search(r"(?<![\wäöüß])" + re.escape(w), low))]
+    found = found or [i for w in words if (i := low.find(w)) >= 0]
     first = min(found, default=0)
     if len(text) <= size or first < size - LEAD:
         start = 0
@@ -187,13 +271,14 @@ class Filters:
 # Je Art (Tabelle als `x`): Zeitpunkt, Person und Gruppe eines Treffers. Termine zählen über ihre Einzeltermine,
 # Kanäle und Themen über `rudel_id`, Termin-Chats, Fahrten und Dateien über die Zielgruppe ihres Besitzers.
 _AT = {"message": "x.created_at", "news": "x.published_at", "ride": "x.depart_at", "file": "x.created_at"}
-_BY = {"event": "(x.created_by = :author OR x.responsible_ids @> jsonb_build_array(CAST(:author AS text)))",
+# ODER nur als ein Ausdruck (`IS TRUE`): sonst sucht ParadeDB je Zweig über alle Zeilen (Migration 0114)
+_BY = {"event": "(x.created_by = :author OR x.responsible_ids @> jsonb_build_array(CAST(:author AS text))) IS TRUE",
        "message": "x.author_id = :author", "news": "x.author_id = :author", "ride": "x.driver_id = :author",
        "file": "x.created_by = :author"}
 _IN = "jsonb_build_array(CAST(:rudel AS text))"
 # Zielgruppe statt Anzeige-Kopie: rudel_ids nennt keine privaten Rudel (0045)
 _GROUP = {"event": f"x.aud_rudel @> {_IN}", "news": f"x.aud_rudel @> {_IN}", "ride": f"x.aud_rudel @> {_IN}",
-          "message": f"(x.rudel_id = CAST(:rudel AS uuid) OR x.aud_rudel @> {_IN})",
+          "message": f"(x.rudel_id = CAST(:rudel AS uuid) OR x.aud_rudel @> {_IN}) IS TRUE",
           "file": f"(x.rudel_id = CAST(:rudel AS uuid) OR x.aud_rudel @> {_IN})"}
 
 
@@ -240,9 +325,10 @@ RIDE_COLS = """x.id, x.occurrence_id, x.meeting_point, coalesce(x.note, '') AS n
 RIDE_JOIN = "LEFT JOIN occurrence o ON o.id = x.occurrence_id LEFT JOIN event e ON e.id = o.event_id"
 
 
-def _lexical(conn, groups: list[list[str]], fuzzy: bool, limit: int, on: dict[str, bool],
+def _lexical(conn, groups: list[list[str]], mode: Mode, limit: int, on: dict[str, bool],
              f: Filters) -> dict[str, list]:
-    m, words = matcher(groups, fuzzy)
+    stem = _stems(conn, {g[0] for g in groups}) if mode == "inside" else None
+    m, words = matcher(groups, mode, stem)
     p = {"n": limit, **words, **f.params()}
     out: dict[str, list] = {k: [] for k in TYPES}
     # Die innere Abfrage sucht (mit Reserve für das, was außen wegfällt), die äußere ergänzt Sprungziele. Termine nach
@@ -332,12 +418,6 @@ def _semantic(conn, vec: list[float], limit: int, on: dict[str, bool], f: Filter
     return out
 
 
-def _typo_tx(member_id, groups: list[list[str]], limit: int, on: dict[str, bool], f: Filters) -> dict[str, list]:
-    with tx(member_id) as conn:  # eigener RLS-Kontext derselben Person
-        conn.execute(text("SET LOCAL plan_cache_mode = force_custom_plan"))
-        return _lexical(conn, groups, True, limit, on, f)
-
-
 def _semantic_tx(member_id, vec: list[float], limit: int, on: dict[str, bool], f: Filters) -> dict[str, list]:
     with tx(member_id) as conn:  # eigener RLS-Kontext derselben Person
         return _semantic(conn, vec, limit, on, f)
@@ -366,22 +446,34 @@ def _files(conn, plain: str, limit: int, f: Filters) -> list:
         ORDER BY x.created_at DESC"""), {"n": limit, "like": like, **f.params()}).all()
 
 
-def _hit(kind: str, r, score: float, words: list[str]) -> Hit:
+def _text(kind: str, r) -> tuple[str, str]:
+    """Durchsuchter Text eines Treffers ohne Auszeichnung: Titel und Rest (bei Fahrten nur, worin gesucht wird)."""
     match kind:
         case "event":
-            return Hit(type="event", id=str(r.id), title=r.title, snippet=snippet(to_plain(r.d), words), score=score,
+            return r.title, to_plain(r.d)
+        case "news":
+            return r.title, to_plain(r.body)
+        case "message":
+            return "", to_plain(r.body, chat=True)
+    return "", " · ".join(filter(None, [r.meeting_point, r.note]))
+
+
+def _hit(kind: str, r, score: float, words: list[str]) -> Hit:
+    if kind != "file":
+        body = snippet(_text(kind, r)[1], words)
+    match kind:
+        case "event":
+            return Hit(type="event", id=str(r.id), title=r.title, snippet=body, score=score,
                        occurrence_id=_id(r.occ), at=_iso(r.occ_at))
         case "news":
-            return Hit(type="news", id=str(r.id), title=r.title, snippet=snippet(to_plain(r.body), words), score=score,
+            return Hit(type="news", id=str(r.id), title=r.title, snippet=body, score=score,
                        news_id=str(r.id), author_id=_id(r.author_id), at=_iso(r.published_at))
         case "message":
-            return Hit(type="message", id=str(r.id), title="Nachricht", score=score,
-                       snippet=snippet(to_plain(r.body, chat=True), words),
+            return Hit(type="message", id=str(r.id), title="Nachricht", score=score, snippet=body,
                        conversation_id=str(r.conversation_id), author_id=_id(r.author_id),
                        source_name=r.source_name, at=_iso(r.created_at))
         case "ride":
-            return Hit(type="ride", id=str(r.id), title=r.title or "",
-                       snippet=snippet(" · ".join(filter(None, [r.meeting_point, r.note])), words), score=score,
+            return Hit(type="ride", id=str(r.id), title=r.title or "", snippet=body, score=score,
                        occurrence_id=str(r.occurrence_id), at=_iso(r.depart_at))
     ctx = to_plain(r.ctx, chat=True) if r.owner_type == "message" else r.ctx
     # Videos heißen überall nur „Video“ (in beiden Sprachen), gefunden werden sie über den Dateinamen
@@ -416,37 +508,64 @@ def search(member_id, q: str, limit: int = 20, types: set[str] | None = None,
         on = {"event": "event" in want, "message": "message" in want, "news": mods["news"] and "news" in want,
               "ride": mods["rides"] and "ride" in want, "file": mods["attachments"] and "file" in want}
         sem_job = _SEMANTIC.submit(_semantic_tx, member_id, vec, limit, on, f) if vec is not None else None
-        # Tippfehler zählen nur, wenn genau nichts zu finden ist (siehe `matcher`); gesucht wird gleich daneben, nur
-        # mit Wörtern, die Tippfehler zulassen (sonst fände der Durchgang nichts anderes)
-        typo_job = (_TYPO.submit(_typo_tx, member_id, groups, limit, on, f)
-                    if any(len(w) >= 6 for g in groups for w in g) else None)
-        lex = _lexical(conn, groups, False, limit, on, f)
+        lex = _lexical(conn, groups, "exact", limit, on, f)
         files = _files(conn, plain, limit, f) if on["file"] else []
-    # Gibt es genaue Treffer, läuft der Durchgang mit Tippfehlern ohne Warten zu Ende und wird verworfen
-    if typo_job is not None and not files and not any(lex.values()):
-        lex = typo_job.result()
+        exact = {r.id for rows in lex.values() for r in rows}
+        # Wortteile ergänzen die genauen Treffer und stehen hinter ihnen: nur für Arten, in denen noch Platz ist (nach
+        # Datum immer, dort zählt der Zeitpunkt). Nacheinander statt auf Vorrat daneben: Das hielt bei zehn
+        # gleichzeitigen Suchen die Datenbank doppelt so lange auf und sparte einer einzelnen nichts.
+        room = {k: v and (f.by_date or len(lex[k]) < limit) for k, v in on.items() if k != "file"} | {"file": False}
+        if any(room.values()) and any(len(g[0]) >= INSIDE_MIN for g in groups):
+            more = _lexical(conn, groups, "inside", limit, room, f)  # enthält auch die genauen Treffer
+            lex = {k: rows + [r for r in more[k] if r.id not in exact] for k, rows in lex.items()}
+        # Tippfehler zählen nur, wenn beides nichts findet (siehe `matcher`), und nur bei Wörtern, die sie zulassen
+        typo = not files and not any(lex.values())
+        if typo and any(_typos(w) for g in groups for w in g):
+            lex = _lexical(conn, groups, "typo", limit, on, f)
+        whys = _whys(conn, lex, groups)
     sem = sem_job.result() if sem_job is not None else {}
-    hits: list[Hit] = []
     wanted = terms.split()
+    hits: list[Hit] = []
     for kind in ("event", "news", "message", "ride"):
-        if vec is None:
-            hits += [_hit(kind, r, r.s, wanted) for r in lex[kind]]
-        else:  # Volltext zuerst: bei gleichem Rang gewinnt sein Treffer
-            words, meanings = {r.id for r in lex[kind]}, {r.id for r in sem[kind]}
-            fused = []
-            for r, s in embeddings.fuse(lex[kind], sem[kind]):
-                h = _hit(kind, r, s, wanted)
-                h.match = "both" if r.id in words and r.id in meanings else "word" if r.id in words else "meaning"
-                fused.append(h)
-            # Treffer mit dem Wort gehen vor: Bedeutung ergänzt, verdrängt aber keinen Worttreffer aus dem Limit
-            hits += sorted(fused, key=_rank)[:limit]
+        words, meanings = {r.id for r in lex[kind]}, {r.id for r in sem.get(kind, [])}
+        # Volltext zuerst: bei gleichem Rang gewinnt sein Treffer
+        scored = [(r, r.s) for r in lex[kind]] if vec is None else embeddings.fuse(lex[kind], sem[kind])
+        found = []
+        for r, s in scored:
+            why = whys.get(r.id)
+            h = _hit(kind, r, s, wanted + why.marks if why else wanted)
+            if r.id in words:
+                h.match = "both" if r.id in meanings else "word"
+                h.inside = not typo and r.id not in exact
+            else:
+                h.match = "meaning"
+            if why:
+                h.marks, h.reason = why.marks, why.reason
+            found.append(h)
+        # Treffer mit dem Wort gehen vor: Wortteile und Bedeutung ergänzen, verdrängen aber keinen aus dem Limit
+        hits += (_by_date(found) if f.by_date and vec is None else sorted(found, key=_rank))[:limit]
     # Dateien ohne Punkte (siehe _files); je Art höchstens `limit`, die App zeigt sie nach Art gruppiert
     hits += [_hit("file", r, 0.0, wanted) for r in files]
     return (_by_date(hits) if f.by_date else sorted(hits, key=_rank)), vec is not None
 
 
-def _rank(h: Hit) -> tuple[bool, float]:
-    return h.match == "meaning", -h.score
+def _whys(conn, lex: dict[str, list], groups: list[list[str]]) -> dict[UUID, Why]:
+    """Erklärung für Treffer, in denen ein Suchwort nicht am Wortanfang steht; die übrigen brauchen keine."""
+    open_: dict[UUID, str] = {}
+    for kind, rows in lex.items():
+        for r in rows:
+            body = " ".join(_text(kind, r))
+            low = set(WORD.findall(body.lower()))
+            if not all(any(t.startswith(g[0]) for t in low) for g in groups):
+                open_[r.id] = body
+    if not open_:
+        return {}
+    stem = _stems(conn, {t for b in open_.values() for t in WORD.findall(b.lower())} | {w for g in groups for w in g})
+    return {i: explain(b, groups, stem) for i, b in open_.items()}
+
+
+def _rank(h: Hit) -> tuple[bool, bool, float]:
+    return h.match == "meaning", h.inside, -h.score
 
 
 def _by_date(hits: list[Hit]) -> list[Hit]:
