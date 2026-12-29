@@ -88,7 +88,8 @@ describe('Beispiele der Doku in JavaScript', () => {
       expect(await send(event, 'b')).toBe(204);
       expect(await send({ ...event, id: 'zwei', delivery_id: 'zwei' }, 'a')).toBe(204);
       expect(p.child.exitCode, p.out.errors).toBeNull();
-      expect(p.out.text.trim().split('\n')).toHaveLength(2);
+      // Die Antwort kann vor der letzten Ausgabezeile hier ankommen
+      await expect.poll(() => p.out.text.trim().split('\n')).toHaveLength(2);
     } finally {
       p.child.kill();
     }
