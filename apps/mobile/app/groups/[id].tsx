@@ -9,7 +9,6 @@ import {
   CAPABILITIES,
   type Capability,
   type CapabilitySubject,
-  createTopic,
   dateLocale,
   decideJoinRequest,
   fmtDay,
@@ -51,6 +50,7 @@ import {
   useRudel,
   useRudelMembers,
   useRudelSubscribeNewTopics,
+  useTopicGroups,
   useTopics,
 } from '../../src/data';
 import { useI18n } from '../../src/i18n';
@@ -331,7 +331,7 @@ function SwitchCard({ title, help, value, onPress, testID }: { title: string; he
 
 // ---------------------------------------------------------------- Themen
 
-/** Themen der Gruppe (F-CHAT-01): Liste mit Ungelesen-Zähler, Anlegen mit Betreff und „nur Admins schreiben“. */
+/** Themen der Gruppe (F-CHAT-01): Liste mit Ungelesen-Zähler; angelegt wird unter `/chats/new`. */
 function TopicsTab({ rudel, archived }: { rudel: RudelRow; archived: boolean }) {
   const db = usePowerSync();
   const me = useMe();
@@ -340,32 +340,18 @@ function TopicsTab({ rudel, archived }: { rudel: RudelRow; archived: boolean }) 
   const T = useAllTerms().topic;
   const topics = useTopics(rudel.id);
   const subscribeNew = useRudelSubscribeNewTopics(rudel.id);
-  const [open, setOpen] = useState(false);
-  const [subject, setSubject] = useState('');
-  const [adminsOnly, setAdminsOnly] = useState(false);
+  // Dasselbe Formular wie unter „Chats“, die Gruppe ist dort schon gewählt
+  const mayCreate = useTopicGroups().ids.has(rudel.id) && !archived;
   const loc = dateLocale(locale);
-  const create = async () => {
-    const id = await createTopic(db, me, rudel.id, subject.trim(), adminsOnly);
-    setSubject('');
-    setOpen(false);
-    router.push(`/chats/${id}`);
-  };
   const subscribeState = subscribeNew ? tr('rudel.topics.on') : tr('rudel.topics.off');
   return (
     <Scroll testID="topics-tab">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <Heading>{cap(T.other)}</Heading>
-        {!archived ? <Button testID="topic-new" kind="secondary" label={T.new} active={open} onPress={() => setOpen(!open)} /> : null}
+        {mayCreate ? <Button testID="topic-new" kind="secondary" label={T.new} onPress={() => router.push(`/chats/new?thema=1&rudel=${rudel.id}` as never)} /> : null}
       </View>
-      {open ? (
-        <View testID="topic-form" style={{ gap: 10, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.text }}>
-          <TextField testID="topic-subject" label={tr('rudel.topics.subject')} value={subject} onChangeText={setSubject} maxLength={120} />
-          <SwitchRow testID="topic-admins-only" label={tr('rudel.topics.adminsOnly')} value={adminsOnly} onChange={setAdminsOnly} />
-          <Button testID="topic-create" label={tr('rudel.create', { one: T.one })} disabled={!subject.trim()} onPress={() => void create()} />
-        </View>
-      ) : null}
       {!topics.isLoading && topics.data.length === 0 ? (
-        <EmptyState icon={Hash} title={fmtTerms(tr('rudel.topics.emptyTitle'), T)}>{archived ? undefined : fmtTerms(tr('rudel.topics.empty'), T)}</EmptyState>
+        <EmptyState icon={Hash} title={fmtTerms(tr('rudel.topics.emptyTitle'), T)}>{mayCreate ? fmtTerms(tr('rudel.topics.empty'), T) : undefined}</EmptyState>
       ) : null}
       {topics.data.length ? (
         <Group>

@@ -191,5 +191,12 @@
   "service_events_blocked": "A program changed too many events (club admins)",
   "plugin_token_expiring": "Plugin access is about to expire (club admins)",
   "plugin_submission": "Submission from a public form that I should review",
-  "assistant_connected": "New assistant or app with access"
+  "assistant_connected": "New assistant or app with access",
+  "pushHere": {
+    "off": "Push is off on this device",
+    "offBody": "Anything marked push below won't arrive here. Bell and email still work.",
+    "unsupported": "Push doesn't work on this device",
+    "open": "Turn on push",
+    "openDevices": "Show devices"
+  }
 }

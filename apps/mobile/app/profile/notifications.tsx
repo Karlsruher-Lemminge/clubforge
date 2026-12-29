@@ -25,6 +25,7 @@ import {
   toggleNotificationChannel,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, View, type ViewStyle } from 'react-native';
 
@@ -33,6 +34,7 @@ import { useTerms } from '../../src/clubs/branding';
 import { useNotificationPrefs, useQuietHours } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useNotificationMatrix } from '../../src/notification-summary';
+import { usePushHere } from '../../src/push-here';
 import { useMe } from '../../src/session';
 import { TimeField } from '../../src/ui/date-field';
 import { useMySetting } from '../../src/ui/digest';
@@ -288,6 +290,25 @@ function Digest({ me }: { me: string }) {
   );
 }
 
+/** Oben auf der Seite: Die Schalter für Push gelten für das Konto, ankommen kann er nur auf eingeschalteten Geräten. */
+function PushHereNote() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const here = usePushHere();
+  if (here === null || here === 'on') return null;
+  return (
+    <View testID="push-here" style={{ gap: 10, padding: 14, borderRadius: CARD_RADIUS, backgroundColor: t.surface2 }}>
+      <View style={{ gap: 2 }}>
+        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr(`notify.pushHere.${here}`)}</Text>
+        <Text style={{ fontSize: FS.md - 1, lineHeight: 20, color: t.text }}>{tr('notify.pushHere.offBody')}</Text>
+      </View>
+      <View style={{ alignSelf: 'flex-start' }}>
+        <Button testID="push-here-open" kind="secondary" label={tr(here === 'off' ? 'notify.pushHere.open' : 'notify.pushHere.openDevices')} onPress={() => router.push('/profile/devices')} />
+      </View>
+    </View>
+  );
+}
+
 export default function NotificationSettings() {
   const me = useMe();
   const t = useTheme();
@@ -307,6 +328,7 @@ export default function NotificationSettings() {
   return (
     <DetailScreen testID="notification-settings-page" title={tr('nav.notifications')} back="/profile">
       <View style={{ maxWidth: 800, width: '100%', gap: 20 }}>
+        <PushHereNote />
         <Levels me={me} matrix={matrix} all={all} prefs={prefs} ready={!isLoading} />
         <Section title={tr('notify.level.more')}>
           <Group>

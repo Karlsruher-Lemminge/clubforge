@@ -706,7 +706,8 @@
       "poll": "Polls",
       "web_calendar": "Calendar for the website",
       "google_groups": "Google groups",
-      "second_factor": "Second step"
+      "second_factor": "Second step",
+      "news": "News"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -862,7 +863,8 @@
       "second_factor_reset": "Second step reset",
       "second_factor_codes": "New backup codes created",
       "second_factor_code_used": "Signed in with a backup code",
-      "place_unarchive": "Place offered again"
+      "place_unarchive": "Place offered again",
+      "news_delete": "News post deleted"
     },
     "field": {
       "name": "Name",
@@ -984,7 +986,14 @@
     "noNotice": "No notice visible.",
     "noticeNoExpiry": "{level}, no expiry",
     "evening": "This evening, 8 to 10 pm",
-    "morning": "Tomorrow morning, 6 to 8 am"
+    "morning": "Tomorrow morning, 6 to 8 am",
+    "edit": "Edit",
+    "editTitle": "Edit maintenance window",
+    "updated": "Maintenance window updated.",
+    "endDay": "Ends on",
+    "endBefore": "The end is before the start.",
+    "endPast": "The end is in the past.",
+    "tooLong": "7 days at most."
   },
   "reports": {
     "title": "Reports",

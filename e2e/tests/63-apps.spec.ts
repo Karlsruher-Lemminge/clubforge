@@ -73,8 +73,8 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await expect(m.page.getByTestId(`app-${id}`)).toHaveCount(0);
     await admin.getByTestId(`admin-app-${id}-access-edit`).click();
     await admin.getByTestId(`admin-app-${id}-access-picker-everyone`).click();
-    await admin.getByTestId(`admin-app-${id}-access-save`).click();
-    await expect(admin.getByTestId('admin-done')).toHaveText('Freigabe gespeichert');
+    await admin.getByTestId('app-save').click();
+    await expect(admin.getByTestId('admin-done')).toHaveText('App gespeichert');
     await expect(panel).not.toContainText('für niemanden freigegeben');
     await admin.screenshot({ path: 'reports/apps-verwaltung.png', fullPage: true });
 
@@ -121,8 +121,12 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await admin.getByTestId('app-role-add').click();
     await admin.getByTestId('app-role-kasse-access-edit').click();
     await admin.getByTestId('app-role-kasse-access-picker-everyone').click();
-    await admin.getByTestId('app-role-kasse-access-save').click();
-    await expect(admin.getByTestId('app-role-kasse-access-edit')).toBeVisible();
+    // Ein „Speichern“ für alles: Angaben und Freigabe zusammen
+    await admin.getByTestId('app-description').fill('Auslagen einreichen und auszahlen');
+    await expect(admin.getByTestId('app-unsaved')).toBeVisible();
+    await admin.getByTestId('app-save').click();
+    await expect(admin.getByTestId('app-unsaved')).toHaveCount(0);
+    expect(await ownerSql('SELECT description FROM oidc_app WHERE id = $1', [id])).toEqual([{ description: 'Auslagen einreichen und auszahlen' }]);
     await expectLayout(admin, 'Verwaltung › Apps, Rollen');
     await page.goto(`${APP}/login`);
     await expect(page.locator('#me')).toContainText('darf auszahlen');
@@ -157,7 +161,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     // Freigabe weg: Der Worker meldet die Person bei der App ab, ohne dass sie etwas tut
     await admin.getByTestId(`admin-app-${id}-access-edit`).click();
     await admin.getByTestId(`admin-app-${id}-access-picker-selection`).click();
-    await admin.getByTestId(`admin-app-${id}-access-save`).click();
+    await admin.getByTestId('app-save').click();
     await expect(panel).toContainText('für niemanden freigegeben');
     await expect(async () => {
       await page.goto(APP);
@@ -170,7 +174,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     // Wieder frei, anmelden und aus der App heraus überall abmelden
     await admin.getByTestId(`admin-app-${id}-access-edit`).click();
     await admin.getByTestId(`admin-app-${id}-access-picker-everyone`).click();
-    await admin.getByTestId(`admin-app-${id}-access-save`).click();
+    await admin.getByTestId('app-save').click();
     await expect(panel).not.toContainText('für niemanden freigegeben');
     await page.goto(`${APP}/login`);
     await expect(page.locator('#me')).toBeVisible();

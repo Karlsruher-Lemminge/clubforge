@@ -431,7 +431,7 @@ Weitere Streckenformate (FIT, TCX) und Trainingseinheiten mit Struktur: [`SPEC-s
 - AK3: Nehme ich meine Zusage zurück, entfallen auch meine Gäste.
 
 **F-RSVP-05: Zusagen verwalten (Verantwortliche)**
-- AK1: Verantwortliche können für Mitglieder zusagen und absagen (z. B. bei telefonischer Absage). Die Teilnehmerliste zeigt: „gesetzt von Tom“.
+- AK1: Verantwortliche können für Mitglieder zusagen und absagen (z. B. bei telefonischer Absage). Die Teilnehmerliste zeigt: „eingetragen von Tom“. Anmeldefrist und Zusagebeginn gelten dafür nicht, nach dem Ende geht es nicht mehr.
 - AK2: Sie können die Teilnehmerliste exportieren (CSV, Name und Zusage-Status) und eine Nachricht an alle mit Zusage senden (sie geht in den Event-Chat und markiert dabei alle Zugesagten).
 
 **F-RSVP-06: Anwesenheit (Modul `attendance`, standardmäßig aus)**
@@ -537,7 +537,7 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 
 **F-CHAT-07: Moderation**
 - AK1: Jede Nachricht lässt sich melden; Ablauf und Bearbeitung der Meldungen stehen in F-CHAT-08.
-- AK2: Rudel-Admins können Themen sperren (nur Lesen), Themen verschieben (in ein anderes Rudel, in dem sie ebenfalls Admin sind) und Nachrichten löschen.
+- AK2: Rudel-Admins können Themen sperren (nur Lesen), Themen verschieben (in ein anderes Rudel, in dem sie ebenfalls Admin sind) und Nachrichten löschen. Umbenennen dürfen sie und wer das Thema angelegt hat.
 
 **F-CHAT-08: Inhalte melden**
 Als Mitglied will ich beleidigende, belästigende oder unpassende Inhalte melden können, ohne dass die gemeldete Person erfährt, wer gemeldet hat. Die Funktion ist außerdem Voraussetzung für die Freigabe in den App-Stores, die für Apps mit nutzergenerierten Inhalten Melden, Blockieren und verbindliche Verhaltensregeln verlangen.
@@ -658,6 +658,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 - AK1: Die Startseite zeigt höchstens drei Neuigkeiten meiner Zielgruppen (F-HOME AK4). Ein eigener Feed (über Heute › „Alle“ und Verein › Neuigkeiten) lässt sich nach Rudeln filtern.
 - AK2: Reaktionen (Emojis, höchstens eine pro Person wie in F-CHAT-03 AK3) und Kommentare (als Unterhaltung, F-CHAT-01).
 - AK3: Neuigkeiten erscheinen im Mail-Digest (F-NOT-03).
+- AK4: Löschen können sie die verfassende Person und Vereins-Admins; fremde Löschungen stehen im Protokoll.
 
 ### 3.10 Suche (`F-SRCH`)
 

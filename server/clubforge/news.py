@@ -19,7 +19,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import Connection, text
 
-from . import authz, conduct, wordfilter
+from . import audit, authz, conduct, wordfilter
 from .auth import CurrentPrincipal
 from .chats import Emoji
 from .config import settings
@@ -298,7 +298,7 @@ def news_publish(conn: Connection, actor: UUID, cmd: NewsPublish) -> dict:
 
 def news_delete(conn: Connection, actor: UUID, cmd: NewsRef) -> dict:
     """Hart löschen; Ziel-Rudel und Reaktionen per Kaskade, die Kommentare per Trigger (Migration 0016)."""
-    post = conn.execute(text("SELECT id, author_id FROM news_post WHERE id = :n"),
+    post = conn.execute(text("SELECT id, author_id, title FROM news_post WHERE id = :n"),
                         {"n": cmd.news_post_id}).one_or_none()
     if post is None:
         return {"id": str(cmd.news_post_id), "duplicate": True}
@@ -306,6 +306,9 @@ def news_delete(conn: Connection, actor: UUID, cmd: NewsRef) -> dict:
         raise Problem(403, "forbidden", "Dafür fehlt dir die Berechtigung")
     conn.execute(text("DELETE FROM news_post WHERE id = :n"), {"n": post.id})
     emit(conn, "NewsDeleted", "news_post", post.id, actor, {})
+    if post.author_id != actor:
+        audit.write(conn, actor, "news.delete", "news_post", post.id,
+                    before={"title": post.title, "author_id": post.author_id})
     return {"id": str(post.id)}
 
 

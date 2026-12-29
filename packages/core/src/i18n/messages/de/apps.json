@@ -51,7 +51,6 @@
     "save": "Speichern",
     "created": "App angelegt. Gib jetzt frei, wer sie nutzen darf.",
     "saved": "App gespeichert",
-    "accessSaved": "Freigabe gespeichert",
     "deleted": "App gelöscht",
     "name": "Name",
     "description": "Beschreibung (für Mitglieder)",
@@ -103,6 +102,7 @@
     "logoutFailed": "Abmeldungen, die die App nicht angenommen hat: {count}. Diese Personen sind dort womöglich noch angemeldet. Letzter Fehler: {error}",
     "forgotten": "Gelöschte Personen",
     "forgottenHelp": "Diese Kennungen gehören niemandem mehr. Lösche in der App, was noch zu ihnen gespeichert ist. Einträge verschwinden nach 90 Tagen.",
-    "noneHelp": "Zum Beispiel eine Kasse oder Dateiablage, die OpenID Connect kann."
+    "noneHelp": "Zum Beispiel eine Kasse oder Dateiablage, die OpenID Connect kann.",
+    "unsaved": "Noch nicht gespeichert"
   }
 }

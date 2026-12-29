@@ -13,6 +13,7 @@ import { GuestList, PersonRow } from '../guests';
 import { Users } from '../icons';
 import { Avatar, Button, Tag, Text } from '../kit';
 import { useTheme } from '../theme';
+import { AnswerFor } from './answer-for';
 import { FoldRow } from './rows';
 
 /** So viele Teilnehmende stehen ohne „Alle anzeigen“ in der Liste. */
@@ -110,7 +111,7 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
                 key={p.id}
                 avatar={<Avatar id={p.member_id} name={p.display_name} color={p.avatar_color} size={36} />}
                 name={p.member_id === me ? tr('calendar.detail.you', { name: label(p) }) : label(p)}
-                note={[responsible.has(p.member_id) ? tr('calendar.detail.isResponsible') : null, p.comment].filter(Boolean).join(', ') || null}
+                note={[responsible.has(p.member_id) ? tr('calendar.detail.isResponsible') : null, p.set_by_name ? tr('calendar.detail.setBy', { name: p.set_by_name }) : null, p.comment].filter(Boolean).join(', ') || null}
                 // Markiert ist nur, wer nicht einfach dabei ist: Vielleicht und Warteliste fallen so auf
                 trailing={p.status === 'going' ? undefined : <Tag tone={statusTone(p.status)} label={p.status === 'waitlist' ? tr('calendar.waitlistPos', { pos: p.waitlist_pos ?? '' }) : statusLabel(p.status, locale)} />}
               />
@@ -120,6 +121,7 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
             {people.length > PEOPLE_SHOWN ? (
               <Button testID="participants-all" kind="secondary" label={all ? tr('calendar.detail.showLess') : tr('calendar.detail.showAll', { count: people.length })} onPress={() => setAll(!all)} />
             ) : null}
+            {o.i_am_responsible && !over ? <AnswerFor o={o} /> : null}
             <ExportParticipants occurrenceId={o.id} />
           </View>
           <GuestList occurrenceId={o.id} />

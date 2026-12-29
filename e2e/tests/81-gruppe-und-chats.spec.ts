@@ -59,8 +59,8 @@ test('Thema: eigenes Gespräch mit Weg zur Gruppe', async ({ browser }) => {
   await openFromChats(page);
   await page.getByTestId('tab-themen').click();
   await page.getByTestId('topic-new').click();
-  await page.getByTestId('topic-subject').fill(`E2E Weg ${Date.now()}`);
-  await page.getByTestId('topic-create').click();
+  await page.getByTestId('dm-topic-subject').fill(`E2E Weg ${Date.now()}`);
+  await page.getByTestId('dm-start').click();
   await expect(page.getByTestId('topic-group')).toContainText(TITLE);
   await page.getByTestId('topic-group').click();
   await expect(page.getByTestId('rudel-page')).toContainText(TITLE);

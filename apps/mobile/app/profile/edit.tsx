@@ -399,14 +399,12 @@ export default function EditProfile() {
   const fixed = nameIsFixed(cfg, row);
   // Eben angetippte leere Felder stehen unten in der Liste und bleiben dort, auch wenn sie gespeichert sind
   const [adding, setAdding] = useState<AnyProfileField[]>([]);
-  const [name, setName] = useState('');
+  // `null`: nichts getippt, es gilt der gespeicherte Name, auch wenn er erst später geladen ist
+  const [typed, setName] = useState<string | null>(null);
+  const name = typed ?? row?.display_name ?? '';
   const [nameError, setNameError] = useState(false);
   const dl = dateLocale(locale);
-  useEffect(() => {
-    if (row?.display_name) setName(row.display_name);
-  }, [row?.display_name]);
-
-  const nameDirty = !fixed && !!row && !!name && name.trim() !== row.display_name;
+  const nameDirty = !fixed && !!row && typed !== null && typed.trim() !== row.display_name;
   useLeaveGuard(nameDirty);
 
   const entries: Entry[] = [
@@ -421,6 +419,7 @@ export default function EditProfile() {
     if (n.length < 2 || n.length > 40) return setNameError(true);
     setNameError(false);
     await setDisplayName(db, me, n);
+    setName(null);
   };
 
   return (

@@ -67,5 +67,6 @@
     "server_error": "The server could not carry this out.",
     "google_managed": "This membership comes from one of the club's Google groups and can only be changed there."
   },
-  "google_managed": "This membership comes from one of the club's Google groups and can only be changed there."
+  "google_managed": "This membership comes from one of the club's Google groups and can only be changed there.",
+  "waitlistOther": "{^eventNom} is full, the reply is on the waiting list (position {pos})."
 }

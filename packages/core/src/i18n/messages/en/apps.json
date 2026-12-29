@@ -51,7 +51,6 @@
     "save": "Save",
     "created": "App created. Now choose who may use it.",
     "saved": "App saved",
-    "accessSaved": "Access saved",
     "deleted": "App deleted",
     "name": "Name",
     "description": "Description (for members)",
@@ -103,6 +102,7 @@
     "logoutFailed": "Sign-outs the app did not accept: {count}. These people may still be signed in there. Last error: {error}",
     "forgotten": "Deleted people",
     "forgottenHelp": "These identifiers no longer belong to anyone. Delete whatever the app still stores for them. Entries disappear after 90 days.",
-    "noneHelp": "For example a till or file storage that supports OpenID Connect."
+    "noneHelp": "For example a till or file storage that supports OpenID Connect.",
+    "unsaved": "Not saved yet"
   }
 }
