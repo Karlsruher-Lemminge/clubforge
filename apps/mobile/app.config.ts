@@ -32,8 +32,8 @@ function checkStoreLinks(): void {
 
 /**
  * Begründungstexte der Systemabfragen. iOS nimmt sie je Sprache aus InfoPlist.strings (`locales`); dort ersetzt es kein
- * $(PRODUCT_NAME), deshalb steht der Name im Text. Face ID und Erinnerungen fragt die App nie ab,
- * aber expo-secure-store und expo-calendar enthalten die Aufrufe, und Apple verlangt dafür einen Text. Nach dem
+ * $(PRODUCT_NAME), deshalb steht der Name im Text. Face ID, Erinnerungen und Bewegung fragt die App nie ab,
+ * aber expo-secure-store, expo-calendar und expo-location enthalten die Aufrufe, und Apple verlangt dafür einen Text. Nach dem
  * Kalender fragt nur iOS 16; ab iOS 17 geht der Dialog zum Eintragen ohne. Den Standort (F-CHAT-10) gibt es nur „beim Verwenden
  * der App“, für „immer“ steht hier bewusst kein Text.
  */
@@ -48,6 +48,7 @@ function permissionTexts(app: string): Record<'de' | 'en', Record<string, string
       NSRemindersUsageDescription: `${app} fragt deine Erinnerungen nicht ab. Die Kalenderbibliothek enthält diese Funktion, die App nutzt sie nicht.`,
       NSRemindersFullAccessUsageDescription: `${app} fragt deine Erinnerungen nicht ab. Die Kalenderbibliothek enthält diese Funktion, die App nutzt sie nicht.`,
       NSLocationWhenInUseUsageDescription: `${app} nutzt deinen Standort nur, während du ihn in einem Chat teilst und die App offen ist. Gespeichert wird nur der letzte Punkt.`,
+      NSMotionUsageDescription: `${app} fragt keine Bewegungsdaten ab. Die Standortbibliothek enthält diese Funktion, die App nutzt sie nicht.`,
       NSFaceIDUsageDescription: `${app} fragt Face ID nicht ab. Der sichere Speicher für deine Anmeldung enthält diese Funktion, die App nutzt sie nicht.`,
     },
     en: {
@@ -59,6 +60,7 @@ function permissionTexts(app: string): Record<'de' | 'en', Record<string, string
       NSRemindersUsageDescription: `${app} does not ask for your reminders. The calendar library contains this feature, but the app does not use it.`,
       NSRemindersFullAccessUsageDescription: `${app} does not ask for your reminders. The calendar library contains this feature, but the app does not use it.`,
       NSLocationWhenInUseUsageDescription: `${app} uses your location only while you share it in a chat and the app is open. Only the latest point is stored.`,
+      NSMotionUsageDescription: `${app} does not ask for motion data. The location library contains this feature, but the app does not use it.`,
       NSFaceIDUsageDescription: `${app} does not ask for Face ID. The secure storage for your sign-in contains this feature, but the app does not use it.`,
     },
   };
@@ -150,7 +152,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       locationWhenInUsePermission: texts.de.NSLocationWhenInUseUsageDescription,
       locationAlwaysAndWhenInUsePermission: false,
       locationAlwaysPermission: false,
-      motionUsagePermission: false,
+      motionUsagePermission: texts.de.NSMotionUsageDescription, // ohne weist Apple den Build ab (ITMS-90683)
       isIosBackgroundLocationEnabled: false,
       isAndroidBackgroundLocationEnabled: false,
       isAndroidForegroundServiceEnabled: false,
@@ -166,7 +168,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // Ohne den Eintrag fragt App Store Connect bei jedem Build nach und TestFlight hält ihn zurück.
   let ios = {
     ...config.ios,
-    // fastlane/Fastfile: nächste freie Nummer in App Store Connect
+    // fastlane/Fastfile: eindeutig je Lauf, siehe dort
     buildNumber: process.env.CF_IOS_BUILD || config.ios?.buildNumber,
     deploymentTarget: IOS_MIN,
     config: { ...config.ios?.config, usesNonExemptEncryption: false },

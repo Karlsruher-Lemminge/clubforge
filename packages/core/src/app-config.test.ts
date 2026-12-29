@@ -52,7 +52,7 @@ describe('app.config', () => {
     expect(Object.keys(c.locales).sort()).toEqual(['de', 'en']);
     for (const l of ['de', 'en']) {
       expect(Object.keys(c.locales[l].ios).sort()).toEqual([
-        'NSCalendarsFullAccessUsageDescription', 'NSCalendarsUsageDescription', 'NSCameraUsageDescription', 'NSFaceIDUsageDescription', 'NSLocationWhenInUseUsageDescription',
+        'NSCalendarsFullAccessUsageDescription', 'NSCalendarsUsageDescription', 'NSCameraUsageDescription', 'NSFaceIDUsageDescription', 'NSLocationWhenInUseUsageDescription', 'NSMotionUsageDescription',
         'NSPhotoLibraryAddUsageDescription', 'NSPhotoLibraryUsageDescription', 'NSRemindersFullAccessUsageDescription', 'NSRemindersUsageDescription',
       ]);
       for (const v of Object.values(c.locales[l].ios)) expect(v).toMatch(/^clubforge /);

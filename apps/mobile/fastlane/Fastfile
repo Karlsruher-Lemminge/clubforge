@@ -47,10 +47,10 @@ platform :ios do
 
   desc "Bauen, signieren und nach TestFlight hochladen"
   lane :beta do
-    # App Store Connect nimmt jede Build-Nummer nur einmal; app.config.ts gibt sie an App und Extensions weiter
-    latest = latest_testflight_build_number(app_identifier: APP_ID, initial_build_number: 0).to_i
+    # App Store Connect nimmt jede Build-Nummer nur einmal und zählt auch abgewiesene, nennt sie aber nicht: deshalb Nummer der
+    # Version plus Nummer des Laufs (900.7). app.config.ts gibt sie an App und Extensions weiter
     app_json = JSON.parse(File.read("#{ROOT}/app.json"))["expo"]
-    ENV["CF_IOS_BUILD"] = [app_json["ios"]["buildNumber"].to_i, latest + 1].max.to_s
+    ENV["CF_IOS_BUILD"] = [app_json["ios"]["buildNumber"], ENV["GITHUB_RUN_NUMBER"]].compact.join(".")
     UI.message("clubforge #{app_json['version']} (#{ENV['CF_IOS_BUILD']})")
 
     certificate

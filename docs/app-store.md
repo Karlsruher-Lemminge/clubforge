@@ -14,19 +14,19 @@ Actions › testflight: `upload`, `build` (ohne Hochladen) oder `status` (liest 
 Einzelperson gehört: Eingeladene sehen dort App Store Connect, aber weder Zertifikate noch App-IDs. Der Schlüssel bleibt dann im
 Repo, und niemand sonst braucht ihn.
 
-| Secret | Inhalt |
-|---|---|
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` | API-Schlüssel des Teams, Rolle App-Manager |
-| `MATCH_GIT_URL`, `MATCH_DEPLOY_KEY`, `MATCH_PASSWORD` | privates Repo mit dem Verteilungszertifikat (fastlane match); der Lauf liest es nur |
+Secrets:
 
-| Variable | Inhalt |
-|---|---|
-| `ASC_BUNDLE_ID` | Bundle-ID der App |
-| `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_SUPPORT_URL`, `EXPO_PUBLIC_TERMS_URL` | Seiten des Herausgebers |
-| `CF_SHARE_EXTENSION` | `1` baut „Teilen“ mit, sonst fehlt es |
+- `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`: API-Schlüssel des Teams, Rolle App-Manager
+- `MATCH_GIT_URL`, `MATCH_DEPLOY_KEY`, `MATCH_PASSWORD`: privates Repo mit dem Verteilungszertifikat (fastlane match); der Lauf liest es nur
+
+Variablen:
+
+- `ASC_BUNDLE_ID`: Bundle-ID der App
+- `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_SUPPORT_URL`, `EXPO_PUBLIC_TERMS_URL`: Seiten des Herausgebers
+- `CF_SHARE_EXTENSION`: `1` baut „Teilen“ mit, sonst fehlt es
 
 Fehlende IDs, die Fähigkeit für Mitteilungen und die Profile „clubforge CI …“ legt der Lauf selbst an. Die Build-Nummer ist die
-aus `app.json`, mindestens aber die höchste in App Store Connect plus eins.
+aus `app.json` plus die Nummer des Laufs (`900.7`), denn auch ein von Apple abgewiesener Build verbraucht seine Nummer.
 
 App-Gruppen kennt die Schnittstelle von Apple nicht. Für „Teilen“ legt die Person mit dem Konto im Developer-Portal einmal an: die Gruppe
 `group.<App>`, die ID `<App>.share`, und bei beiden IDs unter „App Groups“ diese Gruppe. Danach `CF_SHARE_EXTENSION=1` setzen.
