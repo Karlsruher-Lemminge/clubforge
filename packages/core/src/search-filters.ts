@@ -1,7 +1,8 @@
 /**
  * Filterleiste der Suche (Entwurf „Suche verfeinern“): Zeitraum, Gruppe, Person und Sortierung (A, C) als URL-Parameter
  * und für den Server (`/api/v1/search?from=…&to=…&author=…&rudel=…&sort=date`). Was beim Tippen nach Datum, Person,
- * Gruppe oder Art klingt, schlägt `suggest` vor (B); übernommen wird nur, was die Person antippt. Tage sind
+ * Gruppe oder Art klingt, schlägt `suggest` vor (B); übernommen wird nur, was die Person antippt. Hinter „von“, „in“,
+ * „seit“, „ab“ und „bis“ darf ein Doppelpunkt stehen („von: Tom“), wie in anderen Suchen üblich. Tage sind
  * Kalendertage im Verein (`YYYY-MM-DD`, Europe/Berlin), beide Enden eingeschlossen.
  */
 import { dateLocale, localDate } from './format';
@@ -194,6 +195,8 @@ const WORDS: Record<Locale, Words> = {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const B = '(?<![\\p{L}\\p{N}])';
 const E = '(?![\\p{L}\\p{N}])';
+/** Zwischen Schlüsselwort und Wert: Abstand oder Doppelpunkt („von Tom“, „von: Tom“, „von:Tom“). */
+const GAP = '(?:\\s*:\\s*|\\s+)';
 const without = (text: string, start: number, end: number) => `${text.slice(0, start)} ${text.slice(end)}`.replace(/\s+/g, ' ').trim();
 const dayOfWeek = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
 
@@ -223,6 +226,10 @@ function nearestDay(day: number, month: number, today: string): string | null {
   };
   return cands.sort((a, b) => dist(a) - dist(b))[0];
 }
+
+/** Wonach das Verzeichnis für „von …“ gefragt wird: das erste Wort des Namens, den Rest vergleicht `suggest`. */
+export const personTerm = (text: string, locale: Locale): string =>
+  new RegExp(`${B}${esc((WORDS[locale] ?? WORDS.de).by)}${GAP}([\\p{L}\\p{N}][\\p{L}\\p{N}\\-]*)[^:]*$`, 'iu').exec(text)?.[1] ?? '';
 
 /** Datum, Person, Gruppe und Art in der Eingabe als Vorschläge; nichts wird von selbst übernommen. */
 export function suggest(text: string, ctx: SuggestContext): Suggestion[] {
@@ -271,7 +278,7 @@ export function suggest(text: string, ctx: SuggestContext): Suggestion[] {
     date(`${ym}-01`, lastOfMonth(ym), m.index, m.index + m[0].length);
   });
   // Tag als Zahl, mit „seit“/„bis“ offen nach einer Seite
-  const dm = new RegExp(`${B}(?:(${[...w.since, ...w.until].map(esc).join('|')})\\s+)?(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})?`, 'gu');
+  const dm = new RegExp(`${B}(?:(${[...w.since, ...w.until].map(esc).join('|')})${GAP})?(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})?`, 'gu');
   for (const m of low.matchAll(dm)) {
     const [day, month, year] = [Number(m[2]), Number(m[3]), m[4] ? Number(m[4]) : null];
     if (month < 1 || month > 12 || day < 1 || day > 31) continue;
@@ -288,18 +295,27 @@ export function suggest(text: string, ctx: SuggestContext): Suggestion[] {
     const m = find([...(ctx.typeWords?.[kind] ?? []), ...w.types[kind]]);
     if (m) add({ kind: 'type', type: kind, rest: without(text, m.start, m.end) });
   }
-  // Person und Gruppe: „von to“ schlägt alle vor, deren Name so beginnt (höchstens drei)
+  // Person und Gruppe: „von to“ schlägt alle vor, deren Name so beginnt (höchstens drei). Steht dahinter noch ein Suchwort
+  // („von: Tom Training“), zählt der längste Anfang, der ein ganzer Teil des Namens ist.
   const named = (lead: string, list: { id: string; name: string }[], kind: 'person' | 'group') => {
-    const re = new RegExp(`${B}${esc(lead)}\\s+([\\p{L}\\p{N}][\\p{L}\\p{N}\\- ]*)$`, 'u');
-    const m = re.exec(low);
+    const m = new RegExp(`${B}${esc(lead)}${GAP}([\\p{L}\\p{N}][\\p{L}\\p{N}\\- ]*)$`, 'u').exec(low);
     if (!m) return;
-    const typed = m[1].trim();
-    if (typed.length < 2) return;
-    const start = m.index;
-    list
-      .filter((x) => x.name.toLowerCase().startsWith(typed) || x.name.toLowerCase().split(/\s+/).some((part) => part.startsWith(typed)))
-      .slice(0, 3)
-      .forEach((x) => add({ kind, name: x.name, filters: kind === 'person' ? { author: x.id } : { rudel: x.id }, rest: without(text, start, low.length) }));
+    const parts = m[1].trim().split(/\s+/);
+    const from = m.index + m[0].length - m[1].length;
+    for (let n = parts.length; n > 0; n--) {
+      const typed = parts.slice(0, n).join(' ');
+      if (typed.length < 2) return;
+      const whole = n === parts.length;
+      const hits = list.filter((x) => {
+        const name = x.name.toLowerCase();
+        return whole ? name.startsWith(typed) || name.split(/\s+/).some((part) => part.startsWith(typed)) : ` ${name} `.includes(` ${typed} `);
+      });
+      if (!hits.length) continue;
+      // Ende des erkannten Namens in der Eingabe, auch bei mehreren Leerzeichen dazwischen
+      const end = whole ? low.length : from + new RegExp(`^${parts.slice(0, n).map(esc).join('\\s+')}`, 'u').exec(low.slice(from))![0].length;
+      hits.slice(0, 3).forEach((x) => add({ kind, name: x.name, filters: kind === 'person' ? { author: x.id } : { rudel: x.id }, rest: without(text, m.index, end) }));
+      return;
+    }
   };
   named(w.by, ctx.people, 'person');
   named(w.in, ctx.groups, 'group');

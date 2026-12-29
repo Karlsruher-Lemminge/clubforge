@@ -36,6 +36,10 @@
   "past": "vorbei",
   "similar": "ähnlich",
   "similarHint": "Gefunden nach Bedeutung, das Wort selbst kommt nicht vor",
+  "synonym": "Synonym",
+  "synonymHint": "Gefunden über ein Synonym aus der Verwaltung, das Suchwort selbst kommt nicht vor",
+  "typo": "ähnlich geschrieben",
+  "typoHint": "Das Suchwort kommt so nicht vor, aber ein ähnlich geschriebenes",
   "more": "Alle {count}",
   "loadMore": "Weitere laden",
   "rideBy": "{driver} fährt, {day} {time}",
@@ -71,7 +75,8 @@
     "pickDays": "Tage wählen",
     "other": "Andere wählen",
     "everyone": "Allen",
-    "pickPerson": "Person wählen"
+    "pickPerson": "Person wählen",
+    "typed": "Geht auch beim Tippen: „von: Name“, „in: {^group}“, „seit: 1.10.“, „bis: 15.11.“, „letzte Woche“, „im Mai“ oder „{^events}“. Tippe dann auf den Vorschlag unter dem Suchfeld."
   },
   "sort": {
     "label": "Sortierung",

@@ -36,6 +36,10 @@
   "past": "over",
   "similar": "similar",
   "similarHint": "Found by meaning, the word itself does not appear",
+  "synonym": "synonym",
+  "synonymHint": "Found through a synonym set by the club, the search word itself does not appear",
+  "typo": "similar spelling",
+  "typoHint": "The search word does not appear, but a similarly spelled one does",
   "more": "All {count}",
   "loadMore": "Load more",
   "rideBy": "{driver} drives, {day} {time}",
@@ -71,7 +75,8 @@
     "pickDays": "Pick days",
     "other": "Choose another",
     "everyone": "Everyone",
-    "pickPerson": "Choose a person"
+    "pickPerson": "Choose a person",
+    "typed": "You can also type it: “from: name”, “in: {group}”, “since: 1.10.”, “until: 15.11.”, “last week”, “in May” or “{events}”. Then tap the suggestion below the search field."
   },
   "sort": {
     "label": "Sort",

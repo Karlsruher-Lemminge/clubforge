@@ -1,12 +1,59 @@
 /**
  * Reihenfolge der Suchergebnisse: Wer „to“ tippt, meint Tom und nicht „Protokoll“. Was mit den Suchwörtern beginnt, steht vor
- * dem, was sie nur mitten im Wort enthält; zuletzt kommt, was der Server nur nach Bedeutung gefunden hat. Dazu ähnliche
- * Wörter für den leeren Fall, aus Titeln und Namen auf dem Gerät.
+ * Synonymen und Tippfehlern, danach kommt, was sie nur mitten im Wort enthält, zuletzt, was der Server nur nach Bedeutung
+ * gefunden hat. Innerhalb davon gilt für Gerät und Server dieselbe Regel (`compareHits`). Dazu ähnliche Wörter für den leeren
+ * Fall, aus Titeln und Namen auf dem Gerät.
  */
 import { highlightParts } from './search';
 
 /** Jedes Suchwort steht am Anfang eines Wortes; ohne Suchwörter (nur Filter) immer wahr. */
 export const startsWords = (text: string, words: string[]): boolean => words.every((w) => highlightParts(text, [w]).some((p) => p.mark));
+
+/** Wie ein Treffer die Suchwörter enthält; kleiner ist besser. */
+export const MATCH_RANK = { word: 0, other: 1, inside: 2, meaning: 3 } as const;
+
+/** Je Suchwort das Wort selbst und seine Synonyme (F-ADM-08), wie `search.alternatives` auf dem Server. */
+export const wordGroups = (words: string[], synonyms: string[][]): string[][] =>
+  words.map((w) => [...new Set([w, ...synonyms.filter((g) => g.includes(w)).flat()])]);
+
+/**
+ * Wie ein Text alle Suchwörter enthält: am Wortanfang, über ein Synonym (nur am Wortanfang, wie auf dem Server) oder nur mitten
+ * im Wort. Es zählt das schwächste Wort; `null`, wenn eines fehlt.
+ */
+export function matchOf(text: string, groups: string[][]): 'word' | 'synonym' | 'inside' | null {
+  const low = text.toLowerCase();
+  let out: 'word' | 'synonym' | 'inside' = 'word';
+  for (const [w, ...synonyms] of groups) {
+    if (startsWords(text, [w])) continue;
+    if (synonyms.some((s) => startsWords(text, [s]))) out = out === 'inside' ? out : 'synonym';
+    else if (low.includes(w)) out = 'inside';
+    else return null;
+  }
+  return out;
+}
+
+export interface Rankable {
+  /** aus `MATCH_RANK` */
+  rank: number;
+  /** alle Suchwörter stehen schon im Titel */
+  title: boolean;
+  at?: string | null;
+}
+
+/**
+ * „Beste zuerst“: Güte des Worttreffers, Titel vor Text, dann das zeitlich Nächste (Kommendes vor Vergangenem, Neues vor Altem).
+ * Hängt nicht davon ab, ob der Treffer vom Gerät oder vom Server kommt. Treffer nach Bedeutung behalten die Reihenfolge des
+ * Servers.
+ */
+export function compareHits(a: Rankable, b: Rankable, nowIso: string): number {
+  if (a.rank !== b.rank) return a.rank - b.rank;
+  if (a.rank === MATCH_RANK.meaning) return 0;
+  if (a.title !== b.title) return a.title ? -1 : 1;
+  const when = (x: Rankable) => (!x.at ? 2 : x.at >= nowIso ? 0 : 1);
+  if (when(a) !== when(b)) return when(a) - when(b);
+  if (!a.at || !b.at || a.at === b.at) return 0;
+  return (a.at < b.at ? -1 : 1) * (when(a) === 0 ? 1 : -1);
+}
 
 /** Arten in ihrer Grundreihenfolge; auch die Schnellsuche ordnet so. */
 export const RESULT_ORDER = ['person', 'event', 'group', 'message', 'news', 'ride', 'file'] as const;

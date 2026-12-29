@@ -985,6 +985,7 @@ export interface LocalOccurrenceHit {
   event_id: string;
   title: string;
   description: string;
+  location: string;
   start_at: string;
 }
 export interface LocalMessageHit {
@@ -1005,14 +1006,14 @@ export interface LocalNewsHit {
 
 /**
  * Suche auf dem Gerät (Entwurf „Suche verfeinern“, A1): Termine, Nachrichten und Neuigkeiten aus dem Sync, sofort beim
- * Tippen und offline. Ohne Wörter ein Wert, der nie passt (sonst hielte die Abfrage alles beobachtet).
+ * Tippen und offline. `groups` sind die Suchwörter mit ihren Synonymen (`useWordGroups`). Ohne Wörter ein Wert, der nie passt (sonst hielte die Abfrage alles beobachtet).
  */
-export function useLocalSearch(words: string[], f: SearchFilters) {
+export function useLocalSearch(groups: string[][], f: SearchFilters) {
   const me = useMe();
   const nowIso = useNowIso(60_000);
   const { since, until } = rangeIso(f);
   // Ohne Wörter nur, wenn ein Filter gesetzt ist („alles von Nora“)
-  const w = JSON.stringify(words.length || f.author || f.rudel || f.from || f.to ? words : ['\u0000']);
+  const w = JSON.stringify(groups.length || f.author || f.rudel || f.from || f.to ? groups : [['\u0000']]);
   const params = [w, since, until, f.author ?? null, f.rudel ?? null, nowIso];
   const occurrences = useQuery<LocalOccurrenceHit>(Q_LOCAL_SEARCH_OCCURRENCES, params);
   const messages = useQuery<LocalMessageHit>(Q_LOCAL_SEARCH_MESSAGES, params);

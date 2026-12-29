@@ -1,13 +1,13 @@
 /**
- * Verwaltung › Suche (F-ADM-08): Synonyme des Vereins (eine Gruppe je Zeile, Wörter mit Komma), semantische Suche
+ * Verwaltung › Suche (F-ADM-08): Synonyme des Vereins (Gruppen von Wörtern zum Antippen und Ergänzen), semantische Suche
  * (F-SRCH-02, nur wenn der Server einen Embedding-Dienst hat) und Neuindizierung.
- * Synonyme erweitern die Suchanfrage auf dem Server: „rad“ findet mit „rad, fahrrad, radsport“ auch „Fahrrad“.
+ * Synonyme erweitern die Suche auf Server und Gerät: „rad“ findet mit „rad, fahrrad, radsport“ auch „Fahrrad“.
  * Neu indiziert der Worker (Auftrag und Erledigung stehen im Audit-Log, daraus die Statusanzeige).
  * `search` wird als Ganzes gespeichert: Synonyme und Schalter gehen immer zusammen.
  */
 import { dateLocale, fmtNear, type Locale } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useClubs } from '../../src/clubs/context';
@@ -16,8 +16,9 @@ import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
-import { Button, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
-import { useTheme } from '../../src/ui/theme';
+import { Trash2, X } from '../../src/ui/icons';
+import { Button, IconButton, Section, SwitchRow, Text, TextInput } from '../../src/ui/kit';
+import { focusRing, useTheme } from '../../src/ui/theme';
 
 interface Job {
   action: string;
@@ -38,26 +39,95 @@ function jobState(entries: Job[]): { running: boolean; done: Job | undefined } {
 
 const WORD = /^[\wäöüß-]{2,40}$/;
 
-type SearchIssue = { kind: 'word'; word: string } | { kind: 'count'; line: string } | { kind: 'limit' };
+const MAX_WORDS = 10;
+const MAX_GROUPS = 200;
 
-function parse(text: string): { groups: string[][]; issue: SearchIssue | null } {
-  const groups: string[][] = [];
-  for (const line of text.split('\n')) {
-    const words = [...new Set(line.split(',').map((w) => w.trim().toLowerCase()).filter(Boolean))];
-    if (!words.length) continue;
-    const wrong = words.find((w) => !WORD.test(w));
-    if (wrong) return { groups, issue: { kind: 'word', word: wrong } };
-    if (words.length < 2 || words.length > 10) return { groups, issue: { kind: 'count', line: line.trim() } };
-    groups.push(words);
-  }
-  return { groups, issue: groups.length > 200 ? { kind: 'limit' } : null };
+/** Eine Gruppe beim Bearbeiten; `id` hält Zeile und Eingabefeld zusammen, wenn darüber eine gelöscht wird. */
+interface Synonyms {
+  id: number;
+  words: string[];
 }
 
-function issueText(issue: SearchIssue | null, tr: Tr): string | null {
-  if (!issue) return null;
-  if (issue.kind === 'word') return tr('admin.search.badWord', { word: issue.word });
-  if (issue.kind === 'count') return tr('admin.search.badCount', { line: issue.line });
-  return tr('admin.search.badLimit');
+/** Gruppen zum Speichern: leere fallen weg; `null`, solange eine nur ein Wort hat. */
+function toSave(list: Synonyms[]): string[][] | null {
+  const groups = list.map((g) => g.words).filter((w) => w.length);
+  return groups.length > MAX_GROUPS || groups.some((w) => w.length < 2) ? null : groups;
+}
+
+/** Eine Gruppe: Wörter mit × zum Entfernen, dahinter ein Feld für weitere (Enter, Komma oder Verlassen übernimmt). */
+function SynonymGroup({ n, words, onChange, onRemove, autoFocus }: { n: number; words: string[]; onChange: (words: string[]) => void; onRemove: () => void; autoFocus: boolean }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
+  const add = (input: string) => {
+    const typed = input.split(/[,;\s]+/).map((w) => w.toLowerCase()).filter(Boolean);
+    const wrong = typed.find((w) => !WORD.test(w));
+    const next = [...new Set([...words, ...typed.filter((w) => w !== wrong)])];
+    setText(wrong ?? '');
+    setError(wrong ? tr('admin.search.badWord', { word: wrong }) : next.length > MAX_WORDS ? tr('admin.search.tooMany') : null);
+    if (next.length > words.length) onChange(next.slice(0, MAX_WORDS));
+  };
+  const note = error ?? (words.length === 1 && !focused ? tr('admin.search.tooFew') : null);
+  return (
+    <View testID={`synonyms-group-${n}`} role="group" aria-label={tr('admin.search.group', { n })} style={{ gap: 4, borderBottomWidth: 1, borderBottomColor: t.divider, paddingVertical: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 }}>
+          {words.map((w) => (
+            <Pressable
+              key={w}
+              testID={`synonym-${w}`}
+              accessibilityRole="button"
+              accessibilityLabel={tr('admin.search.removeWord', { word: w })}
+              onPress={() => {
+                setError(null);
+                onChange(words.filter((x) => x !== w));
+              }}
+              style={(s) => [{ minHeight: 44, justifyContent: 'center', maxWidth: '100%' }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.7 }]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: t.chip }}>
+                <Text style={{ flexShrink: 1, fontSize: FS.md, fontWeight: '600', color: t.onChip }}>{w}</Text>
+                <X size={14} color={t.onChip} strokeWidth={2.4} />
+              </View>
+            </Pressable>
+          ))}
+          {words.length < MAX_WORDS ? (
+            <TextInput
+              testID={`synonyms-add-${n}`}
+              accessibilityLabel={tr('admin.search.addWordLabel', { n })}
+              accessibilityHint={tr('admin.search.inputHint')}
+              value={text}
+              onChangeText={(v) => (/[,;\s]/.test(v) ? add(v) : (setText(v), setError(null)))}
+              onSubmitEditing={() => add(text)}
+              submitBehavior="submit"
+              onFocus={() => setFocused(true)}
+              onBlur={() => {
+                setFocused(false);
+                if (text) add(text);
+              }}
+              onKeyPress={(e) => {
+                if (e.nativeEvent.key === 'Backspace' && !text && words.length) onChange(words.slice(0, -1));
+              }}
+              autoFocus={autoFocus}
+              placeholder={tr('admin.search.addWord')}
+              placeholderTextColor={t.faint}
+              autoCapitalize="none"
+              autoCorrect={false}
+              spellCheck={false}
+              style={{ flexGrow: 1, flexBasis: 150, minHeight: 44, paddingHorizontal: 4, fontSize: FS.lg, color: t.text }}
+            />
+          ) : null}
+        </View>
+        <IconButton icon={Trash2} size={18} testID={`synonyms-remove-${n}`} label={tr('admin.search.removeGroup', { n })} onPress={onRemove} />
+      </View>
+      {note ? (
+        <Text testID="synonyms-error" accessibilityLiveRegion="polite" style={{ fontSize: FS.sm, color: error ? t.danger : t.muted }}>
+          {note}
+        </Text>
+      ) : null}
+    </View>
+  );
 }
 
 function reindexStatus(job: { running: boolean; done: Job | undefined } | null, tr: Tr, locale: Locale): string {
@@ -92,11 +162,15 @@ export default function AdminSearch() {
     const h = setInterval(() => void status(), 3000);
     return () => clearInterval(h);
   }, [job?.running, status]);
-  const draft = useDraft((cfg.search?.synonyms ?? []).map((g) => g.join(', ')).join('\n'));
-  const text = draft.value;
-  const { groups, issue } = parse(text);
-  const bad = issueText(issue, tr);
-  const words = groups.reduce((n, g) => n + g.length, 0);
+  const draft = useDraft<Synonyms[]>((cfg.search?.synonyms ?? []).map((words, id) => ({ id, words })));
+  const [added, setAdded] = useState<number | null>(null);
+  const groups = toSave(draft.value);
+  const setWords = (id: number, words: string[]) => draft.set((cur) => cur.map((g) => (g.id === id ? { ...g, words } : g)));
+  const addGroup = () => {
+    const id = Math.max(-1, ...draft.value.map((g) => g.id)) + 1;
+    setAdded(id);
+    draft.set((cur) => [...cur, { id, words: [] }]);
+  };
   const running = !!job?.running;
   const available = !!useClubs().active?.manifest?.semantic_search;
   const semantic = cfg.search?.semantic !== false;
@@ -106,22 +180,31 @@ export default function AdminSearch() {
       <Section title={tr('admin.search.synonyms')} testID="synonyms">
         <View style={{ gap: 12 }}>
           <Hint>{tr('admin.search.intro')}</Hint>
-          <TextField
-            testID="synonyms-text"
-            label={tr('admin.search.label')}
-            value={text}
-            onChangeText={draft.set}
-            multiline
-            placeholder={tr('admin.search.placeholder')}
-            autoCapitalize="none"
-            autoCorrect={false}
-            spellCheck={false}
-            error={bad}
-            errorTestID="synonyms-error"
-            help={tr('admin.search.count', { count: groups.length, words })}
-            style={{ minHeight: 200, lineHeight: 26 }}
+          <View testID="synonyms-list">
+            {draft.value.length ? null : <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.search.none')}</Text>}
+            {draft.value.map((g, i) => (
+              <SynonymGroup
+                key={g.id}
+                n={i + 1}
+                words={g.words}
+                autoFocus={g.id === added}
+                onChange={(words) => setWords(g.id, words)}
+                onRemove={() => draft.set((cur) => cur.filter((x) => x.id !== g.id))}
+              />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Button testID="synonyms-add" kind="secondary" label={tr('admin.search.addGroup')} disabled={draft.value.length >= MAX_GROUPS} onPress={addGroup} />
+            {draft.value.length >= MAX_GROUPS ? <Text style={{ flexShrink: 1, fontSize: FS.sm, color: t.muted }}>{tr('admin.search.badLimit')}</Text> : null}
+          </View>
+          <UnsavedBar
+            testID="synonyms-save"
+            dirty={draft.dirty}
+            invalid={!groups}
+            busy={a.busy}
+            onDiscard={draft.reset}
+            onSave={() => groups && void a.save('search', searchValue(groups, semantic), tr('admin.search.saved')).then((ok) => ok && draft.reset())}
           />
-          <UnsavedBar testID="synonyms-save" dirty={draft.dirty} invalid={!!bad} busy={a.busy} onDiscard={draft.reset} onSave={() => void a.save('search', searchValue(groups, semantic), tr('admin.search.saved')).then((ok) => ok && draft.reset())} />
         </View>
       </Section>
       <View style={{ borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 20 }}>

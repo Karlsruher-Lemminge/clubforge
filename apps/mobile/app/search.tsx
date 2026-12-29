@@ -6,8 +6,9 @@
  * Termin, in die Unterhaltung oder zur Neuigkeit (F-SRCH-01 AK5).
  *
  * Eine Liste je Art (Entwurf „Suche: heute und neu“): Was auf dem Gerät liegt, steht sofort da, Älteres vom Server reiht
- * sich ein. Wortanfänge zählen mehr als Fundstellen mitten im Wort (core `search-rank.ts`), der nächste passende Termin hat
- * die Antwort direkt dabei. Am Handy liegen alle Filter hinter einem Knopf, gesetzte bleiben als Knopf sichtbar.
+ * sich ein. „Beste zuerst“ gilt für beide gleich (core `compareHits`): Wortanfang vor Synonym vor mitten im Wort, Titel vor
+ * Text, dann das zeitlich Nächste; der nächste passende Termin hat die Antwort direkt dabei. Am Handy liegen alle Filter
+ * hinter einem Knopf, gesetzte bleiben als Knopf sichtbar.
  *
  * Entwurf „Suche verfeinern“: Zeitraum, Gruppe und Person filtern auf Gerät und Server (A2), auch ohne Suchwort („alles von
  * Nora“, nur vom Gerät); was beim Tippen nach einem Filter klingt, steht als Vorschlag da (B, nur auf Tipp übernommen). „Nach
@@ -19,6 +20,7 @@ import {
   byRank,
   cap,
   clearSearches,
+  compareHits,
   type CommitmentStatus,
   dateLocale,
   filterParams,
@@ -36,8 +38,10 @@ import {
   highlightParts,
   isHeld,
   localDate,
+  MATCH_RANK,
   mondayOf,
   noteSearch,
+  personTerm,
   placeLabel,
   Q_RECENT_SEARCHES,
   Q_RECENT_WRITERS,
@@ -81,7 +85,7 @@ import {
   useNotYetOpen,
 } from '../src/data';
 import { useI18n } from '../src/i18n';
-import { type Browse, deviceHits, type Hit, hitTarget, SERVER_MAX, SERVER_PAGE, useBrowse, useServerSearch } from '../src/search';
+import { type Browse, deviceHits, type Hit, hitRank, hitTarget, SERVER_MAX, SERVER_PAGE, useBrowse, useServerSearch, useWordGroups } from '../src/search';
 import { useMe } from '../src/session';
 import { conversationTitle } from '../src/ui/chat';
 import { FAMILY, FS } from '../src/ui/fonts';
@@ -127,15 +131,19 @@ function Marked({ text, words, style, lines, inside }: { text: string; words: st
   );
 }
 
-const hasMark = (text: string, words: string[]) => highlightParts(text, words).some((p) => p.mark);
+const hasMark = (text: string, words: string[], inside = false) => highlightParts(text, words, inside).some((p) => p.mark);
 
-/** Treffer nur nach Bedeutung: ein leises „ähnlich“ sagt, warum er dasteht. */
-function Similar({ h }: { h: Hit }) {
+/** Was in diesem Treffer zu markieren ist: die Suchwörter samt Synonymen und die Wörter, die der Server dazu nennt. */
+const marksOf = (h: Hit, words: string[]) => (h.marks?.length ? [...words, ...h.marks] : words);
+
+/** Kommt das Suchwort selbst nicht vor, sagt ein leiser Hinweis, warum der Treffer dasteht. */
+function Why({ h }: { h: Hit }) {
   const { t: tr } = useI18n();
-  if (h.match !== 'meaning') return null;
+  const why = h.match === 'meaning' ? 'similar' : h.reason;
+  if (!why) return null;
   return (
-    <View accessible accessibilityLabel={tr('search.similarHint')} testID="search-similar">
-      <Tag tone="dashed" label={tr('search.similar')} />
+    <View accessible accessibilityLabel={tr(`search.${why}Hint`)} testID={`search-${why}`} style={{ alignSelf: 'flex-start' }}>
+      <Tag tone="dashed" label={tr(`search.${why}`)} />
     </View>
   );
 }
@@ -224,7 +232,7 @@ function BestHit({ h, o, words, nowIso }: { h: Hit; o: SearchOccurrenceRow; word
   const t = useTheme();
   return (
     <View testID="search-best" style={{ borderBottomWidth: 1, borderBottomColor: t.divider, paddingBottom: 12 }}>
-      <EventHit h={h} o={o} words={words} nowIso={nowIso} plain />
+      <EventHit h={h} o={o} words={marksOf(h, words)} nowIso={nowIso} plain />
       <Answer o={o} />
     </View>
   );
@@ -268,10 +276,10 @@ function EventPreview({ h, o, words }: { h: Hit; o: SearchOccurrenceRow; words: 
           ) : null}
         </View>
         <View style={{ paddingHorizontal: 14, paddingTop: 12, gap: 4 }}>
-          <Marked text={o.title} words={words} style={{ fontSize: FS.xl, lineHeight: 25, fontWeight: '700', color: t.text }} />
+          <Marked text={o.title} words={words} inside={h.inside} style={{ fontSize: FS.xl, lineHeight: 25, fontWeight: '700', color: t.text }} />
           {groups.length ? <GroupChips groups={groups} /> : null}
-          {place ? <Marked text={place} words={words} style={s.sub} lines={1} /> : null}
-          {!hasMark(o.title, words) && h.snippet ? <Marked text={h.snippet} words={words} style={s.sub} lines={2} /> : null}
+          {place ? <Marked text={place} words={words} inside={h.inside} style={s.sub} lines={1} /> : null}
+          {!hasMark(o.title, words, h.inside) && h.snippet ? <Marked text={h.snippet} words={words} inside={h.inside} style={s.sub} lines={2} /> : null}
         </View>
       </Pressable>
       <View style={{ padding: 14, paddingTop: 10 }}>
@@ -314,14 +322,14 @@ function EventHit({ h, o, words, nowIso, plain }: { h: Hit; o?: SearchOccurrence
       <HitRow testID="search-hit" to={hitTarget(h)} dim={!!h.at && h.at < nowIso}>
         {h.at ? <DateTile iso={h.at} /> : <IconBox icon={CalendarDays} />}
         <View style={styles.main}>
-          <Marked text={h.title} words={words} style={s.title} />
+          <Marked text={h.title} words={words} inside={h.inside} style={s.title} />
           {h.at ? (
             <Text testID="search-hit-date" numberOfLines={1} style={s.sub}>
               {fmtWhen(h.at, dl)}
             </Text>
           ) : null}
-          {h.snippet ? <Marked text={h.snippet} words={words} style={s.sub} lines={2} /> : null}
-          <Similar h={h} />
+          {h.snippet ? <Marked text={h.snippet} words={words} inside={h.inside} style={s.sub} lines={2} /> : null}
+          <Why h={h} />
         </View>
       </HitRow>
     );
@@ -338,6 +346,7 @@ function EventHit({ h, o, words, nowIso, plain }: { h: Hit; o?: SearchOccurrence
         <Marked
           text={o.title}
           words={words}
+          inside={h.inside}
           style={{ ...s.title, textDecorationLine: o.cancelled_at ? 'line-through' : 'none', color: o.cancelled_at ? t.muted : t.text }}
         />
         {/* Marke unter dem Titel, nicht daneben: Lange Titel brächen sonst mitten im Wort um */}
@@ -354,8 +363,8 @@ function EventHit({ h, o, words, nowIso, plain }: { h: Hit; o?: SearchOccurrence
             <Tag tone={o.my_status === 'going' ? 'chip' : o.my_status === 'declined' ? 'outline' : 'muted'} label={statusLabel(o.my_status, locale)} />
           ) : null}
         </View>
-        {!hasMark(o.title, words) && h.snippet ? <Marked text={h.snippet} words={words} style={s.sub} lines={2} /> : null}
-        <Similar h={h} />
+        {!hasMark(o.title, words, h.inside) && h.snippet ? <Marked text={h.snippet} words={words} inside={h.inside} style={s.sub} lines={2} /> : null}
+        <Why h={h} />
       </View>
     </HitRow>
   );
@@ -395,10 +404,10 @@ function RideHit({ h, r, words }: { h: Hit; r?: SearchRideRow; words: string[] }
       <IconBox icon={Car} />
       <View style={styles.main}>
         <Text style={s.title}>{title}</Text>
-        {where ? <Marked text={where} words={words} style={s.sub} lines={2} /> : null}
-        {r && !hasMark(where, words) && hasMark(h.snippet, words) ? <Marked text={h.snippet} words={words} style={s.sub} lines={1} /> : null}
+        {where ? <Marked text={where} words={words} inside={h.inside} style={s.sub} lines={2} /> : null}
+        {r && !hasMark(where, words, h.inside) && hasMark(h.snippet, words, h.inside) ? <Marked text={h.snippet} words={words} inside={h.inside} style={s.sub} lines={1} /> : null}
         {r ? <RideSeats seats={r.seats} taken={r.taken} /> : null}
-        <Similar h={h} />
+        <Why h={h} />
       </View>
     </HitRow>
   );
@@ -426,8 +435,8 @@ function MessageHit({ h, c, author, words, pending }: { h: Hit; c?: SearchConver
           {head ? ` ${head}` : ''}
         </Text>
         )}
-        <Marked text={h.snippet} words={words} style={s.body} lines={2} />
-        <Similar h={h} />
+        <Marked text={h.snippet} words={words} inside={h.inside} style={s.body} lines={2} />
+        <Why h={h} />
       </View>
     </HitRow>
   );
@@ -443,9 +452,9 @@ function NewsHit({ h, author, words }: { h: Hit; author?: { display_name: string
       <IconBox icon={Newspaper} />
       <View style={styles.main}>
         {head ? <Text style={[s.sub, { color: t.muted }]}>{head}</Text> : null}
-        <Marked text={h.title} words={words} style={s.title} />
-        {h.snippet ? <Marked text={h.snippet} words={words} style={s.sub} lines={2} /> : null}
-        <Similar h={h} />
+        <Marked text={h.title} words={words} inside={h.inside} style={s.title} />
+        {h.snippet ? <Marked text={h.snippet} words={words} inside={h.inside} style={s.sub} lines={2} /> : null}
+        <Why h={h} />
         {!head && !h.snippet ? <Text style={s.sub}>{tr('search.news')}</Text> : null}
       </View>
     </HitRow>
@@ -557,10 +566,11 @@ function GroupHit({ r, words }: { r: RudelRow; words: string[] }) {
   );
 }
 
-function ItemView({ it, ctx, words, localWords, nowIso }: { it: Item; ctx: Context; words: string[]; localWords: string[]; nowIso: string }) {
+function ItemView({ it, ctx, words: all, localWords, nowIso }: { it: Item; ctx: Context; words: string[]; localWords: string[]; nowIso: string }) {
   if ('person' in it) return <PersonHit p={it.person} words={localWords} />;
   if ('rudel' in it) return <GroupHit r={it.rudel} words={localWords} />;
   const h = it.hit;
+  const words = marksOf(h, all);
   const folded = foldedHit(h, ctx.files.get(h.id), ctx);
   if (folded) return <FoldedHit h={h} label={folded} />;
   switch (h.type) {
@@ -585,17 +595,16 @@ const TABS: Tab[] = ['all', ...ORDER];
 const WIDE = 1000;
 const OFFLINE_AFTER = 4000;
 const NONE = '\u0000';
+const NO_GROUPS: string[][] = [];
 
 const nameStarts = (p: DirectoryRow, words: string[]) => startsWords([p.display_name, p.first_name, p.last_name].filter(Boolean).join(' '), words);
 
-/** 0 = Suchwort am Wortanfang, 1 = nur mitten im Wort, 2 = nur nach Bedeutung. */
-function itemRank(it: Item, words: string[]): number {
-  if ('person' in it) return nameStarts(it.person, words) ? 0 : 1;
-  if ('rudel' in it) return startsWords(it.rudel.name, words) ? 0 : 1;
-  if (it.hit.match === 'meaning') return 2;
-  // Der Server sucht am Wortanfang, nur Dateinamen auch mitten im Wort
-  if (it.hit.type === 'file') return startsWords(it.hit.title, words) ? 0 : 1;
-  return it.hit.inside ? 1 : 0;
+/** Rang einer Zeile (core `compareHits`); Personen und Gruppen stehen nur nach ihrem Namen. */
+function itemRank(it: Item, groups: string[][]) {
+  const words = groups.map((g) => g[0]);
+  if ('person' in it) return { rank: nameStarts(it.person, words) ? MATCH_RANK.word : MATCH_RANK.inside, title: true };
+  if ('rudel' in it) return { rank: startsWords(it.rudel.name, words) ? MATCH_RANK.word : MATCH_RANK.inside, title: true };
+  return hitRank(it.hit, groups);
 }
 
 function itemTarget(it: Item): string | null {
@@ -641,7 +650,7 @@ function Preview({ it, ctx, words, localWords, nowIso }: { it: Item | undefined;
   const open = 'hit' in it && it.hit.type === 'event' ? tr('search.preview.openEvent', { event: terms.event.one }) : 'hit' in it && it.hit.type === 'message' ? tr('search.preview.openChat') : tr('search.preview.open');
   return (
     <View testID="search-preview" accessibilityLabel={tr('search.preview.label')} style={{ gap: 12 }}>
-      {o && 'hit' in it ? <EventPreview h={it.hit} o={o} words={words} /> : <ItemView it={it} ctx={ctx} words={words} localWords={localWords} nowIso={nowIso} />}
+      {o && 'hit' in it ? <EventPreview h={it.hit} o={o} words={marksOf(it.hit, words)} /> : <ItemView it={it} ctx={ctx} words={words} localWords={localWords} nowIso={nowIso} />}
       {to ? <Button testID="search-preview-open" label={open} onPress={() => router.push(to as never)} /> : null}
       {Platform.OS === 'web' ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('search.preview.keys')}</Text> : null}
     </View>
@@ -860,19 +869,20 @@ export default function Search() {
   useEffect(() => setSel(null), [term]);
 
   const localWords = useMemo(() => searchWords(term).filter((w) => w.length >= 2), [term]);
-  // Server ohne `terms` (ältere Version): die eingegebenen Wörter
-  const words = serverWords.length ? serverWords : localWords;
+  const wordSets = useWordGroups(localWords);
+  // Ohne Antwort des Servers: die eingegebenen Wörter mit ihren Synonymen
+  const words = useMemo(() => (serverWords.length ? serverWords : wordSets.flat()), [serverWords, wordSets]);
 
   // Auf dem Gerät: Termine, Nachrichten, Neuigkeiten aus dem Sync; Personen und Gruppen nur ohne Filter
-  const local = useLocalSearch(active ? localWords : [], filters);
+  const local = useLocalSearch(active ? wordSets : NO_GROUPS, filters);
   const people = useDirectory(active && !filtered ? term : NONE, '', '', '').data;
   const mine = useMyRudel().data;
   const discover = useDiscoverRudel().data;
   const groupsAll = useMemo(() => [...mine, ...discover].filter((r, i, a) => a.findIndex((x) => x.id === r.id) === i && r.kind !== 'all_members' && !r.archived_at), [mine, discover]);
 
-  // Vorschläge beim Tippen (B): „von to“ fragt das Verzeichnis nach „to“
-  const personTerm = /(?:^|\s)(?:von|from)\s+(\S.*)$/i.exec(q)?.[1]?.trim() ?? '';
-  const named = useDirectory(personTerm.length >= 2 ? personTerm : NONE, '', '', '').data;
+  // Vorschläge beim Tippen (B): „von to“ und „von: to“ fragen das Verzeichnis nach „to“
+  const by = personTerm(q, locale);
+  const named = useDirectory(by.length >= 2 ? by : NONE, '', '', '').data;
   const suggestions = useMemo(
     () =>
       active
@@ -892,7 +902,7 @@ export default function Search() {
     setQ(s.rest);
   };
 
-  const onDevice = useMemo(() => deviceHits(local, localWords), [local, localWords]);
+  const onDevice = useMemo(() => deviceHits(local, wordSets), [local, wordSets]);
   const ids = useMemo(() => {
     const all = [...onDevice, ...hits];
     const of = (type: Hit['type'], pick: (h: Hit) => string | null | undefined) => [...new Set(all.filter((h) => h.type === type).map(pick).filter((x): x is string => !!x))];
@@ -916,8 +926,11 @@ export default function Search() {
       for (const r of groupsAll) if (r.name.toLowerCase().includes(lower)) loc.push({ kind: 'rudel', key: `rudel-${r.id}`, rudel: r });
     }
     const srv: Item[] = hits.filter((h) => !seen.has(`${h.type}-${h.id}`)).map((h) => ({ kind: h.type, key: `${h.type}-${h.id}`, hit: h }));
-    return byRank([...loc, ...srv], (it) => itemRank(it, localWords));
-  }, [active, term, onDevice, hits, people, groupsAll, filtered, localWords]);
+    return [...loc, ...srv]
+      .map((it) => ({ it, r: itemRank(it, wordSets) }))
+      .sort((a, b) => compareHits(a.r, b.r, nowIso))
+      .map((x) => x.it);
+  }, [active, term, onDevice, hits, people, groupsAll, filtered, localWords, wordSets, nowIso]);
 
   // Bester Treffer: der erste Termin mit dem Wort, der noch kommt und auf dem Gerät ist (nicht nach Datum, nicht am Desktop)
   const best = useMemo(() => {
@@ -958,7 +971,7 @@ export default function Search() {
         // Ein gewählter Treffer bleibt sichtbar, auch wenn später eingetroffene vor ihm stehen: Vorschau und Enter sprängen
         // sonst auf einen anderen
         const shownHere = tab === 'all' ? all.filter((r, i) => i < PREVIEW || (wide && r.key === sel)) : all;
-        return { k, all: all.length, items: shownHere, rank: Math.min(...all.map((r) => itemRank(r, localWords))) };
+        return { k, all: all.length, items: shownHere, rank: Math.min(...all.map((r) => itemRank(r, wordSets).rank)) };
       })
       .filter((g) => g.all > 0)
       // Arten mit dem Wort am Wortanfang zuerst; Personen führen nur dann die Liste an
