@@ -166,6 +166,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // Ohne den Eintrag fragt App Store Connect bei jedem Build nach und TestFlight hält ihn zurück.
   let ios = {
     ...config.ios,
+    // fastlane/Fastfile: nächste freie Nummer in App Store Connect
+    buildNumber: process.env.CF_IOS_BUILD || config.ios?.buildNumber,
     deploymentTarget: IOS_MIN,
     config: { ...config.ios?.config, usesNonExemptEncryption: false },
     // vor den Plugins gesetzt: expo-secure-store behält den vorhandenen Face-ID-Text

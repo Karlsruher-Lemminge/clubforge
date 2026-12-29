@@ -1,0 +1,109 @@
+# iOS-Build der Mehrvereins-App nach TestFlight über GitHub Actions (.github/workflows/testflight.yml, docs/app-store.md).
+#
+# Das Verteilungszertifikat kommt nur lesend aus dem match-Repo, hier entsteht nie eines. IDs und Profile verwaltet der Lauf über
+# den API-Schlüssel (Rolle App-Manager) selbst: App und Extensions brauchen je ein eigenes Profil, und das match-Repo bleibt unberührt.
+# Ausgaben stehen in einem öffentlichen Log: keine Namen, keine Zertifikatstitel.
+require "spaceship"
+
+ROOT = File.expand_path("..", __dir__)
+APP_ID = ENV.fetch("ASC_BUNDLE_ID")
+PUSH = ENV["CF_NATIVE_PUSH"] != "0"
+SHARE = ENV["CF_SHARE_EXTENSION"] != "0"
+# Xcode-Ziel → Bundle-ID (plugins/with-native-push.js, plugins/with-share.js)
+TARGETS = { "clubforge" => APP_ID }
+TARGETS["ClubforgePush"] = "#{APP_ID}.push" if PUSH
+TARGETS["ClubforgeShare"] = "#{APP_ID}.share" if SHARE
+
+default_platform(:ios)
+
+platform :ios do
+  before_all do
+    setup_ci
+    app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY_P8_BASE64"),
+      is_key_content_base64: true,
+      duration: 1200,
+      in_house: false
+    )
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(**lane_context[SharedValues::APP_STORE_CONNECT_API_KEY])
+  end
+
+  desc "Nur lesen: Was gibt es im Apple-Konto und im match-Repo?"
+  lane :status do
+    ids = Spaceship::ConnectAPI::BundleId.all(includes: "bundleIdCapabilities").select { |b| b.identifier.start_with?(APP_ID) }
+    ids.each { |b| UI.message("ID #{b.identifier}: #{(b.bundle_id_capabilities || []).map(&:capability_type).sort.join(', ')}") }
+    Spaceship::ConnectAPI::Certificate.all.each { |c| UI.message("Zertifikat #{c.certificate_type} bis #{c.expiration_date}") }
+    Spaceship::ConnectAPI::Profile.all(includes: "bundleId").each do |p|
+      next unless p.bundle_id&.identifier.to_s.start_with?(APP_ID)
+      UI.message("Profil #{p.name}: #{p.profile_type} #{p.profile_state}")
+    end
+    app = Spaceship::ConnectAPI::App.find(APP_ID)
+    UI.user_error!("App #{APP_ID} fehlt in App Store Connect") unless app
+    UI.message("Höchste Build-Nummer: #{latest_testflight_build_number(app_identifier: APP_ID, initial_build_number: 0)}")
+    certificate
+  end
+
+  desc "Bauen, signieren und nach TestFlight hochladen"
+  lane :beta do
+    # App Store Connect nimmt jede Build-Nummer nur einmal; app.config.ts gibt sie an App und Extensions weiter
+    latest = latest_testflight_build_number(app_identifier: APP_ID, initial_build_number: 0).to_i
+    app_json = JSON.parse(File.read("#{ROOT}/app.json"))["expo"]
+    ENV["CF_IOS_BUILD"] = [app_json["ios"]["buildNumber"].to_i, latest + 1].max.to_s
+    UI.message("clubforge #{app_json['version']} (#{ENV['CF_IOS_BUILD']})")
+
+    certificate
+    team = register_ids
+    profiles = TARGETS.values.to_h do |id|
+      name = "clubforge CI #{id}"
+      # force: Eine geänderte Fähigkeit der ID macht das alte Profil ungültig
+      get_provisioning_profile(app_identifier: id, provisioning_name: name, force: true, skip_install: false, output_path: ENV["RUNNER_TEMP"] || "/tmp")
+      [id, name]
+    end
+
+    Dir.chdir(ROOT) { sh("npx", "expo", "prebuild", "--platform", "ios", "--clean") }
+    TARGETS.each do |target, id|
+      update_code_signing_settings(
+        path: "#{ROOT}/ios/clubforge.xcodeproj",
+        targets: [target],
+        build_configurations: ["Release"],
+        use_automatic_signing: false,
+        team_id: team,
+        code_sign_identity: "Apple Distribution",
+        profile_name: profiles[id]
+      )
+    end
+
+    build_app(
+      workspace: "#{ROOT}/ios/clubforge.xcworkspace",
+      scheme: "clubforge",
+      configuration: "Release",
+      export_method: "app-store",
+      export_options: { signingStyle: "manual", teamID: team, provisioningProfiles: profiles, manageAppVersionAndBuildNumber: false },
+      output_directory: "#{ROOT}/build",
+      output_name: "clubforge.ipa"
+    )
+    upload_to_testflight(app_identifier: APP_ID, skip_waiting_for_build_processing: true) unless ENV["CF_UPLOAD"] == "0"
+  end
+
+  private_lane :certificate do
+    match(type: "appstore", readonly: true, app_identifier: APP_ID)
+  end
+end
+
+# Legt fehlende IDs an und schaltet Mitteilungen für die App ein; gibt die Team-ID zurück. App-Gruppen kennt die API nicht,
+# die für „Teilen“ legt man einmal von Hand im Developer-Portal an (docs/app-store.md).
+def register_ids
+  push = Spaceship::ConnectAPI::BundleIdCapability::Type::PUSH_NOTIFICATIONS
+  apps = TARGETS.map do |target, id|
+    Spaceship::ConnectAPI::BundleId.find(id, includes: "bundleIdCapabilities") ||
+      Spaceship::ConnectAPI::BundleId.create(name: target, platform: "IOS", identifier: id)
+  end
+  app = apps.first
+  if PUSH && (app.bundle_id_capabilities || []).none? { |c| c.capability_type == push }
+    app.create_capability(push)
+    UI.message("Mitteilungen für #{app.identifier} eingeschaltet")
+  end
+  app.seed_id
+end

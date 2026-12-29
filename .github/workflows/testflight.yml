@@ -1,0 +1,76 @@
+name: testflight
+
+# iOS-App nach TestFlight (docs/app-store.md, apps/mobile/fastlane/Fastfile). Nur von Hand: Jeder Lauf legt einen Build in
+# App Store Connect ab. `status` liest nur, `build` baut und signiert ohne Hochladen.
+on:
+  push:
+    branches: [feat/testflight-ci]
+  workflow_dispatch:
+    inputs:
+      schritt:
+        description: "Was tun?"
+        type: choice
+        options: [upload, build, status]
+        default: upload
+
+concurrency:
+  group: testflight
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iOS-App
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      SCHRITT: ${{ inputs.schritt || 'status' }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Pakete
+        if: env.SCHRITT != 'status'
+        run: |
+          corepack enable && corepack prepare pnpm@10.18.0 --activate
+          pnpm install --frozen-lockfile
+
+      # Der Schlüssel liest nur das match-Repo; er liegt außerhalb des Arbeitsverzeichnisses
+      - name: Zugang zum Zertifikat
+        env:
+          MATCH_DEPLOY_KEY: ${{ secrets.MATCH_DEPLOY_KEY }}
+        run: |
+          install -m 700 -d "$RUNNER_TEMP/match"
+          (umask 077 && printf '%s\n' "$MATCH_DEPLOY_KEY" > "$RUNNER_TEMP/match/key")
+          echo "MATCH_GIT_PRIVATE_KEY=$RUNNER_TEMP/match/key" >> "$GITHUB_ENV"
+
+      - name: fastlane
+        working-directory: apps/mobile
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          ASC_BUNDLE_ID: ${{ vars.ASC_BUNDLE_ID }}
+          APP_BUNDLE_ID: ${{ vars.ASC_BUNDLE_ID }}
+          CF_STORE_BUILD: "1"
+          # Teilen braucht eine App-Gruppe, die nur im Developer-Portal entsteht (docs/app-store.md)
+          CF_SHARE_EXTENSION: ${{ vars.CF_SHARE_EXTENSION || '0' }}
+          CF_UPLOAD: ${{ inputs.schritt == 'build' && '0' || '1' }}
+          EXPO_PUBLIC_MULTI_CLUB: "1"
+          EXPO_PUBLIC_PRIVACY_URL: ${{ vars.EXPO_PUBLIC_PRIVACY_URL }}
+          EXPO_PUBLIC_SUPPORT_URL: ${{ vars.EXPO_PUBLIC_SUPPORT_URL }}
+          EXPO_PUBLIC_TERMS_URL: ${{ vars.EXPO_PUBLIC_TERMS_URL }}
+          EXPO_PUBLIC_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+          EXPO_NO_TELEMETRY: "1"
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+          FASTLANE_OPT_OUT_USAGE: "1"
+          LC_ALL: en_US.UTF-8
+        run: fastlane ios "$([ "$SCHRITT" = status ] && echo status || echo beta)"
+
+      - name: Schlüssel entfernen
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/match"
