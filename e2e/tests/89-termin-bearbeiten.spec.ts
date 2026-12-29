@@ -85,6 +85,51 @@ test('Einmaliger Termin: Titel, Ort, Verantwortliche und Gäste auf einer Seite,
   await ctx.close();
 });
 
+test('Speichern scheitert unterwegs: Meldung nennt den Teil, der schon gilt, die Eingaben bleiben', async ({ browser }) => {
+  const title = `E2E Bearbeiten ${RUN} Störung`;
+  const { event, occ } = await tempEvent(title, 52, 'tom');
+  const stored = async () =>
+    (await ownerSql<{ ort: string; titel: string | null }>('SELECT e.location AS ort, o.title_override AS titel FROM event e JOIN occurrence o ON o.event_id = e.id WHERE e.id = $1', [event]))[0];
+  const { ctx, page: t } = await openApp(browser, 'tom');
+  const fail = async (command: string) => {
+    const url = `**/api/v1/commands/${command}`;
+    await ctx.route(url, (r) => r.fulfill({ status: 503, contentType: 'application/problem+json', body: '{}' }));
+    return () => ctx.unroute(url);
+  };
+  await edit(t, occ);
+  await t.getByTestId('ev-title').fill(`${title} neu`);
+  await openFormRow(t, 'where');
+  await t.getByTestId('ev-location').fill('Halle 2');
+  const kept = async (place: string) => {
+    await expect(t.getByTestId('ev-title')).toHaveValue(`${title} neu`);
+    await expect(t.getByTestId('ev-location')).toHaveValue(place);
+  };
+
+  // Gleich der erste Schritt: nichts gespeichert, also auch nicht „ein Teil“
+  let repair = await fail('event.update');
+  await t.getByTestId('ev-submit').click();
+  await expect(t.getByTestId('ev-error')).toBeVisible();
+  await expect(t.getByTestId('ev-error')).not.toContainText('ein Teil');
+  await kept('Halle 2');
+  expect(await stored()).toEqual({ ort: 'Halle 1', titel: null });
+  await repair();
+
+  // Der zweite: Das Event ist schon geändert, der Titel am Termin fehlt noch
+  repair = await fail('occurrence.update');
+  await t.getByTestId('ev-submit').click();
+  await expect(t.getByTestId('ev-error')).toContainText('Nur ein Teil ist gespeichert');
+  await kept('Halle 2');
+  await expectLayout(t, 'Teilweise gespeichert');
+  expect(await stored()).toEqual({ ort: 'Halle 2', titel: null });
+  await repair();
+
+  // Danach zurückgestellt: Der Ort muss wieder der alte sein, obwohl er dem Stand beim Öffnen gleicht
+  await t.getByTestId('ev-location').fill('Halle 1');
+  await save(t);
+  expect(await stored()).toEqual({ ort: 'Halle 1', titel: `${title} neu` });
+  await ctx.close();
+});
+
 test('Termin einer Serie: eigene Werte nur hier, die Vertretung darf ihn bearbeiten, zurück zur Serie', async ({ browser }) => {
   const title = `E2E Bearbeiten ${RUN} Serie`;
   const [place] = await ownerSql<{ id: string; name: string }>('SELECT id, name FROM place WHERE lat IS NOT NULL AND archived_at IS NULL ORDER BY name LIMIT 1');

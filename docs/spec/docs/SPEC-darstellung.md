@@ -133,7 +133,8 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
 - **Vorlage:** ersetzt ein ausgefülltes Formular erst nach Rückfrage; ein gewählter Tag bleibt.
 - **Serie:** Auf der Seite mit der Wahl „Nur dieser …“ stehen darunter „Serie beenden“ und „Serie löschen“ (F-EVT-05 AK6), beide mit Rückfrage.
 - **Bearbeiten wie Anlegen:** Ein einmaliger Termin hat dieselbe Seite ohne Wiederholung, darunter „Absagen“ (zugeklappt)
-  und „Löschen“. „Nur dieser Termin“ einer Serie zeigt, was je Termin abweichen darf (F-EVT-04 AK1): Ort,
+  und „Löschen“. Wird beim Speichern nur ein Teil übernommen, sagt das die Meldung am Knopf; die Eingaben bleiben, und ein
+  zweites „Speichern“ schickt den Rest. „Nur dieser Termin“ einer Serie zeigt, was je Termin abweichen darf (F-EVT-04 AK1): Ort,
   Verantwortliche, Gäste, Plätze, Beschreibung. Jede Zeile sagt „wie in der Serie“ oder „abweichend von der Serie“; dann führt
   „Wieder wie in der Serie“ zurück. Hat die Serie ein Limit, kann ein einzelner Termin eine andere Zahl haben, aber nicht
   „ohne Grenze“.
