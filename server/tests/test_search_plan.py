@@ -12,9 +12,9 @@ from .conftest import PERSONAS
 GROUP = "SELECT r.id FROM rudel r JOIN rudel_membership m ON m.rudel_id = r.id WHERE m.member_id = :m LIMIT 1"
 
 
-@pytest.mark.parametrize("fuzzy", [False, True])
+@pytest.mark.parametrize("mode", ["exact", "inside", "typo"])
 @pytest.mark.parametrize("by", [None, "group", "author"])
-def test_no_filter_scans_every_document(api_engine, by, fuzzy):
+def test_no_filter_scans_every_document(api_engine, by, mode):
     """Ein ODER über Spalten außerhalb des Index wird zu Teilabfragen über „all“: Jede liest alle Nachrichten, egal wie
     selten das Suchwort ist (100.000 Nachrichten: 60 statt 10 ms). Als ein Ausdruck prüft es nur die Fundstellen."""
     mia = PERSONAS["mia"]
@@ -30,7 +30,7 @@ def test_no_filter_scans_every_document(api_engine, by, fuzzy):
         f = s.Filters(rudel=conn.execute(text(GROUP), {"m": mia}).scalar_one() if by == "group" else None,
                       author=mia if by == "author" else None)
         event.listen(conn, "before_cursor_execute", note)
-        s._lexical(conn, [["training"]], fuzzy, 20, {k: k == "message" for k in s.TYPES}, f)
+        s._lexical(conn, [["trainings"]], mode, 20, {k: k == "message" for k in s.TYPES}, f)
         [(statement, parameters)] = seen
         plan = "\n".join(r[0] for r in conn.exec_driver_sql("EXPLAIN " + statement, parameters))
     assert "Tantivy Query" in plan
