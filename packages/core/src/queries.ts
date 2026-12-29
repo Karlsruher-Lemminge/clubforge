@@ -126,7 +126,9 @@ export const Q_OCCURRENCE = `
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
          s.going, s.maybe, s.declined, s.waitlist, s.guests, e.waitlist AS waitlist_on,
          coalesce(o.allow_guests_override, e.allow_guests) AS allow_guests, coalesce(o.max_guests_override, e.max_guests) AS max_guests,
-         o.allow_guests_override, o.max_guests_override, e.allow_guests AS event_allow_guests, e.max_guests AS event_max_guests,
+         -- Abweichungen des Termins, zum Bearbeiten (occurrence-edit.ts)
+         o.location_override, o.description_override, o.meeting_override, o.capacity_override, o.allow_guests_override, o.max_guests_override,
+         o.responsible_ids AS occ_responsible_ids,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
          ((SELECT count(*) FROM event_responsible er WHERE er.event_id = e.id AND er.member_id = ?2)
           + (SELECT count(*) FROM json_each(coalesce(o.responsible_ids, '[]')) j WHERE j.value = ?2)) AS i_am_responsible,
@@ -141,7 +143,9 @@ export const Q_OCCURRENCE = `
   JOIN event e ON e.id = o.event_id
   LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = ?2
   LEFT JOIN occurrence_stats s ON s.id = o.id
-  LEFT JOIN place pl ON pl.id = e.place_id
+  -- Weicht der Ort des Termins ab, gilt der Vereinsort mit diesem Namen, nicht der des Events
+  LEFT JOIN place pl ON pl.id = CASE WHEN o.location_override IS NULL THEN e.place_id
+                                     ELSE (SELECT p.id FROM place p WHERE p.name = o.location_override LIMIT 1) END
   WHERE o.id = ?1`;
 
 export const Q_PARTICIPANTS = `

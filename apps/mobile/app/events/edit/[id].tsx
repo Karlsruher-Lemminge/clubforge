@@ -1,27 +1,26 @@
 /**
  * Termin bearbeiten (F-EVT-04/05): „Nur dieser Termin“, „Dieser und alle folgenden“ oder „Alle Termine“.
- * Vor dem Speichern einer Serienänderung zeigt der Dialog die Folgen, die der Server berechnet (AK4).
+ * Vor dem Speichern einer Serienänderung zeigt der Dialog die Folgen, die der Server berechnet (AK4). Ein einmaliger und
+ * ein einzelner Termin (`EditOne`) haben eine Seite mit demselben Formular wie das Anlegen.
  */
-import { cap, dateLocale, fmtTime, fmtWhen, isDateValue, isTime, type Meeting, meetingAndPlace, meetingText, opensChoice, readInvitation, type RsvpOpens, softHyphens } from '@clubforge/core';
+import { cap, dateLocale, draftChanged, fmtTime, fmtWhen, type Meeting, meetingAndPlace, meetingText, occurrenceChange, opensChoice, overriddenFields, type RsvpOpens, type SharedField, softHyphens } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useTerms } from '../../../src/clubs/branding';
-import { useAllTerms, useModule } from '../../../src/club-config';
+import { useAllTerms } from '../../../src/club-config';
 import { type OccurrenceRow, useOccurrence } from '../../../src/data';
+import { jsonIds } from '../../../src/event-templates';
 import { useErrorText, useI18n } from '../../../src/i18n';
 import { runOnline, useIntent } from '../../../src/online';
 import { useSession } from '../../../src/session';
-import { leave, useDraftGuard, useLeaveGuard } from '../../../src/ui/back';
-import { Choice, dayText, durationError, EventForm, type EventValues, fromRRule, RadioCard, StepHeading, SubLabel, TimeFields, toFields } from '../../../src/ui/event-form';
-import { useMeet, VideoField } from '../../../src/ui/video-field';
-import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Loading, Tag, Text } from '../../../src/ui/kit';
+import { useDraftGuard, useLeaveGuard } from '../../../src/ui/back';
+import { dayText, EventForm, type EventValues, FormRow, fromRRule, occurrenceValues, RadioCard, StepHeading, SubLabel, takeField, toFields } from '../../../src/ui/event-form';
+import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Group, Loading, Tag, Text } from '../../../src/ui/kit';
 import { FS } from '../../../src/ui/fonts';
 import { CalendarDays, ChevronRight } from '../../../src/ui/icons';
 import { CARD_RADIUS, useTheme } from '../../../src/ui/theme';
 import { Field } from '../../../src/ui/rudel-form';
-import { DateField } from '../../../src/ui/date-field';
 
 interface EventFull {
   id: string;
@@ -68,18 +67,41 @@ interface Preview {
 
 type Scope = 'this' | 'this_and_following' | 'all';
 const SUGGESTIONS = ['holiday', 'hall', 'weather', 'coach'] as const;
-type GuestMode = 'event' | 'on' | 'off';
-const guestMode = (o: OccurrenceRow): GuestMode => (o.allow_guests_override == null ? 'event' : o.allow_guests_override ? 'on' : 'off');
-
-const seriesWhere = (ev: EventFull) => meetingAndPlace({ meeting: ev.meeting ? JSON.stringify(ev.meeting) : null, location: ev.location });
-
-/** Was ein Termin bei den Gästen sendet (A4): `null` heißt wieder wie das Event. */
-function guestPayload(mode: GuestMode, max: string) {
-  if (mode === 'event') return { allow_guests: null, max_guests: null };
-  return mode === 'on' ? { allow_guests: true, max_guests: Number(max) } : { allow_guests: false, max_guests: null };
-}
 const berlin = (iso: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('sv-SE', { ...opts, timeZone: 'Europe/Berlin' }).format(new Date(iso));
 const HEX = /^#[0-9a-f]{6}$/i;
+const DAY = { year: 'numeric', month: '2-digit', day: '2-digit' } as const;
+const CLOCK = { hour: '2-digit', minute: '2-digit' } as const;
+
+/** Das Event als Eingaben des Formulars, mit `start` (Wandzeit) als Beginn. */
+function eventValues(ev: EventFull, start: string): EventValues {
+  const where = meetingAndPlace({ meeting: ev.meeting ? JSON.stringify(ev.meeting) : null, location: ev.location });
+  return {
+    title: ev.title,
+    description: ev.description ?? '',
+    ...(ev.meeting === undefined ? { location: ev.location ?? '' } : { location: where.place ?? '', video: meetingText(where.meeting) }),
+    place_id: ev.place_id,
+    date: start.slice(0, 10),
+    time: start.slice(11, 16),
+    duration_min: ev.duration_min,
+    repeat: fromRRule(ev.rrule, ev.until_local),
+    visibility: ev.visibility,
+    rudel_ids: ev.rudel_ids,
+    invitee_ids: ev.invitee_ids,
+    responsible_ids: ev.responsible_ids,
+    capacity: ev.capacity ? String(ev.capacity) : '',
+    min_participants: ev.min_participants ? String(ev.min_participants) : '',
+    waitlist: ev.waitlist,
+    allow_maybe: ev.allow_maybe,
+    participants_visibility: ev.participants_visibility,
+    allow_guests: ev.allow_guests,
+    max_guests: ev.max_guests,
+    // ohne diese Werte setzte event.update Frist, Farbe und Absage nach Frist auf den Standard zurück
+    rsvp_deadline_min: ev.rsvp_deadline_min ?? 0,
+    rsvp_opens: ev.rsvp_opens === undefined ? undefined : opensChoice(ev.rsvp_opens, ev.duration_min, ev.rrule?.startsWith('FREQ=WEEKLY') ?? false),
+    color: ev.color,
+    allow_decline_after_deadline: ev.allow_decline_after_deadline,
+  };
+}
 
 /** Kopf aller Bearbeiten-Ansichten (Entwurf): Farbmarke, Titel, Tag und Zeit, ob Serie, ob abgesagt. */
 function EventSummary({ title, start, end, series, cancelled, color }: { title: string; start: string; end: string; series: boolean; cancelled: boolean; color: string | null }) {
@@ -109,6 +131,7 @@ export default function EditOccurrence() {
   const { occurrence: o, isLoading } = useOccurrence(id);
   const [ev, setEv] = useState<EventFull | null>(null);
   const [scope, setScope] = useState<Scope | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const [pending, setPending] = useState<{ fields: ReturnType<typeof toFields>; preview: Preview } | null>(null);
   // Zurück von der Seite mit den Folgen: das Formular beginnt mit den Eingaben, nicht mit dem alten Stand
   const [edited, setEdited] = useState<EventValues | null>(null);
@@ -123,7 +146,8 @@ export default function EditOccurrence() {
       .apiGet<EventFull>(`/api/v1/events/${o.event_id}`)
       .then((e) => {
         setEv(e);
-        if (!e.rrule) setScope('this');
+        // Vertretung: nur für diesen Termin verantwortlich, die Serie gehört anderen (F-EVT-08 AK2)
+        if (!e.rrule || !e.can_edit) setScope('this');
       })
       .catch((e) => setError(errorText(e)));
   }, [o?.event_id, auth]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -136,9 +160,9 @@ export default function EditOccurrence() {
   if (isLoading) return plain(<Loading label={tr('common.loading')} />);
   if (!o) return plain(<EmptyState icon={CalendarDays} title={tr('calendar.notVisibleTitle', { thisAcc: E.this.acc })} />);
   if (!ev) return plain(error ? <EmptyState icon={CalendarDays} title={tr('calendar.archive.errorTitle')}>{error}</EmptyState> : <Loading label={tr('common.loading')} />);
-  if (!ev.can_edit) return plain(<EmptyState icon={CalendarDays} title={tr('calendar.cannotEdit', { thisAcc: E.this.acc })} />);
+  if (!ev.can_edit && !(ev.rrule && o.i_am_responsible)) return plain(<EmptyState icon={CalendarDays} title={tr('calendar.cannotEdit', { thisAcc: E.this.acc })} />);
   const back = () => router.replace(`/events/${o.id}`);
-  const day = dayText(berlin(o.start_at, { year: 'numeric', month: '2-digit', day: '2-digit' }), dateLocale(locale));
+  const day = dayText(berlin(o.start_at, DAY), dateLocale(locale));
   const summary = <EventSummary title={o.title} start={o.start_at} end={o.end_at} series={!!ev.rrule} cancelled={!!o.cancelled_at} color={ev.color} />;
   const source = ev.source?.active ? <SourceNote source={ev.source} onFollow={() => runOnline(auth, 'event.follow_source', { event_id: ev.id }).then(() => setEv({ ...ev, source: { ...ev.source!, hand: [] } })).catch((e) => setError(errorText(e)))} /> : null;
   const chevron = <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />;
@@ -165,44 +189,17 @@ export default function EditOccurrence() {
           {!o.cancelled_at ? (
             <View style={{ gap: 8, marginTop: 14 }}>
               <SubLabel>{tr('calendar.form.cancelOnlyQuestion', { thisNom: E.this.nom })}</SubLabel>
-              <Button testID="scope-cancel" kind="secondary" color={t.signal} label={tr('calendar.form.cancelOn', { one: E.one, day })} onPress={() => setScope('this')} style={{ minHeight: 52 }} />
+              <Button testID="scope-cancel" kind="secondary" color={t.signal} label={tr('calendar.form.cancelOn', { one: E.one, day })} onPress={() => (setCancelling(true), setScope('this'))} style={{ minHeight: 52 }} />
             </View>
           ) : null}
         </View>
       </DetailScreen>
     );
 
-  if (scope === 'this') return <EditSingle id={o.id} start={o.start_at} end={o.end_at} title={o.title} cancelled={!!o.cancelled_at} single={!ev.rrule} occ={o} seriesVideo={ev.rrule && ev.meeting !== undefined ? meetingText(seriesWhere(ev).meeting) : undefined} summary={<>{summary}{ev.rrule ? null : source}</>} onDone={back} onDetails={ev.rrule ? undefined : () => setScope('all')} />;
-  const once = !ev.rrule;
-  const where = seriesWhere(ev);
+  if (scope === 'this') return <EditOne o={o} ev={ev} cancelOpen={cancelling} summary={<>{ev.rrule || o.cancelled_at ? summary : null}{ev.rrule ? null : source}</>} onDone={back} />;
 
-  const start = scope === 'all' && !once ? ev.local_start : `${berlin(o.start_at, { year: 'numeric', month: '2-digit', day: '2-digit' })}T${once ? berlin(o.start_at, { hour: '2-digit', minute: '2-digit' }) : ev.local_start.slice(11, 16)}`;
-  const initial: EventValues = {
-    title: ev.title,
-    description: ev.description ?? '',
-    ...(ev.meeting === undefined ? { location: ev.location ?? '' } : { location: where.place ?? '', video: meetingText(where.meeting) }),
-    place_id: ev.place_id,
-    date: start.slice(0, 10),
-    time: start.slice(11, 16),
-    duration_min: ev.duration_min,
-    repeat: fromRRule(ev.rrule, ev.until_local),
-    visibility: ev.visibility,
-    rudel_ids: ev.rudel_ids,
-    invitee_ids: ev.invitee_ids,
-    responsible_ids: ev.responsible_ids,
-    capacity: ev.capacity ? String(ev.capacity) : '',
-    min_participants: ev.min_participants ? String(ev.min_participants) : '',
-    waitlist: ev.waitlist,
-    allow_maybe: ev.allow_maybe,
-    participants_visibility: ev.participants_visibility,
-    allow_guests: ev.allow_guests,
-    max_guests: ev.max_guests,
-    // ohne diese Werte setzte event.update Frist, Farbe und Absage nach Frist auf den Standard zurück
-    rsvp_deadline_min: ev.rsvp_deadline_min ?? 0,
-    rsvp_opens: ev.rsvp_opens === undefined ? undefined : opensChoice(ev.rsvp_opens, ev.duration_min, ev.rrule?.startsWith('FREQ=WEEKLY') ?? false),
-    color: ev.color,
-    allow_decline_after_deadline: ev.allow_decline_after_deadline,
-  };
+  const start = scope === 'all' ? ev.local_start : `${berlin(o.start_at, DAY)}T${ev.local_start.slice(11, 16)}`;
+  const initial = eventValues(ev, start);
   const body = (fields: ReturnType<typeof toFields>) => ({ scope: scope === 'all' ? 'all' : 'this_and_following', occurrence_id: o.id, fields });
 
   if (pending) {
@@ -241,30 +238,18 @@ export default function EditOccurrence() {
   }
 
   return (
-    <DetailScreen testID="edit-series" title={once ? tr('calendar.form.details') : scope === 'all' ? tr('calendar.editAll', { other: E.other }) : tr('calendar.editThisAndFollowing', { thisAcc: cap(E.this.acc) })} back={`/events/${o.id}`}>
+    <DetailScreen testID="edit-series" title={scope === 'all' ? tr('calendar.editAll', { other: E.other }) : tr('calendar.editThisAndFollowing', { thisAcc: cap(E.this.acc) })} back={`/events/${o.id}`}>
       {summary}
-      {once ? null : (
-        <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>
-          {scope === 'all' ? tr('calendar.form.seriesAllHelp', { other: E.other }) : tr('calendar.form.seriesFollowingHelp', { day, other: E.other })}
-        </Text>
-      )}
+      <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>
+        {scope === 'all' ? tr('calendar.form.seriesAllHelp', { other: E.other }) : tr('calendar.form.seriesFollowingHelp', { day, other: E.other })}
+      </Text>
       <EventForm
         initial={initial}
         error={error}
         resume={edited ?? undefined}
-        detailsOnly={once}
-        submitLabel={tr(once ? 'common.save' : 'common.next')}
+        submitLabel={tr('common.next')}
         onSubmit={(v) => {
-          // Einmalig: Titel und Zeit des Events unverändert mitgeben, sonst gälte eine einzelne Verschiebung doppelt
-          const fields = toFields(once ? { ...v, title: ev.title, date: ev.local_start.slice(0, 10), time: ev.local_start.slice(11, 16), duration_min: ev.duration_min } : v);
-          if (once) {
-            auth
-              .apiSend<Preview>('POST', `/api/v1/events/${ev.id}/preview-change`, body(fields))
-              .then((p) => runOnline(auth, 'event.update', { event_id: ev.id, generation: p.generation, ...body(fields) }, intent))
-              .then(back)
-              .catch((e) => setError(errorText(e)));
-            return;
-          }
+          const fields = toFields(v);
           auth
             .apiSend<Preview>('POST', `/api/v1/events/${ev.id}/preview-change`, body(fields))
             .then((preview) => {
@@ -308,144 +293,107 @@ function Effect({ children, warn }: { children: React.ReactNode; warn?: boolean 
   );
 }
 
-function EditSingle({
-  id,
-  start,
-  end,
-  title,
-  cancelled,
-  single,
-  occ,
-  seriesVideo,
-  summary,
-  onDone,
-  onDetails,
-}: {
-  id: string;
-  start: string;
-  end: string;
-  title: string;
-  cancelled: boolean;
-  single: boolean;
-  occ: OccurrenceRow;
-  /** Videotreffen der Serie als Text; ohne Wert kein eigenes Feld hier (einmaliger Termin, älterer Server) */
-  seriesVideo?: string;
-  summary: React.ReactNode;
-  onDone: () => void;
-  /** Einmaliger Termin: Ort, Gruppen, Plätze und Zusagen im ganzen Formular */
-  onDetails?: () => void;
-}) {
+/**
+ * Ein Termin für sich: einmalig oder einer aus einer Serie („Nur dieser Termin“). Was wohin gespeichert wird, entscheidet
+ * `occurrence-edit.ts`; absagen und löschen stehen darunter.
+ */
+function EditOne({ o, ev, cancelOpen, summary, onDone }: { o: OccurrenceRow; ev: EventFull; cancelOpen: boolean; summary: React.ReactNode; onDone: () => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const errorText = useErrorText();
-  const groups = useTerms().other;
   const E = useAllTerms().event;
   const { auth } = useSession();
-  const [date, setDate] = useState(berlin(start, { year: 'numeric', month: '2-digit', day: '2-digit' }));
-  const [time, setTime] = useState(berlin(start, { hour: '2-digit', minute: '2-digit' }));
-  const [duration, setDuration] = useState(Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000));
-  const [name, setName] = useState(title);
+  const intent = useIntent();
+  const once = !ev.rrule;
+  const cancelled = !!o.cancelled_at;
+  // Stand beim Öffnen: Kommt während des Bearbeitens etwas per Sync, misst sich „geändert“ weiter daran
+  const [{ own, base, initial, linked }] = useState(() => {
+    const own = overriddenFields(o);
+    const base = eventValues(ev, `${berlin(o.start_at, DAY)}T${berlin(o.start_at, CLOCK)}`);
+    const has = (k: SharedField) => own.includes(k);
+    // Ort und Treffen zusammen lesen: Vor 0.8.7 stand der Link im Ort
+    const meeting = has('meeting') ? o.meeting_override : ev.meeting ? JSON.stringify(ev.meeting) : null;
+    const where = meetingAndPlace({ meeting, location: has('location') ? o.location_override : ev.location });
+    const initial: EventValues = {
+      ...base,
+      title: o.title,
+      duration_min: Math.round((Date.parse(o.end_at) - Date.parse(o.start_at)) / 60_000),
+      ...(base.video === undefined ? { location: (has('location') ? o.location_override : ev.location) ?? '' } : { location: where.place ?? '', video: meetingText(where.meeting) }),
+      ...(has('location') ? { place_id: null } : {}),
+      ...(has('description') ? { description: o.description_override ?? '' } : {}),
+      ...(has('capacity') ? { capacity: String(o.capacity_override) } : {}),
+      ...(has('guests') ? { allow_guests: !!o.allow_guests, max_guests: o.max_guests ?? 1 } : {}),
+      ...(has('responsible_ids') ? { responsible_ids: jsonIds(o.occ_responsible_ids) } : {}),
+      // Zusagebeginn und Frist gelten für die ganze Serie
+      ...(once ? {} : { rsvp_opens: undefined }),
+    };
+    return { own, base, initial, linked: !meeting && !!where.meeting };
+  });
   const [reason, setReason] = useState('');
-  const [origVideo] = useState(() => meetingText(meetingAndPlace(occ).meeting));
-  const [video, setVideo] = useState(origVideo);
-  const meet = useMeet(seriesVideo !== undefined, setVideo);
-  const newVideo = readInvitation(video);
-  const videoChanged = seriesVideo !== undefined && meetingText(newVideo) !== origVideo;
-  const videoBad = !!video.trim() && !newVideo;
+  const [open, setOpen] = useState(cancelOpen);
   const [error, setError] = useState<string | null>(null);
-  // Gäste nur dieses Termins (F-RSVP-04, A4): wie das Event, erlaubt mit eigener Höchstzahl oder keine
-  const guestsOn = useModule('guests');
-  const [guests, setGuests] = useState<GuestMode>(guestMode(occ));
-  const [maxGuests, setMaxGuests] = useState(String(occ.max_guests_override ?? occ.event_max_guests ?? 1));
-  const [origGuests] = useState({ mode: guests, max: maxGuests });
-  const guestsChanged = guests !== origGuests.mode || (guests === 'on' && maxGuests !== origGuests.max);
-  useDraftGuard({ date, time, duration, name, reason, video, guests, maxGuests });
-  const inherited = occ.event_allow_guests
-    ? tr('calendar.form.guestsStateOn', { count: occ.event_max_guests ?? 1 })
-    : tr('calendar.form.guestsStateOff');
-  const run = (cmd: string, payload: object, after = onDone) =>
-    runOnline(auth, cmd, { occurrence_id: id, ...payload }).then(after).catch((e) => setError(errorText(e)));
-  const initial = { date, time, duration };
-  const [orig] = useState(initial);
-  const startOk = isDateValue(date) && isTime(time);
-  const endError = durationError(tr, duration);
-  const divided = { gap: 10, paddingTop: 14, borderTopWidth: 1, borderTopColor: t.divider };
+  useDraftGuard(reason);
+  const run = (cmd: string, payload: object, after = onDone) => runOnline(auth, cmd, { occurrence_id: o.id, ...payload }).then(after).catch((e) => setError(errorText(e)));
 
+  // Einmalig: Titel und Zeit bleiben am Termin, ebenso, was dort schon abweicht. Das Event bekommt dafür seine alten Werte;
+  // „ohne Grenze“ braucht beide, denn am Termin heißt leer „wie das Event“.
+  const eventFields = (v: EventValues) => {
+    const kept = own.filter((k) => k !== 'capacity' || v.capacity).map((k) => takeField(k, base));
+    return { ...toFields(Object.assign({ ...v }, ...kept)), title: ev.title, local_start: ev.local_start, duration_min: ev.duration_min };
+  };
+  const save = async (v: EventValues) => {
+    setError(null);
+    const after = occurrenceValues(v);
+    const { update, responsibles } = occurrenceChange(occurrenceValues(initial), after, occurrenceValues(base), once ? own : undefined);
+    // Ein Link im Ort der Serie ginge mit einem eigenen Ort verloren
+    if (update && linked && typeof update.location === 'string' && !('meeting' in update)) update.meeting = after.meeting;
+    try {
+      const fields = eventFields(v);
+      if (once && draftChanged(eventFields(initial), fields)) {
+        const body = { scope: 'all', occurrence_id: o.id, fields };
+        const { generation } = await auth.apiSend<Preview>('POST', `/api/v1/events/${ev.id}/preview-change`, body);
+        await runOnline(auth, 'event.update', { event_id: ev.id, generation, ...body }, intent);
+      }
+      // Beide setzen Werte statt sie zu verändern: Scheitert einer, wiederholt „Speichern“ das Ganze ohne Schaden
+      if (update) await runOnline(auth, 'occurrence.update', { occurrence_id: o.id, ...update });
+      if (responsibles) await runOnline(auth, 'occurrence.set_responsibles', { occurrence_id: o.id, member_ids: responsibles });
+      onDone();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
+  const cancelLabel = tr('calendar.cancelOne', { one: E.one });
   return (
-    <DetailScreen testID="edit-single" title={single ? tr('calendar.editOne', { one: E.one }) : tr('calendar.editOnlyThis', { thisAcc: E.this.acc })} back={`/events/${id}`}>
+    <DetailScreen testID="edit-single" title={once ? tr('calendar.editOne', { one: E.one }) : tr('calendar.editOnlyThis', { thisAcc: E.this.acc })} back={`/events/${o.id}`}>
       <View style={{ gap: 18 }}>
         {summary}
-        {error ? <Text testID="edit-error" style={{ fontSize: FS.md, color: t.danger }}>{error}</Text> : null}
-        <Field label={tr('calendar.titleField')} value={name} onChange={setName} testID="occ-title" />
-        <DateField label={tr('calendar.date')} value={date} onChange={setDate} testID="occ-date" error={isDateValue(date) ? null : tr('calendar.pickDay')} />
-        <TimeFields prefix="occ" date={date} time={time} duration={duration} onTime={setTime} onDuration={setDuration} />
-        {seriesVideo === undefined ? null : <VideoField testID="occ-video" meet={meet} value={video} onChange={setVideo} />}
-        {guestsOn ? (
-          <View testID="occ-guests" style={{ gap: 6 }}>
-            <SubLabel>{tr('calendar.form.guestsThis', { thisDat: E.this.dat })}</SubLabel>
-            <Choice
-              value={guests}
-              onChange={setGuests}
-              testID="occ-guests"
-              options={[
-                ['event', tr('calendar.form.guestsInherit', { state: inherited })],
-                ['on', tr('calendar.form.guestsOn')],
-                ['off', tr('calendar.form.guestsOff')],
-              ]}
-            />
-            {guests === 'on' ? (
-              <>
-                <SubLabel>{tr('calendar.maxGuests')}</SubLabel>
-                <Choice value={maxGuests} options={[['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]} onChange={setMaxGuests} testID="occ-max-guests" cols={4} />
-              </>
-            ) : null}
-            <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.form.guestsThisHelp', { thisAcc: E.this.acc })}</Text>
-          </View>
-        ) : null}
-        {!single ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.form.singleNote', { other: E.other })}</Text> : null}
-        <Button
-          testID="occ-save"
-          label={tr('common.save')}
-          style={{ minHeight: 52 }}
-          disabled={!startOk || !!endError || videoBad || meet.creating}
-          onPress={() =>
-            run('occurrence.update', {
-              ...(name !== title ? { title: name } : {}),
-              // wie die Serie: Abweichung aufheben; leer: dieses Mal keins
-              ...(videoChanged ? { meeting: meetingText(newVideo) === seriesVideo ? null : (newVideo ?? false) } : {}),
-              ...(guestsChanged ? guestPayload(guests, maxGuests) : {}),
-              // Zeit nur senden, wenn geändert: sonst gälte der Termin als einzeln verschoben (F-EVT-04 AK1)
-              ...(date !== orig.date || time !== orig.time || duration !== orig.duration
-                ? { local_start: `${date}T${time}:00`, duration_min: duration }
-                : {}),
-            })
-          }
-        />
-        {onDetails ? (
-          <RadioCard testID="occ-details" radio={false} trailing={<ChevronRight size={18} color={t.muted} strokeWidth={2.2} />} title={tr('calendar.form.details')} help={tr('calendar.form.detailsHelp', { groups })} selected={false} onPress={() => leave(onDetails)} />
-        ) : null}
-        <View testID="occ-cancel-section" style={divided}>
-          <Text accessibilityRole="header" style={{ fontSize: FS.lg + 1, fontWeight: '700', color: t.text }}>
-            {cancelled ? tr('calendar.isCancelled', { theNom: cap(E.the.nom) }) : tr('calendar.cancelOne', { one: E.one })}
-          </Text>
+        {once ? null : <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>{tr('calendar.form.singleNote', { other: E.other })}</Text>}
+        <EventForm initial={initial} once={once} series={once ? undefined : base} error={error} submitLabel={tr('common.save')} onSubmit={(v) => void save(v)} />
+        <View testID="occ-cancel-section" style={{ gap: 10 }}>
           {cancelled ? (
-            <Button testID="occ-uncancel" kind="secondary" label={tr('calendar.uncancel')} onPress={() => run('occurrence.uncancel', {})} style={{ minHeight: 48 }} />
-          ) : (
             <>
-              <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>{tr('calendar.form.cancelHelp', { theNom: cap(E.the.nom) })}</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {SUGGESTIONS.map((s) => {
-                  const label = tr(`calendar.suggestions.${s}`);
-                  return <Chip key={s} label={label} selected={reason === label} onPress={() => setReason(label)} />;
-                })}
-              </View>
-              <Field label={tr('calendar.reason')} help={tr('calendar.reasonHelp')} value={reason} onChange={setReason} testID="occ-reason" />
-              <Button testID="occ-cancel" kind="secondary" color={t.signal} label={tr('calendar.cancelOne', { one: E.one })} disabled={!reason.trim()} onPress={() => run('occurrence.cancel', { reason: reason.trim() })} style={{ minHeight: 52 }} />
+              <Text accessibilityRole="header" style={{ fontSize: FS.lg + 1, fontWeight: '700', color: t.text }}>{tr('calendar.isCancelled', { theNom: cap(E.the.nom) })}</Text>
+              <Button testID="occ-uncancel" kind="secondary" label={tr('calendar.uncancel')} onPress={() => run('occurrence.uncancel', {})} style={{ minHeight: 48 }} />
             </>
+          ) : (
+            <Group>
+              <FormRow id="cancel" label={cancelLabel} value={tr('calendar.form.cancelRow')} open={open} onToggle={() => setOpen(!open)}>
+                <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>{tr('calendar.form.cancelHelp', { theNom: cap(E.the.nom) })}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {SUGGESTIONS.map((s) => {
+                    const label = tr(`calendar.suggestions.${s}`);
+                    return <Chip key={s} label={label} selected={reason === label} onPress={() => setReason(label)} />;
+                  })}
+                </View>
+                <Field label={tr('calendar.reason')} help={tr('calendar.reasonHelp')} value={reason} onChange={setReason} testID="occ-reason" />
+                <Button testID="occ-cancel" kind="secondary" color={t.signal} label={cancelLabel} disabled={!reason.trim()} onPress={() => run('occurrence.cancel', { reason: reason.trim() })} style={{ minHeight: 52 }} />
+              </FormRow>
+            </Group>
           )}
-        </View>
-        <View style={[divided, { alignItems: 'flex-start' }]}>
-          <ConfirmButton testID="occ-delete" label={tr('calendar.deleteOnly', { one: E.one })} confirm={tr('calendar.deleteForever', { one: E.one })} onPress={() => run('occurrence.delete', {}, () => router.replace('/calendar'))} />
+          <View style={{ alignItems: 'flex-start' }}>
+            <ConfirmButton testID="occ-delete" label={tr('calendar.deleteOnly', { one: E.one })} confirm={tr('calendar.deleteForever', { one: E.one })} onPress={() => run('occurrence.delete', {}, () => router.replace('/calendar'))} />
+          </View>
         </View>
       </View>
     </DetailScreen>

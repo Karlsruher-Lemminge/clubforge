@@ -45,6 +45,7 @@ export * from './maintenance';
 export * from './link-preview';
 export * from './markdown';
 export * from './meeting';
+export * from './occurrence-edit';
 export * from './member-source';
 export * from './month';
 export * from './native-push';

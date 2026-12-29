@@ -1,6 +1,6 @@
 # clubforge – Darstellung: Aufbau, Vereinsmarke und persönliche Einstellungen
 
-> Status: **v1.2** · Stand: 2026-10-26 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und § 5.1 (Manifest)
+> Status: **v1.6** · Stand: 2026-12-29 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und § 5.1 (Manifest)
 >
 > Entwurf: Design-Leinwand „clubforge Interface“, Variante A „Startblock“ (53 Bildschirme, App und Verwaltung,
 > 2026-10-22), nicht im Repo.
@@ -120,14 +120,20 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
 ### 1.3 Termin anlegen und bearbeiten
 
 - **Eine Seite, Zeilen mit Wert:** oben Titel und die Vorlagen aus eigenen früheren Terminen als Leiste kompakter
-  Kacheln, darunter die Zeilen Wann, Wo und Für wen, dann unter „Optional“ Wiederholung, Zusagen (Plätze, Warteliste,
-  Frist), Verantwortlich, Beschreibung und Weitere („Vielleicht“, Teilnehmerliste, Gäste, Mindestzahl). Jede Zeile
+  Kacheln, darunter die Zeilen Wann, Wo, Für wen, Verantwortlich und Gäste, dann unter „Mehr“ Wiederholung, Zusagen
+  (Plätze, Warteliste, Frist), Beschreibung und Weitere („Vielleicht“, Teilnehmerliste, Mindestzahl). Jede Zeile
   zeigt ihren aktuellen Wert und klappt beim Antippen auf. Offen ist „Wann“ und, was zum Anlegen fehlt (Ort leer, keine
   Gruppe gewählt); die Vorgaben des Vereins gelten ohne Öffnen.
 - **Jede Angabe einmal:** Tag (14 Tage), Beginn und Dauer als Schnellwahl. Die Felder des Systems für Datum, Beginn und
   Ende erscheinen erst über „Anderer Tag“, „Andere Zeit“ oder „Ende wählen“ (oder wenn der Wert nicht in der
   Schnellwahl liegt, etwa ein mehrtägiger Termin). Plätze als „ohne Grenze“, 8, 12, 16, 20 und „Andere Zahl“; die
   Warteliste nur mit Grenze. Wiederholung zuerst „Einmalig, Wöchentlich, Täglich“, die übrigen über „Mehr …“.
+- **Gäste:** ein Zähler von 0 bis 10 je Zusage, 0 heißt keine.
+- **Bearbeiten wie Anlegen:** Ein einmaliger Termin hat dieselbe Seite ohne Wiederholung, darunter „Absagen“ (zugeklappt)
+  und „Löschen“. „Nur dieser Termin“ einer Serie zeigt, was je Termin abweichen darf (F-EVT-04 AK1): Ort,
+  Verantwortliche, Gäste, Plätze, Beschreibung. Jede Zeile sagt „wie in der Serie“ oder „abweichend von der Serie“; dann führt
+  „Wieder wie in der Serie“ zurück. Hat die Serie ein Limit, kann ein einzelner Termin eine andere Zahl haben, aber nicht
+  „ohne Grenze“.
 - **Fester Fuß:** Zusammenfassung (oder der Grund, warum noch nicht angelegt werden kann) und „Anlegen“ bleiben beim
   Scrollen stehen; gesperrt ist „Anlegen“ grau, auch im Standard.
 
@@ -245,3 +251,4 @@ Verein selbst; ihre Dateien liegen nur auf dessen Server, nie im Repo oder im ge
 | 1.3 | 2026-12-22 | Startseite „Heute“, Reiter „Verein“, Kalender ohne fremde Blöcke, Filter „Ohne Antwort“ (SPEC.md F-HOME) |
 | 1.4 | 2026-12-26 | Unterseiten mit heller Kopfzeile, Listen nach Tag und Buchstabe, Gruppen in zwei Reitern, Neuigkeit mit Zielgruppe zuerst, Suche vor dem Tippen |
 | 1.5 | 2026-12-26 | Ansicht „Minimalistisch“ entfällt (§ 3.1), „Gut lesbar“ bleibt |
+| 1.6 | 2026-12-29 | Termin bearbeiten auf einer Seite wie das Anlegen, Gäste als Zähler, Verantwortliche und Gäste nicht mehr unter „Mehr“ (§ 1.3) |

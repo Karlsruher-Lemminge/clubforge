@@ -302,7 +302,7 @@ Als Person mit `EVENT_CREATE` lege ich einen Termin oder eine Serie an.
 
 **F-EVT-04: Serie: einzelnen Termin ändern oder absagen**
 Als Verantwortliche:r ändere ich nur diesen einen Termin.
-- AK1: „Nur diesen Termin“: Beginn und Ende, Titel, Ort, Beschreibung, Verantwortliche und Teilnehmerlimit lassen sich für einen Termin überschreiben. Der Termin wird als „geändert“ gekennzeichnet.
+- AK1: „Nur diesen Termin“: Beginn und Ende, Titel, Ort, Beschreibung, Verantwortliche, Teilnehmerlimit und Gäste lassen sich für einen Termin überschreiben. Der Termin wird als „geändert“ gekennzeichnet.
 - AK2: Ein **verschobener** Termin behält seine Identität: Zusagen, Chat und Mitfahrten bleiben erhalten. Alle mit Zusage oder Mitfahrt werden benachrichtigt.
 - AK3: **Absagen** mit Pflicht-Grund (≤ 200 Zeichen, Vorschläge: „Feiertag“, „Halle belegt“, „Wetter“, „Trainer:in krank“). Alle mit Zusage, Wartelistenplatz oder Mitfahrt werden benachrichtigt (§ 5). Mitfahrten werden automatisch als „Termin abgesagt“ markiert.
 - AK4: Eine Absage lässt sich rückgängig machen. Die Zusagen leben dann wieder auf, und die Betroffenen werden erneut benachrichtigt.

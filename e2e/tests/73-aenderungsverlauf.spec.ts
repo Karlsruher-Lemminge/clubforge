@@ -18,8 +18,8 @@ test('Tom ändert den Titel und sieht es im Verlauf, Mia nicht', async ({ browse
   await tom.page.getByTestId('occ-history-sheet-close').click();
 
   await occMenu(tom.page, 'occ-edit');
-  await tom.page.getByTestId('occ-title').fill(`${TITLE} neu`);
-  await tom.page.getByTestId('occ-save').click();
+  await tom.page.getByTestId('ev-title').fill(`${TITLE} neu`);
+  await tom.page.getByTestId('ev-submit').click();
   await expect(tom.page.getByTestId('occurrence')).toContainText(`${TITLE} neu`, { timeout: 30_000 });
   await occMenu(tom.page, 'occ-history');
   const entry = tom.page.getByTestId('occ-history-entry');

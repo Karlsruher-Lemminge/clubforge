@@ -41,8 +41,8 @@ test('Termine eines Dienstkontos: erscheinen mit Namen, eine Änderung von Hand 
   await occMenu(page, 'occ-edit');
   await expect(page.getByTestId('event-source')).toContainText(name);
   await expect(page.getByTestId('event-source-hand')).toHaveCount(0);
-  await page.getByTestId('occ-title').fill(byHand);
-  await page.getByTestId('occ-save').click();
+  await page.getByTestId('ev-title').fill(byHand);
+  await page.getByTestId('ev-submit').click();
   await expect(page.getByText(byHand).first()).toBeVisible({ timeout: 30_000 });
 
   const kept = await put('Marktplatz');
