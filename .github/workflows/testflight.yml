@@ -3,8 +3,6 @@ name: testflight
 # iOS-App nach TestFlight (docs/app-store.md, apps/mobile/fastlane/Fastfile). Nur von Hand: Jeder Lauf legt einen Build in
 # App Store Connect ab. `status` liest nur, `build` baut und signiert ohne Hochladen.
 on:
-  push:
-    branches: [feat/testflight-ci]
   workflow_dispatch:
     inputs:
       schritt:
@@ -25,7 +23,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 120
     env:
-      SCHRITT: ${{ inputs.schritt || 'upload' }}
+      SCHRITT: ${{ inputs.schritt }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
