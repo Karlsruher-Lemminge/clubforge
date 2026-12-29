@@ -48,7 +48,8 @@ test('Ganztägig: mehrere Tage anlegen, Titel ändern, der Termin bleibt ganztä
   const { occ } = await eventOf(title);
   await openOccurrence(t, occ);
   await occMenu(t, 'occ-edit');
-  await expect(t.getByTestId('edit-summary')).toContainText('ganztägig');
+  await expect(t.getByTestId('ev-all-day')).toHaveAttribute('aria-checked', 'true');
+  await expect(t.getByTestId('ev-time')).toHaveCount(0);
   await expect(t.getByTestId('ev-last-day')).toHaveValue(inDays(7));
   await openFormRow(t, 'where');
   await t.getByTestId('ev-location').fill('Zeltplatz');
@@ -92,15 +93,18 @@ test('Vorlage: fragt nach, bevor sie Ausgefülltes ersetzt', async ({ browser })
   await newEvent(t, title, inDays(6));
   await t.getByTestId('ev-time').fill('18:00');
   await create(t);
-  const { id } = await eventOf(title);
+  await eventOf(title);
 
   await t.getByTestId('event-new-btn').click();
   await openFormRow(t, 'template');
-  const tile = t.locator(`[data-testid$="${id}"]`).first();
+  // Es stehen nur die drei neuesten da; nach anderen Tests ist der eben angelegte nicht unbedingt dabei
+  const tile = t.getByTestId('ev-templates').locator('[data-testid^="template-"]').first();
+  const picked = (await tile.getAttribute('data-testid'))!.slice('template-'.length);
+  const [{ title: from }] = await ownerSql<{ title: string }>('SELECT title FROM event WHERE id = $1', [picked]);
   // Leeres Formular: ohne Rückfrage
   await tile.click();
   await expect(t.getByTestId('template-ask')).toHaveCount(0);
-  await expect(t.getByTestId('ev-title')).toHaveValue(title);
+  await expect(t.getByTestId('ev-title')).toHaveValue(from);
 
   await t.getByTestId('ev-title').fill('Selbst getippt');
   await openFormRow(t, 'template');
@@ -110,7 +114,7 @@ test('Vorlage: fragt nach, bevor sie Ausgefülltes ersetzt', async ({ browser })
   await expect(t.getByTestId('ev-title')).toHaveValue('Selbst getippt');
   await tile.click();
   await t.getByTestId('template-take').click();
-  await expect(t.getByTestId('ev-title')).toHaveValue(title);
+  await expect(t.getByTestId('ev-title')).toHaveValue(from);
   await ctx.close();
 });
 
@@ -162,6 +166,7 @@ test('Profil: Getipptes ist auch zugeklappt zu sehen, Verlassen fragt nach', asy
   await m.goto('/profile/edit');
   await m.getByTestId('pf-display-name-open').click();
   const name = m.getByTestId('pf-display-name-input');
+  await expect(name).not.toHaveValue('');
   const before = await name.inputValue();
   await name.fill(`${before} X`);
   await m.getByTestId('pf-display-name-open').click();

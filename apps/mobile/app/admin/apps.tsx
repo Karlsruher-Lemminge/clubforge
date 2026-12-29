@@ -169,7 +169,7 @@ function AppPanel({
     if (r) onSecret(r.client_secret);
   };
   const id = `admin-app-${app.id}`;
-  // `null` bzw. fehlend: wie gespeichert. Was gespeichert ist, fällt aus dem Entwurf; scheitert ein Teil, bleibt nur der stehen
+  // `null` bzw. fehlend: wie gespeichert. Was gespeichert ist, fällt aus dem Entwurf; scheitert ein Teil, bleibt der stehen
   const [form, setForm] = useState<AppDraft | null>(null);
   const [access, setAccess] = useState<Access | null>(null);
   const [roleAccess, setRoleAccess] = useState<Record<string, Access>>({});
@@ -193,17 +193,17 @@ function AppPanel({
     wasOpen.current = open;
   }, [open]);
   const save = async () => {
+    // Erst mit dem neuen Stand vom Server fällt der Entwurf weg, sonst blitzte der alte kurz auf
+    const done: (() => void)[] = [];
     const ok = await a.wrap(async () => {
-      if (formChanged) await auth.apiSend('PUT', url, value).then(() => setForm(null));
-      if (accessChanged) await auth.apiSend('PUT', `${url}/access`, access).then(() => setAccess(null));
-      for (const r of roles) {
-        await auth.apiSend('PUT', `${url}/roles/${r.id}/access`, roleAccess[r.id]);
-        setRoleAccess(({ [r.id]: _, ...rest }) => rest);
-      }
+      if (formChanged) await auth.apiSend('PUT', url, value).then(() => done.push(() => setForm(null)));
+      if (accessChanged) await auth.apiSend('PUT', `${url}/access`, access).then(() => done.push(() => setAccess(null)));
+      for (const r of roles) await auth.apiSend('PUT', `${url}/roles/${r.id}/access`, roleAccess[r.id]).then(() => done.push(() => setRoleAccess(({ [r.id]: _, ...rest }) => rest)));
       return true;
     }, tr('apps.admin.saved'));
-    if (ok) setSaved((n) => n + 1);
     await reload();
+    done.forEach((drop) => drop());
+    if (ok) setSaved((n) => n + 1);
   };
   return (
     <Panel testID={id} style={{ gap: 0, padding: 0 }}>

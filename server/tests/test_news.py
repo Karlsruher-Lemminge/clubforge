@@ -229,9 +229,9 @@ def test_club_admin_deletes_foreign_post_and_it_is_audited(client, owner):
     ok(cmd(client, TOM, "news.delete", {"news_post_id": str(own)}))  # eigene: kein Eintrag
     with owner.begin() as c:
         rows = c.execute(text("SELECT target_id, actor_id, action, before FROM audit_log WHERE target_id IN (:a, :b)"),
-                         {"a": str(nid), "b": str(own)}).all()
-        c.execute(text("DELETE FROM audit_log WHERE target_id = :a"), {"a": str(nid)})
-    assert [(str(x.target_id), str(x.actor_id), x.action) for x in rows] == [(str(nid), str(ADA), "news.delete")]
+                         {"a": nid, "b": own}).all()
+        c.execute(text("DELETE FROM audit_log WHERE target_id = :a"), {"a": nid})
+    assert [(x.target_id, x.actor_id, x.action) for x in rows] == [(nid, ADA, "news.delete")]
     assert rows[0].before["author_id"] == str(TOM)
 
 
