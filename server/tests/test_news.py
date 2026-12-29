@@ -220,6 +220,21 @@ def test_update_published_emits_updated_without_notification(client, owner):
     assert cmd(client, TOM, "news.update", {**upd, "publish": "draft"}).status_code == 409
 
 
+def test_club_admin_deletes_foreign_post_and_it_is_audited(client, owner):
+    nid, r = create(TOM, client, publish="now")
+    ok(r)
+    ok(cmd(client, ADA, "news.delete", {"news_post_id": str(nid)}))
+    own, r = create(TOM, client, publish="now")
+    ok(r)
+    ok(cmd(client, TOM, "news.delete", {"news_post_id": str(own)}))  # eigene: kein Eintrag
+    with owner.begin() as c:
+        rows = c.execute(text("SELECT target_id, actor_id, action, before FROM audit_log WHERE target_id IN (:a, :b)"),
+                         {"a": str(nid), "b": str(own)}).all()
+        c.execute(text("DELETE FROM audit_log WHERE target_id = :a"), {"a": str(nid)})
+    assert [(str(x.target_id), str(x.actor_id), x.action) for x in rows] == [(str(nid), str(ADA), "news.delete")]
+    assert rows[0].before["author_id"] == str(TOM)
+
+
 def test_delete_removes_comments_and_reactions(client, owner):
     nid, r = create(TOM, client, publish="now")
     ok(r)

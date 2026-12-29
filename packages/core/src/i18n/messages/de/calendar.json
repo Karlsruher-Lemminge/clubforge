@@ -220,7 +220,12 @@
     "withGuests": {
       "one": "davon {count} Gast",
       "other": "davon {count} Gäste"
-    }
+    },
+    "reminderNoPush": "Kommt nur als Push, und Push ist auf diesem Gerät aus.",
+    "reminderNoPushRule": "Kommt nicht: Push für Erinnerungen hast du ausgeschaltet.",
+    "reminderPushOpen": "Push einschalten",
+    "reminderSettingsOpen": "Benachrichtigungen öffnen",
+    "setBy": "eingetragen von {name}"
   },
   "ofCapacity": " von {capacity}",
   "goingWord": " dabei",
@@ -567,5 +572,15 @@
     "retry": "Noch einmal versuchen"
   },
   "notVisibleTitle": "{^thisAcc} gibt es (für dich) nicht",
-  "emptyRangeTitle": "{^none} in Sicht"
+  "emptyRangeTitle": "{^none} in Sicht",
+  "answerFor": {
+    "open": "Für andere antworten",
+    "help": "Die Person bekommt Bescheid. Auch nach der Anmeldefrist möglich.",
+    "search": "Person suchen",
+    "placeholder": "Name eingeben",
+    "noReply": "Noch keine Antwort",
+    "none": "Niemand gefunden.",
+    "startSearch": "Such nach einem Namen.",
+    "answerOf": "Antwort von {name}"
+  }
 }

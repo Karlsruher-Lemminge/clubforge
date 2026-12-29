@@ -268,7 +268,10 @@
     "noName": "Noch ohne Namen",
     "saveName": "Namen speichern",
     "people": "Personen",
-    "peopleCount": "{count} von höchstens {max}"
+    "peopleCount": "{count} von höchstens {max}",
+    "topicName": "{^topic.one} umbenennen",
+    "topicField": "Betreff",
+    "saveTopic": "Betreff speichern"
   },
   "jump": {
     "loading": "Die Nachricht wird geladen …",

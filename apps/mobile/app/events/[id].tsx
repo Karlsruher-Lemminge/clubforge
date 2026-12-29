@@ -4,6 +4,7 @@
  * selten gebraucht wird, steht im Menü „…“ (`OccurrenceMenu`). Am Desktop steht die Karte in einer zweiten Spalte.
  */
 import {
+  effectiveChannel,
   eventChatId,
   eventDefaultsOf,
   fmtTerms,
@@ -25,14 +26,18 @@ import {
   useEventChatPreview,
   useEventNotificationPref,
   useMemberNames,
+  useNotificationPrefs,
+  useNowIso,
   useOccurrence,
   useRides,
 } from '../../src/data';
 import { useI18n } from '../../src/i18n';
+import { useNotificationMatrix } from '../../src/notification-summary';
+import { usePushHere } from '../../src/push-here';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Bell, Check, MessageCircle, Repeat } from '../../src/ui/icons';
-import { Badge, Group, GroupChips, Loading, NavyHeader, Screen, StatusPill, SwitchRow, Text } from '../../src/ui/kit';
+import { Badge, Button, Group, GroupChips, Loading, NavyHeader, Screen, StatusPill, SwitchRow, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
 import { AttendanceSection, MyAttendance } from '../../src/ui/attendance';
 import { AttachmentsInProgress, OccurrenceAttachments, type OccurrenceFiles, OccurrenceMaps, useOccurrenceFiles } from '../../src/ui/occurrence-attachments';
@@ -279,15 +284,28 @@ function Reminders({ o }: { o: OccurrenceRow }) {
   const E = useAllTerms().event;
   const [open, setOpen] = useState(false);
   const reminderDefault = eventDefaultsOf(useClubConfig()).reminder_min;
+  const now = useNowIso(60_000);
   const pref = useEventNotificationPref(o.event_id);
   const value = pref.reminderMin ?? reminderDefault;
   const divider = { borderTopWidth: 1, borderTopColor: t.divider };
+  // Erinnerungen kommen im Standard nur als Push: Ist er aus, verspräche die Zeile etwas, das nie kommt
+  const here = usePushHere();
+  const { matrix } = useNotificationMatrix();
+  const prefs = useNotificationPrefs();
+  const rule = matrix.find((r) => r.key === 'reminder');
+  const channel = (c: 'push' | 'mail' | 'bell') => !!rule && effectiveChannel(rule, prefs.data.find((p) => p.event_type === 'reminder'), c);
+  const silent = value === 0 || o.end_at <= now || prefs.isLoading || !rule || channel('mail') || channel('bell') ? null : !channel('push') ? 'rule' : here === 'off' || here === 'unsupported' ? 'device' : null;
   return (
     <View testID="event-notify">
-      <CardRow testID="event-reminder" icon={Bell} title={tr('calendar.detail.reminderIs', { when: tr(`calendar.reminder.${value}`) })} expanded={open} onPress={() => setOpen(!open)} />
+      <CardRow testID="event-reminder" icon={Bell} title={tr('calendar.detail.reminderIs', { when: tr(`calendar.reminder.${value}`) })} subtitle={silent ? <Text testID="event-reminder-silent" style={{ fontSize: FS.sm, color: t.muted }}>{tr(silent === 'rule' ? 'calendar.detail.reminderNoPushRule' : 'calendar.detail.reminderNoPush')}</Text> : undefined} expanded={open} onPress={() => setOpen(!open)} />
       {open ? (
         <View accessibilityRole="radiogroup" accessibilityLabel={tr('calendar.detail.reminder')} style={{ paddingLeft: 50, paddingRight: 14, paddingBottom: 8 }}>
           <Text style={{ fontSize: FS.sm, color: t.muted, paddingBottom: 6 }}>{tr('calendar.detail.reminderHelp')}</Text>
+          {silent ? (
+            <View style={{ alignSelf: 'flex-start', paddingBottom: 8 }}>
+              <Button testID="event-reminder-push" kind="secondary" label={tr(silent === 'rule' ? 'calendar.detail.reminderSettingsOpen' : here === 'off' ? 'calendar.detail.reminderPushOpen' : 'notify.pushHere.openDevices')} onPress={() => router.push(silent === 'rule' ? '/profile/notifications' : '/profile/devices')} />
+            </View>
+          ) : null}
           {REMINDER_OPTIONS.map((r) => {
             const on = r.min === value;
             const text = tr(`calendar.reminder.${r.min}`);

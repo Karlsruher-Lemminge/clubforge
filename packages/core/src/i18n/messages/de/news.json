@@ -95,5 +95,6 @@
   },
   "emptyRead": "Hier erscheinen Ankündigungen aus dem Verein.",
   "emptyWrite": "Mit „Schreiben“ oben informierst du andere.",
-  "notFoundTitle": "Neuigkeit nicht gefunden"
+  "notFoundTitle": "Neuigkeit nicht gefunden",
+  "deleteOther": "Als Vereins-Admin kannst du diesen Beitrag von {name} löschen, samt Kommentaren und Anhängen."
 }

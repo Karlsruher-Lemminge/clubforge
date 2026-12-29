@@ -191,5 +191,12 @@
   "service_events_blocked": "Programm hat zu viele Termine geändert (Vereins-Admins)",
   "plugin_token_expiring": "Zugang eines Plugins läuft ab (Vereins-Admins)",
   "plugin_submission": "Einsendung aus einem öffentlichen Formular, die ich prüfen soll",
-  "assistant_connected": "Neuer Assistent oder neue App mit Zugriff"
+  "assistant_connected": "Neuer Assistent oder neue App mit Zugriff",
+  "pushHere": {
+    "off": "Push ist auf diesem Gerät aus",
+    "offBody": "Was unten Push heißt, kommt hier nicht an. Glocke und Mail gehen weiter.",
+    "unsupported": "Push geht auf diesem Gerät nicht",
+    "open": "Push einschalten",
+    "openDevices": "Geräte ansehen"
+  }
 }

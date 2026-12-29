@@ -706,7 +706,8 @@
       "poll": "Umfragen",
       "web_calendar": "Kalender für die Website",
       "google_groups": "Google-Gruppen",
-      "second_factor": "Zweiter Schritt"
+      "second_factor": "Zweiter Schritt",
+      "news": "Neuigkeiten"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -862,7 +863,8 @@
       "second_factor_reset": "Zweiter Schritt zurückgesetzt",
       "second_factor_codes": "Neue Ersatzcodes erstellt",
       "second_factor_code_used": "Mit Ersatzcode angemeldet",
-      "place_unarchive": "Ort wieder angeboten"
+      "place_unarchive": "Ort wieder angeboten",
+      "news_delete": "Neuigkeit gelöscht"
     },
     "field": {
       "name": "Name",
@@ -984,7 +986,14 @@
     "noNotice": "Kein Hinweis sichtbar.",
     "noticeNoExpiry": "{level}, ohne Ablauf",
     "evening": "Heute Abend, 20 bis 22 Uhr",
-    "morning": "Morgen früh, 6 bis 8 Uhr"
+    "morning": "Morgen früh, 6 bis 8 Uhr",
+    "edit": "Ändern",
+    "editTitle": "Wartungsfenster ändern",
+    "updated": "Wartungsfenster geändert.",
+    "endDay": "Endet am",
+    "endBefore": "Das Ende liegt vor dem Beginn.",
+    "endPast": "Das Ende liegt in der Vergangenheit.",
+    "tooLong": "Höchstens 7 Tage."
   },
   "reports": {
     "title": "Meldungen",

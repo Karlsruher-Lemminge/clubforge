@@ -220,7 +220,12 @@
     "withGuests": {
       "one": "including {count} guest",
       "other": "including {count} guests"
-    }
+    },
+    "reminderNoPush": "Only sent as a push notification, and push is off on this device.",
+    "reminderNoPushRule": "Won't arrive: you turned off push for reminders.",
+    "reminderPushOpen": "Turn on push",
+    "reminderSettingsOpen": "Open notifications",
+    "setBy": "entered by {name}"
   },
   "ofCapacity": " of {capacity}",
   "goingWord": " going",
@@ -567,5 +572,15 @@
     "retry": "Try again"
   },
   "notVisibleTitle": "{^thisAcc} does not exist (for you)",
-  "emptyRangeTitle": "{^none} coming up"
+  "emptyRangeTitle": "{^none} coming up",
+  "answerFor": {
+    "open": "Reply for others",
+    "help": "They will be notified. Also possible after the reply deadline.",
+    "search": "Find a person",
+    "placeholder": "Enter a name",
+    "noReply": "No reply yet",
+    "none": "Nobody found.",
+    "startSearch": "Search for a name.",
+    "answerOf": "Reply of {name}"
+  }
 }

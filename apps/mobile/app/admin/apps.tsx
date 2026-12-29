@@ -1,16 +1,17 @@
 /**
  * Verwaltung › Apps: eigene Apps des Vereins, die sich über clubforge anmelden (Server `clubforge/oidc/clients.py`). Je App
- * Adressen, Angaben, Freigabe und Rollen; das Geheimnis zeigt der Server genau einmal. Nur online.
+ * Adressen, Angaben, Freigabe und Rollen mit einem „Speichern“ am Ende; das Geheimnis zeigt der Server genau einmal.
+ * Nur online.
  */
 import { type Access, type AdminApp, APP_CLAIMS, APP_ICONS, APP_ROLE_KEY, type AppInput, appInput, draftChanged, NEW_APP, PERSONAL_RIGHTS, uriLines } from '@clubforge/core';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
 import { useIsClubAdmin } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { AccessTopic } from '../../src/ui/access-picker';
+import { AccessDraft } from '../../src/ui/access-picker';
 import { type AdminAction, AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
 import { ClosablePanel, ModuleOff, Topic } from '../../src/ui/admin-forms';
 import { leave, useLeaveGuard } from '../../src/ui/back';
@@ -98,7 +99,7 @@ export default function AppsAdmin() {
           )}
           {adding ? (
             <ClosablePanel testID="app-new" title={tr('apps.admin.addTitle')} onClose={() => leave(() => setAdding(false))}>
-              <AppForm acts={data.api_enabled} stored={NEW_APP} busy={a.busy} label={tr('apps.admin.create')} onSave={create} />
+              <NewApp acts={data.api_enabled} busy={a.busy} onSave={create} />
             </ClosablePanel>
           ) : null}
           {data.apps.length || adding ? null : <EmptyState testID="apps-admin-none" icon={AppWindow} title={tr('apps.admin.none')}>{tr('apps.admin.noneHelp')}</EmptyState>}
@@ -154,6 +155,7 @@ function AppPanel({
   onSecret: (value: string | null) => void;
   reload: () => Promise<void>;
 }) {
+  const t = useTheme();
   const { t: tr } = useI18n();
   const { auth } = useSession();
   const url = `${BASE}/${app.id}`;
@@ -167,6 +169,42 @@ function AppPanel({
     if (r) onSecret(r.client_secret);
   };
   const id = `admin-app-${app.id}`;
+  // `null` bzw. fehlend: wie gespeichert. Was gespeichert ist, fällt aus dem Entwurf; scheitert ein Teil, bleibt nur der stehen
+  const [form, setForm] = useState<AppDraft | null>(null);
+  const [access, setAccess] = useState<Access | null>(null);
+  const [roleAccess, setRoleAccess] = useState<Record<string, Access>>({});
+  const [saved, setSaved] = useState(0); // klappt die Freigaben nach dem Speichern zu
+  const stored = appInput(app);
+  const draft = form ?? draftOf(stored);
+  const value = tidy(draft);
+  const formChanged = !!form && draftChanged(tidy(draftOf(stored)), value);
+  const accessChanged = !!access && draftChanged(app.access, access);
+  const roles = app.roles.filter((r) => roleAccess[r.id] && draftChanged(r.access, roleAccess[r.id]));
+  const dirty = formChanged || accessChanged || roles.length > 0;
+  useLeaveGuard(open && dirty);
+  const drop = () => {
+    setForm(null);
+    setAccess(null);
+    setRoleAccess({});
+  };
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current && !open) drop(); // zugeklappt nach „Verwerfen“
+    wasOpen.current = open;
+  }, [open]);
+  const save = async () => {
+    const ok = await a.wrap(async () => {
+      if (formChanged) await auth.apiSend('PUT', url, value).then(() => setForm(null));
+      if (accessChanged) await auth.apiSend('PUT', `${url}/access`, access).then(() => setAccess(null));
+      for (const r of roles) {
+        await auth.apiSend('PUT', `${url}/roles/${r.id}/access`, roleAccess[r.id]);
+        setRoleAccess(({ [r.id]: _, ...rest }) => rest);
+      }
+      return true;
+    }, tr('apps.admin.saved'));
+    if (ok) setSaved((n) => n + 1);
+    await reload();
+  };
   return (
     <Panel testID={id} style={{ gap: 0, padding: 0 }}>
       <Topic
@@ -195,23 +233,26 @@ function AppPanel({
             {app.local ? <Hint>{tr('apps.admin.local')}</Hint> : null}
           </Section>
           <Group>
-            <AccessTopic testID={`${id}-access`} title={tr('apps.admin.access')} stored={app.access} busy={a.busy} onSave={(v) => act('PUT', '/access', tr('apps.admin.accessSaved'), v)} />
+            <AccessDraft key={saved} testID={`${id}-access`} title={tr('apps.admin.access')} value={access ?? app.access} onChange={setAccess} />
           </Group>
-          {/* Ein anderer gespeicherter Stand beginnt neu; Rollen und Freigaben lassen Getipptes stehen */}
-          <AppForm key={JSON.stringify(appInput(app))} acts={acts} stored={appInput(app)} busy={a.busy} label={tr('apps.admin.save')} onSave={(v) => act('PUT', '', tr('apps.admin.saved'), v)} />
+          <AppForm acts={acts} draft={draft} onChange={setForm} />
           <Section title={tr('apps.admin.roles')} testID={`${id}-roles`}>
             <Hint>{tr('apps.admin.rolesHelp')}</Hint>
             <Group>
             {app.roles.map((r) => (
               <View key={r.id} testID={`app-role-${r.key}`}>
-                <AccessTopic testID={`app-role-${r.key}-access`} title={r.label} help={`${tr('apps.admin.roleKey')}: ${r.key}`} stored={r.access} busy={a.busy} onSave={(v) => act('PUT', `/roles/${r.id}/access`, tr('apps.admin.accessSaved'), v)}>
+                <AccessDraft key={saved} testID={`app-role-${r.key}-access`} title={r.label} help={`${tr('apps.admin.roleKey')}: ${r.key}`} value={roleAccess[r.id] ?? r.access} onChange={(v) => setRoleAccess((x) => ({ ...x, [r.id]: v }))}>
                   <ConfirmButton testID={`app-role-${r.key}-delete`} label={tr('apps.admin.roleDelete')} confirm={tr('apps.admin.roleDeleteConfirm')} disabled={a.busy} onPress={() => void act('DELETE', `/roles/${r.id}`, tr('apps.admin.roleDeleted'))} />
-                </AccessTopic>
+                </AccessDraft>
               </View>
             ))}
             </Group>
             <NewRole taken={app.roles.map((r) => r.key)} busy={a.busy} onSave={(v) => act('POST', '/roles', tr('apps.admin.roleAdded'), v)} />
           </Section>
+          <View style={[row, { alignItems: 'center' }]}>
+            <Button testID="app-save" label={tr('apps.admin.save')} disabled={a.busy || !dirty || !complete(value)} onPress={() => void save()} />
+            {dirty ? <Text testID="app-unsaved" style={{ fontSize: FS.sm, color: t.muted }}>{tr('apps.admin.unsaved')}</Text> : null}
+          </View>
           <View style={{ alignSelf: 'flex-start' }}>
             <ConfirmButton testID={`${id}-delete`} label={tr('apps.admin.delete')} confirm={tr('apps.admin.deleteConfirm')} disabled={a.busy} onPress={() => void act('DELETE', '', tr('apps.admin.deleted'))} />
           </View>
@@ -252,21 +293,50 @@ function NewRole({ taken, busy, onSave }: { taken: string[]; busy: boolean; onSa
   );
 }
 
+/** Angaben im Formular; die Adressen als Text, eine je Zeile. */
+interface AppDraft {
+  d: AppInput;
+  back: string;
+  bye: string;
+}
+const draftOf = (x: AppInput): AppDraft => ({ d: x, back: x.redirect_uris.join('\n'), bye: x.post_logout_redirect_uris.join('\n') });
+const tidy = ({ d, back, bye }: AppDraft): AppInput => ({
+  ...d,
+  name: d.name.trim(),
+  start_url: d.start_url.trim(),
+  backchannel_logout_uri: d.backchannel_logout_uri?.trim() || null,
+  redirect_uris: uriLines(back),
+  post_logout_redirect_uris: uriLines(bye),
+});
+const complete = (v: AppInput) => !!(v.name && v.start_url && v.redirect_uris.length);
+
+function NewApp({ acts, busy, onSave }: { acts: boolean; busy: boolean; onSave: (v: AppInput) => Promise<unknown> }) {
+  const { t: tr } = useI18n();
+  const [draft, setDraft] = useState(() => draftOf(NEW_APP));
+  const value = tidy(draft);
+  useLeaveGuard(draftChanged(tidy(draftOf(NEW_APP)), value));
+  return (
+    <>
+      <AppForm acts={acts} draft={draft} onChange={setDraft} />
+      <View style={row}>
+        <Button testID="app-save" label={tr('apps.admin.create')} disabled={busy || !complete(value)} onPress={() => void onSave(value)} />
+      </View>
+    </>
+  );
+}
+
 /** Angaben einer App. Ob eine Adresse geht, sagt der Server: Seine Regeln stehen nur dort. */
-function AppForm({ stored, acts, busy, label, onSave }: { stored: AppInput; acts: boolean; busy: boolean; label: string; onSave: (v: AppInput) => Promise<unknown> }) {
+function AppForm({ draft, acts, onChange }: { draft: AppDraft; acts: boolean; onChange: (v: AppDraft) => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const terms = useAllTerms();
   const [groups, events] = [terms.group.other, terms.event.other];
-  const [d, setD] = useState(stored);
-  const [back, setBack] = useState(stored.redirect_uris.join('\n'));
-  const [bye, setBye] = useState(stored.post_logout_redirect_uris.join('\n'));
-  const set = (change: Partial<AppInput>) => setD((x) => ({ ...x, ...change }));
+  const { d, back, bye } = draft;
+  const set = (change: Partial<AppInput>) => onChange({ ...draft, d: { ...d, ...change } });
+  const setBack = (v: string) => onChange({ ...draft, back: v });
+  const setBye = (v: string) => onChange({ ...draft, bye: v });
   const uri = { autoCapitalize: 'none', autoCorrect: false, keyboardType: 'url', maxLength: 500 } as const;
   const lines = { ...uri, maxLength: undefined, keyboardType: undefined, multiline: true };
-  const tidy = (x: AppInput, to: string, out: string): AppInput => ({ ...x, name: x.name.trim(), start_url: x.start_url.trim(), backchannel_logout_uri: x.backchannel_logout_uri?.trim() || null, redirect_uris: uriLines(to), post_logout_redirect_uris: uriLines(out) });
-  const value = tidy(d, back, bye);
-  useLeaveGuard(draftChanged(tidy(stored, stored.redirect_uris.join('\n'), stored.post_logout_redirect_uris.join('\n')), value));
   return (
     <View testID="app-form" style={{ gap: 16 }}>
       <TextField testID="app-name" label={tr('apps.admin.name')} value={d.name} onChangeText={(name) => set({ name })} maxLength={60} />
@@ -315,9 +385,6 @@ function AppForm({ stored, acts, busy, label, onSave }: { stored: AppInput; acts
       </Section>
       <SwitchRow testID="app-pkce" label={tr('apps.admin.pkce')} help={tr('apps.admin.pkceHelp')} value={d.require_pkce} onChange={(require_pkce) => set({ require_pkce })} />
       <SwitchRow testID="app-enabled" label={tr('apps.admin.enabled')} help={tr('apps.admin.enabledHelp')} value={d.enabled} onChange={(enabled) => set({ enabled })} />
-      <View style={row}>
-        <Button testID="app-save" label={label} disabled={busy || !value.name || !value.start_url || !value.redirect_uris.length} onPress={() => void onSave(value)} />
-      </View>
     </View>
   );
 }

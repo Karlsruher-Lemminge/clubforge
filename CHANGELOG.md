@@ -16,6 +16,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Kalender-Abo beenden:** Der persönliche Link lässt sich abschalten, bisher ging nur ein neuer. Das Abo hat jetzt eine eigene Seite unter
   Ich › Einstellungen.
 - **Archivierte Orte zurückholen:** In der Verwaltung unter Orte.
+- **Für andere antworten:** Verantwortliche tragen am Termin unter „Wer kommt“ Zu- und Absagen für andere ein, auch nach der Anmeldefrist. Die
+  Person bekommt Bescheid, die Liste nennt, wer eingetragen hat.
+- **Themen umbenennen:** In den Details des Themas, für Admins und wer es angelegt hat.
+- **Wartung ändern:** Zeiten und Text eines angekündigten Fensters lassen sich ändern, auch während es läuft.
+- **Neuigkeiten löschen:** Vereins-Admins löschen auch Beiträge anderer; das steht im Protokoll.
+- **Hinweis, wenn Push aus ist:** Die Benachrichtigungen und die Erinnerung am Termin sagen, wenn auf diesem Gerät kein Push ankommt.
 - **Vertretung:** Wer nur für einen Termin einer Serie verantwortlich ist, kann ihn in der App bearbeiten und absagen.
 
 ### Geändert
@@ -28,6 +34,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Rückfrage bei ungespeicherten Eingaben:** Auch Profil, Löschanfrage, eigene Programme, Blätter für Gäste und Fahrten und die Seiten der Verwaltung
   fragen nach, bevor sie Getipptes verwerfen. Eine Vorlage fragt, bevor sie ein ausgefülltes Formular ersetzt.
 - **Rückfrage in der Verwaltung:** Vereins-Admin ernennen oder entziehen, App sperren sowie Marke, Begriffe und Datenschutztext zurücksetzen.
+- **Ein Formular für neue Themen:** Aus der Gruppe und aus den Chats öffnet sich dasselbe, mit „Nur Admins schreiben“.
+- **Verwaltung › Apps:** Ein „Speichern“ am Ende für Angaben, Freigabe und Rollen statt je eines pro Abschnitt.
 - **Anmeldewege prüfen:** „Prüfen“ geht erst nach dem Speichern, denn es prüft den gespeicherten Stand.
 - **Gäste als Zähler:** Statt „Wie sonst“, „Erlaubt“ und einer Auswahl aus 1, 2, 3 und 5 stellst du 0 bis 10 Gäste pro Zusage ein. Beim Anlegen
   stehen „Verantwortlich“ und „Gäste“ jetzt oben statt unter „Mehr“.

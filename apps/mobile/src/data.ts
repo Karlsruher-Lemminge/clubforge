@@ -7,6 +7,7 @@ import {
   Q_ADDABLE_MEMBERS,
   Q_AM_CLUB_ADMIN,
   Q_ATTENDANCE,
+  Q_ANSWER_FOR,
   Q_ATTENDANCE_CANDIDATES,
   Q_CAPABILITY_GRANTS,
   Q_CAN_CREATE_EVENT,
@@ -278,6 +279,8 @@ export interface ParticipantRow {
   comment: string | null;
   display_name: string | null;
   avatar_color: string | null;
+  /** nur, wenn jemand anderes geantwortet hat (F-RSVP-05 AK1) */
+  set_by_name: string | null;
 }
 
 export interface RudelRow {
@@ -503,6 +506,11 @@ export const useAttendance = (occurrenceId: string) => useQuery<AttendanceRow>(Q
 export function useAttendanceCandidates(occurrenceId: string, search: string) {
   const me = useMe();
   return useQuery<{ id: string; display_name: string }>(Q_ATTENDANCE_CANDIDATES, [occurrenceId, search, me]);
+}
+/** Für wen Verantwortliche antworten können, mit der bisherigen Antwort */
+export function useAnswerFor(occurrenceId: string, search: string) {
+  const me = useMe();
+  return useQuery<{ id: string; display_name: string; avatar_color: string | null; status: string | null; waitlist_pos: number | null }>(Q_ANSWER_FOR, [occurrenceId, search, me]);
 }
 export function useMyAttendance(occurrenceId: string) {
   const me = useMe();

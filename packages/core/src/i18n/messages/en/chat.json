@@ -268,7 +268,10 @@
     "noName": "No name yet",
     "saveName": "Save name",
     "people": "People",
-    "peopleCount": "{count} of up to {max}"
+    "peopleCount": "{count} of up to {max}",
+    "topicName": "Rename {topic.one}",
+    "topicField": "Subject",
+    "saveTopic": "Save subject"
   },
   "jump": {
     "loading": "Loading the message …",

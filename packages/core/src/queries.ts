@@ -150,6 +150,7 @@ export const Q_OCCURRENCE = `
 
 export const Q_PARTICIPANTS = `
   SELECT c.id, c.member_id, c.status, c.waitlist_pos, c.comment, c.set_by,
+         (SELECT display_name FROM member WHERE id = c.set_by AND c.set_by <> c.member_id) AS set_by_name,
          m.display_name, m.last_name, m.avatar_color
   FROM commitment c LEFT JOIN member m ON m.id = c.member_id
   WHERE c.occurrence_id = ?1 AND c.status IN ('going', 'maybe', 'waitlist')
@@ -184,6 +185,22 @@ export const Q_ATTENDANCE_CANDIDATES = `
          OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = m.id AND rm.rudel_id IN ${eventTargets('e')})
          OR NOT EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = ?3 AND rm.rudel_id IN ${eventTargets('e')}))
   ORDER BY m.display_name LIMIT 8`;
+
+/**
+ * Für wen Verantwortliche antworten können (?2 = Suchtext, ?3 = ich), mit der bisherigen Antwort. Ohne Suchtext nur, wer schon
+ * geantwortet hat oder in einer eingeladenen Gruppe ist, die das Gerät kennt; sonst wäre es das ganze Verzeichnis. Verbindlich
+ * prüft der Server die Zielgruppe (`not_in_audience`).
+ */
+export const Q_ANSWER_FOR = `
+  SELECT m.id, m.display_name, m.avatar_color, c.status, c.waitlist_pos
+  FROM member m JOIN occurrence o ON o.id = ?1 JOIN event e ON e.id = o.event_id
+  LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = m.id
+  WHERE m.status = 'active' AND m.id <> ?3 AND m.display_name LIKE '%' || ?2 || '%'
+    AND (c.id IS NOT NULL
+         OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = m.id AND rm.rudel_id IN ${eventTargets('e')})
+         OR (?2 <> '' AND (e.visibility <> 'rudel'
+             OR NOT EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = ?3 AND rm.rudel_id IN ${eventTargets('e')}))))
+  ORDER BY m.display_name LIMIT 40`;
 
 export const Q_MY_ATTENDANCE = `SELECT present FROM attendance WHERE occurrence_id = ?1 AND member_id = ?2`;
 

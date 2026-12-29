@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useOwnerAttachments } from '../../src/attachments';
-import { useEventChatPreview, useReportedTargets } from '../../src/data';
+import { useEventChatPreview, useIsClubAdmin, useReportedTargets } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useNewsPost } from '../../src/news';
 import { runOnline } from '../../src/online';
@@ -14,7 +14,7 @@ import { useMe, useSession } from '../../src/session';
 import { AttachmentBlock } from '../../src/ui/attachments';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { ChevronRight, Flag, MessageCircle, Newspaper, Pencil } from '../../src/ui/icons';
-import { Avatar, Button, DetailScreen, EmptyState, Loading, NavyHeader, Screen, StatusPill, Tag, Text } from '../../src/ui/kit';
+import { Avatar, Button, ConfirmButton, DetailScreen, EmptyState, Loading, NavyHeader, Screen, StatusPill, Tag, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
 import { newsHintKey } from '../../src/ui/home/news';
 import { BlockedNews, NewsReactions } from '../../src/ui/news';
@@ -39,7 +39,7 @@ export default function NewsDetail() {
   const { post, isLoading } = useNewsPost(id);
   const preview = useEventChatPreview(newsChatId(id));
   const attachments = useOwnerAttachments('news_post', id).data;
-  const [armed, setArmed] = useState(false);
+  const admin = useIsClubAdmin();
   const [error, setError] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -159,10 +159,14 @@ export default function NewsDetail() {
         ) : null}
         {post.published && !post.comments_enabled ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.commentsOff')}</Text> : null}
         {error ? <Text testID="news-error" style={{ color: t.danger, fontSize: FS.md }}>{error}</Text> : null}
-        {mine ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {moderated ? null : <Button testID="news-edit" kind="secondary" icon={Pencil} label={tr('common.edit')} onPress={() => router.push(`/news/edit/${post.id}`)} />}
-            <Button testID="news-delete" kind={armed ? 'danger' : 'ghost'} color={armed ? undefined : t.danger} label={armed ? tr('news.deleteConfirm') : tr('common.delete')} onPress={() => (armed ? void remove() : setArmed(true))} />
+        {mine || admin ? (
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {mine && !moderated ? <Button testID="news-edit" kind="secondary" icon={Pencil} label={tr('common.edit')} onPress={() => router.push(`/news/edit/${post.id}`)} /> : null}
+              <ConfirmButton testID="news-delete" label={tr('common.delete')} confirm={tr('news.deleteConfirm')} onPress={() => void remove()} />
+            </View>
+            {/* Vereins-Admins löschen auch fremde Beiträge; der Server hält das im Protokoll fest */}
+            {mine ? null : <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.deleteOther', { name: post.author_name ?? tr('moderation.unknown') })}</Text>}
           </View>
         ) : null}
         {/* F-CHAT-08 AK1: Neuigkeiten lassen sich melden */}
