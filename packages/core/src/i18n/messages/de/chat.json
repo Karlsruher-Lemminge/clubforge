@@ -97,6 +97,10 @@
       "one": "{^topic.the.nom} erscheint {channel.in} von {name}. {count} {member.one} kann mitlesen und antworten.",
       "other": "{^topic.the.nom} erscheint {channel.in} von {name}. Alle {count} {member.other} können mitlesen und antworten."
     },
+    "noteTopicAdmins": {
+      "one": "{^topic.the.nom} erscheint {channel.in} von {name}. {count} {member.one} kann mitlesen, antworten können nur {compound}-Admins.",
+      "other": "{^topic.the.nom} erscheint {channel.in} von {name}. Alle {count} {member.other} können mitlesen, antworten können nur {compound}-Admins."
+    },
     "openWith": "Chat mit {name} öffnen",
     "startWith": "Chat mit {name} starten",
     "startMany": "Unterhaltung mit {count} Personen starten",

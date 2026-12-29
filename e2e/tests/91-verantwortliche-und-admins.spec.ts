@@ -49,6 +49,7 @@ test('Thema: ein Formular mit „Nur Admins schreiben“, danach umbenennen', as
   await expect(page.locator('[data-testid^="dm-chosen-rudel-"]')).toContainText('Schwimmen Frühgruppe');
   await page.getByTestId('dm-topic-subject').fill(`${RUN} Thema`);
   await page.getByTestId('dm-topic-admins-only').click();
+  await expect(page.getByTestId('dm-note')).toContainText('antworten können nur Gruppen-Admins');
   await expectLayout(page, 'Neues Thema');
   await page.getByTestId('dm-start').click();
   await expect(page.getByTestId('conversation-page')).toContainText(`${RUN} Thema`, { timeout: 30_000 });

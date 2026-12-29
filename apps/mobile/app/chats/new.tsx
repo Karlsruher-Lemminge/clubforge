@@ -101,7 +101,7 @@ export default function NewChat() {
   let disabled = busy;
   let field: ReactNode = null;
   if (rudel) {
-    note = fmtTerms(tr('chat.new.noteTopic', { name: rudel.name, count: rudel.member_count }), g, terms);
+    note = fmtTerms(tr(adminsOnly ? 'chat.new.noteTopicAdmins' : 'chat.new.noteTopic', { name: rudel.name, count: rudel.member_count }), g, terms);
     cta = fmtTerms(tr('chat.new.startTopic'), g, terms);
     disabled ||= !subject.trim();
     field = (

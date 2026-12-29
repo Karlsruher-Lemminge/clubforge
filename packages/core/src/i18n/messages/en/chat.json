@@ -97,6 +97,10 @@
       "one": "{^topic.the.nom} appears {channel.in} of {name}. {count} {member.one} can read and reply.",
       "other": "{^topic.the.nom} appears {channel.in} of {name}. All {count} {member.other} can read and reply."
     },
+    "noteTopicAdmins": {
+      "one": "{^topic.the.nom} appears {channel.in} of {name}. {count} {member.one} can read, only {compound} admins can reply.",
+      "other": "{^topic.the.nom} appears {channel.in} of {name}. All {count} {member.other} can read, only {compound} admins can reply."
+    },
     "openWith": "Open chat with {name}",
     "startWith": "Start chat with {name}",
     "startMany": "Start conversation with {count} people",
