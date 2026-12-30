@@ -1,4 +1,5 @@
 /** Rückfrage, bevor etwas verloren geht: Bleiben ist der kräftige Knopf, Verwerfen der leise. */
+import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { FS } from './fonts';
@@ -12,7 +13,7 @@ interface Answer {
   onPress: () => void;
 }
 
-export function DiscardDialog({ testID, title, body, stay, discard }: { testID: string; title: string; body: string; stay: Answer; discard: Answer }) {
+export function DiscardDialog({ testID, title, body, stay, discard, children }: { testID: string; title: string; body: string; stay: Answer; discard?: Answer; children?: ReactNode }) {
   const t = useTheme();
   return (
     <AppModal transparent animationType="fade" onRequestClose={stay.onPress} statusBarTranslucent>
@@ -23,8 +24,9 @@ export function DiscardDialog({ testID, title, body, stay, discard }: { testID: 
               {title}
             </Text>
             <Text style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>{body}</Text>
+            {children}
             <Button testID={stay.testID} label={stay.label} onPress={stay.onPress} />
-            <Button testID={discard.testID} kind="ghost" color={t.danger} label={discard.label} onPress={discard.onPress} />
+            {discard ? <Button testID={discard.testID} kind="ghost" color={t.danger} label={discard.label} onPress={discard.onPress} /> : null}
           </ScrollView>
         </View>
       </View>
