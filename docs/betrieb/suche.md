@@ -12,7 +12,8 @@ Kommt das Suchwort selbst nicht vor, steht am Treffer, warum er da ist („Synon
 
 ## Semantische Suche (optional)
 
-Die semantische Suche findet zusätzlich nach **Bedeutung**: „Hauptversammlung“ findet die „Mitgliederversammlung mit
+Die semantische Suche findet Termine, Nachrichten, Neuigkeiten und Mitfahrten (nicht Dateien) zusätzlich nach
+**Bedeutung**: „Hauptversammlung“ findet die „Mitgliederversammlung mit
 Wahl des Vorstands“, „Vorstandswahl“ ebenso, „Flasche verloren“ die Nachricht „Wer hat meine Trinkflasche gesehen?“.
 Ein kleines Sprachmodell (multilingual-e5-small, 384 Dimensionen) rechnet dafür aus jedem Inhalt einen Vektor; die
 Suche verbindet die Treffer beider Wege (Reciprocal Rank Fusion). Das Modell läuft **auf dem eigenen Server** im

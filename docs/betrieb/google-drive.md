@@ -59,9 +59,9 @@ Der Grund steht unter Verwaltung › Google Drive beim Konto oder beim Dokument.
 
 | Meldung | Abhilfe |
 | --- | --- |
-| Verbindung gilt nicht mehr | „Neu verbinden“. Häufig wurde das Passwort geändert oder der Zugang im Google-Konto entfernt. |
-| Ordner gibt es nicht | Der Ordner wurde gelöscht, oder das Konto hat dort keinen Zugang mehr. Ordner neu wählen oder freigeben. |
-| `accessNotConfigured` | Die Drive API ist im Projekt nicht aktiviert (Schritt 3). |
-| `storageQuotaExceeded` | Der Speicher des Kontos oder der Ablage ist voll. |
+| `invalid_grant` oder „Die Verbindung zu Google gilt nicht mehr“ | „Neu verbinden“. Häufig wurde das Passwort geändert oder der Zugang im Google-Konto entfernt. |
+| Ordner gibt es nicht, ist gelöscht oder nicht gefunden | Der Ordner wurde gelöscht, oder das Konto hat dort keinen Zugang mehr. Ordner neu wählen oder freigeben. |
+| „Google Drive API has not been used … or it is disabled“ | Die Drive API ist im Projekt nicht aktiviert (Schritt 3). |
+| „… storage quota …“ | Der Speicher des Kontos oder der Ablage ist voll. |
 
 Was an Google geht: [Datenschutz](datenschutz.md#google-drive). Für Plugins: [Plan als PDF ablegen](../plugins/rezepte/plan-als-pdf.md).

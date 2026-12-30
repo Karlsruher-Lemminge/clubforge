@@ -8,7 +8,8 @@ und `apps/desktop/src-tauri/Cargo.lock`; ihre Lizenztexte liegen den Paketen bei
 
 | Was | Wo | Lizenz |
 |---|---|---|
-| Lato (Schrift) | `deploy/branding/Lato_400Regular.ttf` | SIL OFL 1.1, Text in `deploy/branding/OFL-Lato.txt` |
+| Lato (Schrift) | `deploy/branding/`, `server/clubforge/fonts/`, `site/fonts/` | SIL OFL 1.1, Text jeweils daneben (`OFL*.txt`) |
+| Fjalla One (Schrift) | `site/fonts/FjallaOne-400.woff2` | SIL OFL 1.1, Text in `site/fonts/OFL-FjallaOne.txt` |
 | qrcode-generator 2.0.4 | `site/join/qrcode.js` | MIT, Text in `site/join/LICENSE-qrcode.txt` |
 | YuNet (Modell, findet Gesichter in Profilbildern) | `server/clubforge/models/face_detection_yunet_2023mar.onnx` | MIT, Text in `server/clubforge/models/LICENSE-yunet.txt` |
 | Änderungen am PowerSync Service | `scripts/powersync-patch/*.patch` | wie der PowerSync Service 1.27.2, siehe unten |
@@ -46,6 +47,9 @@ Beide laufen als eigene Programme in eigenen Containern. Lizenztexte im Image un
 | VaultS3, nur Testmodus | 4.4.77 | AGPL-3.0 |
 | Mailpit, nur Tests | 1.29.0 | MIT |
 | MongoDB, optional für große Vereine | 8.0.15 | SSPL-1.0 |
+| rclone, für die Kopie der Backups | 1.75.2 | MIT |
+| BusyBox, Hilfscontainer der Skripte | 1.37.0 | GPL-2.0 |
+| go-pmtiles, lädt die Kartendaten | 1.31.2 | BSD-3-Clause |
 
 **PowerSync Service:** Die benutzte Version 1.27.2 steht unter der Functional Source License (FSL-1.1-ALv2). Sie erlaubt
 den eigenen Betrieb, aber kein konkurrierendes Angebot, und wird zwei Jahre nach Erscheinen zu Apache-2.0. Der

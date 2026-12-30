@@ -73,9 +73,9 @@ cd /opt/clubforge/deploy && docker compose run --rm zitadel-bootstrap
 ```
 
 Ohne `CF_SMTP_HOST` hat Zitadel keinen Mailversand. Dann funktionieren „Passwort vergessen“ und die Einladungen aus der
-[Mitgliederquelle](mitgliederquelle.md) nicht; ein Admin setzt Passwörter in der Verwaltung. Die Einmalpasswörter von
+[Mitgliederquelle](mitgliederquelle.md) nicht; ein Admin setzt Passwörter in der Zitadel-Verwaltung. Die Einmalpasswörter von
 `admin.sh` brauchen keine Mail. Ist `CF_SMTP_HOST` leer, lässt `zitadel-bootstrap` die SMTP-Einstellungen von Zitadel in
-Ruhe; ein von Hand in der Verwaltung eingetragener Zugang gilt dann weiter. Ist er gesetzt, wird der Zugang „clubforge“
+Ruhe; ein von Hand in der Zitadel-Verwaltung eingetragener Zugang gilt dann weiter. Ist er gesetzt, wird der Zugang „clubforge“
 aktiv und ersetzt einen von Hand aktivierten.
 
 ## Web Push

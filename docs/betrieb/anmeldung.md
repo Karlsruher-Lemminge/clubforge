@@ -95,8 +95,8 @@ Der persönliche **Kalender-Link bleibt gültig**. Hatte ihn jemand Fremdes, erz
 3. Sonst wird die Anmeldung abgelehnt und erscheint als Konflikt der Mitgliederquelle; ein Admin kann das Konto dort einem
    Mitglied zuordnen.
 
-Der Link per Mail geht nur an eine Adresse, die genau einem aktiven Mitglied gehört. Die Seite antwortet immer gleich,
-damit niemand ausprobieren kann, wer Mitglied ist.
+Der Link per Mail geht nur an eine Adresse, die genau einem aktiven Mitglied gehört oder für eine Person festgelegt ist
+(Punkt 2). Die Seite antwortet immer gleich, damit niemand ausprobieren kann, wer Mitglied ist.
 
 ## Google Workspace (nur Konten der Vereinsdomain)
 
@@ -118,9 +118,9 @@ damit niemand ausprobieren kann, wer Mitglied ist.
 5. Speichern, „Verbindung prüfen“, dann den Schalter in der Zeile einschalten.
 
 Mitglieder, deren Workspace-Adresse in der Mitgliederquelle steht (z. B. als Workspace-Feld bei easyVerein), werden beim
-ersten Mal über die Adresse erkannt. Steht dort nur die Kennung des Kontos, lässt sie sich als „Kennung für
-Anmeldewege“ übernehmen ([Mitgliederquelle](mitgliederquelle.md#easyverein)); sie muss dem `sub` entsprechen, das Google
-liefert, nicht der Adresse.
+ersten Mal über die Adresse erkannt. Steht dort nur die Kennung des Kontos, lässt sie sich unter
+„Anmelde-Kennungen aus Zusatzfeldern“ übernehmen ([Mitgliederquelle](mitgliederquelle.md#easyverein)); sie muss dem
+`sub` entsprechen, das Google liefert, nicht der Adresse.
 
 Das Client-Geheimnis liegt verschlüsselt in der Datenbank (mit `CF_SECRET_KEY`) und ist Teil des Datenbank-Backups.
 
@@ -167,7 +167,7 @@ ein (und `CF_LOGIN_SITE=zitadel` für die Anmeldeseite in Caddy).
 **Zitadel abschalten**, wenn es nicht mehr gebraucht wird:
 
 1. Einen anderen Weg einrichten (Mailversand für „Link per Mail“ oder Google & Co.) und die Anmeldung damit prüfen.
-2. Unter Verwaltung › Mitgliederquelle „Konten in Zitadel anlegen“ ausschalten.
+2. Unter Verwaltung › Mitgliederquelle „Anmeldung vorbereiten (Zitadel)“ ausschalten.
 3. In `deploy/.env` `zitadel` aus `COMPOSE_PROFILES` nehmen (leer lassen, wenn sonst nichts darin steht) und die Zeile
    `CF_LOGIN_SITE` löschen. Dann:
 

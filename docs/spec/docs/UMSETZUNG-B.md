@@ -202,6 +202,11 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 
 **Stand 0.2.3, offene Punkte über alle Scheiben** (ehrlich, damit niemand sie für erledigt hält):
 
+> **Nachtrag 0.9.1**: Seitdem erledigt: nativer Push über das Push-Gateway samt Mitteilungs-Erlaubnis in der App (`server/clubforge/pushgw`,
+> `expo-notifications`, seit 0.8.0; auf echten Geräten noch nicht abgenommen, [Push in der App](../../betrieb/app-push.md)), Bau und
+> Upload für TestFlight (`apps/mobile/scripts/testflight.sh`), in der Suche Mitfahrten, Filter und letzte Suchen. Weiter offen:
+> EAS-Profil für den Store und Maestro in der CI.
+
 - **Native Apps**: Alles ist im Web automatisch geprüft (Server-, Contract-, Vitest- und Playwright-Tests). Seit 0.2.2 laufen
   lokale Release-Builds auf einem iPhone (über Xcode) und unter Android; daraus kamen Korrekturen (Rückkehr nach der
   Anmeldung unter Android, abgeschnittene Uhrzeiten, Eingabefelder über der Tastatur). Es fehlen:
@@ -228,7 +233,7 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 
 | # | Inhalt | Spec | Stand 0.2.3 (Web) |
 |---|---|---|---|
-| A1 | Mitfahrten mit Fahrt-Chat | F-RIDE | umgesetzt in 0.2.0. Offen: Mitfahrten in der Suche |
+| A1 | Mitfahrten mit Fahrt-Chat | F-RIDE | umgesetzt in 0.2.0. Offen: Mitfahrten in der Suche (Nachtrag 0.9.1: erledigt, Migration 0036) |
 | A2 | Umfragen und Terminfindung inkl. „Termin daraus anlegen“ | F-POLL | umgesetzt in 0.2.0 |
 | A3 | Neuigkeiten (inkl. „Wichtig“-Mail) | F-NEWS | umgesetzt in 0.2.0 |
 | A4 | Gäste | F-RSVP-04 | umgesetzt in 0.2.0; Gäste je Termin abweichend (`occurrence.allow_guests_override`/`max_guests_override`, Migration 0037) nach 0.2.3 (unveröffentlicht) |
@@ -282,7 +287,7 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 | B6 | Admin-Bereich zunächst nur im Web | SPEC-v2 § 14 | Phase 1 | so umgesetzt (`/admin/*`); die Prüfansicht für Gruppen-Admins gibt es auch in der App |
 | B7 | Mindestversionen iOS/iPadOS 16.4, Android 10 (API 29) | SPEC-v2 § 14 | Ende Spike | entschieden (SPEC-v2 0.12): iOS gibt expo-modules-core des Expo SDK vor (SDK 57: 16.4), Android über expo-build-properties (minSdkVersion 29); vor SDK-Updates prüfen (docs/versionen.md) |
 | B8 | Sync Rules oder Sync Streams | SPEC-v2 § 14 | Ende Spike | Sync Streams (ADR 0001) |
-| B9 | Push-Entschlüsselung im Spike oder in Phase 1 | SPEC-v2 § 14 | Ende Spike | offen; nativer Push fehlt noch ganz |
+| B9 | Push-Entschlüsselung im Spike oder in Phase 1 | SPEC-v2 § 14 | Ende Spike | offen; nativer Push fehlt noch ganz. Nachtrag 0.9.1: umgesetzt mit nativem Push (0.8.0) |
 | P1 | Projektname | SPEC-plattform § 10 | vor Phase 4 (Store) | keine Entscheidung dokumentiert („clubforge“ als Arbeitstitel) |
 | P4 | Apple-Gebührenbefreiung, D-U-N-S | SPEC-plattform § 10 | **sofort** (V1, V2) | keine Entscheidung dokumentiert |
 | 2 | Pilot-Rudel | SPEC.md § 13.5 | M1 | keine Entscheidung dokumentiert; der Pilot hat nicht begonnen |

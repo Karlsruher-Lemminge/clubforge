@@ -48,7 +48,7 @@ aus der Konsole des Anbieters (bei Hetzner die erste Adresse des /64-Netzes, `..
 
 ## Namen später ändern
 
-Mit Zitadel kennt die Anmeldung ihre Adresse in Tokens, Login-Seiten und Weiterleitungen. Ein Wechsel geht ohne
+Sitzungen, Passkeys und Rückleitungen hängen an der Adresse. Ein Wechsel geht ohne
 Datenverlust (siehe [Fehlerbehebung](fehlerbehebung.md#hostnamen-nachträglich-ändern)), meldet aber alle Geräte ab, und
 installierte Apps finden den Verein nur über eine Weiterleitung vom alten Namen. Also vor der Installation in Ruhe
 entscheiden.

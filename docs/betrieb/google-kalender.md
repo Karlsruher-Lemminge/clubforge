@@ -16,8 +16,8 @@ werden beim nächsten Abgleich überschrieben.
 | Termin einer Gruppe „auf Anfrage“ oder einer privaten Gruppe | **nie** |
 | privater Termin | **nie** |
 
-Übertragen werden Titel (bei Absage mit „ABGESAGT: “ davor), Beginn und Ende mit Zeitzone (ganztägige Termine als
-ganze Tage), Ort, eine gekürzte Beschreibung, ein Link zum Termin in der App und der Hinweis:
+Übertragen werden Titel (bei Absage mit „ABGESAGT: “ davor, dazu der Grund der Absage), Beginn und
+Ende mit Zeitzone (ganztägige Termine als ganze Tage), Ort, eine gekürzte Beschreibung, ein Link zum Termin in der App und der Hinweis:
 
 > Wird automatisch aus der Vereins-App übertragen; Änderungen hier werden beim nächsten Abgleich überschrieben.
 

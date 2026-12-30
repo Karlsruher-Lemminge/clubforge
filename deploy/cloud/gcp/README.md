@@ -8,8 +8,7 @@
 | Datenverkehr | gering | wenige € |
 | Region | `europe-west3` (Frankfurt) | |
 
-Gesamt grob 25 bis 35 € im Monat. `e2-small` (2 GB) ist knapp: der Bau der Web-App braucht Arbeitsspeicher; ohne Swap scheitert er, deshalb
-`e2-medium` als Vorgabe.
+Gesamt grob 25 bis 35 € im Monat. `e2-small` (2 GB) reicht für den Betrieb nicht, deshalb `e2-medium` als Vorgabe.
 
 Das Image ist **Ubuntu 24.04**, nicht Debian: Googles Debian-Images bringen kein cloud-init mit. Die Vorlage übergibt die
 Einrichtung als Metadatenfeld `user-data`, das die Ubuntu-Images lesen.

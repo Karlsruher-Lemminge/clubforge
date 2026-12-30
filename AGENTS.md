@@ -35,9 +35,9 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Echte Vereinsnamen, Orte und Wettkämpfe für eine Vorführinstanz stehen nur in der Datei für `CF_SEED_DATA` auf dem
   Server, nie im Repo. E2E und pytest laufen gegen den Standard-Seed.
 
-- Mit Anhängen (S3) testen: `deploy/gen-env.sh` schaltet im Testmodus VaultS3 ein (`COMPOSE_PROFILES=s3`, Dienst `s3`,
-  `CF_S3_ENDPOINT=http://s3:9000`, `CF_S3_PRESIGN=false`: die API reicht Dateien durch, weil Geräte den Dienst nicht
-  erreichen). Bestehende `.env` ohne diese Zeilen: die Zeilen aus `gen-env.sh` übernehmen, dann
+- Mit Anhängen (S3) testen: `deploy/gen-env.sh` schaltet im Testmodus VaultS3 ein (`COMPOSE_PROFILES=zitadel,s3`,
+  Dienst `s3`, `CF_S3_ENDPOINT=http://s3:9000`, `CF_S3_PRESIGN=false`: die API reicht Dateien durch, weil Geräte den
+  Dienst nicht erreichen). Bestehende `.env` ohne diese Zeilen: die Zeilen aus `gen-env.sh` übernehmen, dann
   `docker compose -f deploy/compose.yaml up -d s3 api worker`. Den Bucket legen API und Seed selbst an
   (`python -m clubforge.storage ensure-bucket`), `python -m clubforge.storage check` prüft die Verbindung. Ohne S3
   (`CF_S3=off` beim Erzeugen oder `CF_S3_ENDPOINT` leer) meldet das Manifest `attachments: false`; die S3-Tests in
@@ -91,8 +91,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   ist ein Command: eine lokale Transaktion schreibt die optimistische Änderung plus genau einen Eintrag in
   `command_queue` (und `pending_command`); der Connector (`packages/core/src/connector.ts`) schickt ihn an
   `POST /api/v1/commands/{name}`. Vorlage: `packages/core/src/commands.ts`.
-- Neuer Command heißt: Payload-Typ in `CommandPayloads` (core), Pydantic-Modell und Handler in
-  `server/clubforge/commands.py`, Test in `server/tests/test_commands.py`. Commands sind idempotent über den
+- Neuer Command heißt: Payload-Typ in `CommandPayloads` (core), Pydantic-Modell und Handler im Modul des Bereichs,
+  eingetragen in `HANDLERS` (`server/clubforge/commands.py`), Test in `server/tests`. Commands sind idempotent über den
   Idempotency-Key (die UUIDv7 des Queue-Eintrags).
 - `command_log` hält die Antwort 30 Tage (danach nur Status und Code), den Schlüssel `commands.key_retention()` lang
   (180 Tage); ältere UUIDv7-Schlüssel lehnt `run` mit `410 command_expired` ab (`commands.housekeeping`). Kein Audit:
@@ -110,7 +110,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 ### Begriffe und Vereinsfarben
 
 - Der Begriff für Gruppen steht nie fest in Texten (Standard „Gruppe“, im Code und in Tabellen `rudel`; „Rudel“ ist nur
-  der Begriff eines Vereins): Bildschirme holen `useTerms()` (apps/mobile/src/clubs/branding.ts) und formulieren mit
+  der Begriff eines Vereins): Bildschirme holen `useTerms()` (apps/mobile/src/clubs/branding.tsx) und formulieren mit
   Artikel und Fall (`g.the.dat`, `g.this.gen`, `g.in`, `g.compound` für „…-Admin“); feste Texte in `core` tragen
   Platzhalter (`{the.dat}`, `fmtTerms`). Der Server schreibt Texte über `settings.club.group` (`clubforge/terms.py`, gleiche
   Regeln). Das Geschlecht des Wortes steht im Manifest (`terms.de["group.gender"]`, Server `CLUB_GROUP_GENDER`: n/f/m).
@@ -201,9 +201,9 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   unverändert Web Push, `CF_PUSH_GATEWAY` meldet es im Manifest und erlaubt seinen Host in `push.endpoint_allowed`.
   Das Gateway kennt keine Inhalte (RFC 8291), Fehler nur als Code. Tests starten es im Testprozess (`test_pushgw.py`).
   Handys (`apns.py`, `fcm.py`, `relay.py`): sofort weiterreichen, nie ablegen. `410` nur bei Gründen, die das Ziel ausdrücklich
-  für ungültig erklären (löscht Gerät und Abos), eigene Fehler immer `503`. Neue Spalten in der SQLite-Datei über
-  `store.MIGRATIONS`. Tests sprechen nur mit `push_fakes.py`, nie mit Apple oder Google. `push_gateway.py` fragt die Transporte
-  im Speicher der API ab; das Manifest wartet nie darauf.
+  für ungültig erklären (löscht Gerät und Abos), eigene Fehler immer `503` oder `429`. Neue Spalten in der SQLite-Datei
+  über `store.MIGRATIONS`. Tests sprechen nur mit `push_fakes.py`, nie mit Apple oder Google. `push_gateway.py` fragt die
+  Transporte im Speicher der API ab; das Manifest wartet nie darauf.
 - API: CORS nur für `CF_DESKTOP_ORIGINS`, nie mit `allow_credentials` (Cookie-Sitzung und `X-CF-CSRF` bleiben dem Web).
 
 ### Mitteilungen in der App (iOS, Android)
@@ -299,8 +299,9 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   prüfen `cf_reviews`); `cf_reported_attachments` liefert auch die Anhänge gemeldeter Nachrichten und Neuigkeiten, der
   Snapshot einer Nachricht nennt sie. Entfernt die Moderation eine Neuigkeit, gehen ihre Anhänge mit
   (`NewsTarget.remove`, Dateien nach 30 Tagen); entfernte Nachrichten nehmen ihre Anhänge über den Lösch-Trigger mit,
-  entfernte Profile ihr Profilbild (`cf_moderate_profile`, in `0022` ersetzt).
-- Profilbilder nur aktiver Mitglieder (`aud_club` folgt `member.status`, Trigger `member_attachments`).
+  entfernte Profile ihr Profilbild (`cf_moderate_profile`, Stand `0080`).
+- Profilbilder nur aktiver Mitglieder (`aud_club` folgt `member.status` und `app_deletion_at`,
+  Trigger `member_attachments`).
 - Gruppenbild (`owner_type = 'rudel'`, Migration `0098`): wie das Profilbild `purpose = avatar` (512/128 px, eines je Besitzer,
   `files.AVATAR_OWNERS`), sichtbar wie die Gruppe (`aud_club`, privat `aud_rudel`), daher ohne eigene Stream-Abfrage. Ändern
   prüft `files._owner_check` wie `rudel.ADMIN_FIELDS`, auch für die Person, die es hochgeladen hat. Archivieren löscht es per
@@ -435,7 +436,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 ### Karten und PDF-Vorschau (Migration `0025`)
 
 - Kacheln sind optional wie S3: `deploy/maps.sh` füllt das Volume `maps-data` (PMTiles, `fonts/`, `sprites/v4`), Caddy
-  liefert es unter `/maps/` (Range-Requests). Die API kennt nur `CF_MAPS_PMTILES` und `CF_MAPS_BUILD`; das Manifest
+  liefert es unter `/maps/` (Range-Requests). Die API bekommt nur `CF_MAPS_PMTILES` und `CF_MAPS_BUILD`; das Manifest
   meldet `maps` als Objekt (absolute URLs) oder `false`. Nur Pfade auf dem eigenen Server (`Maps.problem`: volle oder
   protokollrelative URLs schalten die Karte ab, Warnung beim Start der API). Die Kacheldatei heißt
   `basemap-<Build>.pmtiles`; `maps.sh` löscht die alte erst nach dem Umschalten. Die App prüft es in `parseManifest` (unvollständig → `false`).
@@ -559,8 +560,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Fristen ohne eigenen Job gehören in `lifecycle.retention`; das Verzeichnis steht in `docs/betrieb/datenschutz.md`.
 - `deletion_request` liest die Person selbst und Vereins-Admins, `export_job` nur die Person selbst; beides nicht im Sync.
   Der Download-Link ist mit `CF_SECRET_KEY` signiert, den Inhalt gibt `cf_export_file` (SECURITY DEFINER) heraus.
-- `/privacy` und `/delete-account` rendert die API (Jinja, `templates/legal_*.html`); Caddy leitet sie in beiden
-  Caddyfiles an die API.
+- `/privacy` und `/delete-account` rendert die API (Jinja, `templates/datenschutz*.html`, `konto-loeschen*.html`);
+  Caddy leitet sie in allen drei Caddyfiles an die API.
 - App-Konto selbst löschen (Migration `0050`, `app_account.py`): `member.app_deletion_at` ist die Bedenkzeit, nie
   `member.status`. Sie wirkt wie die App-Sperre: Wer eine Stelle ergänzt, die `app_blocked_at` prüft, prüft auch
   `app_deletion_at` (`me_ok`, `_precheck`, `_context`, Kalender-Abo, `listed`). Anmelden geht, aber `auth.current` lehnt
@@ -675,9 +676,9 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
   sie sonst nicht sehen dürfen, **nur** über die DEFINER-Funktionen `cf_reported_message`/`cf_moderate_*`, die `cf_reviews`
   selbst prüfen; RLS auf `message` bleibt unverändert. Frühere Fassungen bearbeiteter Nachrichten (`message_edit`, `0039`) schreibt
   ein Trigger, lesen nur Prüfende über `cf_reported_message_edits`. Meldeziele: `message` (auch Umfragen und Kommentare zu
-  Neuigkeiten), `member_profile`, `news_post` (Entfernen = zurückziehen und leeren, `cf_moderate_news`). Neues Meldeziel:
-  Eintrag in `moderation.TARGETS` plus Zeile in `report_target_type`. Schreiben prüft `conduct.check_can_write` (Schreibsperre, Verhaltensregeln) in
-  `chats._check_can_post`; gibt es `club_rules`, braucht jede schreibende Person eine `rules_acceptance` der aktuellen
+  Neuigkeiten), `member_profile`, `news_post` (Entfernen = zurückziehen und leeren, `cf_moderate_news`), `attachment`.
+  Neues Meldeziel: Eintrag in `moderation.TARGETS` plus Zeile in `report_target_type`. Schreiben prüft
+  `conduct.check_can_write` (Schreibsperre, Verhaltensregeln) in `chats._check_can_post`; gibt es `club_rules`, braucht jede schreibende Person eine `rules_acceptance` der aktuellen
   Version (Seed bestätigt für alle, Tests mit neuen Mitgliedern legen sie selbst an). Protokoll: `audit.write` (nur über
   `cf_audit`). App-Sperre: `member.app_blocked_at`/`app_blocked_reason`, nie `member.status` (den pflegt die
   Mitgliederquelle); setzen und aufheben nur über `cf_set_app_access(member, blocked, reason)`. Geprüft in `auth.py`
@@ -697,7 +698,7 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“
   und archivierte Rudel nicht. Profilspalten nie per `SELECT *` oder über die Rohtabelle an andere ausliefern.
 - Adresse (Migration `0102`): `address` steht in `OPT_IN_FIELDS` und geht nur an andere, wenn `profile.fields` sie nennt (`cf_address_offered`,
-  `authz.address_offered`). `member_profile_field.origin = 'source'` schreibt nur `member_sync.sync_addresses` (Worker), neu immer mit „niemand“; ein Trigger
+  `authz.address_offered`). `member_profile_field.origin = 'source'` schreibt nur `member_sync.sync_field` (Worker), neu immer mit „niemand“; ein Trigger
   an `member_source` löscht übernommene beim Abschalten, das Feld abzuwählen verbirgt nur (ältere Apps lassen `address` beim Speichern weg). Nie in Bericht, Ereignis, Audit-Log, Log oder Integrations-API.
 - Gäste (Migration `0020`): `commitment_guest` übernimmt `aud_*` und `in_window` per Trigger von der Zusage und liegt in
   denselben Buckets; die Gäste anderer kommen nur mit sichtbarer Teilnehmerliste, die eigenen über den Stream `me`.
@@ -747,8 +748,8 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
   auswählt (DM, Gruppe, Verantwortliche, Eingeladene, Zusage für andere), prüft `listed`, nicht `status`. Die
   Projektionen folgen `listed`; der Seed setzt `first_login_at` für alle.
 - Onboarding (Migration `0029`): `member_setting.onboarded_at` (einmalig, `onboarding.done` behält den ersten Zeitpunkt).
-  `OnboardingGate` auf der Startseite leitet erst nach dem ersten Sync nach `/welcome`. Seed und Migration setzen es für
-  bestehende Personen; Tests und E2E mit neuen Mitgliedern landen sonst in der Einführung.
+  `OnboardingGate` auf „Heute“ und im Kalender leitet erst nach dem ersten Sync nach `/welcome`. Seed und Migration setzen
+  es für bestehende Personen; Tests und E2E mit neuen Mitgliedern landen sonst in der Einführung.
 - Startseite „Heute“ (`/`, `src/ui/home`) und „Verein“ (`/club`, `src/ui/club-page.tsx`): Blöcke und Reihenfolge stehen im
   Register `home-blocks.ts` (core), nicht im Bildschirm. Der Kalender liegt unter `/calendar`; interne Links, die ihn meinen,
   nennen diese Adresse. Wer eine Antwort schuldet, entscheidet `openAnswers` (core, Uhr als Parameter); der Kalenderfilter „Ohne
@@ -763,8 +764,9 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
 - Suche und Schnellsuche teilen `src/search.ts` und `foldedHit` (core): Texte blockierter Personen und selbst gemeldete
   Nachrichten bleiben dort wie im Chat zugeklappt; neue Trefferarten dort eintragen.
 - Bildschirm im Vereinsheim (Migration `0081`, `screens.py`): `/screen/<token>` ohne Anmeldung. Die Daten wählt allein `cf_screen`
-  (DEFINER, Prüfsumme des Links): Vereinstermine und die ausgesuchter, nicht privater Gruppen, nie Personen oder Texte. Ein neues
-  Feld dort steht öffentlich an der Wand; `test_screens.py` hält die Liste fest. Verwaltet nur über REST, nie als Command.
+  (DEFINER, Prüfsumme des Links): Vereinstermine und die ausgesuchter, nicht privater Gruppen, mit `show_news` auch
+  Überschriften von Neuigkeiten an den ganzen Verein, nie Personen oder Texte. Ein neues Feld dort steht
+  öffentlich an der Wand; `test_screens.py` hält die Liste fest. Verwaltet nur über REST, nie als Command.
 - Google-Gruppen (`google_groups.py`, Migration `0108`): eigener Faden `google-groups`, Google nie in einer Transaktion (`collect`
   lesen, `apply` prüft Konfiguration und Zuordnung erneut). `apply` und `member_sync` teilen das Advisory Lock `cf_member_sync`:
   Der Abgleich beendet nur `rudel_membership.source = 'google'`; wer die Abteilung verlässt, aber in einer von Google geführten
@@ -835,7 +837,7 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
 Actions-Minuten sind knapp, deshalb laufen die teuren Tests nur auf Zuruf ([docs/ci.md](docs/ci.md)):
 
 - Ein Push in einen Pull Request startet nur die schnellen Prüfungen (`checks`, `app`). Selten pushen, vorher lokal testen.
-- **Vor dem Mergen das Label `server-tests` setzen**, wenn sich Server, Betrieb, `Dockerfile` oder Sync ändern (20 bis 30
+- **Vor dem Mergen das Label `server-tests` setzen**, wenn sich Server, Betrieb, `Dockerfile` oder Sync ändern (30 bis 45
   Minuten). Erst wenn alles fertig und lokal grün ist, nicht zum Ausprobieren. Reine Doku braucht das Label nicht.
 - **Nie mergen, solange der Lauf fehlt, läuft oder rot ist.** GitHub erzwingt das nicht: Ohne Label sieht der Pull Request
   grün aus, obwohl die Server-Tests nie liefen.

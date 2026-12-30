@@ -210,7 +210,7 @@ Schreibrate wächst (Folgerung, ein Lauf mit mehr Kernen fehlt).
   `member` lassen sie langsam wachsen. Das ist eine Nebensache.
 - **Kein Schalter.** Es gibt keine Einstellung, die Checkpoints bündelt oder Parameter zwischenspeichert. Ein größerer
   Verbindungspool (`storage.max_pool_size`) bringt nichts, weil Postgres die CPU schon voll braucht.
-- **Upstream ungelöst.** `getCheckpointChanges` liefert auch in 1.28.0 (Vorabversion vom 03.11.2026) und auf `main`
+- **Upstream ungelöst.** `getCheckpointChanges` liefert auch in 1.32.4 (24.12.2026) noch
   `CHECKPOINT_INVALIDATE_ALL`. Issue [#328](https://github.com/powersync-ja/powersync-service/issues/328) ist offen. Laut
   Maintainer in [#613](https://github.com/powersync-ja/powersync-service/issues/613) ist der Postgres-Speicher weniger
   optimiert und soll überarbeitet werden, ohne Termin. PR [#761](https://github.com/powersync-ja/powersync-service/pull/761)
