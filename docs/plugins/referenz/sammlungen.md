@@ -64,7 +64,7 @@ Termin gelöscht oder eine Person anonymisiert, verschwinden die Datensätze dar
 |---|---|
 | `author` | wer den Datensatz angelegt hat |
 | `viewers` | wer den Besitzer sieht: beim Verein alle, bei einer Gruppe ihre Mitglieder, beim Termin seine Zielgruppe, bei einer Person nur sie selbst |
-| `editors` | wer den Besitzer bearbeiten darf: Admins der Gruppe und des Vereins; beim Termin auch, wer ihn angelegt hat oder verantwortlich ist. Nur bei `rudel`, `event`, `occurrence` |
+| `editors` | wer den Besitzer bearbeiten darf: Admins der Gruppe und des Vereins; beim Termin auch, wer ihn angelegt hat oder verantwortlich ist, solange die Person ihn sieht. Nur bei `rudel`, `event`, `occurrence` |
 | `role:<id>` | Personen mit dieser Rolle des Plugins, unabhängig vom Besitzer |
 | `role:club_admin` | Vereins-Admins |
 | `plugin` | der Dienst des Plugins |
@@ -73,8 +73,8 @@ Termin gelöscht oder eine Person anonymisiert, verschwinden die Datensätze dar
 - **`viewers` in `write`** erlaubt allen, die den Besitzer sehen, auch fremde Einträge zu ändern.
 - **Wer liest, kann Einträge verknüpfen:** `author` enthält die Kennung, sobald die Person zugestimmt hat. Alle Lesenden sehen also, welche Einträge von derselben Person stammen, und erkennt sie jemand an einem, kennt er alle. Nur bei `sync: true` erfahren andere sie nicht.
 - **Vereins-Admins** lesen nicht von selbst mit. Sollen sie es, schreibe `role:club_admin` hinein.
-- **Eigenes löschen** geht immer, auch ohne Schreibrecht.
-- **Private Gruppen** und Termine nur für sie nehmen nie Datensätze an. An archivierten Gruppen entsteht nichts Neues.
+- **Eigenes löschen** geht auch ohne Schreibrecht, über eine Seite aber erst nach der Zustimmung. Ausnahme: eine [Eintragung](#eintragung) nach der Frist.
+- **Private Gruppen** und Termine nur für sie nehmen keine Datensätze an, außer bei einem Plugin mit [`private_group`](../konzepte.md#plugin-für-eine-einzelne-gruppe) in seiner Gruppe. An archivierten Gruppen entsteht nichts Neues.
 - **`author` zusammen mit einer Rolle** in `read`, etwa `["author", "role:auswertung"]`: Wer die Rolle hat, liest alles, auch ohne Zustimmung. Alle anderen lesen nach ihrer Zustimmung nur Eigenes; vorher kommt `consent_required` statt einer leeren Liste.
 - Eine [Beschränkung auf Gruppen](../konzepte.md#beschränkung-auf-gruppen) durch den Admin engt Anlegen und Ändern weiter ein.
 
@@ -198,7 +198,7 @@ Mit `overlap` zählt, wie viele Einträge höchstens **gleichzeitig** laufen.
 
 - Mit `date` gehört der Endtag dazu: 1. bis 3. Mai und 3. bis 5. Mai überschneiden sich.
 - Mit `date-time` gehört das Ende nicht dazu: Auf 10 bis 11 Uhr darf 11 bis 12 Uhr folgen. Verlangt ist die Form `2027-05-01T18:00:00Z`, auch mit `+02:00` statt `Z`.
-- Liegt das Ende vor dem Beginn, kommt `invalid_record`.
+- Liegt das Ende vor dem Beginn, kommt `invalid_record`, bei `date-time` auch, wenn beide gleich sind.
 
 ### Wenn nichts mehr frei ist
 
@@ -356,6 +356,7 @@ Eine Gruppe plant ihre Veranstaltungen, und wer hilft, trägt sich ein. Mit `lin
 | `remind_days` | nein | Liste aus Ganzzahl, 1 bis 365, höchstens 5 | so viele Tage vorher erinnert clubforge die ganze Gruppe, wenn noch jemand fehlt |
 <!-- Ende erzeugt -->
 
+- **Felder:** `title` ist ein Pflichtfeld mit Text, `start_date` und `end_date` haben `format: date`, `place`, `start_time` und `end_time` sind Texte, `minimum` ist eine Ganzzahl. Datum und Uhrzeit dürfen nicht Pflicht sein.
 - **Tag offen:** Ohne Wert in `start_date` gibt es noch keinen Termin. Kommt der Tag dazu, entsteht er, und wer schon eingetragen ist, hat zugesagt.
 - **Uhrzeiten** haben die Form `09:30` und meinen die Ortszeit. Ohne Beginn ist der Termin ganztägig, ohne Ende dauert er zwei Stunden. Passt etwas nicht zusammen, kommt `invalid_period`.
 - **Änderungen gehen in beide Richtungen:** Wer den Termin in der App verschiebt oder umbenennt, ändert auch den Datensatz.
@@ -375,9 +376,11 @@ Eine Gruppe plant ihre Veranstaltungen, und wer hilft, trägt sich ein. Mit `lin
 | `max_by_role` | nein | Objekt: Name → Text, 1 bis 60 Zeichen, höchstens 10 | Aufgabe und das Zahlenfeld der Veranstaltung, das nennt, wie viele sie höchstens haben |
 <!-- Ende erzeugt -->
 
+- **Felder:** `collection` hat selbst `link` mit `kind: event`. `record` ist ein Pflichtfeld mit `format: uuid`, `role` ein Pflichtfeld mit `enum`. `default_role` steht genau dann da, wenn `role` da ist, und nennt einen Wert daraus. `max_by_role` ordnet einer Aufgabe ein Ganzzahlfeld der Veranstaltung zu. Weitere Pflichtfelder gehen nicht, denn eine Zusage in der App füllt sie nicht aus.
 - **Eintragung und Zusage sind dasselbe:** Wer sich auf der Seite einträgt, sagt im Termin zu, und umgekehrt. Austragen sagt ab.
 - Jede Person trägt sich je Veranstaltung **einmal** ein. Sonst, und wenn eine Aufgabe aus `max_by_role` besetzt ist, kommt `limit_reached`, mit `details.limit` = `signup` oder `role`.
-- Nach der Frist aus `decline_until_days` kommt `decline_closed`, auf der Seite und beim Absagen in der App. Admins der Gruppe können jemanden weiter austragen.
+- Gibt es die Veranstaltung nicht mehr oder soll eine Eintragung zu einer anderen wechseln, kommt `unknown_event`.
+- Nach der Frist aus `decline_until_days` kommt `decline_closed`, auf der Seite und beim Absagen in der App. Admins der Gruppe und Vereins-Admins können jemanden weiter austragen.
 - Wer die Gruppe verlässt, verliert seine Eintragungen zu künftigen Veranstaltungen.
 - Der Datensatz trägt den Namen in `name`, auch ohne Zustimmung: Dieselben Leute sehen ihn am Termin. Welche Eintragung die eigene ist (`mine`), erfährt die Seite erst mit Zustimmung.
 
@@ -397,15 +400,15 @@ Eine Teilmenge von JSON-Schema. Die oberste Ebene ist ein Objekt.
 <!-- erzeugt: schemawoerter -->
 | `type` | Erlaubte Schlüsselwörter |
 | --- | --- |
-| `object` | `additionalProperties`, `description`, `enum`, `properties`, `required`, `title` |
-| `array` | `description`, `enum`, `items`, `maxItems`, `minItems`, `title` |
+| `object` | `additionalProperties`, `description`, `properties`, `required`, `title` |
+| `array` | `description`, `items`, `maxItems`, `minItems`, `title` |
 | `string` | `description`, `enum`, `format`, `maxLength`, `minLength`, `title` |
 | `number` | `description`, `enum`, `maximum`, `minimum`, `title` |
 | `integer` | `description`, `enum`, `maximum`, `minimum`, `title` |
-| `boolean` | `description`, `enum`, `title` |
+| `boolean` | `description`, `title` |
 <!-- Ende erzeugt -->
 
-- `type` darf eine Liste aus einem Typ und `"null"` sein, etwa `["string", "null"]`. Ein `enum` ohne `type` meint Texte.
+- `type` darf eine Liste aus einem Typ und `"null"` sein, etwa `["string", "null"]`. `enum` gibt es nur für Texte und Zahlen; ohne `type` meint es Texte.
 - Felder, die nicht in `properties` stehen, sind immer verboten, auch ohne `additionalProperties`. Erlaubt ist dort nur `false`.
 - Texte und Listen haben auch ohne `maxLength` und `maxItems` eine [Obergrenze](grenzwerte.md#schema-einer-sammlung).
 - `format` kennt `date` (`2026-10-15`), `date-time` (mit Zeitzone), `uuid`, `uri` (nur `https`) und `file` ([Datei](#dateien)).

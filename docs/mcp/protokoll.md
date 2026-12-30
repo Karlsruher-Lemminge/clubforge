@@ -569,8 +569,8 @@ Antwort `200`:
 
 <!-- Ende erzeugt -->
 
-- Die Adresse beginnt mit `https`, nutzt Port 443, hat einen Pfad und keine Zugangsdaten und kein Fragment.
-- `client_id` im Dokument ist zeichengleich mit der Adresse.
+- Die Adresse beginnt mit `https`, nutzt Port 443, hat einen Pfad (mehr als `/`) und keine Zugangsdaten und kein Fragment.
+- `client_id` im Dokument ist zeichengleich mit der Adresse. `client_name` und mindestens eine, höchstens 50 `redirect_uris` sind Pflicht.
 - Antwort `200` als `application/json`, höchstens 16 KB, binnen 5 Sekunden, ohne Weiterleitung. clubforge merkt sie sich so lange, wie
   `Cache-Control` erlaubt, höchstens eine Stunde, ohne Angabe 5 Minuten.
 - `token_endpoint_auth_method` ist `none`. Clients mit Geheimnis gibt es nicht.
@@ -679,7 +679,7 @@ Antwort `200`:
 
 **Speichere das neue Paar, bevor du es benutzt, und erneuere nie zweimal gleichzeitig.** Ein Erneuerungstoken gilt genau einmal. Kommt es noch
 einmal, geht clubforge von einem Diebstahl aus und beendet die Verbindung. Einzige Ausnahme: Ging nur die Antwort verloren, darfst du dieselbe
-Anfrage binnen 30 Sekunden wiederholen, solange vom neuen Paar nichts benutzt ist. Du bekommst dann ein weiteres Paar, das verlorene ist
+Anfrage binnen 30 Sekunden ein einziges Mal wiederholen, solange vom neuen Paar nichts benutzt ist. Du bekommst dann ein weiteres Paar, das verlorene ist
 ungültig.
 
 ### Fristen
@@ -724,7 +724,7 @@ Antwort `400`:
 | 400 | `invalid_client` | `client_id` ist keine gültige Adresse | Client berichtigen |
 | 400 | `invalid_target` | `resource` passt nicht | Client berichtigen |
 | 400 | `invalid_request`, `unsupported_grant_type` | Anfrage falsch aufgebaut | Client berichtigen |
-| 429 | `temporarily_unavailable` | Zu viele Anfragen mit unbekannten Codes oder Tokens oder mit Fehlern. Wer einen echten Code oder ein echtes Token vorlegt, wird nicht gebremst und bekommt bei beendeter Verbindung `invalid_grant` | `Retry-After` abwarten |
+| 429 | `temporarily_unavailable` | Zu viele Anfragen mit unbekannten Codes oder Tokens oder mit Fehlern. Wer einen echten Code oder ein echtes Token vorlegt, wird dadurch nicht gebremst und bekommt bei beendeter Verbindung `invalid_grant`. Auch mehr als 60 Erneuerungen einer Verbindung in einer Stunde enden so; das bisherige Token gilt dann weiter | `Retry-After` abwarten |
 | 503 | `temporarily_unavailable` | Der Verein hat Assistenten gerade ausgeschaltet; die Verbindung ruht nur | `Retry-After` abwarten, Token behalten |
 
 ## Fehler an /mcp
