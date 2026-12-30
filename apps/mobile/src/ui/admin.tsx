@@ -16,7 +16,7 @@ import { fetchReviews } from '../reviews';
 import { useSession } from '../session';
 import { leave } from './back';
 import { FAMILY, FS } from './fonts';
-import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, Globe, type IconType, KeyRound, LayoutDashboard, Lock, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, ShieldCheck, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UsersRound, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
+import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, Folder, Globe, type IconType, KeyRound, LayoutDashboard, Lock, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, ShieldCheck, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UsersRound, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
 import { DetailScreen, EmptyState, Skeleton, Text, TextInput } from './kit';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, useTheme } from './theme';
 
@@ -178,6 +178,7 @@ export function useAdminAreas(open: AdminCounts = {}): AdminGroup[] {
   const gcal = useModule('gcal');
   const programs = useModule('personal_api');
   const apps = useModule('apps');
+  const drive = useModule('drive');
   const events = terms.event.other;
   const area = (path: string, testID: string, icon: IconType, label: string, help: string, count?: number): AdminArea => ({
     href: `/admin/${path}`, testID, icon, label, help, open: count, words: tr(`admin.nav.words.${path}`, undefined, ''),
@@ -231,6 +232,7 @@ export function useAdminAreas(open: AdminCounts = {}): AdminGroup[] {
         ...(integrations ? [area('plugins', 'admin-plugins', Plug, tr('admin.plugins.title'), tr('admin.plugins.sub'))] : []),
         ...(apps ? [area('apps', 'admin-apps', AppWindow, tr('apps.title'), tr('apps.admin.sub'))] : []),
         ...(integrations ? [area('integrations', 'admin-integrations', WebhookIcon, tr('admin.home.integrations'), tr('admin.home.integrationsSub'))] : []),
+        ...(drive ? [area('drive', 'admin-area-drive', Folder, tr('admin.home.drive'), tr('admin.home.driveSub'))] : []),
         ...(programs ? [area('programs', 'admin-programs', CodeXml, tr('personal.title'), tr('personal.admin.sub'))] : []),
       ],
     },
@@ -374,6 +376,7 @@ export function AdminPage({
   action,
   actions,
   back = '/admin',
+  also = false,
   children,
 }: {
   testID: string;
@@ -384,6 +387,8 @@ export function AdminPage({
   actions?: ReactNode;
   /** Seite darüber, wenn es kein Zurück gibt */
   back?: string;
+  /** Darf die Seite auch ohne Vereins-Admin-Recht öffnen; die übrige Verwaltung bleibt verborgen */
+  also?: boolean;
   children: ReactNode;
 }) {
   const t = useTheme();
@@ -404,15 +409,15 @@ export function AdminPage({
     </View>
   );
   return (
-    <DetailScreen testID={testID} title={title} subtitle={subtitle} back={back} actions={admin ? actions : undefined}>
+    <DetailScreen testID={testID} title={title} subtitle={subtitle} back={admin || !also ? back : '/club'} actions={admin ? actions : undefined}>
       {admin === null ? (
         <Skeleton />
-      ) : !admin ? (
+      ) : !admin && !also ? (
         <EmptyState icon={Lock}>{tr('admin.adminsOnly')}</EmptyState>
       ) : (
         // Schmal und breit derselbe Baum, sonst verlöre das Drehen des iPads die Eingaben
         <View style={{ flexDirection: 'row', gap: 28, alignItems: 'flex-start' }}>
-          {wide ? <AdminNav /> : null}
+          {wide && admin ? <AdminNav /> : null}
           {body}
         </View>
       )}

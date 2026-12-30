@@ -121,7 +121,7 @@ Wieder der Stand vor dem Release aus einer lokalen Registry; Aufbau, Testverein 
 
 ## Noch nicht auf echter Hardware erprobt
 
-- `update.sh` auf einem Hetzner-Server (folgt mit dem nächsten Release, für ein Update braucht es eine zweite veröffentlichte Version).
+- `update.sh` auf einem Hetzner-Server (lokal erprobt, siehe oben).
 - Ziehen aus GHCR (Docker Hub ist erprobt).
 - Upload der Backups in S3-kompatiblen Speicher.
 - Die Vorlagen für AWS und Google Cloud (geprüft mit `tofu validate`, nicht ausgeführt).

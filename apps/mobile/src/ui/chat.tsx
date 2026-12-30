@@ -29,6 +29,8 @@ import {
   messageLength,
   msg,
   parseLinkPreview,
+  firstServiceLink,
+  serviceTitle,
   appLink,
   withoutLink,
   pasteAsFiles,
@@ -62,6 +64,7 @@ import { dropHandover, takeHandover } from '../share';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { LettersIcon, ListChecks, MessageCircle, Paperclip, Plug, SendHorizontal, X } from './icons';
+import { FilePickSheet, useFolderGroups } from './group-files';
 import { CHAT_FORMATS, type Format, FormatBar, KEEP_FOCUS, typeText } from './format';
 import { ImageList, ImageListContext } from './image-viewer';
 import { Avatar, Button, CONTROL_TEXT_MAX, EmptyState, KeyboardSafe, Loading, Muted, readableOn, Row, Text, TextInput, useTextScale } from './kit';
@@ -70,6 +73,7 @@ import { ChatImages } from './chat-images';
 import { useFileDrop } from './file-drop';
 import { AppLinkCard } from './app-link-card';
 import { LinkCard } from './link-card';
+import { ServiceLinkCard } from './service-link-card';
 import { MessageText } from './markdown';
 import { MessageMenu, type MessageMenuProps } from './message-menu';
 import { PollCard } from './poll';
@@ -274,6 +278,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   const maxVideo = videoSeconds(useClubConfig());
   const uploads = useUploads({ videoSeconds: videosOn ? maxVideo : null });
   const attachOn = useAttachmentsEnabled();
+  const folderGroups = useFolderGroups();
+  const folderOf = conv?.rudel_id && folderGroups.includes(conv.rudel_id) ? conv.rudel_id : null;
+  const [picking, setPicking] = useState(false);
   const attachments = useConversationAttachments(conversationId);
   const receipts = useReceiptsAvailable();
   const [readersOf, setReadersOf] = useState<string | null>(null);
@@ -448,6 +455,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
     polls &&
     (conv ? conv.kind === 'dm' || conv.kind === 'event' || conv.kind === 'ride' || pollInRudel : eventChat || !!rideChat) &&
     (wide || (!draft && !formatting));
+
+  const pickUpload = () => void uploads.pick({ slots: ATTACH_LIMITS.message - uploads.items.length });
 
   const resetComposer = () => {
     setDraft('');
@@ -885,6 +894,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
             data={visible}
             keyExtractor={(m) => m.id}
             contentContainerStyle={styles.list}
+            // Android: Sonst schlösse der erste Tipp auf eine Nachricht nur die Tastatur
+            keyboardShouldPersistTaps={Platform.OS === 'android' ? 'handled' : undefined}
             onScroll={(e) => {
               atBottom.current = e.nativeEvent.contentOffset.y < 120;
             }}
@@ -983,21 +994,21 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
             <FormatBar formats={CHAT_FORMATS} onFormat={format} style={styles.formatBar} />
           ) : null}
           <View style={styles.composer} onLayout={(e) => setWide(e.nativeEvent.layout.width >= COMPOSER_WIDE)}>
-            {!editing && attachOn && uploads.canPick ? (
+            {!editing && ((attachOn && uploads.canPick) || folderOf) ? (
               // Wie AttachIconButton, aber als gerahmtes Quadrat neben der Eingabe (Entwurf „Startblock“)
               <Pressable
                 testID="chat-attach"
                 accessibilityRole="button"
                 accessibilityLabel={tr('chat.composer.attach')}
-                disabled={uploads.items.length >= ATTACH_LIMITS.message}
-                onPress={() => void uploads.pick({ slots: ATTACH_LIMITS.message - uploads.items.length })}
+                disabled={!folderOf && uploads.items.length >= ATTACH_LIMITS.message}
+                onPress={() => (folderOf ? setPicking(true) : pickUpload())}
                 style={({ pressed, ...st }) => [
                   styles.squareBtn,
                   styles.framed,
                   { borderColor: t.border },
                   (st as { focused?: boolean }).focused && focusRing(t),
                   pressed && { opacity: 0.7 },
-                  uploads.items.length >= ATTACH_LIMITS.message && { opacity: 0.4 },
+                  !folderOf && uploads.items.length >= ATTACH_LIMITS.message && { opacity: 0.4 },
                 ]}
               >
                 <Paperclip size={20} color={t.text} strokeWidth={2} />
@@ -1082,6 +1093,18 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
           </Text>
         </View>
       )}
+      {picking && folderOf ? (
+        <FilePickSheet
+          groups={[{ id: folderOf, name: conv?.rudel_name ?? '' }]}
+          device={attachOn && uploads.canPick && uploads.items.length < ATTACH_LIMITS.message ? pickUpload : undefined}
+          onClose={() => setPicking(false)}
+          onPick={(f, url) => {
+            setPicking(false);
+            // Der Name steht mit im Text: So weiß auch jemand ohne Google-Konto, worum es geht
+            setDraft((cur) => [cur.trimEnd(), f.name, url].filter(Boolean).join('\n'));
+          }}
+        />
+      ) : null}
       {dragging ? (
         <View testID="drop-hint" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.drop, { backgroundColor: t.bg, borderColor: accentText(t) }]}>
           <Paperclip size={28} color={accentText(t)} strokeWidth={2} />
@@ -1222,6 +1245,8 @@ const MessageItem = memo(
     const preview = m.deleted_at || m.moderation_state === 'removed' || m.moderation_state === 'hidden' ? null : parseLinkPreview(m.link_preview, m.body);
     const card = preview?.held && !mine ? null : preview; // gemeldet: wie die Bilder der Nachricht
     const app = m.deleted_at || m.moderation_state === 'removed' || m.moderation_state === 'hidden' ? null : appLink(m.body, ctx.origin);
+    // Drive und Meet erkennt die App selbst; eine Vorschau vom Server gibt nur den Titel dazu. Entfernt ist auch diese Karte weg
+    const service = app || m.deleted_at || m.moderation_state === 'removed' || m.moderation_state === 'hidden' || (m.link_preview && !preview) ? null : firstServiceLink(m.body);
     const words = app ? withoutLink(m.body, app.url) : m.body;
     let body;
     if (m.deleted_at) {
@@ -1341,7 +1366,7 @@ const MessageItem = memo(
                   ) : null}
                   {body}
                   {app ? <AppLinkCard link={app} origin={ctx.origin} /> : null}
-                  {card ? <LinkCard messageId={m.id} preview={card} /> : null}
+                  {service && (!card || card.url === service.url) ? <ServiceLinkCard link={service} title={serviceTitle(card?.title)} /> : card ? <LinkCard messageId={m.id} preview={card} /> : null}
                   {atts?.length && showsAttachments(m) ? (
                     <AttachmentBlock rows={atts} compact testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route', video: 'msg-video' }} />
                   ) : null}

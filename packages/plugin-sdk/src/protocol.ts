@@ -235,6 +235,15 @@ const method = <P, R>(params: Schema<P>, result: Schema<R>, opts: Partial<Pick<M
 });
 
 const none = s.object({});
+const documentRef = { kind: slug, key: s.string(60, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }) };
+const documentState = s.object({
+  state: s.oneOf(['off', 'none', 'waiting', 'stored', 'failed']),
+  changed_at: s.nullable(iso),
+  stored_at: s.nullable(iso),
+  url: s.nullable(s.string(500)),
+  folder: s.nullable(s.string(300)),
+  access: s.nullable(s.object({ anyone: s.boolean(), domains: s.array(s.string(300), 500), groups: s.array(s.string(300), 500), people: s.integer(0, 1000) })),
+});
 
 /** Pfad in der App: kein leerer Teil (`//host`), keiner mit Punkt am Anfang (`/.//host`), nichts unter `/plugins`,
  * `/api` und `/join` (verbindet mit einem anderen Verein), auch nicht groß geschrieben. Dieselbe Regel gilt für `url` bei `POST /notify`. */
@@ -265,6 +274,7 @@ export const METHODS = {
   // `limited_to_groups`: Das Plugin ist nur für Gruppen freigegeben, am Verein schreibt dann niemand; ältere melden `forbidden`
   // `rejected` mit `limit_reached`: Eine Grenze der Sammlung (`limits`) ist erreicht, `details.limit` nennt ihre `id`
   'records.put': method(s.object({ collection: slug, owner: recordOwner, data: s.data() }, { id: uuid, key: s.string(64, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }), version: s.integer(1, 2_147_483_647) }), record),
+  // `rejected` mit `decline_closed`: Die Frist einer Eintragung ist vorbei, `details.days` nennt ihre Tage
   'records.delete': method(s.object({ collection: slug, id: uuid }, { version: s.integer(1, 2_147_483_647) }), none),
   // Datei hochladen, nur mit Zustimmung (`consent_required`: vorher `identity.token`). Danach die `id` in ein Feld mit
   // `format: file` schreiben und den Datensatz binnen 24 Stunden speichern, sonst ist sie weg. Sie hängt an genau einem
@@ -306,6 +316,15 @@ export const METHODS = {
   // `notify:member` (Vorlage an `self`) oder `notify:roles`. Wer etwas bekommt, erfährt die Seite nicht. Dieselbe Vorlage mit
   // demselben Ziel geht binnen einer Stunde nur einmal hinaus; `rejected` mit `empty_role`: Die Rolle hat gerade niemand
   'notify.send': method(s.object({ notice: slug }, { target: s.string(100, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }) }), none),
+  // Plan oder Liste übergeben, nie HTML: clubforge baut das PDF und legt es in den Ordner, den ein Vereins-Admin je Art aus
+  // `documents` wählt. Gleicher `key`, gleiche Datei; unverändert geschieht nichts, eine Seite darf also bei jedem Öffnen alles
+  // schicken. `final` legt sofort ab und dazu eine Fassung mit Datum, die sich nicht mehr ändert. `state: 'off'`: Der Verein
+  // legt diese Art nicht ab, das PDF gibt es trotzdem mit `documents.read`
+  'documents.put': method(s.object({ ...documentRef, title: s.string(120, { min: 1, pattern: `^[^${HIDDEN}]*$` }), content: s.data() }, { year: s.integer(2000, 2200), final: s.boolean() }), documentState, {
+    scope: 'documents:write',
+  }),
+  'documents.status': method(s.object(documentRef), documentState, { scope: 'documents:write' }),
+  'documents.read': method(s.object(documentRef), s.object({ data: s.binary(MAX_FILE_BYTES), mime: s.string(100) }), { scope: 'documents:write', slow: true }),
   'groups.list': method(none, s.object({ groups: s.array(s.object({ id: uuid, name: s.string(200) }), 1000) }), { scope: 'groups:read' }),
   // Fehlt im Entwurf § 7.2, ohne sie kommt ein Plugin ohne Dienst nicht an die Statistik (ADR 0004)
   'stats.series': method(

@@ -1,20 +1,21 @@
 /**
  * Was Plugins in der App zeigen, gemerkt für offline:
  *
- * - `GET /plugins/off`: abgeschaltet oder für die Person nicht freigegeben. Ihre Bausteine bleiben im Sync, die Abfragen
+ * - `GET /plugins/off`: abgeschaltet oder für die Person nicht freigegeben, dazu, ob sie Plugins betreut. Ihre Bausteine bleiben im Sync, die Abfragen
  *   `Q_EXT_*` blenden sie nach der gemerkten Antwort aus.
  * - `GET /plugins`: Menüeinträge und feste Karten aus dem Manifest (`plugin-entries.ts` in core).
  *
  * Gefragt wird, wo so etwas steht: beim Öffnen, beim Wechsel der Seite, bei neuer Verbindung und wenn die App wieder vorn
  * ist, höchstens einmal je Minute. Dazwischen kann ein entzogener Eintrag noch dastehen; die Seite dahinter öffnet nicht.
  */
-import { PLUGINS_ANSWER, PLUGINS_OFF, storePluginEntries, storePluginsOff } from '@clubforge/core';
+import { PLUGINS_ANSWER, PLUGINS_OFF, Q_MANAGES_PLUGINS, storePluginEntries, storePluginsOff } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
-import { usePowerSync } from '@powersync/react';
+import { usePowerSync, useQuery } from '@powersync/react';
 import { usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
+import { useModule } from './club-config';
 import { useConnected } from './connection';
 import { useSession } from './session';
 
@@ -39,4 +40,11 @@ export function usePluginsOff(): void {
     const sub = AppState.addEventListener('change', (s) => s === 'active' && ask());
     return () => sub.remove();
   }, [db, auth, online, path]);
+}
+
+/** Betreut die Person Plugins, ohne Vereins-Admin sein zu müssen? Nur Anzeige; der Server prüft jede Anfrage. */
+export function useManagesPlugins(): boolean {
+  usePluginsOff();
+  const on = useModule('integrations');
+  return useQuery(Q_MANAGES_PLUGINS).data.length > 0 && on;
 }

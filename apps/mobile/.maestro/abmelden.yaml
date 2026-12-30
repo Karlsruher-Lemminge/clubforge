@@ -4,10 +4,7 @@ appId: ${APP_ID || "org.clubforge.app"}
 env:
   MAIL: ${MAIL || "mia.mitglied@example.org"}
 ---
-- launchApp
-- extendedWaitUntil:
-    visible: {id: nav-profil}
-    timeout: 60000
+- runFlow: bausteine/start.yaml
 - tapOn: {id: nav-profil}
 - scrollUntilVisible: {element: {id: profile-logout}, centerElement: true, timeout: 40000}
 - tapOn: {id: profile-logout}

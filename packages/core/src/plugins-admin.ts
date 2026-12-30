@@ -66,6 +66,8 @@ export interface AdminPlugin {
   slug: string;
   name: ManifestText;
   status: 'enabled' | 'disabled';
+  /** Ein Vereins-Admin hat abgeschaltet: Betreuer schalten es nicht wieder ein */
+  disabled_by_admin?: boolean;
   version: string | null;
   previous_version: string | null;
   manifest: PluginManifest | null;
@@ -92,6 +94,8 @@ export interface AdminPlugin {
   private_group?: string | null;
   /** Wer es nutzen darf */
   access: Access;
+  /** Wer dieses Plugin betreut; nur für Vereins-Admins */
+  managers?: PluginManagers;
   /** Stand der Angaben; geht beim Speichern mit zurück, damit niemand einen neueren überschreibt */
   updated_at: string | null;
   settings_missing: string[];
@@ -117,7 +121,15 @@ export interface PluginEventInfo {
   label: string;
   always: boolean;
 }
+/** Wer Plugins betreut, ohne Vereins-Admin zu sein (Server: Migration 0118) */
+export type PluginManagers = Pick<Access, 'club_roles' | 'member_ids'>;
 export interface PluginOverview {
+  /** Vereins-Admin; `false`: betreut nur. Ältere Server lassen nur Vereins-Admins hierher und nennen es nicht */
+  admin?: boolean;
+  /** Darf auch neue Plugins hochladen */
+  all?: boolean;
+  /** Wer alle betreut; nur für Vereins-Admins */
+  managers?: PluginManagers;
   plugins: AdminPlugin[];
   removing: { id: string; name: string; since: string | null }[];
   scopes: PluginScopeInfo[];
@@ -141,7 +153,7 @@ export interface PluginChoice {
 
 export const PLUGIN_AUDIT_ACTIONS = [
   'upload', 'approve', 'reject', 'activate', 'update', 'public', 'enable', 'disable', 'rollback', 'remove', 'removed', 'token', 'webhook_secret',
-  'webhook_enable', 'settings',
+  'webhook_enable', 'settings', 'managers',
 ] as const;
 
 export const manifestText = (text: ManifestText | undefined, locale: Locale): string => (text ? ((locale === 'en' && text.en) || text.de) : '');

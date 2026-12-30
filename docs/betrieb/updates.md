@@ -18,7 +18,7 @@ gebaut. Verträgliche Updates (kleine Version) sind rückwärtskompatibel zur vo
 ```bash
 cd /opt/clubforge/deploy
 sudo -u clubforge ./update.sh                    # auf die neueste Version
-sudo -u clubforge ./update.sh --version 0.2.1    # auf eine bestimmte Version
+sudo -u clubforge ./update.sh --version 0.9.2    # auf eine bestimmte Version
 ```
 
 Was `update.sh` tut:
@@ -47,7 +47,15 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
-## Von 0.8 auf die nächste Version
+## Von 0.8 auf 0.9
+
+Ein normales `update.sh`; die Sync-Konfiguration ändert sich, PowerSync verarbeitet danach alle Daten neu. Vorher lesen:
+
+- **Zweiter Schritt für Vereins-Admins**: ab 0.9.0 Pflicht, mit sieben Tagen Zeit zum Einrichten
+  ([Anmeldung](anmeldung.md#zweiter-schritt-passkey-oder-code)). Kommt niemand mehr hinein:
+  `./admin.sh --reset-second-factor <e-mail>`.
+
+## Von 0.8.0 auf 0.8.1 oder neuer
 
 Ein normales `update.sh`. Wer eine eigene Sync-Konfiguration nutzt, übernimmt die geänderten Abfragen für Anhänge
 (`video_status`, `duration_ms`, auch in den Zeilen für ausgeblendete Bilder und Videos). Neu und optional:
@@ -55,7 +63,7 @@ Ein normales `update.sh`. Wer eine eigene Sync-Konfiguration nutzt, übernimmt d
 - **Videos im Chat**: `./videos.sh` richtet den Dienst ein, danach Verwaltung › Module › Videos ([Anhänge](anhaenge.md#videos-im-chat-dienst-video)).
   Ohne diesen Schritt ändert sich nichts. Ein eigener Reverse Proxy vor Caddy muss dafür größere Uploads durchlassen.
 
-## Von 0.7.0 und älter auf 0.8
+## Von 0.7.0 und älter auf 0.8 oder neuer
 
 Dieses Update führt noch das alte Skript aus. Zwei Dinge sind deshalb von Hand zu tun:
 
@@ -78,16 +86,30 @@ Dieses Update führt noch das alte Skript aus. Zwei Dinge sind deshalb von Hand 
 PowerSync verarbeitet danach alle Daten neu; bis dahin zeigen Geräte „synchronisiert …“. Ab 0.8 legt `update.sh` beide Dienste bei
 jedem Update und bei jeder Rückkehr selbst neu an. Nach einer Rückkehr auf 0.7 gilt dieser Abschnitt beim nächsten Update wieder.
 
-## Von 0.6.1 auf die nächste Version
+## Von 0.6.1 und älter auf 0.7.0 oder neuer
 
-Ein normales `update.sh`. Neu und optional:
+Seit 0.7.0 liegt das Image bei Docker Hub unter einem neuen Namen, und Zitadel ist optional. Das alte `update.sh` kennt beides
+nicht: Es meldet „nichts zu tun“, und nach dem Update fehlte die Anmeldeseite von Zitadel. Deshalb **vorher** in `deploy/.env`
+eintragen:
+
+```
+CLUBFORGE_IMAGE=docker.io/clubforgeapp/clubforge
+COMPOSE_PROFILES=zitadel
+CF_LOGIN_SITE=zitadel
+```
+
+`CLUBFORGE_IMAGE` ersetzt die vorhandene Zeile; wer das Image von GHCR bezieht, nimmt `ghcr.io/karlsruher-lemminge/clubforge`.
+Steht in `COMPOSE_PROFILES` schon etwas, `zitadel` mit Komma anhängen. Dann `update.sh` und den vorigen Abschnitt beachten. Die
+App muss mindestens Version 0.7.0 haben.
+
+Neu und optional:
 
 - **Eigene Schrift des Vereins** über `CLUB_CUSTOM_FONT_*` (siehe `deploy/gen-env.sh`): Dateien je Schnitt als `.woff2`
   und `.ttf` unter `deploy/branding/fonts` (von Git ignoriert: die Schrift gehört dem Verein, nicht ins gemeinsame Image), danach in der Verwaltung
-  unter Verein › Marke wählbar. `update.sh` übernimmt `compose.yaml` (Variablen im Dienst `api`) und die Caddyfiles
+  unter Verein und Marke wählbar. `update.sh` übernimmt `compose.yaml` (Variablen im Dienst `api`) und die Caddyfiles
   (`font-src 'self'` für `/privacy` und `/delete-account`). Für die Anmeldeseite `BRAND_FONT=fonts/<schnitt>.ttf`.
 
-## Von 0.5.2 auf die nächste Version
+## Von 0.5.2 auf 0.6.0
 
 Ein normales `update.sh`. Die Härtung des Betriebs ändert einiges im Stack; vorher ein Backup ziehen (macht `update.sh`):
 
@@ -115,7 +137,7 @@ Ein normales `update.sh`. Die Härtung des Betriebs ändert einiges im Stack; vo
 - **Fremde Images mit Digest.** `compose.yaml` nennt PostgreSQL, Zitadel, PowerSync, Caddy und die übrigen Dienste mit
   Tag und Digest; ein umgehängter Tag bei Docker Hub oder GHCR ändert nichts.
 
-## Von 0.4.2 auf die nächste Version
+## Von 0.4.2 auf 0.5.0
 
 Ein normales `update.sh`. Neue Images für PowerSync (1.27.2) und Zitadel (4.20.0, Anmeldung und Login-Oberfläche), beide
 mit Node.js 24.22.1 (CVE-2026-111497). Beide migrieren ihren Speicher beim Start selbst, nur vorwärts. Wer danach auf
@@ -170,7 +192,7 @@ Ein normales `update.sh --version 0.3.0`. Vorher lesen:
   `./embeddings.sh` aus (Modell rund 130 MB, Arbeitsspeicher rund 550 MB); `check.sh` meldet, wie weit die Vektoren
   sind. Details: [Suche](suche.md).
 - **Farbschema**: Neuer Startwert `CLUB_SCHEME_DEFAULT` (`system`, `dark` oder `light`) für Vereine mit
-  `CLUB_SCHEME=choice`; ohne Angabe folgt die App wie bisher dem Gerät. Einstellbar auch unter Verwaltung › Verein › Marke.
+  `CLUB_SCHEME=choice`; ohne Angabe folgt die App wie bisher dem Gerät. Einstellbar auch unter Verwaltung › Verein und Marke.
 - Native Apps brauchen einen neuen Build (Monatsansicht, Wochenwechsel, neue Suchergebnisse).
 
 ## Von 0.2.3 auf 0.2.4
@@ -192,7 +214,7 @@ Ein normales `update.sh --version 0.2.2`. Vorher lesen:
 
 - **Neue Standardfarben**: Ohne eigene Farben trägt die App jetzt die clubforge-Farben (Tinte und Ember). Bisher waren
   blaue Farben der Standard. Wer `CLUB_PRIMARY`, `CLUB_DARK`, `CLUB_ACCENT`, `CLUB_SIGNAL`, `CLUB_HEADER_DARK` oder
-  `CLUB_SIGNAL_DARK` nicht gesetzt hat und weder in Verwaltung › Verein › Marke Farben eingetragen hat, sieht nach dem Update
+  `CLUB_SIGNAL_DARK` nicht gesetzt hat und auch unter Verwaltung › Verein und Marke keine Farben eingetragen hat, sieht nach dem Update
   andere Farben. Die alten Standardwerte zum Übernehmen in `.env`:
 
   ```bash
@@ -219,7 +241,7 @@ Ein normales `update.sh --version 0.2.1`. Vorher lesen:
   - Der Anzeigename von Integrationen wird gespeichert.
   - Das Protokoll der Commands bekommt Indizes für seine Löschfrist.
 - **Begriff „Gruppe“ statt „Rudel“**: Wer keinen eigenen Begriff gesetzt hat, sieht nach dem Update „Gruppe“. Soll es
-  „Rudel“ (oder ein anderer Begriff) bleiben: Verwaltung › Verein › Begriffe in der App, oder
+  „Rudel“ (oder ein anderer Begriff) bleiben: Verwaltung › Verein und Marke › Begriffe in der App, oder
   `deploy/branding.sh --group-one Rudel --group-other Rudel --group-gender n`. Ein schon gesetzter Begriff bleibt.
 - **Löschfrist für das Protokoll der Commands**:
   - Der Worker leert Antworten nach 30 Tagen und löscht Einträge nach 180 Tagen. Der erste Lauf nach dem Update räumt den
@@ -242,7 +264,7 @@ selbst ist ein normales `update.sh --version 0.2.0`; vorher lesen:
   | Variable | Wofür | Standard |
   |---|---|---|
   | `CF_S3_ENDPOINT`, `CF_S3_REGION`, `CF_S3_BUCKET`, `CF_S3_ACCESS_KEY`, `CF_S3_SECRET_KEY`, `CF_S3_PREFIX`, `CF_S3_PRESIGN` | Object Storage für Anhänge, siehe [Anhänge](anhaenge.md) | leer: keine Anhänge |
-  | `CF_MAPS_PMTILES`, `CF_MAPS_BUILD` | Kartenkacheln; trägt `maps.sh` selbst ein (nur Pfade wie `/maps/basemap-<Build>.pmtiles`, keine fremden Adressen), siehe [Karten](karten.md) | leer: Strecken ohne Hintergrundkarte |
+  | `CF_MAPS_PMTILES`, `CF_MAPS_BUILD`, `CF_MAPS_ASSETS` | Kartenkacheln; die ersten beiden trägt `maps.sh` selbst ein (nur Pfade wie `/maps/basemap-<Build>.pmtiles`, keine fremden Adressen). `CF_MAPS_ASSETS` ist der Pfad zu Schriften und Symbolen, leer heißt `/maps`. Siehe [Karten](karten.md) | leer: Strecken ohne Hintergrundkarte |
   | `CF_PRIVACY_CONTACT`, `CF_CLUB_ADDRESS` | Kontakt und Anschrift im Standardtext der Seite `/privacy`, siehe [Datenschutz](datenschutz.md) | leer |
   | `CF_LEGAL_PRIVACY_URL`, `CF_LEGAL_IMPRINT_URL`, `CF_LEGAL_ACCOUNT_DELETION_URL` | eigene Datenschutz-, Impressums- und Kontolöschungsseite des Vereins statt der des Servers | leer: Seiten des Servers |
   | `CF_MODULES` | nur noch **Startwert** der Module; danach schalten Vereins-Admins sie im Admin-Bereich | alle an |

@@ -329,6 +329,7 @@ services:
       CF_APP_RATE_LIMIT: ${CF_APP_RATE_LIMIT:-600}
       # Kartenkacheln (SPEC.md § 8.8): setzt deploy/maps.sh nach dem Laden einer Region; leer = Strecken ohne Hintergrund
       CF_MAPS_PMTILES: ${CF_MAPS_PMTILES:-}
+      CF_MAPS_ASSETS: ${CF_MAPS_ASSETS:-} # Schriften und Symbole; leer = /maps
       CF_MAPS_BUILD: ${CF_MAPS_BUILD:-}
       # Vereinsmarke fürs Instanz-Manifest (/.well-known/clubforge.json); leer = Standard
       CLUB_NAME: ${CLUB_NAME:-}

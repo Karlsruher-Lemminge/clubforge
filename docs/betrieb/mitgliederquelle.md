@@ -56,8 +56,8 @@ Manche Apps müssen wissen, wer wo starten darf: in der Frauenliga nur Frauen, i
 
 1. Die Quelle wird gelesen (easyVerein über die API, CSV aus der hochgeladenen Datei, ein Dienst liefert sie selbst).
 2. Die Datensätze werden über die **externe ID** zugeordnet (easyVerein: Mitglieds-ID, CSV: Spalte `externe_id`).
-   Mitglieder, die schon vorher angelegt waren und noch keine externe ID haben, werden einmalig über eine eindeutige
-   E-Mail-Adresse verknüpft.
+   Mitglieder, die schon vorher angelegt waren und noch keine externe ID haben, werden einmalig verknüpft, wenn
+   E-Mail-Adresse und Name eindeutig passen. Sonst und bei Vereins-Admins entsteht ein Konflikt.
 3. Neue Mitglieder werden angelegt. Name, Adressen, Eintrittsjahr und Abteilungen werden angeglichen.
 4. Wer ausgetreten ist oder in der Quelle fehlt, wird **deaktiviert**: Die Sitzungen enden sofort, Push-Abos und
    Kalender-Abos werden entfernt. Kommt die Person wieder, wird sie reaktiviert.
@@ -92,14 +92,14 @@ Mehrdeutiges wird nie automatisch aufgelöst. Es landet als Konflikt auf der Adm
 
 | Konflikt | Bedeutung | Was tun |
 |---|---|---|
-| Adresse mehrfach vergeben | Zwei aktive Mitglieder haben dieselbe Adresse (z. B. Familienadresse). Mit ihr kann sich niemand anmelden. | In der Quelle eigene Adressen eintragen, oder auf der Seite festlegen, wer sie benutzt |
-| Ohne E-Mail-Adresse | Das Mitglied kann sich nicht anmelden | Adresse in der Quelle ergänzen |
-| Person bitte prüfen | Ein neuer Datensatz nennt die Adresse von mehreren Bestandsmitgliedern oder eines Vereins-Admins, oder mehrere Datensätze nennen dieselbe Person. Es ändert sich nichts, bis ein Admin entscheidet: Eine Adresse in der Quelle belegt nicht, dass sie der Person gehört. | Auf der Admin-Seite prüfen und verknüpfen (wird protokolliert) oder die Adressen in der Quelle berichtigen |
-| Vereins-Admin nicht in der Quelle | Ein Admin fehlt in der Quelle und wird deshalb **nicht** deaktiviert, damit sich niemand aus der Verwaltung aussperrt. Ein Austritt in der Quelle wirkt trotzdem. | Person in der Quelle ergänzen oder Admin-Rolle entziehen |
-| Anmeldung abgelehnt | Jemand hat sich mit einem Zitadel-Konto angemeldet, dessen Adresse zu keinem oder mehreren Mitgliedern passt | Auf der Admin-Seite einem Mitglied zuordnen (wird protokolliert) oder die Quelle korrigieren |
+| Adresse, die sich mehrere teilen | Zwei aktive Mitglieder haben dieselbe Adresse (z. B. Familienadresse). Mit ihr kann sich niemand anmelden. | In der Quelle eigene Adressen eintragen, oder auf der Seite festlegen, wer sie benutzt |
+| Person ohne Mailadresse | Das Mitglied kann sich nicht anmelden | Adresse in der Quelle ergänzen |
+| Person bitte prüfen | Ein neuer Datensatz nennt die Adresse eines Bestandsmitglieds mit anderem Namen, von mehreren Bestandsmitgliedern oder eines Vereins-Admins, oder mehrere Datensätze nennen dieselbe Person. Es ändert sich nichts, bis ein Admin entscheidet: Eine Adresse in der Quelle belegt nicht, dass sie der Person gehört. | Auf der Admin-Seite prüfen und verknüpfen (wird protokolliert) oder die Adressen in der Quelle berichtigen |
+| Vereins-Admin fehlt in der Quelle | Ein Admin fehlt in der Quelle und wird deshalb **nicht** deaktiviert, damit sich niemand aus der Verwaltung aussperrt. Ein Austritt in der Quelle wirkt trotzdem. | Person in der Quelle ergänzen oder Admin-Rolle entziehen |
+| Anmeldung abgelehnt | Jemand hat sich mit einem Konto (Google, Zitadel …) angemeldet, dessen Adresse zu keinem oder mehreren Mitgliedern passt | Auf der Admin-Seite einem Mitglied zuordnen (wird protokolliert) oder die Quelle korrigieren |
 | Fehler bei der Anmeldung (Zitadel) | Ein Konto ließ sich nicht anlegen oder ändern | Meldung lesen; der nächste Lauf versucht es erneut |
-| Nicht übernommen (Fehler) | Eine Änderung an einem Mitglied scheiterte unerwartet; der Rest des Laufs gilt | Meldung lesen, Datensatz in der Quelle prüfen; der nächste Lauf versucht es erneut |
-| Gelöschtes App-Konto | Ein neuer Datensatz teilt eine Adresse mit einem gelöschten App-Konto und ist nicht eindeutig, oder Sperreinträge sind nach einem Wechsel von `CF_SECRET_KEY` nicht mehr lesbar | siehe [Selbst gelöschte App-Konten](#selbst-gelöschte-app-konten) |
+| Person nicht übernommen | Eine Änderung an einem Mitglied scheiterte unerwartet; der Rest des Laufs gilt | Meldung lesen, Datensatz in der Quelle prüfen; der nächste Lauf versucht es erneut |
+| Gelöschtes App-Konto betroffen | Ein neuer Datensatz teilt eine Adresse mit einem gelöschten App-Konto und ist nicht eindeutig, oder Sperreinträge sind nach einem Wechsel von `CF_SECRET_KEY` nicht mehr lesbar | siehe [Selbst gelöschte App-Konten](#selbst-gelöschte-app-konten) |
 
 Erledigte Konflikte verschwinden 30 Tage nach der Erledigung, abgelehnte Anmeldungen schließen sich nach 30 Tagen
 ([Datenschutz](datenschutz.md#5-speicherdauer-und-löschen-verzeichnis-der-fristen)).
@@ -144,14 +144,15 @@ Ich › Anmeldewege und kann selbst verknüpfte dort lösen.
    du es hier anhakst.
 4. **Gruppen:** Gruppe in easyVerein → Abteilung in clubforge. Gleiche Namen sind schon zugeordnet. Gruppen ohne Zuordnung
    werden nicht übernommen, der Bericht nennt sie.
-5. Optional unter „Weitere Einstellungen“: „Kennungen für Anmeldewege“, eine Zeile je Feld: `Feldname = <Anmeldeweg>`, z. B.
+5. Optional unter „Weitere Einstellungen“: „Anmelde-Kennungen aus Zusatzfeldern“, eine Zeile je Feld: `Feldname = <Anmeldeweg>`, z. B.
    `Google Workspace ID = google`. Der Wert muss genau die Kennung sein, die der Anbieter bei der Anmeldung liefert
    (bei Google das `sub` des ID-Tokens, nicht die Adresse); dann erkennt clubforge die Person auch ohne passende Adresse.
    Nur Wege, die es in Verwaltung › Anmeldung gibt; der Abgleich ersetzt diese Zuordnungen bei jedem Lauf.
 6. **Vorschau** prüfen, Takt wählen, „Übernehmen und einschalten“.
 
 Gelesen werden nur Mitglieder (keine Anträge), die nicht oder erst in der Zukunft ausgetreten sind. Adressen in dieser
-Reihenfolge: Haupt-E-Mail, dienstliche, dienstliche für Rechnungen, private, Workspace.
+Reihenfolge: Haupt-E-Mail, dienstliche, dienstliche für Rechnungen, private, Workspace,
+dann die angehakten Zusatzfelder.
 
 **Der Schlüssel** liegt verschlüsselt in der Datenbank (mit `CF_SECRET_KEY` aus `deploy/.env`), nicht in `.env`:
 easyVerein-Schlüssel laufen ab und müssen erneuert werden. Meldet easyVerein, dass ein neuer fällig ist, holt der Worker
@@ -182,14 +183,16 @@ Für jedes Programm, das eine Tabelle ausgeben kann. clubforge erkennt übliche 
 oder „E-Mail“; im Schritt **Spalten** änderst du die Zuordnung. Die Vorlage gibt es auf der Admin-Seite („Vorlage herunterladen“):
 
 ```
-externe_id;vorname;nachname;status;eintrittsjahr;email;email_2;abteilungen;strasse;plz;ort;land
-1001;Erika;Beispiel;aktiv;2019;erika.beispiel@example.org;;Triathlon|Radsport;Musterweg 1;12345;Musterstadt;
+externe_id;vorname;nachname;status;eintrittsjahr;email;email_2;abteilungen;strasse;plz;ort;land;telefon
+1001;Erika;Beispiel;aktiv;2019;erika.beispiel@example.org;;Triathlon|Laufen;Musterweg 1;12345;Musterstadt;;0171 0000000
 ```
 
 - Trennzeichen `;`, `,` oder Tabulator (wird erkannt), UTF-8, die erste Zeile sind die Spaltennamen.
 - Pflicht: `externe_id`, `vorname`, `nachname`, `email`. `status` leer zählt als aktiv; sonst `aktiv` oder `ausgetreten`.
 - `abteilungen` mit `|` getrennt, Namen wie in der Zuordnung auf der Admin-Seite.
 - `strasse`, `hausnummer` (falls eigene Spalte), `plz`, `ort`, `land` sind optional und zählen nur mit „Adressen übernehmen“.
+- `telefon`, `geburtsdatum` (oder Jahrgang) und `geschlecht` sind ebenfalls optional und zählen nur mit dem jeweiligen
+  Schalter („Telefonnummern übernehmen“, „Geburtstage übernehmen“, „Jahrgang und Geschlecht übernehmen“).
 - **Die Datei ist immer der vollständige Bestand.** Wer fehlt, wird deaktiviert (mit Löschschutz).
 - Fehlerhafte Zeilen (fehlende Pflichtspalte, doppelte ID, unbekannter Status) sperren die Übernahme. Der Probelauf zeigt
   sie mit Zeilennummer.
@@ -198,13 +201,14 @@ Die hochgeladene Datei wird nach 7 Tagen gelöscht, die Berichte nach einem Jahr
 
 ## Konten in Zitadel
 
-Nur für Instanzen mit Zitadel (`--login` beim Installieren, [Anmeldung](anmeldung.md)). Mit „Konten in Zitadel anlegen“ gleicht der Worker nach jedem Abgleich die Anmeldekonten an (SPEC-v2 § 7):
+Nur für Instanzen mit Zitadel (`--login` beim Installieren, [Anmeldung](anmeldung.md)). Mit „Anmeldung vorbereiten (Zitadel)“ gleicht der
+Worker nach jedem Abgleich die Anmeldekonten an (SPEC-v2 § 7):
 
 - Neue aktive Mitglieder bekommen ein Konto mit **bestätigter** Login-Adresse und den Metadaten `member_id` und
   `external_id`. Gibt es schon ein Konto mit dieser Adresse, wird es verknüpft statt doppelt angelegt, aber nur, wenn
   seine Metadaten `member_id` zum Mitglied passen oder es ohne `member_id` eine bestätigte Adresse hat. Sonst entsteht
   ein Konflikt „Fehler bei der Anmeldung (Zitadel)“: Konto in Zitadel prüfen (löschen oder Adresse bestätigen lassen).
-- Mit „Neue Mitglieder einladen“ bekommen sie eine **Willkommens-Mail** mit Link. Darüber legen sie Passkey oder Passwort
+- Mit „Einladung per Mail an neue Konten“ bekommen sie eine **Willkommens-Mail** mit Link. Darüber legen sie Passkey oder Passwort
   fest. Dafür braucht Zitadel SMTP (siehe [Mail](mail.md#mail-der-anmeldung-zitadel)).
 - Ändert sich die erste Adresse in der Quelle, ändert sich die Login-Adresse in Zitadel mit. Bei Konten, die schon vor der
   Quelle bestanden, wird beim ersten Lauf nur der Ausgangsstand gemerkt.
@@ -221,8 +225,9 @@ Die **Selbstregistrierung** in Zitadel muss aus sein (Standard). Ist sie an, war
 Der Worker benutzt dafür den Zugang aus `zitadel-bootstrap` (Volume `zitadel-bootstrap`, schreibgeschützt eingebunden).
 
 **Härtung:** Das ist das PAT des Dienstkontos `clubforge-admin-sa`, das Zitadel beim ersten Start mit Rechten über die
-ganze Instanz (IAM-Owner) anlegt, gültig bis 2099. API und Worker lesen es aus demselben Volume. Wer einen der beiden
-Container übernimmt, kann damit Zitadel vollständig verwalten (Konten, Login-Richtlinie, Apps). Gebraucht werden
+ganze Instanz (IAM-Owner) anlegt, gültig bis 2099. Nur der Worker liest es; die API sieht von Zitadel nur
+`oidc.json` (Volume `zitadel-oidc`). Wer den Worker übernimmt, kann damit Zitadel vollständig verwalten (Konten,
+Login-Richtlinie, Apps). Gebraucht werden
 weniger Rechte: Konten der Vereins-Organisation anlegen, ändern, sperren, löschen und einladen (mit Metadaten), die
 Login-Einstellungen lesen und, für die Marke der Anmeldeseite aus dem Admin-Bereich (`login_branding`), die
 Label-Policy der Instanz setzen. Ein so eingeschränktes Dienstkonto ist möglich (eigenes PAT mit Ablaufdatum in

@@ -34,6 +34,8 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | auf Termine, Zusagen und Knöpfe reagieren | ja, mit Dienst | [Webhooks](referenz/webhooks.md) |
 | eigene Termine anlegen und pflegen | ja, mit Dienst | [`PUT /events/{key}`](referenz/dienst.md#eigene-termine) |
 | den Verein oder Gruppen benachrichtigen | ja, mit Dienst | [`POST /notify`](referenz/dienst.md#benachrichtigung-senden) |
+| Pläne und Listen als PDF bauen und im Google Drive des Vereins ablegen | ja, ab 0.9.2 | [Plan als PDF ablegen](rezepte/plan-als-pdf.md) |
+| ein Plugin nur für eine einzelne, auch private Gruppe, dessen Einträge Termine und Zusagen der Gruppe pflegen | ja | [`private_group`](konzepte.md#plugin-für-eine-einzelne-gruppe), [verknüpfte Sammlungen](referenz/sammlungen.md#verknüpfte-sammlungen) |
 | einzelne Personen oder eine Rolle benachrichtigen | ja, von einer Seite nur mit festem Text | [`notify.send`](referenz/bruecke.md#notifysend), [`POST /notify`](referenz/dienst.md#an-personen-oder-eine-rolle) |
 | im Kanal einer Gruppe schreiben und auf @Name antworten | ja, mit Dienst | [`POST /messages`](referenz/dienst.md#im-kanal-einer-gruppe-schreiben) |
 | zu festen Zeiten etwas tun | ja, mit Dienst | [Zeitplan](referenz/manifest.md#schedule) |
@@ -223,8 +225,8 @@ Paket. Sie sind nach dem Hochladen öffentlich: Tokens und Passwörter gehören 
 
 ## So kommen Mitglieder auf die Seite
 
-Nenne die Seite unter `slots`, dann hat sie einen Menüeintrag: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein › Apps** und im
-Profil. Ihn sieht nur, wer die Seite öffnen darf. Alle Stellen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md#stellen).
+Nenne die Seite unter `slots`, dann hat sie einen Menüeintrag: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein › Apps** und unter
+**Ich › Dein Verein**. Ihn sieht nur, wer die Seite öffnen darf. Alle Stellen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md#stellen).
 
 Jede Seite hat außerdem eine feste Adresse, `https://verein.example.org/plugin/<id>/<seite>`, hier `/plugin/hallo/start`. Verlinke sie zum
 Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?target=…` öffnest du etwas Bestimmtes; die Seite liest

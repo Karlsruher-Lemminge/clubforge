@@ -3,14 +3,14 @@
 ## Was gesichert wird
 
 Täglich um 03:15 Uhr (systemd-Timer `clubforge-backup.timer`, Verzögerung bis 10 Minuten) läuft `deploy/backup.sh`. Es schreibt
-nach `/var/backups/clubforge/clubforge-<Zeitstempel>/` fünf **verschlüsselte** Dateien:
+nach `/var/backups/clubforge/clubforge-<Zeitstempel>/` drei **verschlüsselte** Dateien, mit Zitadel fünf:
 
 | Datei | Inhalt |
 |---|---|
 | `clubforge.dump.age` | Datenbank `clubforge` (alle Vereinsdaten) |
-| `zitadel.dump.age` | Datenbank `zitadel` (Anmeldungen, Passwörter, Apps) |
+| `zitadel.dump.age` | nur mit Zitadel: Datenbank `zitadel` (Anmeldungen, Passwörter, Apps) |
 | `api-keys.tar.age` | Schlüsselverzeichnis der API (Token-Signatur, Web-Push-Schlüssel) |
-| `zitadel-bootstrap.tar.age` | Zitadel-Einrichtung (OIDC-Zugangsdaten, Dienstkonten) |
+| `zitadel-bootstrap.tar.age` | nur mit Zitadel: Einrichtung (OIDC-Zugangsdaten, Dienstkonten) |
 | `config.tar.age` | `deploy/.env` (alle Geheimnisse, auch der Zitadel-Masterschlüssel), `deploy/branding/` (Logos, Schrift) und eigene Caddy-Dateien |
 | `MANIFEST.txt` | Zeitpunkt, Stand der Datenbankversion, Prüfsummen (unverschlüsselt, ohne Geheimnisse) |
 
@@ -108,7 +108,7 @@ sudo -u clubforge ./powersync-compact.sh      # Sync-Speicher sofort verdichten 
 
 ## Restore-Test (vierteljährlich)
 
-Ein Backup, das nie zurückgespielt wurde, ist nur eine Hoffnung. `restore.sh --verify` (ohne Verzeichnisangabe das neueste Backup) entschlüsselt ein Backup, spielt beide
+Ein Backup, das nie zurückgespielt wurde, ist nur eine Hoffnung. `restore.sh --verify` (ohne Verzeichnisangabe das neueste Backup) entschlüsselt ein Backup, spielt die
 Datenbanken in einen **Wegwerf-Container** ein und zeigt Kennzahlen. Der laufende Betrieb wird nicht berührt.
 
 ```bash
@@ -136,7 +136,7 @@ cd /opt/clubforge/deploy
 ./restore.sh --identity /dev/shm/age-key.txt /var/backups/clubforge/clubforge-<Zeitstempel>
 ```
 
-Das Skript fragt nach („ja“ eingeben), hält die Dienste an, spielt beide Datenbanken zurück, ersetzt die Schlüsselverzeichnisse,
+Das Skript fragt nach („ja“ eingeben), hält die Dienste an, spielt die Datenbanken zurück, ersetzt die Schlüsselverzeichnisse,
 legt den PowerSync-Speicher neu an und startet alles. Alles seit dem Backup Geschriebene geht verloren.
 
 ### Auf einem neuen Server (Totalausfall, Umzug)

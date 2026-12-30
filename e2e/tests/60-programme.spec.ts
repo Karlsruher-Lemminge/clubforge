@@ -74,7 +74,16 @@ test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und 
     await expectLayout(a.page, 'Verwaltung › Zugriff für Programme, Assistenten aus');
     expect((await mcp()).status()).toBe(403);
     expect((await call('/api/v1/personal/my_agenda')).status()).toBe(200);
-    await a.page.goto('/profile/programs');
+
+    // Modul aus: Der Key ruht, anlegen geht nicht, aber wer noch einen hat, findet und beendet ihn weiter
+    const module = (on: boolean) => ownerSql("UPDATE club_setting SET value = value || $1::jsonb, updated_at = now() WHERE key = 'modules'", [{ personal_api: on }]);
+    await module(false);
+    expect((await call('/api/v1/personal/my_agenda')).status()).toBe(403);
+    await a.page.goto('/profile');
+    await a.page.getByTestId('profile-programs-open').click();
+    await expect(a.page.getByTestId('programs-unavailable')).toBeVisible();
+    await expect(a.page.getByTestId('key-new')).toHaveCount(0);
+    await expectLayout(a.page, 'Ich › Zugriff für Programme, Modul aus');
 
     // Nach dem Neuladen ist der Key nirgends mehr zu sehen
     await a.page.reload();
@@ -84,6 +93,11 @@ test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und 
     await row.locator('[data-testid$="-revoke"]').click();
     await row.locator('[data-testid$="-revoke-confirm"]').click();
     await expect(a.page.getByText(name)).toHaveCount(0);
+    // Ohne Key und Verbindung bleibt der Menüpunkt weg
+    await a.page.goto('/profile');
+    await expect(a.page.getByTestId('profile-identities-open')).toBeVisible();
+    await expect(a.page.getByTestId('profile-programs-open')).toHaveCount(0);
+    await module(true);
     expect((await call('/api/v1/personal/my_agenda')).status()).toBe(401);
   } finally {
     if (before.length) await ownerSql("UPDATE club_setting SET value = $1, updated_at = now() WHERE key = 'modules'", [before[0].value]);

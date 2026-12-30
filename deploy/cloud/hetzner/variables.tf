@@ -47,7 +47,7 @@ variable "ssh_allowed_cidrs" {
 }
 
 variable "server_type" {
-  description = "Servertyp. CAX11 (Ampere/arm64, 2 vCPU, 4 GB) ist der günstige Standard; CX22 (x86, 2 vCPU, 4 GB) tut dasselbe. Verfügbarkeit und Preise stehen in der Hetzner-Konsole."
+  description = "Servertyp. CAX11 (Ampere/arm64, 2 vCPU, 4 GB) ist der günstige Standard; CX23 (x86, 2 vCPU, 4 GB) tut dasselbe. Verfügbarkeit und Preise stehen in der Hetzner-Konsole."
   type        = string
   default     = "cax11"
 }
@@ -105,7 +105,7 @@ variable "clubforge_image" {
 }
 
 variable "install_url" {
-  description = "Adresse des Installationsskripts. Es kommt von der Projektwebseite, nicht aus dem (privaten) Git-Repository."
+  description = "Adresse des Installationsskripts. Es kommt von der Projektwebseite, nicht aus dem Git-Repository."
   type        = string
   default     = "https://karlsruher-lemminge.github.io/clubforge-site/install.sh"
 }

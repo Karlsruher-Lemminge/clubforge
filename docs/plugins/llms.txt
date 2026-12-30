@@ -9,7 +9,7 @@ Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten
 - [Plugins für clubforge](README.md): Ein Plugin erweitert clubforge für einen Verein, ohne dass jemand clubforge selbst ändert: eine Umfrage mit Auswertung, eine Materialliste, ein Kummerkasten, eine Karte mit dem Hallenplan.
 - [Konzepte](konzepte.md): Wie die Teile eines Plugins zusammenspielen, wer was darf und was der Schutz nicht leistet.
 - [Regeln für Coding-Agenten](AGENTS.md): Du sollst ein Plugin für clubforge schreiben oder ändern, meist für einen einzelnen Verein und gepflegt von wenigen Leuten.
-- [Plugins betreiben](betrieb.md): Für Vereins-Admins: Plugins hochladen, prüfen, freigeben, aktualisieren und entfernen.
+- [Plugins betreiben](betrieb.md): Für Vereins-Admins und alle, die Plugins betreuen: hochladen, prüfen, freigeben, aktualisieren und entfernen.
 - [Plugins und Datenschutz](datenschutz.md): Was ein Plugin über Mitglieder erfährt, wer wofür zuständig ist und wie Daten wieder verschwinden.
 - [Fehlersuche](fehlersuche.md): Suche das Symptom, dann Ursache und Abhilfe.
 
@@ -37,6 +37,7 @@ Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten
 - [Mitglieder aus einem anderen Programm liefern](rezepte/mitglieder-liefern.md): Eure Mitgliederverwaltung bleibt führend.
 - [Namen anzeigen](rezepte/namen-anzeigen.md): In einer Liste steht bei jedem Eintrag, von wem er ist, etwa wer welchen Kuchen mitbringt.
 - [Nur für bestimmte Vereinsrollen](rezepte/nur-fuer-rollen.md): Es gibt drei Stufen.
+- [Plan als PDF ablegen](rezepte/plan-als-pdf.md): Ein Plan aus deinem Plugin liegt als PDF im Ordner des Vereins, immer in derselben Datei und wenige Minuten nach der letzten Änderung aktuell.
 - [Sammlungsschema ändern](rezepte/schema-aendern.md): Eine Sammlung bekommt neue Felder, und die alten Einträge funktionieren weiter.
 - [Termine anzeigen](rezepte/termine-anzeigen.md): Eine Seite listet die Termine der nächsten 30 Tage.
 - [Umfrage mit Auswertung für ausgewählte Rollen](rezepte/umfrage-auswertung.md): Alle Mitglieder füllen ein Formular aus.

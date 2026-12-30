@@ -1,6 +1,7 @@
 # PowerSync: Postgres-Speicher mit Änderungsverfolgung (eigener Patch)
 
-Stand 05.11.2026, PowerSync 1.27.2. Der Patch ist gebaut, getestet und im Lasttest gemessen, **aber nicht eingeschaltet**:
+Stand 05.11.2026, PowerSync 1.27.2 (PR-Stand: 30.12.2026, siehe [Upstream-Beitrag](#upstream-beitrag)). Der Patch ist
+gebaut, getestet und im Lasttest gemessen, **aber nicht eingeschaltet**:
 `deploy/compose.yaml` startet weiter das unveränderte Image `journeyapps/powersync-service:1.27.2`. Wer ihn einsetzen will,
 folgt [Einsetzen](#einsetzen). Hintergrund und alle übrigen Engpässe: [Skalierung](skalierung.md).
 
@@ -91,7 +92,8 @@ ORDER BY op_id LIMIT 10001
 - Mehr als 10.000 Zeilen im Bereich (Gerät hat viele Checkpoints übersprungen): „alle Daten-Buckets geändert“.
 - Kompaktierung: `compact` behält für jeden Bucket die höchste op_id (MOVE an Ort und Stelle, CLEAR auf der letzten
   entfernten op_id) und läuft in einer Transaktion. Entfernt sie Operationen aus dem Bereich, gibt es eine spätere op_id
-  desselben Buckets; das Gerät sieht die Änderung dann einen Checkpoint später, nicht nie.
+  desselben Buckets; das Gerät sieht die Änderung dann einen Checkpoint später, nicht nie. PR #886 lässt seit dem
+  26.11.2026 die Obergrenze `op_id <= $next` weg und meldet den Bucket sofort; die Patches hier haben das noch nicht.
 
 ### 3. Gemeinsamer Cache
 
@@ -311,17 +313,25 @@ die Zeiten streuen deshalb stark (derselbe Stand ohne Bündelung am Vortag: 3,0 
   wenn `bucket_data` höchstens 64 MiB groß ist (ohne `CONCURRENTLY`). Bei größerem Speicher bleibt die Prüfung zur
   Laufzeit; fehlt der Index, warnt PowerSync einmal mit dem Befehl zum Anlegen. Für clubforge ändert das nichts: Die
   Patches hier haben keine Migration, `index.sh` legt den Index an.
+- **Seit dem 26.11.2026:** Zwei Korrekturen in PR #886: Die Abfrage der Daten-Buckets hat keine Obergrenze mehr (Kompaktierung
+  während der Abfrage), und die Migration läuft in einer Transaktion. Der PR ist offen (Stand 30.12.2026). Ein Maintainer
+  neigt seit dem 07.12. zu einer Tabelle mit dem Stand je Bucket wie bei MongoDB statt des Index; entschieden ist das nicht.
+- **Gemeldete Lücke (24.12.2026, unbeantwortet):** Der Speicher prüft erst, ob er geleert wurde, und fragt dann die Bereiche
+  ab. Läuft `clear()` dazwischen, können Geräte gelöschte Parameter behalten; die Prüfung gehört ans Ende. Patch 0003 hier
+  hat dieselbe Reihenfolge. Vor dem Einsetzen beheben.
 - **Keine CLA mehr:** Mit dem Wechsel des PowerSync-Service zu Apache 2.0 hat PowerSync die CLA abgeschafft. Beiträge
   stehen automatisch unter Apache 2.0 (Antwort des Maintainers im PR).
 - **Write-Checkpoints (0004):** [PR #888](https://github.com/powersync-ja/powersync-service/pull/888) (05.11.2026,
-  Entwurf): Branch `postgres-write-checkpoint-batching`, auf PR #886 aufgesetzt; neu ist nur der letzte Commit. Nach
+  Entwurf): Branch `postgres-write-checkpoint-batching`, auf PR #886 aufgesetzt (zuletzt am 26.11.2026); neu ist nur der letzte Commit. Nach
   Merge oder Änderung von #886 neu aufsetzen und aus dem Entwurf nehmen.
 - Die Patches in `scripts/powersync-patch/` bleiben auf v1.27.2, weil das die Version im Compose-Setup ist.
+  Auch 1.32.4 (24.12.2026) meldet im Postgres-Speicher noch „alles geändert“.
 
 ## Offene Entscheidungen
 
-1. PR #888 nach Änderungen an #886 neu aufsetzen und aus dem Entwurf nehmen.
-2. Wo das Image gebaut wird und ob `deploy/compose.yaml` darauf umstellt; dann gehört `index.sh` in den Ablauf von
+1. Die Korrekturen aus PR #886 (Obergrenze, Reihenfolge der Prüfung bei `clear()`) in die Patches hier übernehmen.
+2. PR #888 nach Änderungen an #886 neu aufsetzen und aus dem Entwurf nehmen.
+3. Wo das Image gebaut wird und ob `deploy/compose.yaml` darauf umstellt; dann gehört `index.sh` in den Ablauf von
    `update.sh` bzw. `check.sh`.
-3. Ob MongoDB als Speicher (Empfehlung in [Skalierung](skalierung.md#empfehlung)) damit entfällt. Für 250 Mitglieder
+4. Ob MongoDB als Speicher (Empfehlung in [Skalierung](skalierung.md#empfehlung)) damit entfällt. Für 250 Mitglieder
    reicht der Patch; bei 500 ist MongoDB weiter schneller.

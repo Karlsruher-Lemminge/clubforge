@@ -1,7 +1,7 @@
 /** Zeichnet Markdown-light (packages/core/src/markdown.ts) mit eigenen Text-Komponenten; Links öffnen extern. Für Texte
  * von Integrationen (`external`): nur https-Links, der Host steht neben dem Linktext (wie bei `ui.menu`). Nachrichten
  * zeichnet `MessageText` in den Farben ihrer Blase. */
-import { type Block, type Inline, ownPath, parseMarkdown } from '@clubforge/core';
+import { type Block, type Inline, ownPath, parseMarkdown, serviceLinkBlock } from '@clubforge/core';
 import { Fragment, type ReactNode, useMemo } from 'react';
 import { Linking, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { useOwnOrigin } from '../own-origin';
 import { FAMILY, FS, MONO } from './fonts';
 import { Text } from './kit';
 import { linkProps } from './link-card';
+import { ServiceLinkCard } from './service-link-card';
 import { accentText, type Theme, useTheme } from './theme';
 
 const HEADING_SIZE = { 1: FS.xl + 2, 2: FS.xl, 3: FS.lg } as const;
@@ -112,9 +113,10 @@ export function Markdown({ source, testID, external, size = 'md' }: { source: st
   const look: Look = { link: accentText(t), code: t.surface2, origin: external ? null : origin, hosts: external ? t.muted : undefined };
   return (
     <View testID={testID} style={{ gap: 10 }}>
-      {blocks.map((b, i) => (
-        <BlockView key={i} b={b} t={t} look={look} size={size} />
-      ))}
+      {blocks.map((b, i) => {
+        const link = external ? null : serviceLinkBlock(b);
+        return link ? <ServiceLinkCard key={i} link={link} title={link.title} /> : <BlockView key={i} b={b} t={t} look={look} size={size} />;
+      })}
     </View>
   );
 }

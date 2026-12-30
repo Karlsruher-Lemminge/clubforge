@@ -320,6 +320,15 @@ const method = (params, result, opts = {}) => ({
     ...opts,
 });
 const none = s.object({});
+const documentRef = { kind: slug, key: s.string(60, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }) };
+const documentState = s.object({
+    state: s.oneOf(['off', 'none', 'waiting', 'stored', 'failed']),
+    changed_at: s.nullable(iso),
+    stored_at: s.nullable(iso),
+    url: s.nullable(s.string(500)),
+    folder: s.nullable(s.string(300)),
+    access: s.nullable(s.object({ anyone: s.boolean(), domains: s.array(s.string(300), 500), groups: s.array(s.string(300), 500), people: s.integer(0, 1000) })),
+});
 export const APP_PATH = '^/(?![Pp][Ll][Uu][Gg][Ii][Nn][Ss](?:[/?]|$)|[Aa][Pp][Ii](?:[/?]|$)|[Jj][Oo][Ii][Nn](?:[/?]|$))(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\\?[A-Za-z0-9_=&.-]*)?$';
 export const METHODS = {
     'context.get': method(none, context, { anonymous: true }),
@@ -337,6 +346,11 @@ export const METHODS = {
     'members.search': method(s.object({ query: s.string(100, { min: 2 }) }, { limit: s.integer(1, 50) }), s.object({ members: s.array(someone, 50) }), { scope: 'members:read' }),
     'members.check': method(s.object({ people: s.array(uuid, 200), year: s.integer(2000, 2200) }), s.object({ people: s.array(s.object({ person: uuid, fits: s.array(slug, 5), fails: s.array(slug, 5) }), 200) }), { scope: 'members:checks' }),
     'notify.send': method(s.object({ notice: slug }, { target: s.string(100, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }) }), none),
+    'documents.put': method(s.object({ ...documentRef, title: s.string(120, { min: 1, pattern: `^[^${HIDDEN}]*$` }), content: s.data() }, { year: s.integer(2000, 2200), final: s.boolean() }), documentState, {
+        scope: 'documents:write',
+    }),
+    'documents.status': method(s.object(documentRef), documentState, { scope: 'documents:write' }),
+    'documents.read': method(s.object(documentRef), s.object({ data: s.binary(MAX_FILE_BYTES), mime: s.string(100) }), { scope: 'documents:write', slow: true }),
     'groups.list': method(none, s.object({ groups: s.array(s.object({ id: uuid, name: s.string(200) }), 1000) }), { scope: 'groups:read' }),
     'stats.series': method(s.object({ period: s.oneOf(['month', 'quarter', 'year']), from: period, to: period }, { rudel_id: uuid }), s.object({ members: count, attendance: s.boolean(), rows: s.array(seriesRow, 5000), totals: s.array(totalRow, 500) }), { scope: 'stats:read' }),
     'stats.commitments': method(s.object({ from: iso, to: iso }, { cursor }), s.object({

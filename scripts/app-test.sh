@@ -15,10 +15,11 @@
 #   --device SERIAL   Gerät, wenn mehrere angeschlossen sind (adb devices)
 #   --out ORDNER      Screenshots und Protokolle (Standard: reports/app)
 #   -e NAME=WERT      weitere Variable für die Abläufe, mehrfach möglich
-#   ABLAUF …          Namen ohne .yaml (Standard: kern)
+#   ABLAUF …          Namen ohne .yaml (Standard: kern); „alle“ steht für alle, die mit einem Verein auskommen
 #
 # Die App wird vor dem ersten Ablauf geleert. Zertifikat und Name im Emulator gelten bis zu dessen Neustart.
 set -euo pipefail
+[ "${BASH_VERSINFO[0]}" -ge 4 ] || { echo "app-test: braucht bash ab 4 (macOS: brew install bash)" >&2; exit 1; }
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP=org.clubforge.app
 die() { echo "app-test: $*" >&2; exit 1; }
@@ -35,8 +36,10 @@ while [ $# -gt 0 ]; do
 		shift
 		;;
 	--local) loc=1 ;;
-	-h | --help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	-h | --help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	-*) die "Unbekannte Option: $1" ;;
+	# Erst kern (meldet an), am Schluss, was sich um- oder abmeldet
+	alle) flows+=(kern termin-anlegen entwurf kalender chat mitfahrt neuigkeiten suche profil zurueck offline netzabbruch abmelden verwaltung) ;;
 	*) flows+=("$1") ;;
 	esac
 	shift
@@ -58,12 +61,12 @@ done
 [ -z "$apk" ] || [ -f "$apk" ] || die "APK fehlt: $apk"
 [ -z "$ca" ] || [ -f "$ca" ] || die "CA fehlt: $ca"
 [ -z "${ANDROID_HOME:-}" ] || PATH="$ANDROID_HOME/platform-tools:$PATH"
-for c in adb maestro curl; do command -v "$c" >/dev/null || die "$c fehlt (docs/app-tests.md)"; done
+for c in adb maestro curl python3; do command -v "$c" >/dev/null || die "$c fehlt (docs/app-tests.md)"; done
 
 if [ -z "$device" ]; then
 	device="$(adb devices | awk '$2 == "device" {print $1}')"
 	[ -n "$device" ] || die "Kein Gerät bereit (adb devices). Emulator starten: scripts/app-emulator.sh"
-	[ "$(wc -l <<<"$device")" = 1 ] || die "Mehrere Geräte, eines mit --device wählen: ${device//$'\n'/ }"
+	[[ "$device" != *$'\n'* ]] || die "Mehrere Geräte, eines mit --device wählen: ${device//$'\n'/ }"
 fi
 adb_() { adb -s "$device" "$@"; }
 for m in "$mailpit" $second_mailpit; do
@@ -117,7 +120,6 @@ if [ "$loc" = 1 ]; then
 			fi
 			echo '127.0.0.1 ${h%%:*}' >> \$new" || die "${h%%:*} ließ sich im Emulator nicht eintragen"
 	done
-	for p in "${ports[@]}"; do adb_ reverse "tcp:$p" "tcp:$p" >/dev/null; done
 fi
 
 if [ -n "$apk" ]; then
@@ -127,6 +129,23 @@ adb_ shell pm path "$APP" >/dev/null || die "$APP ist nicht installiert (--apk)"
 adb_ shell pm clear "$APP" >/dev/null
 
 mkdir -p "$out"
+# Gegenseite für Abläufe, die eine zweite Person oder ein getrenntes Netz brauchen; mit --local läuft das Netz des
+# Emulators durch sie hindurch
+ctl=(--host "$host" --mailpit "$mailpit")
+[ -z "$ca" ] || ctl+=(--ca "$ca")
+[ "$loc" = 0 ] || ctl+=(--local --device "$device" --ports "$(printf '%s\n' "${ports[@]}" | sort -u | paste -sd, -)")
+python3 "$ROOT/scripts/app-test-control.py" "${ctl[@]}" >"$out/control.port" 2>"$out/control.log" &
+control=$!
+finish() {
+	kill "$control" 2>/dev/null || true
+	# Danach wieder direkt, damit die App im Emulator weiter benutzbar bleibt
+	[ "$loc" = 0 ] || for p in "${ports[@]}"; do adb_ reverse "tcp:$p" "tcp:$p" >/dev/null || true; done
+}
+trap finish EXIT
+for _ in $(seq 50); do [ -s "$out/control.port" ] || sleep 0.2; done
+[ -s "$out/control.port" ] || die "app-test-control.py startet nicht: $out/control.log"
+vars+=(-e "STEUERUNG=http://127.0.0.1:$(<"$out/control.port")")
+
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 fail=0
 for f in "${flows[@]}"; do
@@ -138,7 +157,7 @@ for f in "${flows[@]}"; do
 		echo "FEHLER  $f ($((SECONDS - start)) s), Screenshots und Protokolle: $out/$f"
 		adb_ logcat -d -t 2000 >"$out/$f/logcat.txt" 2>/dev/null || true
 		fail=1
-		break # die weiteren Abläufe bauen auf diesem auf
+		[ "$f" != kern ] || break # ohne Anmeldung scheitern alle weiteren
 	fi
 done
 exit "$fail"

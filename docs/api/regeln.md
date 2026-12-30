@@ -52,7 +52,7 @@ Antwort `404`:
 |---|---|---|---|
 | 401 | `unauthenticated` | Kopfzeile fehlt oder passt nicht | `Authorization: Bearer cfk_…` schicken |
 | 401 | `invalid_key`, `key_expired`, `key_revoked` | Key unbekannt, abgelaufen oder widerrufen | neuen Key anlegen |
-| 401 | `invalid_token`, `token_expired`, `token_revoked` | nur `/mcp`: Zugang eines Assistenten unbekannt, abgelaufen oder getrennt | erneuern, sonst neu verbinden |
+| 401 | `invalid_token`, `token_expired`, `token_revoked` | Zugang eines Assistenten (nur `/mcp`) oder einer [App](../apps/README.md) unbekannt, abgelaufen oder beendet; bei Apps auch, wenn das Modul **Apps** aus ist | erneuern, sonst neu verbinden oder anmelden |
 | 403 | `module_disabled` | Das Modul ist aus, oder das der Funktion (Neuigkeiten, Verzeichnis) | Vereins-Admins fragen |
 | 403 | `missing_right` | Der Zugang hat das Recht nicht, oder der Verein gibt es der Person nicht frei | Key mit diesem Recht anlegen oder Vereins-Admins fragen |
 | 403 | `not_granted`, `mcp_off` | nur `/mcp`: keines der Rechte ist mehr frei, oder Assistenten sind ausgeschaltet | Vereins-Admins fragen |
@@ -83,7 +83,8 @@ Während einer Wartung oder eines Neustarts antwortet der Webserver für alle We
 |---|---|---|
 | Persönliche API und MCP | mit dem Abstand von Europe/Berlin | `2027-07-10T18:30:00+02:00` |
 | Integrations-API | in Weltzeit | `2027-07-10T16:30:00Z` |
-| Webhooks | in Weltzeit, mit Bruchteilen der Sekunde | `2027-07-10T16:30:00.123456+00:00` |
+| Integrations-API, [eigene Termine](integration.md#eigene-termine-pflegen) (`local_start`, `until_local`) | Ortszeit des Vereins ohne Zeitzone | `2027-07-10T18:30:00` |
+| Webhooks | in Weltzeit, mit Bruchteilen der Sekunde (`occurred_at` drei Stellen, `created_at` bis zu sechs) | `2027-07-10T16:30:00.123+00:00` |
 
 Lies Zeiten mit einer Bibliothek für ISO 8601, die beide Schreibweisen (`Z` und `+00:00`) kennt.
 
@@ -114,7 +115,8 @@ weitere Treffer gibt:
 
 `/events` und `/members` der Integrations-API liefern alles auf einmal. Bei `/events` steuerst du die Menge über den Zeitraum.
 `GET /ext/{namespace}` liefert ohne Angabe 500 Einträge, mit `limit` bis zu 5000. Fehlen welche, steht in `next_cursor` der Wert, mit
-dem du als `cursor` weiterblätterst.
+dem du als `cursor` weiterblätterst. Ebenso blättern `/news` (ohne Angabe 20, höchstens 100) und `/events/own` (100, höchstens 500).
+`/changes` (100, höchstens 500) nennt immer einen `next_cursor` für den nächsten Abruf; ob gleich noch mehr da ist, sagt `more`.
 
 ## Wiederholen, ohne doppelt zu ändern
 
@@ -126,9 +128,12 @@ Bricht die Verbindung ab, weißt du nicht, ob die Änderung angekommen ist. So w
 | `respond_to_event`, `create_news_draft` | mit derselben `request_id` (frei gewählt, 8 bis 64 Zeichen) und derselben Eingabe: 30 Tage lang nur eine Änderung |
 | Funktionen mit Vorschau | Der Code gilt einmal. `confirmation_used` heißt, der erste Versuch kam an; prüfe das Ergebnis |
 | `PUT` und `DELETE /ext/…` | jederzeit: derselbe Schlüssel, derselbe Eintrag |
-| `POST /notify` | binnen einer Stunde: Gleicher Titel und Text gelten als Dublette, es geht nichts zweimal hinaus |
+| `PUT` und `DELETE /events/…` | jederzeit: Gleicher Stand heißt `unchanged` und ändert nichts |
+| `PUT /member-source` | jederzeit mit der ganzen Liste; läuft der vorige Abgleich noch, kommt `409 run_pending` |
+| `POST /notify` | binnen einer Stunde: Gleicher Titel und Text gelten als Dublette, auch an eine andere Zielgruppe; es geht nichts zweimal hinaus |
 
-Bei `429` und `503` warte so lange, wie `Retry-After` in Sekunden sagt. Bei anderen `5xx` und Netzfehlern warte erst kurz, dann
+Bei `429` und `503` warte so lange, wie `Retry-After` in Sekunden sagt. Ausnahme ist `429 bulk_change` ohne diese Angabe: nicht
+wiederholen, ein Vereins-Admin muss [freigeben](integration.md#notbremse). Bei anderen `5xx` und Netzfehlern warte erst kurz, dann
 jedes Mal doppelt so lange. Bei übrigen `4xx` ändert Wiederholen nichts.
 
 ## Grenzen

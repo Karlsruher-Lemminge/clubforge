@@ -12,10 +12,12 @@ appId: ${APP_ID || "org.clubforge.app"}
     visible: {id: club-preview}
     timeout: 30000
 - takeScreenshot: verein
-# Mit nur einem Anmeldeweg steht das Mailfeld gleich da
-- extendedWaitUntil:
-    visible: {id: "login-email|login-email-input"}
-    timeout: 30000
+# Erst zustimmen: Bis dahin sind alle Anmeldewege gesperrt
+- runFlow:
+    when: {visible: {id: terms-accept}}
+    commands: [{tapOn: {id: terms-accept}}]
+# Mit nur einem Anmeldeweg steht das Mailfeld gleich da; mit großer Schrift liegt beides unter dem Rand
+- scrollUntilVisible: {element: {id: "login-email|login-email-input"}, timeout: 30000}
 - runFlow:
     when: {visible: {id: login-email}}
     commands: [{tapOn: {id: login-email}}]

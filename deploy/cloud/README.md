@@ -6,11 +6,11 @@ aus. Die allgemeine Anleitung steht in [docs/betrieb/](../../docs/betrieb/README
 
 | Anbieter | Verzeichnis | Server (Vorgabe) | Kosten grob | Region (EU) |
 |---|---|---|---|---|
-| **Hetzner Cloud** (Hauptweg) | [hetzner/](hetzner/README.md) | CAX11 (arm64, 2 vCPU, 4 GB) | 4 bis 6 € / Monat | EU-Vorgabe: Falkenstein, Nürnberg, Helsinki (CAX11 nur dort). AMD-Cloud auch Ashburn, Hillsboro, Singapur |
-| AWS | [aws/](aws/README.md) | EC2 t4g.medium (arm64, 4 GB) + Elastic IP | 25 bis 35 € / Monat | Frankfurt (`eu-central-1`) |
-| Google Cloud | [gcp/](gcp/README.md) | Compute Engine e2-medium (4 GB) + statische IP | 25 bis 35 € / Monat | Frankfurt (`europe-west3`) |
+| **Hetzner Cloud** (Hauptweg) | [hetzner/](hetzner/README.md) | CAX11 (arm64, 2 vCPU, 4 GB) | 7 bis 8 € / Monat | EU-Vorgabe: Falkenstein, Nürnberg, Helsinki (CAX11 nur dort). AMD-Cloud auch Ashburn, Hillsboro, Singapur |
+| AWS | [aws/](aws/README.md) | EC2 t4g.medium (arm64, 4 GB) + Elastic IP | 35 bis 45 € / Monat | Frankfurt (`eu-central-1`) |
+| Google Cloud | [gcp/](gcp/README.md) | Compute Engine e2-medium (4 GB) + statische IP | 35 bis 45 € / Monat | Frankfurt (`europe-west3`) |
 
-Kosten sind Richtwerte (Herbst 2026), Preise vor der Bestellung beim Anbieter prüfen.
+Kosten sind Richtwerte (Winter 2026), Preise vor der Bestellung beim Anbieter prüfen.
 
 ## Gemeinsamer Ablauf
 
@@ -32,8 +32,9 @@ den Dauerbetrieb den Zustand sichern (oder ein Remote-Backend konfigurieren).
 
 ## Was die Vorlagen nicht tun
 
-- Keine Zugangsdaten, keine Konten, keine Ausführung gegen echte Konten durch uns. Alles wurde mit `tofu fmt` und
-  `tofu validate` geprüft, nicht mit `tofu apply`. Den ersten `tofu plan` genau ansehen.
+- Keine Zugangsdaten, keine Konten. Die Vorlage für Hetzner ist auf echter Hardware erprobt
+  ([Erprobt](../../docs/betrieb/erprobt.md)), AWS und Google Cloud sind nur mit `tofu fmt` und `tofu validate` geprüft, nicht mit
+  `tofu apply`. Den ersten `tofu plan` genau ansehen.
 - Kein verschlüsselter Datenträger (LUKS), siehe [Datenschutz](../../docs/betrieb/datenschutz.md#3-verschlüsselung).
 - Keine Überwachung und keine Backup-Kopie im Objektspeicher; beides in `deploy/.env` bzw. beim Anbieter ergänzen.
 - Kein Bucket für Anhänge: Object Storage (optional, [Anhänge](../../docs/betrieb/anhaenge.md)) legt ihr beim Anbieter an; die Vorlagen
@@ -44,7 +45,7 @@ den Dauerbetrieb den Zustand sichern (oder ein Remote-Backend konfigurieren).
 [`cloud-init.yaml.tftpl`](cloud-init.yaml.tftpl) ist der gemeinsame Baustein: sie schreibt ein Skript, das `install.sh` von der
 Projektseite lädt (Prüfsumme wie dort veröffentlicht oder die selbst eingetragene `install_sha256`) und `install.sh --yes`
 aufruft; der Installer zieht dann das fertige Image. Git oder Zugangsdaten zum Repository braucht der Server nicht.
-Steuerbar über `clubforge_version` (z. B. `0.1.0`; leer = neueste), `clubforge_image` (leer = `docker.io/clubforgeapp/clubforge`),
+Steuerbar über `clubforge_version` (z. B. `0.9.1`; leer = neueste), `clubforge_image` (leer = `docker.io/clubforgeapp/clubforge`),
 `install_url` und `install_sha256`. Für Anhänge: `s3_endpoint`, `s3_region`, `s3_bucket`, `s3_access_key`, `s3_prefix` und `s3_secret_key` (sensitiv; steht dann im user-data, lieber
 nach der Installation in die `.env`). Wer ohne OpenTofu per Hand einen Server anlegt, nimmt
 [`deploy/cloud-init.yaml`](../cloud-init.yaml) (dieselbe Einrichtung als fertige Datei zum Anpassen).

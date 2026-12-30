@@ -109,7 +109,7 @@ def test_refresh_updates_the_session(client, owner):
 def test_web_reports_its_version_with_the_token(client, owner):
     sid, raw = session(MIA, "web")
     for header, want in (({"X-CF-App-Version": "0.8.0"}, "0.8.0"), ({}, "0.8.0"), ({"X-CF-App-Version": "?"}, "0.8.0")):
-        r = client.get("/api/v1/auth/token", headers=header, cookies={"cf_session": raw})
+        r = client.get("/api/v1/auth/token", headers=header, cookies={"__Host-cf_session": raw})
         assert r.status_code == 200, r.text
         assert seen(owner, sid) == (want, "web", None)
 

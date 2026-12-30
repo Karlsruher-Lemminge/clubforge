@@ -1,0 +1,37 @@
+# Mitfahrt anbieten und wieder absagen. Nach kern.yaml. TERMIN: ein Termin, an dem noch keine eigene Fahrt hängt.
+appId: ${APP_ID || "org.clubforge.app"}
+env:
+  TERMIN: ${FAHRT_TERMIN || "Radausfahrt Wettkampf"}
+---
+- runFlow: bausteine/start.yaml
+- runFlow: bausteine/termin-oeffnen.yaml
+- scrollUntilVisible: {element: {id: "rides-toggle|ride-offer"}, centerElement: true}
+# Auf dem Tablet sind die Fahrten schon aufgeklappt
+- waitForAnimationToEnd
+- runFlow:
+    when: {notVisible: {id: "rides-all|ride-offer|ride-state-.*"}}
+    commands: [{tapOn: {id: rides-toggle}}]
+# Übrig aus einem abgebrochenen Lauf: Mit eigener Fahrt gibt es kein zweites Angebot
+- scrollUntilVisible: {element: {id: "ride-offer|ride-cancel-[0-9a-f]{8}-.*"}, centerElement: true, timeout: 40000}
+- runFlow:
+    when: {visible: {id: "ride-cancel-[0-9a-f]{8}-.*"}}
+    file: bausteine/fahrt-absagen.yaml
+- scrollUntilVisible: {element: {id: ride-offer}, centerElement: true, timeout: 40000}
+- tapOn: {id: ride-offer}
+- extendedWaitUntil:
+    visible: {id: ride-sheet}
+    timeout: 10000
+- tapOn: {id: ride-point}
+- inputText: Parkplatz am Hallenbad
+- takeScreenshot: formular
+- hideKeyboard
+- scrollUntilVisible: {element: {id: ride-seats-minus}}
+- tapOn: {id: ride-seats-minus}
+- tapOn: {id: ride-submit}
+- extendedWaitUntil:
+    notVisible: {id: ride-sheet}
+    timeout: 20000
+# Die neue Fahrt steht oben, abgesagte aus früheren Läufen darunter
+- scrollUntilVisible: {element: {id: "ride-occupancy-.*", text: "2 von 2 frei|2 of 2.*"}, direction: UP}
+- takeScreenshot: angeboten
+- runFlow: bausteine/fahrt-absagen.yaml

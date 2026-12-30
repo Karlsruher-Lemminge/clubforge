@@ -22,7 +22,7 @@ import { RideHint } from '../rides';
 import { type RowPress, useRowGestures } from '../row-answers';
 import { currentRow, useCompactPane, useSelectedOccurrence } from '../split';
 import { SwipeRow, type SwipeSides } from '../swipe-row';
-import { useTheme } from '../theme';
+import { RADIUS, useTheme } from '../theme';
 import { type CalendarOnly, MyStatus, pressed } from './parts';
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -122,9 +122,9 @@ export function DaySection({
   const head = diff === 0 ? tr('calendar.todayWithWeekday', { weekday: long }) : diff === 1 ? tr('calendar.home.tomorrowWithDay', { day: long }) : long;
   return (
     <View ref={onRef} testID={`day-${dayKey}`}>
-      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} accessibilityRole="header" style={{ marginTop: 14, marginBottom: 2, fontSize: FS.sm, fontWeight: selected ? '900' : '700', color: selected ? t.text : t.muted }}>
+      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} accessibilityRole="header" style={[{ marginTop: 14, marginBottom: 2, fontSize: FS.sm, fontWeight: selected ? '900' : '700', color: selected ? t.text : t.muted }, !!holiday && { backgroundColor: t.holiday, borderRadius: RADIUS, overflow: 'hidden', paddingVertical: 6, paddingHorizontal: 10, marginBottom: 4 }]}>
         {head}
-        {holiday ? <Text testID={`holiday-${dayKey}`} style={{ fontWeight: '400', color: t.muted }}>{`, ${holiday}`}</Text> : null}
+        {holiday ? <Text testID={`holiday-${dayKey}`} style={{ color: t.onHoliday }}>{`, ${holiday}`}</Text> : null}
       </Text>
       {entries.length ? null : (
         <Text testID={`day-free-${dayKey}`} style={{ paddingVertical: 8, fontSize: FS.sm, color: t.faint, borderBottomWidth: 1, borderBottomColor: t.divider }}>

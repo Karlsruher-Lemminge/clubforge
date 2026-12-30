@@ -110,7 +110,7 @@ Beides wäre bei 400 Nutzer:innen Overkill.
 - **Strecken** (`route`) erben die Zielgruppe ihres Anhangs. Linie und Profil (≤ 1.000 bzw. 500 Punkte) sind klein genug für den Sync. Kartenkacheln werden nicht synchronisiert; offline zeigt die Strecken-Karte die Linie ohne Hintergrund.
 - **Dateien**: Nur Metadaten (`file`, `attachment`) werden synchronisiert. Bilder lädt die App über imgproxy und hält sie in einem Cache, Dateien erst beim Öffnen.
 
-**Lokales Schema**: Das Client-Schema (`packages/core/src/sync/schema.ts`) spiegelt die synchronisierten Spalten. PowerSync speichert Zeilen intern als JSON und legt das Schema als Views darüber. Zusätzliche Spalten vom Server sind deshalb unschädlich und werden erst mit einem App-Update sichtbar (Grundlage für § 9.5). Dazu kommen **lokale Tabellen**, die nie synchronisiert werden: `command_queue` (§ 2.5), `command_result`, `draft` (Entwürfe, F-CHAT-03 AK11), `recent_search` (F-SRCH-01 AK7), `ui_pref` (Filter, Ansicht). Volltextsuche lokal über FTS5-Tabellen auf Nachrichten, Terminen, Themen und Mitgliedern.
+**Lokales Schema**: Das Client-Schema (`packages/core/src/schema.ts`) spiegelt die synchronisierten Spalten. PowerSync speichert Zeilen intern als JSON und legt das Schema als Views darüber. Zusätzliche Spalten vom Server sind deshalb unschädlich und werden erst mit einem App-Update sichtbar (Grundlage für § 9.5). Dazu kommen **lokale Tabellen**, die nie synchronisiert werden: `command_queue` (§ 2.5), `command_result`, `draft` (Entwürfe, F-CHAT-03 AK11), `recent_search` (F-SRCH-01 AK7), `ui_pref` (Filter, Ansicht). Volltextsuche lokal über FTS5-Tabellen auf Nachrichten, Terminen, Themen und Mitgliedern.
 
 - Die Regeln liegen versioniert in `deploy/powersync/sync-config.yaml` (Repo-Aufteilung nach SPEC-plattform § 8). Sie werden aus derselben Rechte-Definition abgeleitet wie `authz.py` und RLS und durch Contract-Tests abgesichert (§ 5.3).
 - **Größe**: Ziel < 50 MB pro Gerät bei 400 Mitgliedern, 100 Rudeln und 100.000 Nachrichten im Jahr. Der Spike misst das mit generierten Daten.
@@ -166,7 +166,7 @@ Alle anderen IDs sind zufällige UUIDv7 aus dem Client.
 ### 3.2 Risiko und Absicherung
 
 Die Web-Variante über React Native Web ist am Desktop weniger „webby“: Textauswahl, Rechtsklick, Tastaturbedienung und Layouts mit mehreren Spalten brauchen Aufmerksamkeit. Absicherung:
-- Ein **Spike in Phase 0b** (§ 9) prüft gezielt die Desktop-Kalenderansicht, das Chat-Layout mit Seitenleiste, Web Push über einen eigenen Service Worker und die Barrierefreiheit (Screenreader, Tastatur).
+- Ein **Spike in Phase 0b** (§ 11) prüft gezielt die Desktop-Kalenderansicht, das Chat-Layout mit Seitenleiste, Web Push über einen eigenen Service Worker und die Barrierefreiheit (Screenreader, Tastatur).
 - **Ausweichweg**, falls der Spike scheitert: Das Web bekommt eine eigene React-DOM-Oberfläche auf demselben `packages/core` und derselben PowerSync-Web-SDK. Datenzugriff und Logik bleiben gleich, nur die Oberfläche wird doppelt gebaut.
 
 ### 3.3 Push
@@ -198,7 +198,7 @@ Die Web-Variante über React Native Web ist am Desktop weniger „webby“: Text
 
 **Erneuern**: `POST /api/v1/auth/refresh` gibt ein neues Access-Token und ein **neues Refresh-Token** aus (Rotation). Wird ein bereits verbrauchtes Refresh-Token erneut vorgelegt, gilt die Sitzung als kompromittiert und wird beendet. Ausnahme ist das direkt vorige, solange niemand mit dem neuen erneuert hat: Bricht die Verbindung vor der Antwort ab, kennt das Gerät nur dieses. Es gibt dann wieder ein neues aus, das nicht angekommene wird ungültig; wer das noch vorlegt, beendet die Sitzung. Laufzeiten wie F-AUTH-03 AK1: 30 Tage ohne Nutzung, höchstens 180 Tage.
 
-**Web**: Cookie-Sitzung wie SPEC.md § 8.1, Cookie `__Host-cf_session` (seit 0.8.0; das alte `cf_session` gilt bis zum Umschreiben beim nächsten Token-Abruf, ab 0.9.0 nicht mehr). PowerSync-Web braucht ein JWT: `GET /api/v1/auth/token` liefert mit dem Cookie dasselbe 5-Minuten-Access-Token, gehalten nur im Speicher.
+**Web**: Cookie-Sitzung wie SPEC.md § 8.1, Cookie `__Host-cf_session` (seit 0.8.0; das alte `cf_session` gilt nicht mehr). PowerSync-Web braucht ein JWT: `GET /api/v1/auth/token` liefert mit dem Cookie dasselbe 5-Minuten-Access-Token, gehalten nur im Speicher.
 
 **Widerruf**: Austritt, App-Sperre (F-ADM-05), „Sitzung beenden“ (F-AUTH-03 AK3) und Zitadel-Deaktivierung (§ 7) setzen `session.revoked_at`. Neue Access-Tokens gibt es dann nicht mehr, laufende verfallen spätestens nach 5 min, und damit endet auch der Sync. Bekommt die App `session_revoked`, löscht sie die lokale Datenbank dieses Vereins, seine Schlüssel und die Push-Registrierung und zeigt „Zugang beendet“.
 
@@ -534,7 +534,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 - **WAL-G** im Postgres-Container:
   - kontinuierliche WAL-Archivierung nach S3 (separater Backup-Bucket, vor dem Hochladen mit libsodium verschlüsselt, Schlüssel und Ablage nach SPEC.md NF-SEC-04);
   - Basis-Backup nächtlich, aufbewahrt 30 Tage.
-- **Wiederherstellung auf eine beliebige Minute** der letzten 30 Tage, z. B. „vor dem fehlerhaften Abgleich um 14:03“. Restore-Übung vierteljährlich auf Staging (Protokoll in `docs/ops/restore-log.md`).
+- **Wiederherstellung auf eine beliebige Minute** der letzten 30 Tage, z. B. „vor dem fehlerhaften Abgleich um 14:03“. Restore-Übung vierteljährlich auf Staging (Protokoll führt der Verein, [Backups](../../betrieb/backups.md)).
 - **Zusätzlich** einmal pro Woche `pg_dump` als zweites, unabhängiges Format.
 - **PowerSync-Bucket-Speicher** wird nicht gesichert, er wird aus Postgres neu aufgebaut. Nach einem Restore müssen die Clients neu synchronisieren; das passiert automatisch über die Erkennung durch die Sync-Version.
 

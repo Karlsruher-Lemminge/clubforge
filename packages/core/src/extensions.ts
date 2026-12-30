@@ -48,12 +48,17 @@ export interface ExtMenu {
 
 /** Kurznamen abgeschalteter Plugins; zugleich Schlüssel der gemerkten Antwort in `server_answer`. */
 export const PLUGINS_OFF = '/api/v1/plugins/off';
+/** Aus derselben Antwort: ob die Person Plugins betreut. Nur für den Eintrag im Menü, geprüft wird auf dem Server. */
+const PLUGINS_MANAGED = `${PLUGINS_OFF}#manages`;
+export const Q_MANAGES_PLUGINS = `SELECT 1 AS yes FROM server_answer WHERE id = '${PLUGINS_MANAGED}' AND body = 'true'`;
 
 /** Antwort von `GET /plugins/off` merken, auch für offline; Unverständliches lässt den letzten Stand stehen. */
 export async function storePluginsOff(db: AbstractPowerSyncDatabase, answer: unknown): Promise<void> {
   const slugs = isObj(answer) ? answer.slugs : null;
   if (!Array.isArray(slugs) || !slugs.every((s) => typeof s === 'string')) return;
   await storeAnswer(db, PLUGINS_OFF, JSON.stringify([...slugs].sort()));
+  // Betreut Plugins (Migration 0118); ältere Server nennen es nicht
+  await storeAnswer(db, PLUGINS_MANAGED, JSON.stringify((answer as { manages?: unknown }).manages === true));
 }
 
 /** Eine Antwort des Servers auf dem Gerät merken; Gleiches schreibt nichts, sonst liefen alle Abfragen darauf neu. */

@@ -15,7 +15,7 @@ import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { type AdminArea, AdminPage, AreaSearch, findAreas, Hint, NAV_MIN_WIDTH, OpenBadge, useAdminAreas, useAdminCounts } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Flag, type IconType, ImageIcon, Mail, Plug, RefreshCw, Shield, Users, UserX } from '../../src/ui/icons';
+import { Flag, Folder, type IconType, ImageIcon, Mail, Plug, RefreshCw, Shield, Users, UserX } from '../../src/ui/icons';
 import { Button, Group, ListRow, SearchToTop, Section, Skeleton, Text, useTextScale } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
@@ -25,6 +25,8 @@ interface Setup {
   logo: boolean;
   mail: boolean;
   legal: boolean;
+  /** Fehlt auf älteren Servern */
+  drive?: boolean;
 }
 /** Reihenfolge in „Zu erledigen“ und wohin es führt; Mail richtet ein, wer den Server betreibt */
 const SETUP: { key: keyof Setup; icon: IconType; href?: string }[] = [
@@ -32,6 +34,7 @@ const SETUP: { key: keyof Setup; icon: IconType; href?: string }[] = [
   { key: 'legal', icon: Shield, href: '/admin/privacy' },
   { key: 'logo', icon: ImageIcon, href: '/admin/club' },
   { key: 'mail', icon: Mail },
+  { key: 'drive', icon: Folder, href: '/admin/drive' },
 ];
 
 interface AuditEntry {
@@ -89,7 +92,7 @@ export default function AdminHome() {
     { key: 'deletions', icon: UserX, n: open.deletions, href: '/admin/deletion-requests' },
     { key: 'plugins', icon: Plug, n: integrations ? incomplete : 0, href: '/admin/plugins' },
   ].flatMap((s) => (s.n ? [{ ...s, n: s.n }] : []));
-  const missing = setup ? SETUP.filter((x) => !setup[x.key]) : [];
+  const missing = setup ? SETUP.filter((x) => setup[x.key] === false) : [];
   const loading = !('reports' in open) || setup === undefined;
   // „Nichts zu tun“ nur, wenn wirklich alles geantwortet hat
   const known = !!setup && [open.reports, open.conflicts, open.deletions].every((n) => n !== undefined);

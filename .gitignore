@@ -65,3 +65,5 @@ webfontkit-*/
 # Swift-Tests des Moduls push-crypto (`swift test`)
 apps/mobile/modules/*/.build/
 apps/mobile/modules/*/android/build/
+# Interne Planung bleibt außerhalb des öffentlichen Repos (scripts/export-oeffentlich.sh)
+docs/superpowers/

@@ -5,9 +5,11 @@
 import { CLUB_ADMIN, CONTACT_LIMIT, type ContactPerson, type ContactRole, memberName, peopleOf, Q_CONTACT_PEOPLE, Q_CONTACT_ROLES } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../club-config';
+import { useProfileRoles } from '../data';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
@@ -71,6 +73,25 @@ export function RoleChip({ id, name, onPress, testID }: { id: string; name: stri
       {admin ? <ShieldCheck size={15} color={t.text} strokeWidth={2.2} /> : null}
       <Text numberOfLines={1} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ flexShrink: 1, fontSize: FS.sm, fontWeight: '700', color: admin ? t.text : t.onChip }}>{name}</Text>
     </Pressable>
+  );
+}
+
+/** „Vereins-Admin“ und Rollen einer Person als Reihe, im eigenen und in fremden Profilen; ohne beides steht nichts da. */
+export function ProfileRoles({ row, testID }: { row?: { role_ids: string | null; is_club_admin: number } | null; testID: string }) {
+  const { t: tr } = useI18n();
+  const [open, setOpen] = useState<string | null>(null);
+  const roles = useProfileRoles().data.filter((r) => row?.role_ids?.includes(r.id));
+  if (!row || (!roles.length && !row.is_club_admin)) return null;
+  return (
+    <>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 6 }}>
+        {row.is_club_admin ? <RoleChip testID={`${testID}-club-admin`} id={CLUB_ADMIN} name={tr('directory.contacts.clubAdmin')} onPress={() => setOpen(CLUB_ADMIN)} /> : null}
+        {roles.map((r) => (
+          <RoleChip key={r.id} testID={`${testID}-role`} id={r.id} name={r.name} onPress={() => setOpen(r.id)} />
+        ))}
+      </View>
+      {open ? <RoleSheet role={open} onClose={() => setOpen(null)} /> : null}
+    </>
   );
 }
 

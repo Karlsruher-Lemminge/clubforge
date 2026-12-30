@@ -110,7 +110,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Benachrichtigungen der Plugins (`plugin_notice`, `plugin_notice_to`: welches Plugin wann wen benachrichtigt hat und wer die Seite dabei benutzte, ohne Text), nur um Grenzen zu zählen; Plugins sehen es nicht | 2 Tage | `lifecycle.retention` |
 | Nachrichten von Plugins in Gruppenkanälen (`message.source_name`, ohne Person); was Mitglieder einem Plugin mit `@Name` schreiben, holt dessen Dienst ab und speichert es selbst | wie jede Nachricht im Kanal; sie bleiben, wenn das Plugin entfernt wird | `plugins/chat.py` |
 | Stummgeschaltete Plugins (`plugin_mute`) | bis die Person es ändert oder das Plugin entfernt wird, längstens bis zur Anonymisierung. Steht im Export | `lifecycle.OWN_ROWS` |
-| Freigaben auf den Namen einer Person (`access_grant`: wer ein Plugin, persönliche Keys oder MCP nutzen darf) | bis ein Vereins-Admin sie ändert oder das Plugin entfernt wird, längstens bis zur Anonymisierung. Steht im Export | `access.py`, `lifecycle.OWN_ROWS` |
+| Freigaben auf den Namen einer Person (`access_grant`: wer ein Plugin, persönliche Keys oder MCP nutzen oder Plugins betreuen darf) | bis ein Vereins-Admin sie ändert oder das Plugin entfernt wird, längstens bis zur Anonymisierung. Steht im Export | `access.py`, `lifecycle.OWN_ROWS` |
 | Persönliche Keys für Programme (`personal_key`: Name, Rechte, Hash, letzte Nutzung, Zahl der Anfragen; gelesene Inhalte stehen nirgends) | gültig 30, 90 oder 365 Tage, längstens bis zum Widerruf, zur App-Sperre, zum Austritt oder zum Löschen des App-Kontos; gelöscht 90 Tage danach, bei der Anonymisierung sofort. Steht im Export, ohne den Hash | `personal/keys.py`, `lifecycle.retention`, `lifecycle.OWN_ROWS` |
 | Verbundene Assistenten (`oauth_connection`: Name und Adresse des Programms, Rechte, letzte Nutzung, Zahl der Anfragen; `oauth_token` und `oauth_code`: nur Hashes; gelesene Inhalte stehen nirgends) | 90 Tage ab der letzten Erneuerung, längstens bis zum Trennen, bis der Verein den Server des Assistenten bzw. Programme auf dem eigenen Gerät nicht mehr zulässt, zur App-Sperre, zum Austritt oder zum Löschen des App-Kontos; gelöscht 90 Tage danach, bei der Anonymisierung sofort. Token bis zu ihrem Ablauf, Codes einen Tag. Steht im Export, ohne die Hashes. Zur Zustimmung ruft der Server die Angaben des Assistenten bei dessen Anbieter ab, ohne etwas über die Person zu senden | `personal/oauth.py`, `lifecycle.retention`, `lifecycle.OWN_ROWS` |
 | Apps mit clubforge-Anmeldung: Kennung je App und gesehener Hinweis (`oidc_subject`) | bis die App gelöscht wird, längstens bis zur Anonymisierung. Steht im Export | `oidc/provider.py`, `lifecycle.OWN_ROWS` |
@@ -118,18 +118,20 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Anmeldungen bei Apps (`oidc_login`: App, Zeitpunkt, Rollen, Ende; Zugangstoken und Code nur als Hash) | 30 Tage, Codes 1 Tag, bei der Anonymisierung sofort. Steht im Export, ohne die Hashes | `lifecycle.retention`, `lifecycle.OWN_ROWS` |
 | Abmeldungen an Apps (`oidc_logout`: Kennung, Ergebnis) | 30 Tage | `lifecycle.retention` |
 | Kennungen anonymisierter Personen je App (`oidc_forgotten`), damit der Verein sie dort löschen lassen kann; ohne Bezug zur Person in clubforge | 90 Tage | `lifecycle.retention` |
-| Änderungen über Keys und Assistenten (`personal_change`: Funktion, Zugang, Zeitpunkt, Schlüssel des Programms, Hash der Eingabe und des Bestätigungscodes; keine Inhalte) | 30 Tage, nie bestätigte Vorschauen 1 Tag, bei der Anonymisierung sofort. Steht im Export, ohne die Hashes. Dazu je Änderung ein Eintrag im Audit-Log und der Name des Keys im Ereignis | `personal/changes.py`, `lifecycle.retention`, `lifecycle.OWN_ROWS` |
+| Änderungen über Keys und Assistenten (`personal_change`: Funktion, Zugang, Zeitpunkt, Schlüssel des Programms, Hash der Eingabe und des Bestätigungscodes; keine Inhalte) | 30 Tage, nie bestätigte Vorschauen 1 Tag, bei der Anonymisierung sofort. Steht im Export, ohne die Hashes. Dazu je Änderung ein Eintrag im Protokoll der Verwaltung und der Name des Keys im Ereignis | `personal/changes.py`, `lifecycle.retention`, `lifecycle.OWN_ROWS` |
 | Sitzungen von Plugin-Seiten im System-Browser (Hash, Person, Plugin) | gültig 60 Minuten, längstens bis zum Abmelden, Widerruf oder Abschalten des Plugins; gelöscht einen Tag nach Ablauf | `lifecycle.retention` |
 | Entfernte Plugins (Dienstkonto, letzte Zustellung) | Daten sofort; Konto nach der letzten Zustellung `PluginUninstalled`, spätestens nach 8 Tagen. Was der Dienst selbst gespeichert hat, muss er löschen; clubforge kann das nicht prüfen | `plugins/jobs.py` (Worker, stündlich) |
 | Webhook-Zustell-Log | 30 Tage (offene Zustellungen bis zum Abschluss) | `webhooks.housekeeping` (Worker, stündlich) |
 | Google-Gruppen: Mitgliedschaften und Vereinsrollen aus Google (`source = google` in `rudel_membership` und `member_role`), Zuordnungen und Zahlen des letzten Laufs (`google_group_map`, ohne Personen) | Mitgliedschaft bis zum nächsten Abgleich nach dem Verlassen der Google-Gruppe, spätestens bis zur Anonymisierung; Zuordnung und Schlüssel, bis ein Vereins-Admin sie löscht | `google_groups.apply` (eigener Faden im Worker), `lifecycle.py` |
+| Dokumente aus Plugins (`document`): Inhalt des Plans, Personen nur als Kennung | bis das Plugin gelöscht wird; Namen Anonymisierter verschwinden beim nächsten Bau und mit dem nächsten Ablegen aus der Datei im Drive, nicht aus älteren Fassungen dort | `documents.py` (eigener Faden im Worker), `lifecycle.py` |
 | Google-Kalender: übertragene Termine und ihre Zuordnung (`gcal_mapping`) | was nicht mehr übertragen werden soll, beim nächsten Abgleich in Google und in der Zuordnung gelöscht; „Alles aus Google entfernen“ löscht alle übertragenen Termine in Google und alle Zuordnungen | `gcal.sync_occurrence` und `gcal.purge_once` (eigener Faden `gcal.loop` im Worker) |
 | Sitzungen (mit App-Version, Plattform und Hauptversion des Betriebssystems, je Sitzung nur der letzte Stand; dazu der Zeitpunkt der Anmeldung beim Anbieter, falls er ihn nennt) | 90 Tage nach Ablauf bzw. Abmeldung | `lifecycle.retention` |
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
 | Anwesenheit (`attendance`, nur mit eingeschaltetem Modul: Person, da oder nicht da, wer es wann eingetragen hat) | 24 Monate nach dem Termin gelöscht, bei der Anonymisierung und beim Löschen des ganzen Events sofort; es bleibt eine Zahl je Termin (`attendance_total`), nur für Verantwortliche und Vereins-Admins (nach dem Löschen des Events für niemanden) und nie auf Geräten | `lifecycle.retention`, `lifecycle.anonymize_due`, Trigger `event_attendance` |
 | Vorgemerkte späte Absagen (`late_decline`: Termin, Person, vorige Antwort, Zeitpunkt; nur auf dem Server), um sie den Verantwortlichen gebündelt zu melden | bis zum Beginn des Termins, höchstens 24 Stunden; bei der Anonymisierung sofort | `late_decline.report` (Worker, jede Minute), `lifecycle.OWN_ROWS` |
-| Lesestand (`conversation_participant`: Person, Unterhaltung, zuletzt gelesene Nachricht) und Schalter der Lesebestätigung (`read_receipt`). Wer eine Nachricht geschrieben hat, sieht die Namen der Lesenden, wenn Verein und beide Personen sie eingeschaltet haben; Standard an, ohne Uhrzeiten | solange die Person in der Unterhaltung ist, der Schalter bis zur Anonymisierung. Steht im Export | `cf_message_readers`, `lifecycle.OWN_ROWS` |
+| Lesestand (`conversation_participant`: Person, Unterhaltung, zuletzt gelesene Nachricht) und Schalter der Lesebestätigung (`read_receipt`). Wer eine Nachricht geschrieben hat, sieht die Namen der Lesenden, wenn Verein und beide Personen sie eingeschaltet haben; Standard an, ohne Uhrzeiten | solange die Person in der Unterhaltung ist, der Schalter bis zur Anonymisierung. Beides steht im Export, nur für die Person selbst | `cf_message_readers`, `lifecycle.OWN_ROWS` |
 | Live-Standort (`live_location`, nur mit eingeschaltetem Modul: Person, Chat, Beginn, Ende, letzter Punkt auf rund 11 m gerundet, Genauigkeit; kein Verlauf) | mit „Beenden“ und beim Abmelden sofort, beim Ablauf, nach Verlassen des Chats, Sperre, Austritt oder Ausschalten des Moduls binnen etwa einer Minute; sichtbar ist er dann schon nicht mehr. Nicht im Backup, im WAL oder in Protokollen. Steht im Export, solange er gilt | `live_location.sweep` (Worker, jede Minute), `cf_live_points`, `lifecycle.OWN_ROWS` |
+| Co-Hosts der Videotreffen (`meet_cohost`: Person, Adresse) und angelegte Treffen (`meet_space`: Person, Zeitpunkt), nur mit verbundenem Google-Konto | Co-Hosts bis einen Tag nach dem letzten Termin, Treffen 2 Tage; bei der Anonymisierung sofort. Steht im Export | `meet_cohosts`, `lifecycle.retention`, `lifecycle.OWN_ROWS` |
 | Zurückgenommene Anwesenheit (`attendance_withdrawn`: Termin, Person, Zeitpunkt; nur auf dem Server) | 21 Tage nach dem Ende des Termins, bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
 | Teilnahme an geheimen Wahlen (`poll_ballot`: Person und Umfrage, ohne Zeitpunkt und ohne Wahl; `poll_tally`: Summen je Option) | mit der Nachricht der Umfrage; die Teilnahme auch bei der Anonymisierung, die Summe bleibt. Die Teilnahme steht im Export | `lifecycle.OWN_ROWS` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
@@ -137,9 +139,9 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Frühere Fassungen bearbeiteter Nachrichten (`message_edit`, nur für Prüfende einer Meldung lesbar) | mit der Nachricht; gelöschte und entfernte Nachrichten 30 Tage; bei der Anonymisierung mit dem Wunsch „ohne Inhalt“ sofort | Fremdschlüssel, `worker.refresh_windows`, `lifecycle.anonymize_due` |
 | Vektoren der semantischen Suche | mit dem Inhalt (gelöscht, abgelaufen, abgesagt, von der Moderation geprüft oder entfernt) | `embeddings.process_once` (Worker) bzw. Fremdschlüssel |
 | Selbstlöschende Nachrichten | spätestens 1 Stunde nach Ablauf; **in Backups bis zu 30 Tage länger** | `worker.expire_messages` |
-| Meldungen | 12 Monate nach Abschluss | `moderation.housekeeping` (mit der Moderation) |
+| Meldungen | 12 Monate nach Abschluss; der Text entfernter Inhalte darin 30 Tage nach der Entscheidung | `moderation.housekeeping` (mit der Moderation) |
 | Schreibsperren und Verwarnungen | 12 Monate nach Ablauf | `moderation.housekeeping` (mit der Moderation) |
-| Audit-Log | 2 Jahre | `moderation.housekeeping` (mit der Moderation) |
+| Protokoll der Verwaltung (`audit_log`) | 2 Jahre | `moderation.housekeeping` (mit der Moderation) |
 | Löschanfragen | 2 Jahre nach Erledigung | `lifecycle.retention` |
 | Fehlerberichte (`problem_report`: Beschreibung der Person, Versionen, Sync-Zustand, Fehlercodes, auf Wunsch das technische Protokoll; lesbar für die Person im Export und für Vereins-Admins) | 90 Tage, auch wenn offen; bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
 | Datenexporte | Download 48 Stunden, Eintrag 30 Tage | `lifecycle.retention` |
@@ -157,7 +159,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Protokoll der App (nur auf dem Gerät: feste Ereigniscodes, keine Namen, Inhalte, Adressen) | Arbeitsspeicher, die letzten 200 Einträge; ein Absturz-Eintrag höchstens 24 Stunden; das ausführliche Protokoll nur nach Einschalten und höchstens 7 Tage; gelöscht beim Abmelden, bei beendeter Sitzung und beim Wechsel von Person oder Verein | `packages/core/src/diag-log.ts` |
 | Zuletzt gesuchte Wörter (nur auf dem Gerät, gehen nie an den Server) | die letzten 6; jederzeit löschbar, sonst beim Abmelden | lokale Tabelle `recent_search` |
 | Linkvorschau (`message.link_preview`, Bild im Object Storage) | mit der Nachricht: gelöscht, abgelaufen, von der Moderation entfernt, Link entfernt oder Vorschau entfernt, jeweils sofort; das Bild innerhalb einer Minute | Trigger (Migration 0048), `files.purge_files` |
-| Server-Logs | 14 Tage (Container-Logs rotieren nach 10 MB × 5 Dateien) | Docker |
+| Server-Logs | keine feste Frist: je Container die letzten 50 MB (5 Dateien zu 10 MB), wie lange das reicht, hängt vom Betrieb ab | Docker (`/etc/docker/daemon.json`; der Installer legt sie nur an, wenn er Docker installiert und es sie noch nicht gibt) |
 | Backups | 30 Tage rollierend | [Backups](backups.md) |
 
 **Warum diese Fristen beim Protokoll der Commands.** Jede Änderung aus der App trägt einen Idempotency-Key; der Server
@@ -220,7 +222,7 @@ ein Platzhalter ohne Namen und Datei, bei Videos mit Dauer und Seitenverhältnis
 ausgestellt wurde, gilt noch bis zu 5 Minuten, zum Abspielen eines Videos bis zu 15.
 
 Der **Wortfilter** vergleicht Nachrichten, Neuigkeiten, Umfragen und Profiltexte auf dem eigenen Server mit einer Wortliste und
-lehnt Treffer ab. Es gibt keine Auswertung durch Dritte; abgelehnte Texte erscheinen nicht im Audit-Log.
+lehnt Treffer ab. Es gibt keine Auswertung durch Dritte; abgelehnte Texte erscheinen nicht im Protokoll der Verwaltung.
 
 Karten kommen vom eigenen Server ([Karten](karten.md)); kein Kartendienst eines Dritten erfährt, wer welche Strecke oder
 welchen Ort ansieht. Erst „Route planen“ übergibt die Koordinaten des Ziels an die Karten-App des Geräts.
@@ -248,11 +250,21 @@ Mit [verbundenem Google-Konto](videotreffen.md) legt der Server Treffen bei Goog
 Google. Von den Verantwortlichen bekommt Google die Mail-Adresse, damit sie Co-Host sind; einen Tag nach dem letzten Termin trägt der
 Server sie wieder aus. Wer wann eines angelegt hat, merkt sich der Server zwei Tage lang, für das Tageslimit.
 
+## Google Drive
+
+Mit dem Modul [Google Drive](google-drive.md) legt der Server Pläne und Listen aus Plugins als PDF bei Google ab. Standard ist aus. An
+Google geht der fertige Plan, je nach Plugin mit den Namen eingeteilter Mitglieder. Wer den Ordner öffnen kann, bestimmt der Verein im Drive.
+Von den Freigaben speichert der Server die Namen von Gruppen und Domains und die Zahl der Personen, keine Adressen. In die
+Datenschutzerklärung gehört, welche Pläne im Drive liegen und wer sie dort sieht.
+
+Hat eine Gruppe einen eigenen Ordner, fragt der Server bei Google nach Namen und Inhalt der Dateien, sobald jemand aus der Gruppe sie öffnet.
+Google sieht dabei das Konto des Vereins und Suchbegriffe, nicht die Person. Eine Kopie der Dateien speichert der Server nicht.
+
 ## Google-Gruppen
 
 Mit [Google-Gruppen](google-gruppen.md) liest der Server stündlich, wer in den zugeordneten Google-Gruppen ist. Standard ist aus.
 Namen, Adressen und Kennungen aus der Antwort speichert er nicht, auch nicht von Personen, die kein Mitglied sind. An Google
-gehen nur die Domain und die Adressen der Google-Gruppen. Das Audit-Log nennt je Lauf nur Zahlen, bei Vereinsrollen wie bei
+gehen nur die Domain und die Adressen der Google-Gruppen. Das Protokoll nennt je Lauf nur Zahlen, bei Vereinsrollen wie bei
 der Vergabe von Hand auch die Person, und der Datenexport einer Person zeigt bei
 ihren Gruppen, dass die Mitgliedschaft aus Google stammt. In der Datenschutzerklärung gehört dazu, dass die Mitgliedschaft in
 Google-Gruppen des Vereins über Gruppen und Vereinsrollen in der App entscheidet.
@@ -281,7 +293,7 @@ Termine privater Gruppen kommen in beiden nicht vor. Gespeichert wird dafür nic
 ## Umfragen auswerten
 
 Wer eine Umfrage angelegt hat, sieht online, wer noch fehlt, und kann das Ergebnis mit Namen als CSV speichern (Eintrag im
-Audit-Log). Gespeichert wird dafür nichts Neues; die Datei liegt danach bei der Person. Bei anonymen Umfragen und geheimen
+Protokoll der Verwaltung). Gespeichert wird dafür nichts Neues; die Datei liegt danach bei der Person. Bei anonymen Umfragen und geheimen
 Wahlen nennen Anzeige und Datei keine Namen, nur Summen.
 
 ## Geheime Wahl
@@ -388,9 +400,11 @@ CF_LEGAL_ACCOUNT_DELETION_URL=
 Den Vereinsnamen nimmt die Seite aus der Marke (Verwaltung › Verein und Marke), sonst aus `CF_CLUB_NAME`.
 
 **Auskunft.** Jedes Mitglied lädt seine Daten selbst herunter: Ich › Meine Daten herunterladen (ZIP mit JSON:
-Profil, Zusagen, Anwesenheit, eigene Nachrichten, Reaktionen, Stimmen, Mitfahrten, Neuigkeiten, Einstellungen, Geräte, eigene
-Meldungen, Erweiterungsdaten von Integrationen zur eigenen Person, Liste der hochgeladenen Dateien ohne deren Inhalt;
-die Dateien selbst öffnet man in der App). Höchstens drei Exporte in 24 Stunden, jeder 48 Stunden abrufbar. Der
+Profil, Zusagen, Anwesenheit, Verantwortung und Einladungen, eigene Nachrichten, Reaktionen, Stimmen, Mitfahrten,
+Videotreffen, Neuigkeiten, Einstellungen, eigener Lesestand, Geräte, eigene Meldungen, Verwarnungen und Sperren,
+Erweiterungsdaten von Integrationen zur eigenen Person, Liste der hochgeladenen Dateien ohne deren Inhalt; die Dateien selbst
+öffnet man in der App). Was nicht darin steht und warum, führt `server/tests/test_privacy_tables.py` je Spalte auf, etwa die Glocke
+(zitiert andere) und Meldungen gegen die Person (schützen, wer gemeldet hat). Höchstens drei Exporte in 24 Stunden, jeder 48 Stunden abrufbar. Der
 Download-Link gilt nur 10 Minuten; die App holt beim Tippen einen neuen. Stammdaten aus easyVerein gibt die
 Mitgliederverwaltung heraus.
 
@@ -399,7 +413,7 @@ verweist die Seite auf die Einstellungen in der App.
 
 **Konto und Daten löschen** (Pflicht für die App-Stores). Konten entstehen mit der Mitgliedschaft; die App erklärt das
 unter Ich › Konto und Daten löschen und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail,
-Audit-Log), optional mit dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Für Google Play gibt es die
+Eintrag im Protokoll), optional mit dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Für Google Play gibt es die
 öffentliche Seite `https://<app-adresse>/delete-account` (ohne Anmeldung); sie gehört in die Store-Angaben.
 
 **Nur das App-Konto löschen.** Auf derselben Seite löscht ein Mitglied sein App-Konto selbst, ohne auszutreten und ohne
@@ -417,7 +431,7 @@ dafür anmelden: Diese Sitzung zeigt nur den Hinweis und „App-Konto löschen�
 **Was nach der Anonymisierung bleibt** (steht so in der App und auf `/delete-account`; `test_app_account.py` durchsucht
 die Datenbank danach): Neuigkeiten und Termine samt Text und Bildern ohne Namen, auch bei „Inhalte löschen“; Nachrichten
 ohne Namen, wenn die Person sie behalten wollte; Zusagen vergangener Termine an der namenlosen Person (24 Monate, danach
-nur Zahlen); Texte anderer, auch wenn der Name darin steht; Meldungen mit Beleg bis zu ihrer Frist; Audit-Log (2 Jahre) mit
+nur Zahlen); Texte anderer, auch wenn der Name darin steht; Meldungen mit Beleg bis zu ihrer Frist; Protokoll der Verwaltung (2 Jahre) mit
 der Kennung der Person, Gründen und Notizen der Admins und bei von Hand zugeordneten Anmeldewegen deren Kennung; die externe ID in den Ereignissen der Outbox
 (13 Monate). In Glocke und Zustellaufträgen anderer (90 Tage) ersetzt die Anonymisierung nur den letzten
 Anzeigenamen und „Vorname Nachname“; frühere Namen bleiben dort bis zum Ablauf stehen. Ein einteiliger Anzeigename wird nur

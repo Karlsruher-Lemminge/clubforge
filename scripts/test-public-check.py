@@ -96,6 +96,16 @@ class Lauf(unittest.TestCase):
 
 
 class Export(unittest.TestCase):
+    def test_arbeitsordner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            (d / ".gitignore").write_text("node_modules/\n")
+            (d / "node_modules").mkdir()
+            (d / "node_modules/x.js").write_text("https://verein.example.com/x")
+            (d / "neu.md").write_text("neu, noch nicht eingecheckt")
+            self.assertEqual(set(repo.read(d)), {".gitignore", "neu.md"})
+
     def export(self, target, **env):
         return subprocess.run([str(HERE / "export-oeffentlich.sh"), str(target)], capture_output=True, text=True,
                               env={**os.environ, "CF_EXPORT_NO_GITLEAKS": "1", **env})

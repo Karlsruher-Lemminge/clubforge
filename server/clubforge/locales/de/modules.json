@@ -14,5 +14,6 @@
   "apps": "Apps",
   "personal_api": "Zugriff für Programme",
   "videos": "Videos",
-  "live_location": "Live-Standort"
+  "live_location": "Live-Standort",
+  "drive": "Google Drive"
 }

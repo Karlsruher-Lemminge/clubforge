@@ -244,7 +244,11 @@ curl -sS https://werkzeug.example.org/clubforge -H 'Content-Type: application/js
 
 - Erfolg ist jede Antwort `2xx`. Weiterleitungen (`3xx`) verfolgt clubforge nicht, sie zählen als Fehler.
 - Nach zu vielen Fehlversuchen in Folge schaltet clubforge das Abo ab. Die Verwaltung zeigt den Grund und schaltet es wieder ein.
-- Vor jedem Versuch prüft clubforge neu, ob Abo, Konto und Recht noch bestehen. Sonst bricht es die Zustellung ab.
+- Vor jedem Versuch prüft clubforge neu, ob Abo, Konto und Recht noch bestehen und das Ereignis noch abonniert ist. Sonst bricht es die
+  Zustellung ab.
+- Ist die Adresse [nicht erlaubt](#erlaubte-adressen), etwa weil der Name auf eine private Adresse zeigt, scheitert die Zustellung
+  sofort, ohne Wiederholung.
+- Ist das Modul **Integrationen** aus, entstehen keine Meldungen. Sie kommen auch nach dem Einschalten nicht nach.
 - Das Zustell-Log in der Verwaltung zeigt Versuche, Status und Fehler, erledigte Einträge 30 Tage lang.
 
 <!-- erzeugt: grenzen webhooks -->
@@ -261,9 +265,9 @@ curl -sS https://werkzeug.example.org/clubforge -H 'Content-Type: application/js
 
 ## Erlaubte Adressen
 
-Nur `https` auf Port 443. Gesperrt sind
+Nur `https` auf Port 443, höchstens 1000 Zeichen, ohne Zugangsdaten und ohne `#`. Gesperrt sind
 
-- `localhost`, Namen ohne Punkt, `.local` und `.internal`,
+- `localhost`, Namen ohne Punkt, `.localhost`, `.local` und `.internal`,
 - private, Loopback-, Link-local-, CGNAT- und Multicast-Adressen, auch als IPv4 in IPv6,
 - `64:ff9b:1::/48`, 6to4 (`2002::/16`) und Teredo (`2001::/32`). Bei NAT64 (`64:ff9b::/96`) zählt die eingebettete IPv4.
 

@@ -52,20 +52,20 @@ export type AllTerms = Record<TermKey, GroupTerms>;
 
 // ---------------------------------------------------------------- Module
 
-export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal' | 'link_previews' | 'attendance' | 'videos' | 'personal_api' | 'apps' | 'live_location';
+export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal' | 'link_previews' | 'attendance' | 'videos' | 'personal_api' | 'apps' | 'live_location' | 'drive';
 /** Reihenfolge der Verwaltung; Name und Erklärung `admin.modules.item.<key>.label|help` im Katalog. */
 export const MODULES: { key: ModuleKey }[] = (
-  ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews', 'attendance', 'videos', 'personal_api', 'apps', 'live_location'] as const
+  ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews', 'attendance', 'videos', 'personal_api', 'apps', 'live_location', 'drive'] as const
 ).map((key) => ({ key }));
 /** Dieselben Module nach Thema; Überschrift `admin.modules.topic.<key>`. Jedes Modul steht in genau einem (Test). */
 export const MODULE_TOPICS: { key: 'events' | 'exchange' | 'members' | 'connect'; modules: ModuleKey[] }[] = [
   { key: 'events', modules: ['rides', 'guests', 'attendance', 'ical', 'gcal'] },
   { key: 'exchange', modules: ['news', 'polls', 'direct_messages', 'attachments', 'videos', 'link_previews', 'live_location'] },
   { key: 'members', modules: ['directory'] },
-  { key: 'connect', modules: ['apps', 'integrations', 'personal_api'] },
+  { key: 'connect', modules: ['apps', 'integrations', 'personal_api', 'drive'] },
 ];
 /** Standardmäßig aus, bis ein Admin sie einschaltet (wie `club_config.DEFAULT_OFF` auf dem Server). */
-export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'attendance', 'videos', 'personal_api', 'apps', 'live_location'];
+export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'attendance', 'videos', 'personal_api', 'apps', 'live_location', 'drive'];
 export const MODULE_KEYS = MODULES.map((m) => m.key);
 export type Modules = Record<ModuleKey, boolean>;
 

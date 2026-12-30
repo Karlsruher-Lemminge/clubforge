@@ -3,7 +3,7 @@
 Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server mieten und betreiben. Etwas Technik-Erfahrung
 (SSH, Texteditor, DNS-Einträge setzen) genügt. Der Ablauf in Kürze:
 
-1. Einen kleinen Server mieten (ab etwa 5 € im Monat), z. B. bei Hetzner.
+1. Einen kleinen Server mieten (ab etwa 7 € im Monat), z. B. bei Hetzner.
 2. Bei der Domain des Vereins zwei DNS-Namen auf den Server zeigen lassen: `app.` und `sync.` (mit Zitadel auch `login.`).
 3. Einen Befehl ausführen (Installer) oder eine Vorlage für den Anbieter nutzen.
 4. Erste Admin-Person anlegen, anmelden, fertig. Zertifikat (Let's Encrypt), Backups und Sicherheitsupdates laufen von allein.
@@ -21,7 +21,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Anmeldung](anmeldung.md) | Link per Mail, Google Workspace, Microsoft, Keycloak, Zitadel optional |
 | [Mitglieder](mitglieder.md) | Woher die Mitglieder kommen, Testpersonen |
 | [Testdaten](testdaten.md) | Fiktive Vereine für Test- und Vorführinstanzen, eigene Daten überlagern |
-| [Mitgliederquelle](mitgliederquelle.md) | Abgleich mit easyVerein oder CSV, Adressen und Kennungen, Konten in Zitadel |
+| [Mitgliederquelle](mitgliederquelle.md) | Abgleich mit easyVerein, CSV oder eigenem Dienst, Adressen und Kennungen, Konten in Zitadel |
 | [Mail](mail.md) | SMTP (auch für die Anmeldung per Link), SPF, DKIM |
 | [Anhänge](anhaenge.md) | Object Storage (S3) einrichten, optional; Hetzner, andere Anbieter, Testsystem |
 | [Karten](karten.md) | Kartenkacheln der Region laden, optional; Speicherbedarf, Aktualisieren, Namensnennung |
@@ -29,13 +29,14 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Feiertage im Kalender](feiertage.md) | Optional: gesetzliche Feiertage eines Bundeslands, Sonderfälle |
 | [Google-Gruppen](google-gruppen.md) | Optional: Mitglieder von Google-Gruppen automatisch in Gruppen der App aufnehmen |
 | [Google-Kalender](google-kalender.md) | Optional: Termine automatisch in die Google-Kalender des Vereins |
+| [Google Drive](google-drive.md) | Optional: Pläne aus Plugins als PDF in einem Ordner des Vereins |
 | [Videotreffen](videotreffen.md) | Optional: Google Meet direkt am Termin erstellen, mit einem Workspace-Konto des Vereins |
 | [Zugriff für Programme](../mcp/verwalten.md) | Optional: Mitglieder verbinden eigene Programme und Assistenten, mit persönlichen Keys oder über eine Anmeldeseite |
 | [Apps](apps.md) | Optional: eigene Apps des Vereins, bei denen sich Mitglieder mit ihrem Vereinskonto anmelden |
 | [Integrationen](../api/integration.md) | Optional: Dienstkonten, Erweiterungsdaten und Webhooks für eigene Werkzeuge des Vereins |
 | [Plugins](../plugins/betrieb.md) | Optional: Erweiterungen hochladen, freigeben, aktualisieren; Dienste neben clubforge |
 | [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |
-| [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg, Hinweise zu 0.2.0 |
+| [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg, Hinweise je Version |
 | [Am Computer installieren](desktop-app.md) | Web-App als Programm in Chrome, Edge und Safari; Desktop-App (Vorschau); Offline-Start und Updates |
 | [Mitteilungen in der App](app-push.md) | Push auf iPhone und Android über das Push-Gateway, Build-Variablen für Herausgeber |
 | [Push-Gateway](push-gateway.md) | Mitteilungen auf iPhone, Android und in der Desktop-App: was der Verein einträgt, Betrieb des Dienstes |
@@ -75,7 +76,9 @@ Alles läuft in Docker-Containern auf **einem** Server, gesteuert von `deploy/co
 | `pdfrender` | PDF-Vorschau, abgeschottet: ohne Netz, ohne Zugangsdaten, schreibgeschützt (siehe [Anhänge](anhaenge.md)) | nein |
 | `video` (Profil `video`, optional) | Videos im Chat umwandeln, abgeschottet wie `pdfrender` (siehe [Anhänge](anhaenge.md#videos-im-chat-dienst-video)) | nein |
 | `postgres` | Datenbank `clubforge`, mit Zitadel auch `zitadel` (ParadeDB, PostgreSQL 17) | nein |
-| `web`, `migrate`, `zitadel-bootstrap` | Einmalige Aufgaben: Web-App aus dem Image ins Volume kopieren, Datenbank aktualisieren, Zitadel einrichten (nur mit Zitadel) | nein |
+| `embeddings` (Profil `embeddings`, optional) | Sprachmodell für die [semantische Suche](suche.md) | nein |
+| `push-gateway` (Profil `push-gateway`, optional) | Eigenes [Push-Gateway](push-gateway.md); die meisten Vereine nutzen ein fremdes | nur über Caddy |
+| `web`, `migrate`, mit Zitadel auch `prepare`, `zitadel-init`, `zitadel-bootstrap` | Einmalige Aufgaben: Web-App aus dem Image ins Volume kopieren, Datenbank aktualisieren, Zitadel einrichten | nein |
 
 Von außen sind nur die Ports 22 (SSH), 80 und 443 offen. Alle Namen laufen über dieselbe IP-Adresse:
 
@@ -103,7 +106,7 @@ Wichtige Orte auf dem Server (bei Installation mit dem Installer):
 |---|---|
 | `install.sh` | Frischer Server komplett einrichten (idempotent, `--dry-run`) |
 | `gen-env.sh` | Erzeugt `.env` mit Zufalls-Geheimnissen (`--public` für den Vereinsbetrieb) |
-| `admin.sh` | Legt die erste Admin-Person (oder Mitglieder) an |
+| `admin.sh` | Legt die erste Admin-Person (oder Mitglieder) an; Anmelde-Link ohne Mail (`--link`), zweiten Schritt zurücksetzen (`--reset-second-factor`) |
 | `branding.sh` | Vereinsmarke nachträglich ändern (Startwerte; im Betrieb pflegen Admins sie in der App) |
 | `check.sh` | Gesundheitsprüfung: DNS, Zertifikat, Endpunkte, Backup |
 | `backup.sh`, `restore.sh` | Verschlüsseltes Backup, Wiederherstellung und Restore-Test |
@@ -112,6 +115,8 @@ Wichtige Orte auf dem Server (bei Installation mit dem Installer):
 | `plugin.sh` | Dienst eines Plugins als Container neben clubforge einrichten, aktualisieren, entfernen ([Plugins](../plugins/betrieb.md#dienst-neben-clubforge)) |
 | `maps.sh` | Kartenkacheln einer Region laden, erneuern oder entfernen ([Karten](karten.md)) |
 | `embeddings.sh` | Semantische Suche einrichten oder entfernen ([Suche](suche.md)) |
+| `videos.sh` | Dienst für Videos im Chat einrichten oder entfernen ([Anhänge](anhaenge.md#videos-im-chat-dienst-video)) |
+| `powersync-compact.sh` | Sync-Speicher verdichten; läuft von selbst nach jedem Backup |
 
 Der bisherige **Testmodus** (feste Ports 8443 bis 8445, vorhandenes Zertifikat, fiktive Testpersonen) bleibt unverändert
 erhalten; er ist im [README](../../README.md#testmodus) beschrieben und gehört nicht in den Vereinsbetrieb.

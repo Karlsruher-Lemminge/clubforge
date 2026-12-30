@@ -15,7 +15,7 @@ Das gemeinsame Passwort steht als `TEST_USER_PASSWORD` in `deploy/.env`. Die Gru
 | Mia Mitglied | `mia.mitglied@example.org` | normales Mitglied in 8 Gruppen |
 | Pia Privat | `pia.privat@example.org` | nur in der Gruppe „Orga Kasse“, zu einem privaten Termin eingeladen |
 | Ole Offline | `ole.offline@example.org` | Mitglied in Schwimmen und Rad (für Offline- und Sync-Tests) |
-| Eva Extern | `eva.extern@example.org` | in keiner Gruppe (sieht nur Vereinsweites) |
+| Eva Extern | `eva.extern@example.org` | in keiner Gruppe, eine offene Beitrittsanfrage (sieht Vereinsweites und einzelne Termine, für die sie verantwortlich ist) |
 
 ## Themen
 
@@ -65,8 +65,8 @@ Beispiel mit allen Teilen: [docs/beispiele/seed-data.example.json](../beispiele/
 
 | Schlüssel | Inhalt |
 |---|---|
-| `club` | `name`, `short_name`: Marke des Vereins (wie im Admin-Bereich unter Marke) |
-| `terms` | Begriffe wie im Admin-Bereich, z. B. `{"group": {"one": "Trainingsgruppe", "other": "Trainingsgruppen", "gender": "f"}}` |
+| `club` | `name`, `short_name`: Marke des Vereins (wie unter Verwaltung › Verein und Marke) |
+| `terms` | Begriffe wie dort im Reiter „Begriffe“, z. B. `{"group": {"one": "Trainingsgruppe", "other": "Trainingsgruppen", "gender": "f"}}` |
 | `groups` | je Gruppe `name`, `description`, `color` (`#rrggbb`); Schlüssel: `alle`, `schwimmen`, `rad`, `lauf`, `triathlon`, `freiwasser`, `langlauf`, `athletik`, `wettkampf`, `vorstand`, `trainer`, `kasse`, `orga`, `presse` |
 | `places` | je Ort `name`, `address`, `lat`/`lon`; bekannte Schlüssel ändern die Trainingsorte (`hallenbad`, `freibad`, `stadion`, `stadtwald`, `sportpark`, `vereinsheim`, `kraftraum`, `marktplatz`, `baggersee`, `loipe`, `turnhalle`), neue brauchen einen `name` und lassen sich in Wettkämpfen nutzen |
 | `competitions` | Liste von Wettkämpfen: `title`, `date` (`JJJJ-MM-TT`), `time` (`HH:MM`, Standard 09:00), `duration_min` (Standard 240), `location` oder `place`, `groups` (leer = ganzer Verein), `description`, `league`, `rides` (Mitfahrten, Standard `true`), `key` (feste ID, sonst aus Titel und Datum) |

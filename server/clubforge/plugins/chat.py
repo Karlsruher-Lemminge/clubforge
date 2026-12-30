@@ -1,4 +1,4 @@
-"""Plugins im Gruppenkanal (Entwurf § 6.1, docs/plugins/schnittstellen.md, Migration 0086).
+"""Plugins im Gruppenkanal (Entwurf § 6.1, docs/plugins/referenz/dienst.md, Migration 0086).
 
 Ein Plugin schreibt unter seinem Namen, nur in Kanälen freigegebener Gruppen, und liest nur Nachrichten, die es
 ansprechen: `@Name` oder eine Antwort auf eine Nachricht von ihm. Direktnachrichten, Themen und Termin-Chats gibt es

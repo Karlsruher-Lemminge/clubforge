@@ -63,6 +63,7 @@ RECIPES = {p.stem: recipe(p.stem) for p in sorted((DOCS / "rezepte").glob("*.md"
 BASE = {"umfrage-auswertung": "formular", "nur-fuer-rollen": "formular", "liste-bearbeiten": "web-app",
         "abstimmung": "web-app", "buchen-mit-belegung": "web-app", "belege-mit-foto": "web-app",
         "namen-anzeigen": "web-app", "termine-anzeigen": "web-app", "daten-loeschen": "web-app",
+        "plan-als-pdf": "web-app",
         "kummerkasten": "dienst/paket", "karte-startseite": None, "auf-zusagen-reagieren": None,
         "benachrichtigung-senden": None, "anfragen-von-aussen": None, "formular-ohne-code": None,
         "update-neue-rechte": None, "mitglieder-liefern": None, "schema-aendern": None}

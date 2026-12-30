@@ -12,12 +12,13 @@ import { Pressable, View } from 'react-native';
 import { useGroupTone } from '../group-tones';
 import { useAllTerms, useModules } from '../club-config';
 import { useTerms } from '../clubs/branding';
+import { useManagesPlugins } from '../plugins-off';
 import { useClubCounts, useIsClubAdmin, useMyRudel, useRudelNext } from '../data';
 import { useI18n } from '../i18n';
 import { ClubLinks } from './club-links';
 import { ExtCards, ExtMenu, HomeBlocks, useHasApps } from './extensions';
 import { FS } from './fonts';
-import { Contact, type IconType, Newspaper, Settings, Users } from './icons';
+import { Contact, type IconType, Newspaper, Plug, Settings, Users } from './icons';
 import { GroupAvatar } from './group-icon';
 import { Groups, listGroups, SortButton } from './group-list';
 import { Button, Group, ListRow, Screen, ScreenHeader, Section, Text, useTextScale } from './kit';
@@ -36,6 +37,7 @@ export function ClubPage() {
   const terms = useAllTerms();
   const modules = useModules();
   const admin = useIsClubAdmin();
+  const manages = useManagesPlugins();
   const apps = useHasApps();
   // Erst mit den Gruppen zeigen: Sie stehen vorn und schöben die Zeilen darunter sonst unter dem Finger weg
   const loading = useMyRudel().isLoading;
@@ -66,6 +68,8 @@ export function ClubPage() {
     pages: <ClubLinks variant="profile" />,
     admin: admin ? (
       <ListRow testID="club-admin" icon={Settings} title={tr('nav.admin')} subtitle={fmtTerms(tr('profile.adminHint'), g, terms)} onPress={() => router.navigate('/admin' as never)} />
+    ) : manages ? (
+      <ListRow testID="club-plugins" icon={Plug} title={tr('admin.plugins.manage')} subtitle={tr('admin.plugins.manageHint')} onPress={() => router.navigate('/admin/plugins' as never)} />
     ) : null,
   };
   const tile = (id: ClubBlock) => TILES.includes(id);

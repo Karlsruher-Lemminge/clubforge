@@ -15,6 +15,9 @@ export CLUBFORGE_URL=https://verein.example.org CLUBFORGE_KEY=cfk_…
 curl -H "Authorization: Bearer $CLUBFORGE_KEY" "$CLUBFORGE_URL/api/v1/personal/my_agenda?days=7"
 ```
 
+Auch eine [eigene App](../apps/README.md#im-namen-der-person-handeln) des Vereins kann diese Funktionen mit ihrem Token (`cfa_…`) nutzen, wenn die
+Person es erlaubt.
+
 Mehr zum Key steht unter [Anmeldung und Rechte](anmeldung.md#persönlicher-key), alle Fehlercodes und Grenzen unter
 [Gemeinsame Regeln](regeln.md).
 
@@ -74,7 +77,7 @@ geändert hat. Sonst kommt `409 confirmation_invalid`: Hol eine neue Vorschau.
 Zeige die Vorschau einem Menschen, bevor du bestätigst. clubforge kann nicht prüfen, ob das geschehen ist. Das vollständige
 Beispielprogramm steht [unten](#beispiel-termin-anlegen).
 
-Jede Änderung steht mit dem Namen des Keys im Audit-Log des Vereins.
+Jede Änderung steht mit dem Namen des Keys im Protokoll des Vereins.
 
 ## Lesen
 
@@ -950,7 +953,9 @@ Antwort `422`:
 
 <!-- Ende erzeugt -->
 
-Was du nicht nennst, bleibt. `null` entfernt Ort, Beschreibung oder Höchstzahl; die Vorschau nennt das unter `removes` und im Satz. Den Beginn einer ganzen Serie, die Zielgruppe und „dieser und alle folgenden“ bei einer festen Zahl von Terminen ändert nur die App.
+Was du nicht nennst, bleibt. Bei einer Serie mit `scope` `following` oder `all` entfernt `null` Ort, Beschreibung oder Höchstzahl; die Vorschau nennt das unter `removes`
+und im Satz. Bei einem einzelnen Termin geht das nur in der App (`422 single_value`). Den Beginn einer ganzen Serie, die Zielgruppe und „dieser und alle folgenden“ bei einer festen Zahl von Terminen ändert nur die App
+(`422 series_time`, `422 series_count`).
 
 ### cancel_occurrence
 

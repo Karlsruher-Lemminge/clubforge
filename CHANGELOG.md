@@ -6,13 +6,30 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.9.2] - 2026-12-30
+
 ### Neu
 
+- **Mitglieder verwalten:** Die Liste ist ruhiger. Ein Schild steht nur noch bei Abweichungen wie „gesperrt“, und dass Personen bis zur ersten
+  Anmeldung unsichtbar sind, steht einmal darüber statt in jeder Zeile.
+- **Eigene Rollen:** Die Karte unter „Ich“ zeigt deine Vereinsrollen und ob du Vereins-Admin bist. Ein Tipp erklärt die Rolle.
 - **Neue Version:** Statt des grauen Streifens gibt es eine Karte mit „Aktualisieren“, „Später“ und „Was ist neu“, am Rechner in der
   Seitenleiste. Beim Öffnen und nach längerer Pause aktualisiert sich die Web-App selbst, ohne Eingaben zu verlieren. Installierte Apps melden
   sich, sobald der Verein eine neue Version einträgt.
 - **Versionen:** „Über die App“ zeigt, ob die App aktuell ist, und alle Plugins mit Version. Unter Verwaltung › System stehen Server, Apps und
   Plugins mit verfügbaren Updates zusammen.
+- **Google Drive (Modul, standardmäßig aus):** Pläne aus Plugins liegen als PDF in einem Ordner des Vereins und bleiben dort aktuell. Den Ordner
+  wählt ein Vereins-Admin und sieht vorher, wer ihn öffnen kann. Einrichtung: [Google Drive](docs/betrieb/google-drive.md).
+- **Dateien einer Gruppe:** Ein Vereins-Admin kann einer Gruppe einen Ordner im Drive zuordnen. Sie sieht ihn im Reiter „Dateien“, sucht darin und
+  fügt Dateien im Chat und in Terminen als Link ein, zum Lesen auch ohne Google-Konto.
+- **Links zu Google Drive und Google Meet** stehen in Chats, Neuigkeiten und Beschreibungen als Karte mit der Art der Datei. Dafür braucht es kein
+  verbundenes Konto.
+- **Plugins:** Mit dem Recht `documents:write` übergibt ein Plugin einen Plan als Daten und bekommt ein PDF, auch ohne Google.
+- **Plugins betreuen:** Vereins-Admins geben Vereinsrollen oder einzelnen Personen das Recht, ein Plugin oder alle zu betreuen: aktualisieren,
+  abschalten, einstellen und mit dem Recht für alle auch neue hochladen. Was mehr darf als bisher, gibt weiter ein Vereins-Admin frei und bekommt
+  dazu eine Benachrichtigung. Hat ein Vereins-Admin ein Plugin abgeschaltet, schaltet nur ein Vereins-Admin es wieder ein. Betreuer brauchen einen
+  zweiten Schritt beim Anmelden.
+- **Feiertage und Wochenenden:** Feiertage sind im Kalender getönt und tragen ihren Namen, Wochenenden haben einen ruhigeren Grund.
 - **Google Meet:** Wer für einen Termin verantwortlich ist, wird im Treffen automatisch Co-Host, auch bei schon angelegten Treffen.
 - **Einzelner Termin einer Serie:** Unter „Nur diesen Termin“ lassen sich jetzt auch Ort, Verantwortliche, Plätze und Beschreibung ändern,
   etwa für eine Vertretung. Jede Zeile zeigt, ob sie der Serie folgt; „Wieder wie in der Serie“ nimmt die Änderung zurück.
@@ -46,9 +63,24 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Gäste als Zähler:** Statt „Wie sonst“, „Erlaubt“ und einer Auswahl aus 1, 2, 3 und 5 stellst du 0 bis 10 Gäste pro Zusage ein. Beim Anlegen
   stehen „Verantwortlich“ und „Gäste“ jetzt oben statt unter „Mehr“.
 - **Übliche Zeiten beim Anlegen:** Die Vorschläge haben eine Überschrift und zeigen Beginn und Ende („19:30–20:30“) statt Beginn und Dauer.
+- **Sitzung im Browser:** Das alte Cookie `cf_session` aus 0.7 gilt nicht mehr. Neu anmelden muss sich nur, wer die Web-App seit dem
+  Update auf 0.8 oder neuer nicht geöffnet hat; nach 30 Tagen ohne Nutzung wäre die Sitzung ohnehin abgelaufen. Wer direkt von 0.7
+  aktualisiert, meldet im Browser alle ab: vorher dort alles senden lassen. Die Apps betrifft das nicht.
+- **Datenschutzseite:** Sie nennt jetzt den zweiten Schritt beim Anmelden und Google Meet, dazu Anwesenheit, Google-Kalender und Google Drive,
+  wenn sie eingeschaltet sind.
 
 ### Behoben
 
+- **Meine Daten herunterladen:** Es fehlten der eigene Lesestand, Videotreffen mit dir als Co-Host, Termine, für die du verantwortlich oder zu denen
+  du eingeladen bist, Beitrittsanfragen, eigene Rechte in Gruppen, bestätigte Verhaltensregeln, Verwarnungen und Sperren, angelegte Orte und
+  Umfrageoptionen, vorgemerkte späte Absagen und das Kalender-Abo (ohne den Link).
+- **Datenschutzseite:** Sie sagte, Push-Dienste bekämen einen Kurztext. Tatsächlich ist der Inhalt für sie verschlüsselt.
+- **Karten:** `CF_MAPS_ASSETS` aus der `.env` kommt jetzt bei der API an.
+- **Eigene Schlüssel beenden:** Schaltet der Verein „Zugriff für Programme“ aus, bleibt der Punkt unter „Ich“ für alle, die noch Schlüssel oder
+  verbundene Assistenten haben. Ansehen und beenden geht weiter, anlegen nicht.
+- **Integrationen:** Der Hinweis beim Geheimnis für Webhooks und der Verweis auf eine leere Doku-Seite sind berichtigt.
+- **Plugins:** Interne Adressen für Dienst und Updates (`.local`, private IP) meldet schon das Hochladen statt erst die Freigabe. Bei
+  `decline_closed` erfährt die Seite die Frist (`details.days`).
 - **Gäste bei einmaligen Terminen:** Eine Änderung unter „Weitere Angaben“ blieb ohne Wirkung, wenn sie vorher schon am Termin selbst eingestellt
   waren.
 - **Ganztägige Termine** wurden beim Bearbeiten in der App zu Terminen mit Uhrzeit.
@@ -58,6 +90,19 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Anmeldewege:** Ein abgelehntes Speichern leerte das Client-Geheimnis.
 - **Karte am Termin:** Hat ein einzelner Termin einer Serie einen anderen Ort, zeigt die Karte nicht mehr den Ort der Serie.
 - **Termin bearbeiten bei Störungen:** Kommt beim Speichern nur ein Teil an, steht das jetzt da. Die Eingaben bleiben, „Speichern“ holt den Rest nach.
+- **Mitgliederliste:** Rollen stehen unter dem Namen. Mit mehreren Rollen brach er vorher mitten im Wort um, und die Rollen liefen aus der Karte.
+- **Ältere Termine im Kalender:** Trägt jemand vergangene Termine nach, reicht der Kalender nach der nächsten Pause von selbst so weit zurück.
+  Bisher brauchte es einen Neustart der App.
+- **Handy-App ohne Netz:** Brach das Netz weg, ohne dass das Handy es merkte (WLAN ohne Internet, Funkloch), stand minutenlang kein „Offline“ da,
+  und Zusagen und neue Termine blieben danach liegen. Jetzt erscheint der Hinweis nach gut einer Minute, und die App holt alles von selbst nach.
+- **Neuer Termin:** Beendet das Handy die App im Hintergrund, sind die Eingaben beim nächsten Öffnen wieder da. „Neu beginnen“ oder „Verwerfen“
+  löscht sie, nach sieben Tagen verfallen sie.
+- **Android, Chat:** Bei offener Tastatur wirkt schon der erste Tipp auf eine Nachricht.
+- **Android, Zurück-Taste:** Wer die App über einen Link oder eine Mitteilung öffnete, landete mit der Zurück-Taste außerhalb der App. Jetzt
+  geht es auf die übergeordnete Seite, wie mit dem Pfeil oben.
+- **Android, Textfelder:** Nach dem Antippen klebte der Text am linken Rand des Feldes.
+- **Android quer:** Beim Tippen verdeckte ein Eingabefeld des Systems die ganze Seite, bei der Suche auch die Treffer.
+- **Protokoll auf Englisch:** Die Uhrzeit brach mitten in „AM“ um.
 
 ## [0.9.1] - 2026-12-29
 
@@ -1800,7 +1845,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.1...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.12...v0.9.0
 [0.8.12]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.11...v0.8.12

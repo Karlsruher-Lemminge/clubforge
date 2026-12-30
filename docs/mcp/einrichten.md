@@ -4,12 +4,13 @@ Für Mitglieder. Danach kannst du deinen Assistenten nach Terminen und Neuigkeit
 
 ## Vorher
 
-1. Dein Verein hat das freigegeben. Schau unter **Ich › Zugriff für Programme** nach: Steht dort, dass der Verein den Zugriff nicht
-   freigibt oder ausgeschaltet hat, wende dich an die Vereins-Admins.
+1. Dein Verein hat das freigegeben. Schau unter **Ich › Zugriff für Programme** nach: Fehlt der Eintrag oder steht dort, dass der Verein den
+   Zugriff ausgeschaltet hat, ist das Modul aus. Steht dort,
+   dass der Verein dir den Zugriff nicht freigibt, wende dich an die Vereins-Admins.
 2. Du weißt, wohin deine Daten gehen: **Was der Assistent liest, verarbeitet sein Anbieter.** Mehr unter
    [Sicherheit und Datenschutz](sicherheit.md).
 3. Du kennst die Adresse. Sie besteht aus der Adresse deiner Vereins-App und `/mcp`, zum Beispiel `https://verein.example.org/mcp`. Unter
-   **Ich › Zugriff für Programme** steht sie zum Kopieren.
+   **Ich › Zugriff für Programme** steht sie zum Kopieren; fehlt sie dort, sind Assistenten ausgeschaltet.
 
 ## Claude im Web, auf dem Rechner und auf dem Handy
 
@@ -36,7 +37,7 @@ Verwaltungsrecht bei Claude ein, danach verbindet sich jede Person selbst.
 
 Das geht immer, wenn dein Verein Assistenten zulässt.
 
-1. Lege unter **Ich › Zugriff für Programme** einen Key an. Zum Fragen genügt **Lesen**.
+1. Lege unter **Ich › Zugriff für Programme** einen Key an (**Schlüssel anlegen**). Zum Fragen genügt **Lesen**.
 2. Trage den Server ein:
 
 ```bash
@@ -88,7 +89,8 @@ sofort. Entferne den Connector danach auch beim Assistenten.
 Eine Verbindung endet außerdem,
 
 - wenn du sie 90 Tage nicht benutzt,
-- wenn der Verein den Assistenten aus seiner Liste nimmt oder dich trennt,
+- wenn der Verein den Assistenten aus seiner Liste nimmt, Programme auf dem eigenen Gerät abschaltet oder dich trennt,
+- wenn ihr Token zum Erneuern ein zweites Mal auftaucht, siehe [Sicherheit](sicherheit.md#wie-der-zugang-geschützt-ist),
 - mit **Alle Sitzungen beenden** durch einen Vereins-Admin, mit Austritt, App-Sperre und dem Löschen deines App-Kontos.
 
 Höchstens 10 Assistenten können gleichzeitig verbunden sein. Was der Anbieter schon gelesen hat, holt das Trennen nicht zurück.

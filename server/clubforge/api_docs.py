@@ -101,6 +101,7 @@ NOTES = {
     "allow_decline_after_deadline": "Absagen auch nach Anmeldeschluss",
     "participants_visibility": "Wer die Teilnehmerliste sieht: `all` oder `responsible`",
     "color": "Farbe `#rrggbb`", "allow_guests": "Gäste erlaubt", "max_guests": "Gäste je Person",
+    "ServiceDate.capacity": "Höchstzahl nur für diesen Termin, `null`: wie in der Serie",
     "ServiceDate.local_start": "Neuer Beginn in Ortszeit, ohne Zeitzone",
     "ServiceDate.responsible_ids": "Verantwortlich nur für diesen Termin", "ServiceDate.cancelled": "Fällt aus",
     "reason": "Grund der Absage, genau bei `cancelled: true`", "occurrence_id": "Einzeltermin",
@@ -409,7 +410,8 @@ def endpoint(rec: Recordings, name: str) -> str:
 SCOPES = {
     "events:read": "Termine an den Verein und an nicht private Gruppen lesen; Webhooks zu Terminen und Zusagen",
     "members:read": "Mitglieder lesen, nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; "
-                    "Webhooks zu Gruppen-Mitgliedschaften",
+                    "Webhooks zu Gruppen-Mitgliedschaften und dazu, wer in der Mitgliederliste erscheint "
+                    "oder verschwindet",
     "groups:read": "Namen und IDs der nicht privaten Gruppen; mit `members:read` auch, wer dazugehört",
     "news:read": "Webhook, dass eine Neuigkeit veröffentlicht wurde, ohne ihren Text",
     "news:read:text": "Veröffentlichte Neuigkeiten an den Verein und an nicht private Gruppen mit Text lesen",
@@ -436,8 +438,9 @@ def ui_block(_: Recordings, name: str) -> str:
 
 
 def ui_owners(_: Recordings, __: str) -> str:
-    where = {"ui.card": "Karte auf der Startseite", "ui.section": "Abschnitt im Termin (an der Serie: in jedem "
-             "Einzeltermin)", "ui.menu": "Eintrag im Profil, öffnet einen Link im Browser"}
+    where = {"ui.card": "Karte unter Verein › Apps, mit Knopf oder an einer Person auch auf „Heute“",
+             "ui.section": "Abschnitt im Termin (an der Serie: in jedem Einzeltermin)",
+             "ui.menu": "Eintrag unter Apps, öffnet einen Link im Browser"}
     return table(["Typ", "Besitzer", "Wo"], [[f"`{t}`", ", ".join(f"`{o}`" for o in owners), where[t]]
                                              for t, owners in integrations.UI_PLACEMENT.items()])
 

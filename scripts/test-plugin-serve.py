@@ -451,6 +451,18 @@ class Verein(unittest.TestCase):
         club.m["scopes"] = ["notify:member"]
         self.fails("missing_scope", club, "mia", "notify.send", notice="neu")
 
+    def test_dokumente(self):
+        club = self.club(scopes=["documents:write"], roles=[{"id": "kasse", "label": {"de": "Kasse"}}],
+                         documents=[{"id": "plan", "title": {"de": "Plan"}, "read": ["viewers"], "write": ["role:kasse"]}])
+        plan = {"kind": "plan", "key": "2027"}
+        self.fails("not_found", club, "otto", "documents.read", **plan)
+        self.fails("forbidden", club, "otto", "documents.put", **plan, title="Plan", content={"sections": []})
+        self.fails("invalid_params", club, "mia", "documents.put", **plan, title="Plan", content={"html": "<b>"})
+        self.assertEqual(self.call(club, "mia", "documents.put", **plan, title="Plan", content={"sections": []})["state"],
+                         "off")
+        self.assertTrue(self.call(club, "otto", "documents.read", **plan)["data"].startswith(b"%PDF-"))
+        self.fails("not_found", club, "mia", "documents.status", kind="fehlt", key="2027")
+
     def test_verantwortliche_nur_mit_zustimmung(self):
         club = self.club(scopes=["events:read", "members:read"])
         start = nachbau.datetime.now(nachbau.timezone.utc)

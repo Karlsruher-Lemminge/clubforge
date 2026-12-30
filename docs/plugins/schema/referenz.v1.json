@@ -346,7 +346,6 @@
     "object": [
       "additionalProperties",
       "description",
-      "enum",
       "properties",
       "required",
       "title",
@@ -354,7 +353,6 @@
     ],
     "array": [
       "description",
-      "enum",
       "items",
       "maxItems",
       "minItems",
@@ -388,7 +386,6 @@
     ],
     "boolean": [
       "description",
-      "enum",
       "title",
       "type"
     ]
@@ -729,6 +726,14 @@
       },
       {
         "status": 404,
+        "code": "document_not_found",
+        "texts": [
+          "Diese Art von Dokument gibt es im Plugin nicht",
+          "Dieses Dokument gibt es noch nicht"
+        ]
+      },
+      {
+        "status": 404,
         "code": "not_found",
         "texts": [
           "Datensatz nicht gefunden",
@@ -809,6 +814,13 @@
       },
       {
         "status": 409,
+        "code": "too_many_documents",
+        "texts": [
+          "Ein Plugin hat höchstens … Dokumente"
+        ]
+      },
+      {
+        "status": 409,
         "code": "version_conflict",
         "texts": [
           "Der Datensatz wurde inzwischen geändert"
@@ -819,6 +831,13 @@
         "code": "code_expired",
         "texts": [
           "Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte öffne die Seite noch einmal aus der App"
+        ]
+      },
+      {
+        "status": 413,
+        "code": "document_too_large",
+        "texts": [
+          "Das Dokument ist zu groß"
         ]
       },
       {
@@ -1323,6 +1342,21 @@
       }
     ],
     "verwaltung": [
+      {
+        "status": 403,
+        "code": "disabled_by_admin",
+        "texts": [
+          "Ein Vereins-Admin hat dieses Plugin abgeschaltet. Nur Vereins-Admins schalten es wieder ein"
+        ]
+      },
+      {
+        "status": 403,
+        "code": "forbidden",
+        "texts": [
+          "Das dürfen nur Vereins-Admins",
+          "Dieses Plugin darfst du nicht verwalten"
+        ]
+      },
       {
         "status": 404,
         "code": "plugin_not_found",

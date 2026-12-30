@@ -47,7 +47,7 @@ variable "ssh_allowed_cidrs" {
 }
 
 variable "instance_type" {
-  description = "EC2-Instanztyp. t4g.medium (arm64, 2 vCPU, 4 GB) ist der günstige Standard; t3.medium (x86) entsprechend. t4g.small hat nur 2 GB und reicht für den Bau der Web-App nicht."
+  description = "EC2-Instanztyp. t4g.medium (arm64, 2 vCPU, 4 GB) ist der günstige Standard; t3.medium (x86) entsprechend. t4g.small hat nur 2 GB und reicht für den Betrieb nicht."
   type        = string
   default     = "t4g.medium"
 }
@@ -92,7 +92,7 @@ variable "clubforge_image" {
 }
 
 variable "install_url" {
-  description = "Adresse des Installationsskripts. Es kommt von der Projektwebseite, nicht aus dem (privaten) Git-Repository."
+  description = "Adresse des Installationsskripts. Es kommt von der Projektwebseite, nicht aus dem Git-Repository."
   type        = string
   default     = "https://karlsruher-lemminge.github.io/clubforge-site/install.sh"
 }

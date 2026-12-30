@@ -244,6 +244,10 @@ def param_problem(schema: dict, v, path: str = "") -> str | None:
 # ---------------------------------------------------------------- Erfundener Verein
 
 
+EMPTY_PDF = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj "
+             b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
+
+
 class Fail(Exception):
     """Fehler, wie ihn die Seite bekommt; `hint` steht nur im Protokoll des Nachbaus"""
 
@@ -383,6 +387,7 @@ class Club:
         self.gone: set[tuple] = set()  # `named` gelöschter Datensätze mit `sync`
         self.sent: dict[tuple, set[str]] = {}  # je Seite und `key`: Inhalte, die gespeichert sein können (handlers.ts)
         self.notified: list[tuple] = []  # Benachrichtigungen der letzten Stunde
+        self.documents: dict[tuple[str, str], dict] = {}
         self.hint = ""  # Zusatz im Protokoll zum letzten Aufruf
         self.page = ""  # die geöffnete Seite, von der ein Aufruf kommt
         self.consent = {p: False for p in PEOPLE}
@@ -593,7 +598,8 @@ class Club:
             day, days = target and target["data"].get(other["start_date"]), other.get("decline_until_days")
             if day and days is not None and not self.group(me)["admin"] and (
                     datetime.now().date() > datetime.fromisoformat(day).date() - timedelta(days=days)):
-                raise rejected("decline_closed", f"Austragen geht nur bis {days} Tage vorher")
+                raise Fail("rejected", {"problem": "decline_closed", "days": days},
+                           f"Austragen geht nur bis {days} Tage vorher")
 
     def by_subject(self, v) -> str | None:
         return next((p for p in PEOPLE if self.subject(p) == v), None)
@@ -957,6 +963,37 @@ class Club:
                                  "at": iso(begin - timedelta(hours=20))})
         return {"rows": sorted(rows, key=lambda r: (r["at"], r["person"]))[:2000], "next_cursor": None, "restricted": 0}
 
+    def document(self, me: str, p: dict, part: str) -> tuple[str, str]:
+        if "documents:write" not in self.scopes():
+            raise Fail("missing_scope")
+        kind = next((d for d in self.m.get("documents", []) if d["id"] == p["kind"]), None)
+        if kind is None:
+            raise Fail("not_found")
+        rights = kind["write"] + (kind["read"] if part == "read" else [])
+        if not any(r == "viewers" or r.removeprefix("role:") in self.plugin_roles(me) for r in rights):
+            raise Fail("forbidden")
+        return p["kind"], p["key"]
+
+    def documents_put(self, me: str, p: dict) -> dict:
+        """Der Server prüft den Inhalt genau und baut daraus das PDF; hier zählt nur, dass es Abschnitte gibt"""
+        key = self.document(me, p, "write")
+        if not isinstance(p["content"], dict) or not isinstance(p["content"].get("sections"), list):
+            raise Fail("invalid_params", hint="content braucht sections")
+        self.documents[key] = {"title": p["title"], "changed_at": iso(datetime.now(UTC))}
+        return self.documents_status(me, p)
+
+    def documents_status(self, me: str, p: dict) -> dict:
+        d = self.documents.get(self.document(me, p, "read"))
+        return {"state": "off", "changed_at": d and d["changed_at"], "stored_at": None, "url": None, "folder": None,
+                "access": None}
+
+    def documents_read(self, me: str, p: dict) -> dict:
+        d = self.documents.get(self.document(me, p, "read"))
+        if d is None:
+            raise Fail("not_found")
+        self.hint = "Der Nachbau baut kein PDF, es ist leer"
+        return {"data": EMPTY_PDF, "mime": "application/pdf"}
+
     def notify_send(self, me: str, p: dict) -> dict:
         """Verschickt nichts; im Protokoll steht, wer was bekäme. Schreibsperre und die Grenze je Tag kennt der
         Nachbau nicht"""
@@ -1220,7 +1257,7 @@ def handler(club: Club, port: int):
                     except binascii.Error:
                         raise Fail("invalid_params", hint="data ist kein ArrayBuffer") from None
                 result = club.call(me, name, params, origin, page)
-                if name == "files.read":
+                if name in ("files.read", "documents.read"):
                     result = {**result, "data": base64.b64encode(result["data"]).decode()}
             except Fail as e:
                 club.note(me, name, e.code, " ".join(filter(None, [(e.details or {}).get("problem"), e.hint])))

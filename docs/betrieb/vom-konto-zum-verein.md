@@ -32,7 +32,7 @@ Dauer: etwa eine Stunde, davon die meiste Zeit Konto, DNS und Warten auf die DNS
 
 ```bash
 # Die Vorlagen stecken im Image; mit Docker auf eurem Rechner herausholen (kein Zugang zum Repository nötig):
-cid=$(docker create docker.io/clubforgeapp/clubforge:0.2.0)
+cid=$(docker create docker.io/clubforgeapp/clubforge:0.9.2)
 docker cp "$cid:/opt/clubforge/deploy/cloud" ./clubforge-cloud && docker rm "$cid"
 cd clubforge-cloud/hetzner
 cp terraform.tfvars.example terraform.tfvars

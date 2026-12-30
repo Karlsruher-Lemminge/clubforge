@@ -288,6 +288,18 @@ describe('Ein Plugin kann an den Adressen der Datensätze nichts ändern', () =>
     expect(url.searchParams.get('cursor')).toBe(bad);
   });
 
+  it('Dokumente: Art und Schlüssel bleiben Teile des Pfads', async () => {
+    const { h, ui, calls } = setup();
+    await h['documents.read']!({ kind: 'plan', key: 'plan-2027' }, ui);
+    expect(calls).toEqual(['DOWNLOAD /api/v1/plugins/auslagen/documents/plan/plan-2027/pdf']);
+    calls.length = 0;
+    for (const bad of ['../x', 'a/b', '', 'a?b']) {
+      expect(await code(h['documents.read']!({ kind: 'plan', key: bad }, ui))).toBe('invalid_params');
+      expect(await code(h['documents.put']!({ kind: 'plan', key: bad, title: 'x', content: {} }, ui))).toBe('invalid_params');
+    }
+    expect(calls).toEqual([]);
+  });
+
   it('Dateien: Name bleibt ein Wert, nur gültige Kennungen gehen hinaus', async () => {
     const { h, ui, calls } = setup();
     await h['files.upload']!({ collection: 'belege', name: 'a&name=b/../c.pdf', data: new ArrayBuffer(4) }, ui);
@@ -388,6 +400,7 @@ describe('Fehler der API', () => {
   it('nennt bei rejected den Code und lässt Unerwartetes roh, damit das Plugin nur `internal` sieht', () => {
     expect((toBridgeError(problem(422, 'invalid_record')) as BridgeError).details).toEqual({ problem: 'invalid_record' });
     expect((toBridgeError({ ...problem(409, 'limit_reached'), problem: { limit: 'schicht-voll', detail: 'geheim' } }) as BridgeError).details).toEqual({ problem: 'limit_reached', limit: 'schicht-voll' });
+    expect((toBridgeError({ ...problem(409, 'decline_closed'), problem: { days: 14, detail: 'geheim' } }) as BridgeError).details).toEqual({ problem: 'decline_closed', days: 14 });
     expect(toBridgeError(problem(500))).not.toBeInstanceOf(BridgeError);
     expect(toBridgeError(new TypeError('x'))).toBeInstanceOf(TypeError);
   });

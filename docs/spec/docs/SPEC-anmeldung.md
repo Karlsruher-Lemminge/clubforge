@@ -153,7 +153,7 @@ Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
   `POST /api/v1/auth/native/email {email, code, platform, app_version, device_name}` (App, liefert `NativeSessionOut`).
   Der Code allein beweist den Zugang zur Mail und funktioniert deshalb auf jedem Gerät. Fehlversuche zählen je Adresse
   (5 in 15 min, 20 am Tag, danach `429`); bei 6 Ziffern sind das höchstens 20 von einer Million am Tag.
-- Seiten der API (`templates/login_*.html`) in Vereinsfarben und -schrift wie `/privacy`. Die API setzt die CSP
+- Seiten der API (`templates/login_page.html`) in Vereinsfarben und -schrift wie `/privacy`. Die API setzt die CSP
   selbst (`form-action 'self'`; Caddy ergänzt nur fehlende). Nach dem POST leitet sie nie auf `org.clubforge.app:`
   weiter (Browser prüfen `form-action` auch bei Weiterleitungen), sondern zeigt einen Link.
 - Ohne Mailversand (`CF_SMTP_HOST` leer) ist `email` nicht verfügbar (Grund `no_smtp`, § 2) und fehlt unter den Wegen;
@@ -171,10 +171,11 @@ funktionierenden Mailversand. Nur für aktive, nicht gesperrte Mitglieder.
   sie `verify`; ist er Pflicht, fehlt er und ist die Frist vorbei, ist sie `setup`. Beide taugen nur für
   `/api/v1/auth/second-factor` und zum Abmelden (`auth.current`: 403 `second_factor_required` bzw. `second_factor_setup`), ihr
   Zugangstoken gilt nicht für den Sync. In der Frist ist sie `ask` und hält nichts auf. Das Feld steht in `TokenOut`.
-- Pflicht (`cf_second_factor_required`): Vereins-Admins immer, dazu `club_setting` `sign_in` (`second_factor_roles`,
+- Pflicht (`cf_second_factor_required`): Vereins-Admins und Plugin-Betreuer (`0118`) immer, dazu `club_setting` `sign_in` (`second_factor_roles`,
   `second_factor_all`). Frist: sieben Tage ab der ersten Nutzung mit Pflicht (`second_factor_grace`).
 - Codes nach RFC 6238 (SHA-1, 30 s, sechs Stellen, ein Schritt Abweichung, jeder nur einmal). Passkeys nach WebAuthn mit der Adresse
-  der Instanz als RP ID. Zehn Ersatzcodes, nur gehasht. Fünf Versuche je 15 Minuten und Person, gezählt vor dem Vergleich.
+  der Instanz als RP ID. Zehn Ersatzcodes, nur gehasht. Fünf Versuche je 15 Minuten und Person, gezählt vor dem Vergleich
+  (Stand 0.9.1: höchstens 50 am Tag; Ersatzcodes zählen für sich, 40 je 15 Minuten und 400 am Tag).
 - App und Desktop laufen nicht unter der Adresse der Instanz: Sie öffnen dafür eine Seite im System-Browser. Deren Ergebnis zählt
   erst, wenn dieselbe Sitzung es mit ihrem PKCE-Prüfwert einlöst; ein untergeschobener Link bestätigt so keine fremde Anmeldung.
 - Den ersten zweiten Schritt richtet ein, wer sich in der letzten Stunde angemeldet hat; alles Weitere verlangt eine frische

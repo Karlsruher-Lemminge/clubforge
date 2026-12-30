@@ -41,6 +41,7 @@ MANIFEST = {
     "Manifest.slots": "Wo Seiten und feste Karten in der App erscheinen: "
     "[Stellen und Blöcke](stellen-und-bloecke.md)",
     "Manifest.notices": "Benachrichtigungen, die eine Seite mit [`notify.send`](bruecke.md#notifysend) auslösen darf",
+    "Manifest.documents": "Pläne und Listen, die eine Seite mit [`documents.put`](bruecke.md#documentsput) als PDF ablegt",
     "Manifest.checks": "Bedingungen zu Alter und Geschlecht, die [`members.check`](bruecke.md#memberscheck) beantwortet; "
     "braucht das Recht `members:checks`",
     "Check.id": "Name der Bedingung in der Antwort",
@@ -140,7 +141,8 @@ BRIDGE = {
     "group.id": "Für `owner: { type: 'rudel', id }`",
     "group.name": "Name der Gruppe",
     "group.admin": "Die Person ist Admin der Gruppe oder des Vereins",
-    "name": "Wer eingetragen ist; nur in Sammlungen mit `link.kind` = `signup`",
+    "records.name": "Wer eingetragen ist; nur in Sammlungen mit `link.kind` = `signup`",
+    "records.get=name": "Wer eingetragen ist; nur in Sammlungen mit `link.kind` = `signup`",
     "event": "Termin zur Veranstaltung, sobald ihr Tag feststeht; nur mit `link.kind` = `event`",
     "event.path": "Für `ui.navigate`",
     "event.cancelled": "Der Termin ist abgesagt",
@@ -158,6 +160,7 @@ BRIDGE = {
     "limit": "Höchstzahl; Vorgabe 50",
     "members.check:people": "Kennungen, etwa `author` aus Datensätzen",
     "members.check:year": "Laufendes oder nächstes Jahr; danach richtet sich das Alter",
+    "people.person": "Die gefragte Kennung",
     "members.check=people": "Je Kennung ein Eintrag, in der gefragten Reihenfolge",
     "fits": "`id` der erfüllten Bedingungen",
     "fails": "`id` der nicht erfüllten; was in keiner Liste steht, ist unbekannt",
@@ -230,6 +233,30 @@ BRIDGE = {
     "at": "Zeitpunkt der Antwort",
     "restricted": "Termine im Zeitraum, die fehlen, weil nur Verantwortliche ihre Teilnehmerliste sehen",
     "rows.name": "Vorgesehen; fehlt heute immer",
+    "documents.put:kind": "`id` aus `documents` im Manifest",
+    "documents.status:kind": "`id` aus `documents` im Manifest",
+    "documents.read:kind": "`id` aus `documents` im Manifest",
+    "documents.put:key": "Bestimmt die Datei: gleicher Schlüssel, gleiche Datei",
+    "documents.status:key": "Schlüssel wie bei `documents.put`",
+    "documents.read:key": "Schlüssel wie bei `documents.put`",
+    "documents.put:title": "Überschrift und Dateiname",
+    "documents.put:content": "Abschnitte mit Text, Aufzählung oder Tabelle: [Plan als PDF](../rezepte/plan-als-pdf.md)",
+    "documents.put:year": "Jahr für den Platzhalter `{Jahr}` im Ordner; ohne Angabe das laufende",
+    "documents.put:final": "Sofort ablegen, dazu eine unveränderliche Fassung mit Datum",
+    "documents.read=data": "PDF",
+    "documents.read=mime": "`application/pdf`",
+    "state": "`off`: wird nicht abgelegt, `none`: noch nichts übergeben, `waiting`: Ablage steht aus, `stored`: abgelegt, "
+    "`failed`: gescheitert, clubforge versucht es weiter",
+    "changed_at": "Letzte Änderung",
+    "stored_at": "Zuletzt abgelegt",
+    "documents.put=url": "Link zur Datei im Speicher des Vereins",
+    "documents.status=url": "Link zur Datei im Speicher des Vereins",
+    "folder": "Name des Ordners",
+    "access": "Wer den Ordner öffnen kann; `null`: unbekannt",
+    "anyone": "Alle mit dem Link",
+    "domains": "Ganze Organisationen",
+    "access.groups": "Gruppen beim Speicherdienst, nicht die der App",
+    "access.people": "Zahl der einzeln eingetragenen Personen",
     "notify.send:notice": "`id` einer Vorlage aus `notices`",
     "notify.send:target": "Landet als `?target=` in der Adresse der Seite; nur, wenn die Vorlage `page` hat",
     "occurrences": "Einzeltermine nach Beginn, höchstens 500 je Antwort",
@@ -257,7 +284,7 @@ BRIDGE = {
     "ui.share:text": "Vorschlag für die Nachricht in einer Zeile; der Link kommt darunter",
     "ui.share:target": "Landet als `?target=` im Link auf die Seite",
     "ui.resize:height": "Höhe in Pixeln",
-    "path": "Pfad in der App, etwa `/calendar`; nicht unter `/plugins` und `/api`",
+    "path": "Pfad in der App, etwa `/calendar`; nicht unter `/plugins`, `/api` und `/join`",
     "url": "Vollständige Adresse mit `https`",
 }
 
@@ -567,6 +594,12 @@ class Blocks:
         same = name != "records.get" and m["result"] == self._method("records.get")["result"]
         out = f"Recht: {'`' + m['scope'] + '`' if m['scope'] else 'keines'}. Bei `identity: none`: "
         dialog = "ja, der Aufruf wartet ohne Frist" if m["interactive"] else "nein"
+        if name == "identity.token":  # nur hier setzt der Host eine Frist (host.ts, `limit`)
+            n = self.bridge["limits"]
+            dialog = (
+                f"beim ersten Mal, dann wartet der Aufruf bis zu {n['CONSENT_TIMEOUT_MS'] // 60000} Minuten, "
+                f"sonst {n['TOKEN_TIMEOUT_MS'] // 1000} Sekunden; danach kommt `timeout`"
+            )
         out += f"{self._nameless(m)}. Dialog der App: {dialog}.\n"
         out += "\n**Parameter**" + (
             ":\n\n" + table(["Feld", "Pflicht", "Wert", "Bedeutung"], p) if p else ": keine, übergib `{}`.\n"
@@ -627,7 +660,7 @@ class Blocks:
                 [
                     e["method"],
                     f"`{e['path']}`",
-                    re.sub(r"\(([a-z]+:[a-z]+(?::<\w+>)?)\)", r"(`\1`)", e["summary"]),
+                    re.sub(r"\(([a-z]+:[a-z]+(?::(?:<\w+>|[a-z]+))?)\)", r"(`\1`)", e["summary"]),
                     ", ".join(f"`{q['name']}`" for q in e["query"]) or "–",
                 ]
                 for e in self.facts["endpoints"]

@@ -71,18 +71,21 @@ const CODES: Record<string, ErrorCode> = {
   conflict: 'conflict',
 };
 /** Gründe, die das Plugin kennen soll, obwohl ihr Status sonst etwas Allgemeineres hieße (409, 403) */
-const REJECTED = new Set(['decline_closed', 'record_id_taken', 'record_key_used', 'limited_to_groups', 'limit_reached', 'muted', 'open_to_everyone', 'rules_not_accepted', 'upload_quota']);
+const REJECTED = new Set(['decline_closed', 'document_too_large', 'too_many_documents', 'record_id_taken', 'record_key_used', 'limited_to_groups', 'limit_reached', 'muted', 'open_to_everyone', 'rules_not_accepted', 'upload_quota']);
 const STATUS: Record<number, ErrorCode> = { 0: 'offline', 401: 'forbidden', 403: 'forbidden', 404: 'not_found', 409: 'conflict', 429: 'rate_limited', 502: 'offline', 503: 'offline', 504: 'offline' };
 
 /** Fehler der API → Fehler der Brücke. Vom Text der API sieht das Plugin nichts, nur bei `rejected` deren Code. */
 export function toBridgeError(e: unknown): unknown {
   if (e instanceof BridgeError) return e;
-  const { status, code, problem: body } = (e ?? {}) as { status?: unknown; code?: unknown; problem?: { limit?: unknown } };
+  const { status, code, problem: body } = (e ?? {}) as { status?: unknown; code?: unknown; problem?: { limit?: unknown; days?: unknown } };
   if (typeof status !== 'number') return e;
   const problem = typeof code === 'string' ? code : undefined;
   // Name der Regel aus dem Manifest, damit die Seite „Schicht voll“ von „schon angemeldet“ unterscheiden kann
   const limit = body?.limit;
   if (problem === 'limit_reached' && typeof limit === 'string') return new BridgeError('rejected', undefined, { problem, limit });
+  // Frist aus dem Manifest, damit die Seite „bis 14 Tage vorher“ sagen kann
+  const days = body?.days;
+  if (problem === 'decline_closed' && typeof days === 'number') return new BridgeError('rejected', undefined, { problem, days });
   if (problem !== undefined && REJECTED.has(problem)) return new BridgeError('rejected', undefined, { problem });
   const known = (problem !== undefined && Object.hasOwn(CODES, problem) ? CODES[problem] : undefined) ?? STATUS[status];
   if (known) return new BridgeError(known);
@@ -101,6 +104,7 @@ function query(params: Record<string, string | number | boolean | undefined>): s
 /** Teile eines Pfades. Der Host prüft sie schon gegen das Protokoll; hier noch einmal, denn `encodeURIComponent` lässt `..`
  * stehen, und aus dem Pfad würde ein anderer Endpunkt. */
 const COLLECTION = /^[a-z][a-z0-9_-]{0,39}$/;
+const DOCUMENT_KEY = /^[A-Za-z0-9_-]{1,60}$/;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 function part(value: string, pattern: RegExp): string {
   if (typeof value !== 'string' || !pattern.test(value)) throw new BridgeError('invalid_params');
@@ -141,6 +145,8 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
   const get = <T>(path: string) => call<T>(api.get(base + path));
   const records = (collection: string) => `/records/${part(collection, COLLECTION)}`;
   const record = (p: { collection: string; id: string }) => `${records(p.collection)}/${part(p.id, UUID)}`;
+
+  const document = (p: { kind: string; key: string }) => `/documents/${part(p.kind, COLLECTION)}/${part(p.key, DOCUMENT_KEY)}`;
 
   const common: Handlers = {
     'ui.toast': async (p) => {
@@ -216,6 +222,9 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
       await call(api.send('POST', `${base}/notify`, { notice, target }));
       return {};
     },
+    'documents.put': async ({ kind, key, title, content, year, final }) => call(api.send('PUT', base + document({ kind, key }), { title, content, year, final })),
+    'documents.status': async (p) => get(document(p)),
+    'documents.read': async (p) => call(api.download(`${base}${document(p)}/pdf`)),
     // Jede Angabe einzeln, nie `...p`: `ids=member` gäbe dem Plugin Mitglieds-IDs statt Kennungen (nur für die App)
     'records.list': async (p) =>
       get(records(p.collection) + query({ owner_type: p.owner?.type, owner_id: p.owner?.id, mine: p.mine, cursor: p.cursor, limit: p.limit })),

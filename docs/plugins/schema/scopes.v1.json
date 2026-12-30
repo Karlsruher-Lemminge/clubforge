@@ -274,6 +274,29 @@
       "in_manifest": true
     },
     {
+      "key": "documents:write",
+      "kind": "write",
+      "label": {
+        "de": "Dokumente ablegen",
+        "en": "File documents"
+      },
+      "allows": {
+        "de": "Übergibt Pläne und Listen, clubforge macht daraus PDFs. Sie lassen sich in der App öffnen und kommen in den Ordner, den ein Vereins-Admin unter „Google Drive“ wählt. Das Plugin sieht nur den Link und wer den Ordner öffnen kann, nie den Zugang zu Google.",
+        "en": "Hands over plans and lists that clubforge turns into PDFs. They can be opened in the app and go to the folder a club admin chooses under “Google Drive”. The plugin only sees the link and who can open the folder, never the access to Google."
+      },
+      "requires": [],
+      "excludes": [],
+      "identity": true,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": {
+        "de": "Namen aus den Plänen liegen dann auch in diesem Ordner. Wer ihn öffnen kann, sieht sie.",
+        "en": "Names in the plans are then also in that folder. Anyone who can open it sees them."
+      },
+      "in_manifest": true
+    },
+    {
       "key": "events:write",
       "kind": "write",
       "label": {
