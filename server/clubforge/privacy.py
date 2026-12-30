@@ -38,6 +38,7 @@ from .errors import Problem, say
 from .i18n import request_locale, t
 from .ids import uuid7
 from .outbox import emit
+from .push import gateway_host
 
 router = APIRouter()
 
@@ -258,6 +259,14 @@ def _env() -> Environment:
                        autoescape=select_autoescape(["html"]), trim_blocks=True, lstrip_blocks=True)
 
 
+def _drive_on(on: dict[str, bool]) -> bool:
+    """Modul an und Konto verbunden, erst dann geht etwas an Google Drive."""
+    if not on["drive"]:
+        return False
+    with tx() as conn:
+        return bool(conn.execute(text("SELECT cf_drive_connected()")).scalar_one())
+
+
 def legal_context(cfg: dict | None = None, locale: str = "de") -> dict:
     """Werte für die Standardtexte aus der Verwaltung (`legal`), sonst aus den Startwerten (CF_*). Fehlende Angaben
     zeigen die Vorlagen als sichtbaren Platzhalter in eckigen Klammern. Die Ergänzung des Vereins gibt es je Sprache;
@@ -265,6 +274,7 @@ def legal_context(cfg: dict | None = None, locale: str = "de") -> dict:
     s = settings
     cfg = club_config.cached() if cfg is None else cfg
     v = club_config.legal(cfg, s)
+    on = club_config.modules(cfg)
     contact = v["contact"].strip()
     own = v["privacy_text"].get(locale) or v["privacy_text"].get("de")
     own_lang = locale if v["privacy_text"].get(locale) else "de"
@@ -272,7 +282,9 @@ def legal_context(cfg: dict | None = None, locale: str = "de") -> dict:
     return {"club": (cfg.get("brand") or {}).get("name") or s.club_name,
             "address_lines": [x.strip() for x in v["address"].splitlines() if x.strip()],
             "contact": contact, "contact_is_mail": "@" in contact and " " not in contact,
-            "link_previews": club_config.modules(cfg)["link_previews"],
+            # Google Meet hat keinen Schalter, und ob ein Konto verbunden ist, lesen nur Admins: Der Satz ist bedingt
+            **{m: on[m] for m in ("link_previews", "attendance", "gcal")}, "drive": _drive_on(on),
+            "push_gateway": gateway_host(),
             "hosting": v["hosting"], "imprint": v["imprint_url"] or None, "host": s.host,
             "privacy_url": v["privacy_url"] or "/privacy",
             "deletion_url": v["account_deletion_url"] or "/delete-account",

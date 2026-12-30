@@ -18,7 +18,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 
-from clubforge import club_config, files, lifecycle, markdown, member_sync, privacy
+from clubforge import club_config, files, lifecycle, markdown, member_sync, privacy, push
 from clubforge.auth import Principal, create_session
 from clubforge.config import settings
 from clubforge.ids import stable, uuid7
@@ -838,6 +838,43 @@ def test_export_lists_own_login_identities(owner):
         assert f"pytest-exp-{mid}" not in json.dumps(lifecycle.build_export(c, TOM)["profil.json"], default=str)
 
 
+def test_export_lists_read_state_meetings_and_roles(owner):
+    """Nur der eigene Lesestand und die eigene Rolle, nie die anderer."""
+    mid, other = make_member(owner, "beteiligt"), make_member(owner, "andere")
+    oid, conv, seen = make_occurrence(owner, 48), uuid7(), uuid7()
+    with owner.connect() as c:
+        tx = c.begin()
+        c.execute(text("INSERT INTO meet_room (code) VALUES ('abc-defg-hij')"))
+        c.execute(text("INSERT INTO conversation (id, kind, rudel_id) VALUES (:c, 'topic', :r)"),
+                  {"c": conv, "r": SCHWIMMEN})
+        for m, mail, read in ((mid, "paula@example.org", seen), (other, "otto@example.org", uuid7())):
+            p = {"m": m, "e": mail, "o": oid, "r": read, "c": conv, "s": SCHWIMMEN}
+            for sql in ("""INSERT INTO meet_cohost (id, code, member_id, email)
+                           VALUES (gen_random_uuid(), 'abc-defg-hij', :m, :e)""",
+                        "INSERT INTO meet_space (id, member_id) VALUES (gen_random_uuid(), :m)",
+                        """INSERT INTO conversation_participant (id, conversation_id, member_id, last_read_message_id,
+                             last_read_at) VALUES (gen_random_uuid(), :c, :m, :r, now())""",
+                        """INSERT INTO occurrence_responsible (id, occurrence_id, member_id)
+                           VALUES (gen_random_uuid(), :o, :m)""",
+                        """INSERT INTO rudel_capability_grant (id, rudel_id, capability, subject_type, subject_id)
+                           VALUES (gen_random_uuid(), :s, 'EVENT_CREATE', 'member', :m)""",
+                        """INSERT INTO member_sanction (id, member_id, kind, reason, created_by)
+                           VALUES (gen_random_uuid(), :m, 'warning', :e, :m)"""):
+                c.execute(text(sql), p)
+        files = lifecycle.build_export(c, mid)
+        tx.rollback()
+    assert [x["email"] for x in files["videotreffen.json"]["co_host"]] == ["paula@example.org"]
+    assert len(files["videotreffen.json"]["angelegt"]) == 1
+    talk = files["einstellungen.json"]["unterhaltungen"]
+    assert [(x["conversation_id"], x["last_read_message_id"]) for x in talk] == [(conv, seen)]
+    assert len(files["beteiligung.json"]["verantwortlich"]) == 1
+    me = files["profil.json"]
+    assert [x["recht"] for x in me["rechte_in_rudeln"]] == ["EVENT_CREATE"]
+    assert [x["reason"] for x in me["massnahmen"]] == ["paula@example.org"]
+    everything = json.dumps(files, default=str)
+    assert "otto@example.org" not in everything and str(other) not in everything
+
+
 def test_export_zip_builds_without_optional_tables(owner):
     with owner.connect() as c:
         files = lifecycle.build_export(c, TOM)
@@ -980,6 +1017,36 @@ def test_privacy_page_names_link_previews_only_while_they_are_on():
         for on in (True, False):
             html = privacy._page("datenschutz.html", locale, {"modules": {"link_previews": on}}).body.decode()
             assert (sentence in html) is on
+
+
+@pytest.mark.parametrize(("module", "de", "en"), [
+    ("attendance", "Die Anwesenheit sehen", "Attendance is visible to"),
+    ("gcal", "eingerichteten Google-Kalender", "Google calendars set up for them"),
+    ("drive", "als PDF in Google Drive", "PDF files in Google Drive")])
+def test_privacy_page_names_modules_only_while_they_are_on(monkeypatch, module, de, en):
+    connected = [True]
+    monkeypatch.setattr(privacy, "_drive_on", lambda on: on["drive"] and connected[0])
+    for locale, sentence in (("de", de), ("en", en)):
+        for on in (True, False):
+            html = privacy._page("datenschutz.html", locale, {"modules": {module: on}}).body.decode()
+            assert (sentence in html) is on
+    connected[0] = False  # Modul an, aber kein Konto: es geht nichts an Google Drive
+    html = privacy._page("datenschutz.html", "de", {"modules": {module: True}}).body.decode()
+    assert (de in html) is (module != "drive")
+
+
+def test_privacy_page_says_push_is_encrypted(monkeypatch):
+    for gateway in ("", "https://push.example.org"):
+        monkeypatch.setattr(push, "settings", dataclasses.replace(push.settings, push_gateway=gateway))
+        for locale, sentence in (("de", "sie können ihn nicht lesen"), ("en", "they cannot read it")):
+            html = privacy._page("datenschutz.html", locale, {}).body.decode()
+            assert sentence in html and ("push.example.org" in html) is bool(gateway)
+            assert "Kurztext" not in html and "short text" not in html
+
+
+def test_drive_counts_only_when_connected():
+    assert privacy._drive_on({"drive": False}) is False
+    assert privacy._drive_on({"drive": True}) in (True, False)  # die öffentliche Seite darf die Funktion aufrufen
 
 
 def test_legal_from_the_administration(client, legal_reset):
