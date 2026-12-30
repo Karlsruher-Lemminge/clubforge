@@ -528,8 +528,10 @@
     "topic": "Thema"
   },
   "members": {
-    "statusTitle": "Status",
-    "lastLoginTitle": "Zuletzt angemeldet",
+    "rolesTitle": "Rollen",
+    "loginTitle": "Angemeldet",
+    "neverShort": "noch nie",
+    "hiddenHint": "Wer noch nie angemeldet war, ist für andere unsichtbar.",
     "noRoles": "Keine",
     "subtitle": "Rollen, Zugang und Sitzungen.",
     "search": "Suchen",

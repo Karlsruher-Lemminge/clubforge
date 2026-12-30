@@ -528,8 +528,10 @@
     "topic": "Topic"
   },
   "members": {
-    "statusTitle": "Status",
-    "lastLoginTitle": "Last signed in",
+    "rolesTitle": "Roles",
+    "loginTitle": "Signed in",
+    "neverShort": "never",
+    "hiddenHint": "Anyone who has never signed in is hidden from others.",
     "noRoles": "None",
     "subtitle": "Roles, access and sessions.",
     "search": "Search",
