@@ -894,6 +894,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
             data={visible}
             keyExtractor={(m) => m.id}
             contentContainerStyle={styles.list}
+            // Android: Sonst schlösse der erste Tipp auf eine Nachricht nur die Tastatur
+            keyboardShouldPersistTaps={Platform.OS === 'android' ? 'handled' : undefined}
             onScroll={(e) => {
               atBottom.current = e.nativeEvent.contentOffset.y < 120;
             }}
