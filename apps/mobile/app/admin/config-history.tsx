@@ -174,7 +174,8 @@ export default function ConfigHistory() {
           onClose={() => setUndo(null)}
           onDone={() => {
             setUndo(null);
-            void wrap(async () => true, tr('admin.history.undone')).then(load);
+            // erst laden: Jeder Aufruf löscht die Rückmeldung des vorigen
+            void load().then(() => wrap(async () => true, tr('admin.history.undone')));
           }}
         />
       ) : null}
