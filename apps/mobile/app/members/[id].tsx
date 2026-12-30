@@ -2,7 +2,7 @@
  * Profil einer Person (F-MEM-02): immer sichtbare Angaben, freigegebene Felder, Gruppen und „Nachricht“.
  * Aufbau nach dem Entwurf „Startblock“ (A-Person): Kopf mit großem Avatar und Namen, darunter Chat, Gruppen, Angaben.
  */
-import { cap, CLUB_ADMIN, dateLocale, DESKTOP_MIN, type DisciplineOption, disciplinesOf, fmtDateValue, formatAddress, formatBirthday, ownFieldsOf, ownKey, ownText, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect, unblockMember } from '@clubforge/core';
+import { cap, dateLocale, DESKTOP_MIN, type DisciplineOption, disciplinesOf, fmtDateValue, formatAddress, formatBirthday, ownFieldsOf, ownKey, ownText, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect, unblockMember } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -11,7 +11,7 @@ import { Linking, View } from 'react-native';
 import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms, useClubConfig, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
-import { useMyBlocks, useMyRudel, useProfile, useProfileRoles, useReportedTargets } from '../../src/data';
+import { useMyBlocks, useMyRudel, useProfile, useReportedTargets } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
@@ -22,7 +22,7 @@ import { useDetailWidth } from '../../src/ui/split';
 import { LAST_OPENED, useStored } from '../../src/ui/remember';
 import { BlockDialog } from '../../src/ui/block';
 import { ReportDialog } from '../../src/ui/report';
-import { RoleChip, RoleSheet } from '../../src/ui/roles';
+import { ProfileRoles } from '../../src/ui/roles';
 import { accentText, FONT, useTheme } from '../../src/ui/theme';
 
 function fieldText(field: ProfileField, v: ProfileValues, dl: string, disciplines: DisciplineOption[] = []): string {
@@ -97,8 +97,6 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
   const columns = useDetailWidth() >= DESKTOP_MIN;
   const [reporting, setReporting] = useState(false);
   const [blocking, setBlocking] = useState(false);
-  const [roleOpen, setRoleOpen] = useState<string | null>(null);
-  const allRoles = useProfileRoles().data;
   const blocked = useMyBlocks().data.some((b) => b.member_id === id);
   const reported = useReportedTargets('member_profile').has(id);
 
@@ -127,7 +125,6 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
   const ownShown = ownFieldsOf(cfg)
     .map((f) => ({ key: ownKey(f), label: f.label, text: ownText(f, fields[ownKey(f)], (d) => fmtDateValue(d, dl)) }))
     .filter((f) => f.text);
-  const roles = allRoles.filter((r) => row.role_ids?.includes(r.id));
   const myRudel = new Set(mine.data.map((r) => r.id));
   const accent = accentText(t);
   const message = async () => {
@@ -157,14 +154,7 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
               ) : null}
             </View>
           </View>
-          {roles.length || row.is_club_admin ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 6 }}>
-              {row.is_club_admin ? <RoleChip testID="profile-club-admin" id={CLUB_ADMIN} name={tr('directory.contacts.clubAdmin')} onPress={() => setRoleOpen(CLUB_ADMIN)} /> : null}
-              {roles.map((r) => (
-                <RoleChip key={r.id} testID="profile-role" id={r.id} name={r.name} onPress={() => setRoleOpen(r.id)} />
-              ))}
-            </View>
-          ) : null}
+          <ProfileRoles testID="profile" row={row} />
 
           {dm ? <Button testID="profile-message" icon={MessageCircle} label={tr('directory.chatWith', { name: row.display_name })} onPress={() => void message()} /> : null}
 
@@ -260,7 +250,6 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
           </View>
         </View>
       </Screen>
-      {roleOpen ? <RoleSheet role={roleOpen} onClose={() => setRoleOpen(null)} /> : null}
       {blocking ? (
         <BlockDialog
           request={{ memberId: id, name: row.display_name, target: { type: 'member_profile', id, label: tr('directory.reportLabel', { name: row.display_name }) } }}
