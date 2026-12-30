@@ -20,6 +20,7 @@ interface MeetStatus {
   last_error: string | null;
   login_client: boolean;
   redirect_uri: string;
+  cohost_errors?: { name: string; email: string; error: string }[];
 }
 
 const BASE = '/api/v1/admin/meet';
@@ -76,6 +77,7 @@ export default function MeetAdmin() {
                 {s.connected && s.email ? <Text testID="meet-email" style={text}>{tr('admin.meet.connectedAs', { email: s.email })}</Text> : null}
                 {s.last_error ? <Text testID="meet-last-error" style={[text, { color: t.danger }]}>{tr('admin.meet.lastError', { error: s.last_error })}</Text> : null}
                 <Hint>{tr('admin.meet.access')}</Hint>
+                <Hint>{tr('admin.meet.cohosts', { event })}</Hint>
                 {Platform.OS === 'web' ? (
                   <>
                     <View style={{ gap: 4 }}>
@@ -101,6 +103,22 @@ export default function MeetAdmin() {
             </Card>
           </Section>
         )}
+        {s?.cohost_errors?.length ? (
+          <Section title={tr('admin.meet.cohostErrors')} testID="meet-cohost-errors">
+            <Card>
+              <View style={{ gap: 14 }}>
+                <Hint>{tr('admin.meet.cohostErrorsHelp')}</Hint>
+                {s.cohost_errors.map((e) => (
+                  <View key={e.email} style={{ gap: 2 }}>
+                    <Text style={text}>{e.name}</Text>
+                    <Hint>{e.email}</Hint>
+                    <Hint>{e.error}</Hint>
+                  </View>
+                ))}
+              </View>
+            </Card>
+          </Section>
+        ) : null}
       </View>
     </AdminPage>
   );

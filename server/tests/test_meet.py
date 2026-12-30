@@ -53,9 +53,13 @@ def google(owner, monkeypatch):
 
     fake = Google()
     monkeypatch.setattr(meet, "http", lambda: httpx.Client(transport=httpx.MockTransport(fake)))
-    wipe()
-    yield fake
-    wipe()
+    # Die Sperre hält den Worker des Stacks heraus (meet_cohosts.loop), sonst fragte er mit diesem Konto bei Google an
+    with owner.connect().execution_options(isolation_level="AUTOCOMMIT") as lock:
+        lock.execute(text("SELECT pg_advisory_lock(hashtext('meet_cohosts'))"))
+        wipe()
+        yield fake
+        wipe()
+        lock.execute(text("SELECT pg_advisory_unlock(hashtext('meet_cohosts'))"))
 
 
 def who(member):

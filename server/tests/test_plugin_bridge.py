@@ -212,6 +212,7 @@ def test_zusagen_freigeben_ohne_seite(owner, ctx, client, web, api, slug):  # no
     pid, _ = insert(owner, doc, ["events:read", "commitments:read"])
     mine = {p["slug"]: p for p in client.get("/api/v1/me/plugins", headers=web(MIA)).json()}[slug]
     assert mine["enabled"] and mine["possible"] == ["identity", "commitments:read"] and mine["grants"] == []
+    assert (mine["version"], mine["publisher"]) == (doc["version"], doc["publisher"]["name"])
     assert not consent.granted(ctx("dienst"), pid, MIA, "commitments:read", background=True)
     agree(api, "identity", "commitments:read")
     assert consent.granted(ctx("dienst"), pid, MIA, "commitments:read", background=True)

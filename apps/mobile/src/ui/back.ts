@@ -47,6 +47,8 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 
+export const hasDrafts = (): boolean => drafts.size > 0;
+
 /** Seite verlassen: sofort, mit ungespeicherten Eingaben erst nach Rückfrage. */
 export function leave(go: Go): void {
   if (drafts.size) setPending(go);

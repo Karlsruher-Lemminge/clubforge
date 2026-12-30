@@ -20,8 +20,9 @@ import { useConnected } from '../connection';
 import { useAllTerms, useModules } from '../club-config';
 import { useI18n } from '../i18n';
 import { useIsClubAdmin, useUnreadNotifications, useUnreadTotal } from '../data';
-import { setAppBadge, useShellUpdate } from '../pwa';
+import { holdUpdate, setAppBadge } from '../pwa';
 import { useSession } from '../session';
+import { AppUpdateProvider, RequiredUpdate, SidebarVersion, UpdateCard, useAppUpdate } from './app-update';
 import { leave } from './back';
 import { Logo, LogoTile } from './brand';
 import { ClubLinks } from './club-links';
@@ -63,7 +64,18 @@ const BELL = { href: '/notifications' as const, label: 'Benachrichtigungen', ico
 /** Verwaltung (F-ADM): nur Vereins-Admins, in der Seitenleiste; am Handy über „Verein“ */
 const ADMIN: NavItem = { href: '/admin', label: 'Verwaltung', icon: Settings, testID: 'nav-admin', match: (p) => p.startsWith('/admin') };
 
+/** Hier darf die Karte „Neue Version“ stehen; auf anderen Seiten läge sie über Knöpfen und Eingaben */
+const ROOTS = new Set(['/', '/calendar', '/chats', '/club', '/groups', '/members', '/profile']);
+
 export function Shell({ children }: { children: ReactNode }) {
+  return (
+    <AppUpdateProvider>
+      <Frame>{children}</Frame>
+    </AppUpdateProvider>
+  );
+}
+
+function Frame({ children }: { children: ReactNode }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const { width } = useWindowDimensions();
@@ -80,6 +92,12 @@ export function Shell({ children }: { children: ReactNode }) {
   const unsent = queue[0]?.n ?? 0;
   const { club } = useSession();
   const g = useTerms();
+  const { update } = useAppUpdate();
+  // Ungesendetes übersteht ein Neuladen, aber von selbst wechselt die App erst, wenn alles beim Server ist
+  useEffect(() => {
+    holdUpdate('unsent', queueLoading || unsent > 0);
+    return () => holdUpdate('unsent', false);
+  }, [queueLoading, unsent]);
   // Der Verein merkt sich die Zähler, damit sie die Vereinsliste auch zeigt, wenn seine Datenbank geschlossen ist
   useEffect(() => {
     if (multi && !queueLoading) setCounts(club.host, { unread, unsent });
@@ -136,6 +154,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <ClubLinks variant="sidebar" />
           </SideScroll>
           <SyncStatus t={t} />
+          <SidebarVersion />
           <View style={{ paddingHorizontal: 12 }}>
             <Pressable
               testID="logout"
@@ -152,8 +171,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <StatusBar style={t.dark ? 'light' : 'dark'} />
       )}
       <KeyboardRoom style={{ backgroundColor: t.bg, paddingLeft: wide ? 0 : insets.left, paddingRight: insets.right, paddingBottom: wide || bare ? insets.bottom : 0 }}>
-        <UpdateBanner />
-        <ReloadBanner />
+        <RequiredUpdate />
         <OfflineBanner />
         <NoticeBanners />
         {/* Auf der Seite „Suche“ steht das Feld schon da */}
@@ -162,6 +180,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <View style={styles.fill}>{children}</View>
           </RowAnswersHost>
         </HeaderSearch.Provider>
+        {wide || bare ? <UpdateCard show={false} /> : <UpdateCard show={ROOTS.has(path)} />}
         <ResultToasts />
         <AnswerKeeper />
         <LogoutGuard />
@@ -173,7 +192,7 @@ export function Shell({ children }: { children: ReactNode }) {
           accessibilityRole="tablist"
         >
           {nav.map((e) => (
-            <TabItem key={e.testID} item={e} active={e.match(path)} t={t} count={e.testID === 'nav-chats' ? unread : 0} />
+            <TabItem key={e.testID} item={e} active={e.match(path)} t={t} count={e.testID === 'nav-chats' ? unread : 0} dot={e.testID === 'nav-profil' && !!update?.later} />
           ))}
         </View>
       )}
@@ -330,7 +349,7 @@ function SideItem({ item, active, t, count }: { item: NavItem | typeof SEARCH | 
   );
 }
 
-function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t: Theme; count: number }) {
+function TabItem({ item, active, t, count, dot }: { item: NavItem; active: boolean; t: Theme; count: number; dot?: boolean }) {
   const Icon = item.icon;
   const path = usePathname();
   const { t: tr } = useI18n();
@@ -340,7 +359,7 @@ function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t
     <Pressable
       testID={item.testID}
       accessibilityRole="tab"
-      accessibilityLabel={count ? tr('nav.unread', { label: item.label, count }) : item.label}
+      accessibilityLabel={count ? tr('nav.unread', { label: item.label, count }) : dot ? tr('nav.update.dot', { label: item.label }) : item.label}
       // react-native-web gibt accessibilityState nicht als aria-selected aus
       aria-selected={active}
       onPress={() => pressTab(path, item.href)}
@@ -349,6 +368,7 @@ function TabItem({ item, active, t, count }: { item: NavItem; active: boolean; t
       <View>
         <Icon size={22} color={color} strokeWidth={active ? 2 : 1.8} />
         {count > 0 ? <Badge testID="chats-badge" count={count} style={{ position: 'absolute', top: -6, left: 12 }} /> : null}
+        {dot ? <View testID="update-dot" style={[styles.syncDot, { position: 'absolute', top: -2, right: -6, backgroundColor: t.accent }]} /> : null}
       </View>
       {/* Fünf Reiter teilen sich die Breite: große Schrift nur begrenzt, der Name steht auch im Screenreader-Text */}
       <Text numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ color, fontSize: FS.xs, fontWeight: '500' }}>
@@ -393,44 +413,6 @@ function SyncStatus({ t, compact }: { t: Theme; compact?: boolean }) {
       <Text testID="sync-status" style={{ color: t.mutedOnNavy, fontSize: FS.xs }}>
         {label}
       </Text>
-    </View>
-  );
-}
-
-/** Der Server des aktiven Vereins verlangt eine neuere App (`min_app_version`): dauerhaft sichtbar, bis aktualisiert ist. */
-function UpdateBanner() {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  const { active, requiredApp } = useClubs();
-  const min = active ? requiredApp(active.host) : null;
-  if (!min) return null;
-  return (
-    <View testID="update-banner" accessibilityRole="alert" style={[styles.offline, { backgroundColor: t.surface2 }]}>
-      <Info size={16} color={t.danger} strokeWidth={1.8} />
-      <Text style={{ color: t.text, fontSize: FS.sm, flex: 1 }}>{tr('nav.updateBanner', { min })}</Text>
-    </View>
-  );
-}
-
-/** Web: neue Fassung der App geladen; gewechselt wird erst auf Tippen, nicht mitten in der Sitzung (public/sw.js). */
-function ReloadBanner() {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  const { ready, reload } = useShellUpdate();
-  if (!ready) return null;
-  return (
-    <View testID="reload-banner" accessibilityRole="alert" style={[styles.offline, { backgroundColor: t.surface2 }]}>
-      <Info size={16} color={t.muted} strokeWidth={1.8} />
-      <Text style={{ color: t.text, fontSize: FS.sm, flex: 1 }}>{tr('nav.reloadBanner')}</Text>
-      <Pressable
-        testID="reload-banner-button"
-        onPress={reload}
-        accessibilityRole="button"
-        hitSlop={8}
-        style={({ pressed, ...s }) => [(s as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
-      >
-        <Text style={{ color: t.text, fontSize: FS.sm, fontWeight: '700', textDecorationLine: 'underline' }}>{tr('nav.reload')}</Text>
-      </Pressable>
     </View>
   );
 }

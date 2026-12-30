@@ -9,6 +9,7 @@ export * from './calendar-list';
 export * from './caret';
 export * from './chat-list';
 export * from './admin-forms';
+export * from './app-update';
 export * from './club-config';
 export * from './contacts';
 export * from './clubs';

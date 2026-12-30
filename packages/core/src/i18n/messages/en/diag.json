@@ -103,7 +103,26 @@
     "too_old": "too old",
     "none": "Nothing reported yet.",
     "help": "App and server versions in use",
-    "how": "How this is counted"
+    "how": "How this is counted",
+    "plugins": "Plugins",
+    "pluginsNone": "No plugins installed.",
+    "pluginFound": "{version} available",
+    "pluginCurrent": "up to date",
+    "pluginUnknown": "not checked",
+    "pluginOff": "off",
+    "checkAll": "Check all for updates",
+    "checked": "Checked: {found} with a new version.",
+    "checkFailed": {
+      "one": "{count} plugin is not responding.",
+      "other": "{count} plugins are not responding."
+    },
+    "releases": "Installed apps",
+    "releasesHelp": "Enter which version is available here. Older apps then show “Version … is available” and open the link, such as TestFlight or your download page. The web app does not need this.",
+    "releaseVersion": "Version, such as 1.2.0",
+    "releaseUrl": "Link (https://…)",
+    "releaseInvalid": "Please enter a version (like 1.2.0) and a link with https://, or leave both empty.",
+    "releaseSave": "Save",
+    "releasesNone": "No version entered yet"
   },
   "platform": {
     "ios": "iPhone and iPad",

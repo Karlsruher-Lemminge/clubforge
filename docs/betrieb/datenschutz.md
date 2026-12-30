@@ -244,8 +244,9 @@ Der Link zu einem Videotreffen ist der Zugang dazu: Wer ihn hat, kann meist teil
 Die App bettet kein Video ein. Erst „Teilnehmen“ öffnet ihn; ab dann gelten seine Regeln. Wer teilgenommen hat,
 erfährt clubforge nicht.
 
-Mit [verbundenem Google-Konto](videotreffen.md) legt der Server Treffen bei Google an. Dabei geht nichts über den Termin oder die Person an
-Google. Wer wann eines angelegt hat, merkt sich der Server zwei Tage lang, für das Tageslimit.
+Mit [verbundenem Google-Konto](videotreffen.md) legt der Server Treffen bei Google an. Über den Termin geht dabei nichts an
+Google. Von den Verantwortlichen bekommt Google die Mail-Adresse, damit sie Co-Host sind; einen Tag nach dem letzten Termin trägt der
+Server sie wieder aus. Wer wann eines angelegt hat, merkt sich der Server zwei Tage lang, für das Tageslimit.
 
 ## Google-Gruppen
 
