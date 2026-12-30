@@ -5230,6 +5230,7 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen. Beim Hole
 
 | Status | Code | Text |
 | --- | --- | --- |
+| 403 | `forbidden` | „Das dürfen nur Vereins-Admins“, „Dieses Plugin darfst du nicht verwalten“ |
 | 404 | `plugin_not_found` | „Dieses Plugin ist nicht installiert“ |
 | 409 | `namespace_taken` | „Dieser Name gehört schon einem Dienstkonto“, „Unter diesem Namen liegen noch Daten einer früheren Integration“ |
 | 409 | `no_previous` | „Es gibt keine vorherige Fassung“ |
@@ -6795,7 +6796,7 @@ Datei: docs/plugins/betrieb.md
 
 # Plugins betreiben
 
-Für Vereins-Admins: Plugins hochladen, prüfen, freigeben, aktualisieren und entfernen. Am Ende steht, was du brauchst, wenn du selbst den Dienst eines
+Für Vereins-Admins und alle, die Plugins betreuen: hochladen, prüfen, freigeben, aktualisieren und entfernen. Am Ende steht, was du brauchst, wenn du selbst den Dienst eines
 Plugins betreibst.
 
 Alles hier findest du im Browser unter **Verwaltung › Plugins**. Ein installiertes Plugin ist dort eine Zeile; tippe darauf, dann klappen seine Einstellungen und Knöpfe auf. Hochladen sowie Daten sichern und einlesen gehen nur dort, alles andere auch in der Handy-App. Fehlt der Punkt, schalte
@@ -6863,6 +6864,27 @@ antwortet es auf `@Name`. Den übrigen Verlauf sieht es nicht. Seine Nachrichten
 
 Wer nicht dazugehört, kann keine Seite des Plugins öffnen und liest „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“
 Eine Ausnahme: Karten und offline verfügbare Daten liegen auf den Geräten **aller** Mitglieder, die App blendet sie nur aus.
+
+## Wer darf Plugins betreuen?
+
+Wer sich mit Technik auskennt, kann Plugins pflegen, ohne Vereins-Admin zu sein. Das vergibst du an Vereinsrollen oder einzelne Personen:
+
+- **Ein Plugin:** am Plugin unter **Wer darf es betreuen?**
+- **Alle Plugins:** unter der Liste bei **Wer darf Plugins betreuen?** Das gilt auch für künftige, und nur damit lassen sich neue hochladen.
+
+| | Betreuer | Vereins-Admin |
+|---|---|---|
+| Neue Fassung ohne zusätzliche Rechte | sofort aktiv | sofort aktiv |
+| Neue Fassung, die mehr darf, oder neues Plugin | lädt hoch, dann wartet sie | gibt frei |
+| Zurückdrehen, abschalten, Einstellungen, nach Updates suchen | ja | ja |
+| Rechte, Freigabe, Gruppen, Rollen, Ziele, öffentlich | nein | ja |
+| Token, Webhook-Geheimnis, Daten sichern, entfernen | nein | ja |
+
+Betreuer finden die Seite unter **Verein › Plugins betreuen**, am Rechner in der Seitenleiste. Sie sehen nur ihre Plugins und sonst nichts von der Verwaltung. Wartet eine
+Fassung, bekommen alle Vereins-Admins eine Benachrichtigung. Was Betreuer tun, steht unter ihrem Namen im Protokoll.
+
+Eine neue Fassung ändert den Code, der bei allen läuft, die das Plugin nutzen, und zwar mit den Rechten, die es schon hat. Vergib die Betreuung deshalb nur an Leute, denen du das zutraust. Sie brauchen wie
+Vereins-Admins einen [zweiten Schritt beim Anmelden](../betrieb/anmeldung.md#zweiter-schritt-passkey-oder-code).
 
 ## Mitgliedern den Weg zeigen
 
