@@ -17,7 +17,8 @@ import { useTheme } from './theme';
 
 /** Antworten von `/api/v1/admin/club-roles…` (club_roles.py) */
 export interface RoleRight {
-  kind: 'important' | 'group' | 'app' | 'plugin' | 'personal';
+  kind: 'important' | 'group' | 'app' | 'plugin' | 'plugin_manage' | 'personal';
+  /** Bei `plugin_manage` der Kurzname oder „*“ für alle */
   key: string;
   name: ManifestText | null;
   groups: { id: string | null; name: string | null; mine: boolean }[];
@@ -117,7 +118,7 @@ export function PersonSearch({ skip, onPick, disabled, testID }: { skip: string[
 }
 
 const CAP_ICON: Record<string, IconType> = { EVENT_CREATE: CalendarDays, NEWS_POST: Newspaper, POLL_CREATE: ListChecks, MENTION_ALL: AtSign };
-const PLACE = { app: '/admin/apps', plugin: '/admin/plugins', personal: '/admin/programs' } as const;
+const PLACE = { app: '/admin/apps', plugin: '/admin/plugins', plugin_manage: '/admin/plugins', personal: '/admin/programs' } as const;
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
@@ -127,6 +128,7 @@ export function rightTitle(r: RoleRight, tr: Tr, locale: Locale): string {
   if (r.kind === 'important') return tr('admin.roles.important');
   if (r.kind === 'group') return cap(tr(`rudel.cap.${r.key}`));
   if (r.kind === 'personal') return tr(`admin.access.target.${r.key.replace('personal:', '')}`);
+  if (r.kind === 'plugin_manage') return r.key === '*' ? tr('admin.roles.pluginsManage') : tr('admin.roles.pluginManage', { name });
   return tr(r.kind === 'app' ? 'admin.roles.app' : 'admin.roles.plugin', { name });
 }
 
@@ -140,9 +142,9 @@ export function RightRow({ right: r }: { right: RoleRight }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const [open, setOpen] = useState(false);
-  const Icon = r.kind === 'group' ? (CAP_ICON[r.key] ?? MessageCircle) : r.kind === 'important' ? Mail : r.kind === 'app' ? AppWindow : r.kind === 'plugin' ? Plug : CodeXml;
+  const Icon = r.kind === 'group' ? (CAP_ICON[r.key] ?? MessageCircle) : r.kind === 'important' ? Mail : r.kind === 'app' ? AppWindow : r.kind === 'plugin' || r.kind === 'plugin_manage' ? Plug : CodeXml;
   const row = {
-    testID: `right-${r.key}`,
+    testID: r.kind === 'plugin_manage' ? `right-manage-${r.key}` : `right-${r.key}`,
     title: rightTitle(r, tr, locale),
     leading: <Icon size={20} color={t.text} strokeWidth={1.8} />,
   };
