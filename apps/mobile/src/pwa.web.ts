@@ -1,11 +1,13 @@
 /**
  * Installierbare Web-App (Issue #8): Service Worker für den Offline-Start anmelden (public/sw.js), neue Fassungen
- * erkennen und „Neu laden“ anbieten, die Installation anbieten und den Zähler am App-Symbol setzen.
+ * erkennen und anbieten (ui/app-update.tsx) oder still übernehmen, die Installation anbieten und den Zähler am App-Symbol setzen.
  * Web Push nutzt denselben Service Worker (push.web.ts).
  */
+import { AWAY_MS, maySwitchSilently } from '@clubforge/core';
 import { useCallback, useSyncExternalStore } from 'react';
 
 import type { InstallOffer } from './pwa-types';
+import { hasDrafts } from './ui/back';
 
 export type { InstallOffer };
 
@@ -45,9 +47,108 @@ if (typeof window !== 'undefined') {
   });
 }
 
+// ---------------------------------------------------------------- Stiller Wechsel (Regeln: core app-update.ts)
+
+const SWITCHED = 'cf-update-switched';
+const ASK_MS = 1500; // verdeckte Fenster antworten gedrosselt, höchstens einmal je Sekunde
+const holds = new Set<string>();
+let openedAt = Date.now();
+let touchedAt: number | null = null;
+let hiddenAt: number | null = null;
+let checking = false;
+
+/** Solange gesetzt, wechselt die App nicht von selbst (Ungesendetes, laufendes Hochladen). */
+export function holdUpdate(why: string, on: boolean): void {
+  if (on) holds.add(why);
+  else holds.delete(why);
+}
+
+/** Etwas ginge beim Neuladen verloren: Entwurf, offenes Blatt oder Plugin, Text im Chat, laufendes Video */
+function busy(): boolean {
+  if (holds.size || hasDrafts() || document.querySelector('[aria-modal="true"], iframe')) return true;
+  if (Array.from(document.querySelectorAll('textarea')).some((x) => x.value.trim() !== '')) return true;
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement && field.value !== '') return true;
+  return Array.from(document.querySelectorAll<HTMLMediaElement>('video, audio')).some((m) => !m.paused && !m.ended);
+}
+
+function switchedAt(): number | null {
+  try {
+    return Number(window.sessionStorage.getItem(SWITCHED)) || null;
+  } catch {
+    return Date.now(); // ohne Speicher kein Schutz vor einer Schleife: dann nur auf Tippen
+  }
+}
+
+const allowed = () => maySwitchSilently({ now: Date.now(), openedAt, touched: touchedAt !== null, hiddenAt, switchedAt: switchedAt() }) && !busy();
+
+/** Der Wechsel lädt alle Fenster neu: eines, in dem gerade jemand arbeitet, hält ihn auf. */
+const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('cf-update');
+channel?.addEventListener('message', (e) => {
+  if (e.data === 'ask' && (busy() || document.visibilityState === 'visible')) channel.postMessage('busy');
+});
+
+async function othersBusy(): Promise<boolean> {
+  if (!channel) return false;
+  return new Promise((resolve) => {
+    const done = (v: boolean) => {
+      channel.removeEventListener('message', hear);
+      clearTimeout(timer);
+      resolve(v);
+    };
+    const hear = (e: MessageEvent) => e.data === 'busy' && done(true);
+    const timer = setTimeout(() => done(false), ASK_MS);
+    channel.addEventListener('message', hear);
+    channel.postMessage('ask');
+  });
+}
+
+async function maybeSwitch() {
+  if (!waiting || reloadAsked || checking || !allowed()) return;
+  checking = true;
+  const held = await othersBusy();
+  checking = false;
+  if (held || !waiting || reloadAsked || !allowed()) return;
+  try {
+    window.sessionStorage.setItem(SWITCHED, String(Date.now()));
+  } catch {
+    return;
+  }
+  switchNow();
+}
+
+function switchNow() {
+  reloadAsked = true;
+  if (!waiting) return window.location.reload();
+  waiting.postMessage({ type: 'cf-skip-waiting' });
+  // falls der Wechsel ausbleibt (Worker schon ersetzt), trotzdem neu laden
+  setTimeout(() => window.location.reload(), 3000);
+}
+
+function watchUse() {
+  const touch = () => {
+    touchedAt = Date.now();
+  };
+  for (const e of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(e, touch, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      hiddenAt = Date.now();
+      setTimeout(() => void maybeSwitch(), AWAY_MS + 1000);
+      return;
+    }
+    // Das iPhone hält Zeitgeber im Hintergrund an: Die Pause zählt deshalb auch beim Zurückkehren
+    if (hiddenAt !== null && Date.now() - hiddenAt >= AWAY_MS) {
+      openedAt = Date.now();
+      touchedAt = null;
+    }
+    hiddenAt = null;
+    void maybeSwitch();
+  });
+}
+
 /**
  * Neue Fassung wartet. Lief diese Seite noch nicht aus einer Hülle (erste Anmeldung oder der frühere Worker nur für
- * Push), kam sie schon frisch vom Server: dann ohne Nachfrage übernehmen. Sonst „Neu laden“ anbieten.
+ * Push), kam sie schon frisch vom Server: dann ohne Nachfrage übernehmen. Sonst anbieten.
  */
 async function offer(worker: ServiceWorker) {
   if (!navigator.serviceWorker.controller) return; // erste Installation: übernimmt ohnehin
@@ -58,6 +159,7 @@ async function offer(worker: ServiceWorker) {
   }
   waiting = worker;
   notify();
+  void maybeSwitch();
 }
 
 function watch(reg: ServiceWorkerRegistration) {
@@ -79,9 +181,10 @@ function watch(reg: ServiceWorkerRegistration) {
 export function startShell(): void {
   if (started || __DEV__ || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   started = true;
-  // Gewechselt wird nur nach „Neu laden“, dann auch in den anderen Fenstern, die die neue Fassung gemeldet haben
+  watchUse();
+  // Hat ein Fenster gewechselt, folgen die anderen; wer dort gerade etwas eingibt, behält die Karte und lädt selbst neu
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloadAsked || waiting) window.location.reload();
+    if (reloadAsked || (waiting && !busy())) window.location.reload();
   });
   const run = () =>
     setTimeout(() => {
@@ -94,14 +197,7 @@ export function startShell(): void {
 /** Neue Fassung bereit: `reload` übernimmt sie und lädt neu. */
 export function useShellUpdate(): { ready: boolean; reload: () => void } {
   const ready = useSyncExternalStore(subscribe, () => waiting !== null, () => false);
-  const reload = useCallback(() => {
-    reloadAsked = true;
-    if (!waiting) return window.location.reload();
-    waiting.postMessage({ type: 'cf-skip-waiting' });
-    // falls der Wechsel ausbleibt (Worker schon ersetzt), trotzdem neu laden
-    setTimeout(() => window.location.reload(), 3000);
-  }, []);
-  return { ready, reload };
+  return { ready, reload: switchNow };
 }
 
 function standalone(): boolean {

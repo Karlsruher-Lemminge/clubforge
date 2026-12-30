@@ -10,6 +10,7 @@ import json
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import get_args
 from uuid import UUID
 
 import pytest
@@ -34,6 +35,11 @@ PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08
        b"\x00\x00\x00\rIDATx\x9cc````\x00\x00\x00\x05\x00\x01\xa5\xf6E@\x00\x00\x00\x00IEND\xaeB`\x82")
 MIGRATIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 TOUCHED = ("brand", "terms", "modules", "notify_defaults", "event_defaults", "legal", "calendar")
+
+
+def test_every_catalog_key_can_be_written():
+    """`config.set` nimmt nur, was in `Key` steht; ein vergessener Schlüssel fällt sonst erst beim Speichern auf."""
+    assert set(get_args(club_config.Key)) == set(club_config.CATALOG)
 
 
 @pytest.fixture(scope="module", autouse=True)

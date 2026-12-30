@@ -192,7 +192,18 @@
     "site": "Projektwebseite",
     "poweredBy": "Läuft mit clubforge.",
     "legalTitle": "Rechtliches und Hilfe zur App",
-    "legalBody": "Diese Seiten kommen vom Herausgeber der App. Für die Daten im Verein ist dein Verein verantwortlich."
+    "legalBody": "Diese Seiten kommen vom Herausgeber der App. Für die Daten im Verein ist dein Verein verantwortlich.",
+    "current": "aktuell",
+    "available": "{version} da",
+    "availableNow": "neue Version da",
+    "news": "Was ist neu",
+    "newsNone": "Zu dieser Version gibt es noch keinen Text.",
+    "newsOffline": "Das lässt sich gerade nicht laden. Bitte mit Verbindung noch einmal versuchen.",
+    "plugins": "Plugins",
+    "pluginBy": "von {name}",
+    "pluginOff": "ausgeschaltet",
+    "copy": "Versionen kopieren",
+    "copied": "Kopiert"
   },
   "devices": {
     "title": "Geräte",

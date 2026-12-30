@@ -7,8 +7,8 @@
  * Offline-Start (Issue #8): Die App-Hülle (index.html, JS, Schriften, PowerSync-Worker und -WASM) liegt in einem Cache
  * je Build; die Daten bringt PowerSync selbst mit. PRECACHE und BUILD trägt scripts/build-sw.mjs beim Web-Export ein,
  * im Entwicklungsserver bleibt BUILD 'dev' und der Worker greift in keine Anfrage ein.
- * Eine neue Fassung wartet, bis die App „Neu laden“ anbietet und die Person tippt (Nachricht `cf-skip-waiting`), statt
- * mitten in der Sitzung zu wechseln; sind alle Fenster zu, übernimmt sie beim nächsten Start von selbst.
+ * Eine neue Fassung wartet, bis die App sie übernimmt (Nachricht `cf-skip-waiting`): auf Tippen oder still beim Öffnen und
+ * nach langer Pause, nie mitten in der Sitzung (src/pwa.web.ts); sind alle Fenster zu, übernimmt sie beim nächsten Start von selbst.
  * Nie aus dem Cache: API (auch Dateien unter /api/v1/files), Instanz-Manifest, Karten (/maps/), Vereinslogos
  * (/branding/), Plugins (/plugins/), öffentliche Formulare, Bildschirme und Kalender (/form/, /screen/,
  * /embed/calendar/), Seiten des Servers und alles von anderen Ursprüngen (PowerSync, Anmeldung).

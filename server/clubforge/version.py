@@ -1,5 +1,6 @@
 """Öffentliche Versionsauskunft (`GET /api/v1/version`): ohne Login, ohne Mitgliederdaten, ohne Datenbankzugriff."""
 
+import json
 from functools import cache
 from pathlib import Path
 
@@ -42,3 +43,17 @@ def version(response: Response) -> dict:
     response.headers["Cache-Control"] = "public, max-age=60"
     response.headers["Access-Control-Allow-Origin"] = "*"
     return version_info()
+
+
+@cache
+def release_notes() -> list[dict]:
+    """„Was ist neu“ in der App: höchstens drei kurze Sätze je Version, neueste zuerst (docs/versionen.md)"""
+    return json.loads((Path(__file__).parent / "release_notes.json").read_text(encoding="utf-8"))
+
+
+@router.get("/api/v1/version/notes")
+def notes(response: Response) -> list[dict]:
+    """Vom Server statt aus der App: Vor dem Wechsel kennt die alte App den Text der neuen noch nicht"""
+    response.headers["Cache-Control"] = "public, max-age=60"
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    return release_notes()[:5]

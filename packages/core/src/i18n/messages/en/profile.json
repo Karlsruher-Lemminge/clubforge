@@ -192,7 +192,18 @@
     "site": "Project website",
     "poweredBy": "Runs on clubforge.",
     "legalTitle": "Legal and help for the app",
-    "legalBody": "These pages come from the publisher of the app. Your club is responsible for the data in the club."
+    "legalBody": "These pages come from the publisher of the app. Your club is responsible for the data in the club.",
+    "current": "up to date",
+    "available": "{version} available",
+    "availableNow": "new version available",
+    "news": "What’s new",
+    "newsNone": "There is no text for this version yet.",
+    "newsOffline": "This cannot be loaded right now. Please try again when connected.",
+    "plugins": "Plugins",
+    "pluginBy": "by {name}",
+    "pluginOff": "switched off",
+    "copy": "Copy versions",
+    "copied": "Copied"
   },
   "devices": {
     "title": "Devices",

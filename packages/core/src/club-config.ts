@@ -3,6 +3,7 @@
  * die wirksamen Werte auf dem Gerät. Quelle ist die synchronisierte Tabelle `club_setting`; bis der erste Sync da ist,
  * gilt das Instanz-Manifest (Begriffe, Module), danach der neutrale Standard im Code.
  */
+import type { AppRelease } from './app-update';
 import type { ClubManifest } from './clubs';
 import { type HolidayRegion, isHolidayRegion } from './holidays';
 import type { MatrixRow } from './notification-matrix';
@@ -161,11 +162,13 @@ export interface ClubConfig {
   videos?: { max_seconds?: number; parallel?: number };
   /** Gesetzliche Feiertage im Kalender (holidays.ts): Bundesland, dazu Tage, die nur in einem Teil davon gelten (Standard: keine) */
   calendar?: { holidays?: string | null; local_holidays?: string[] };
+  /** Welche Version der installierten Apps wo bereitliegt (app-update.ts); im Web nicht nötig */
+  app_releases?: { ios?: AppRelease; android?: AppRelease; macos?: AppRelease; windows?: AppRelease };
 }
 export type ConfigKey = keyof ClubConfig;
 // Als Record, damit der Compiler einen fehlenden Schlüssel meldet: Ein vergessener käme nie in der App an
 const KNOWN: Record<ConfigKey, true> = {
-  terms: true, brand: true, modules: true, profile: true, info_pages: true, menu_links: true, event_defaults: true, notify_defaults: true, search: true, legal: true, chats: true, members: true, moderation: true, files: true, videos: true, personal_api: true, profile_fields: true, calendar: true, read_receipts: true, real_names: true, sign_in: true,
+  terms: true, brand: true, modules: true, profile: true, info_pages: true, menu_links: true, event_defaults: true, notify_defaults: true, search: true, legal: true, chats: true, members: true, moderation: true, files: true, videos: true, personal_api: true, profile_fields: true, calendar: true, read_receipts: true, real_names: true, sign_in: true, app_releases: true,
 };
 export const CONFIG_KEYS = Object.keys(KNOWN) as ConfigKey[];
 

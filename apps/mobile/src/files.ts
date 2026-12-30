@@ -16,6 +16,7 @@ import { ApiError, failure } from './auth/types';
 import { prepareImage } from './image-prepare';
 import { activeLocale } from './locale-active';
 import { shareFile } from './share-file';
+import { holdUpdate } from './pwa';
 
 export { checkOriginal, IMAGE_SOURCE_BYTES } from './image-prepare';
 
@@ -104,13 +105,17 @@ export async function uploadFile(auth: AuthClient, file: PickedFile, opts: { pur
   return (await res.json()) as UploadResult;
 }
 
+let uploads = 0;
+
 /**
  * Lädt ein Video hoch (Quelle, der Server wandelt es nach dem Senden um). Mit XMLHttpRequest statt `fetch`: Nur das
  * meldet den Fortschritt, und nativ liest es die Datei direkt von der Platte, statt sie in den Speicher zu holen.
  */
 export async function uploadVideo(auth: AuthClient, file: PickedFile, opts: { signal: AbortSignal; onProgress: (share: number) => void }): Promise<UploadResult> {
   const headers = await auth.headers();
-  return new Promise((resolve, reject) => {
+  const hold = `upload-${++uploads}`;
+  holdUpdate(hold, true);
+  return new Promise<UploadResult>((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open('POST', `${auth.apiBase}/api/v1/files/videos?name=${encodeURIComponent(file.name)}`);
     for (const [k, v] of Object.entries({ 'Content-Type': 'application/octet-stream', ...headers })) x.setRequestHeader(k, v);
@@ -129,7 +134,7 @@ export async function uploadVideo(auth: AuthClient, file: PickedFile, opts: { si
     if (opts.signal.aborted) return reject(new ApiError(0));
     opts.signal.addEventListener('abort', () => x.abort());
     x.send(file.file ?? ({ uri: file.uri } as unknown as XMLHttpRequestBodyInit));
-  });
+  }).finally(() => holdUpdate(hold, false));
 }
 
 /**
