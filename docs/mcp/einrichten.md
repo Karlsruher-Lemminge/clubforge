@@ -4,7 +4,8 @@ Für Mitglieder. Danach kannst du deinen Assistenten nach Terminen und Neuigkeit
 
 ## Vorher
 
-1. Dein Verein hat das freigegeben. Schau unter **Ich › Zugriff für Programme** nach: Fehlt der Eintrag, ist das Modul aus. Steht dort,
+1. Dein Verein hat das freigegeben. Schau unter **Ich › Zugriff für Programme** nach: Fehlt der Eintrag oder steht dort, dass der Verein den
+   Zugriff ausgeschaltet hat, ist das Modul aus. Steht dort,
    dass der Verein dir den Zugriff nicht freigibt, wende dich an die Vereins-Admins.
 2. Du weißt, wohin deine Daten gehen: **Was der Assistent liest, verarbeitet sein Anbieter.** Mehr unter
    [Sicherheit und Datenschutz](sicherheit.md).

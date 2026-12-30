@@ -27,7 +27,7 @@ anlegen.
 Das Programm handelt **im Namen der Person**: Es sieht und darf nie mehr als sie, und nie etwas aus privaten Bereichen.
 
 **Anlegen** unter **Ich › Zugriff für Programme** (die App nennt ihn dort „Schlüssel“): Name, Rechte und Gültigkeit (30, 90 oder
-365 Tage) wählen. Den Eintrag gibt es nur, solange das Modul an ist. Der Key erscheint genau einmal. Über jeden neuen Key kommen eine Mail und ein Eintrag in der Glocke; wer keine Mailadresse hinterlegt
+365 Tage) wählen. Den Eintrag gibt es, solange das Modul an ist oder du noch Keys oder Verbindungen hast: Ist es aus, ruhen sie, und du kannst sie nur beenden. Der Key erscheint genau einmal. Über jeden neuen Key kommen eine Mail und ein Eintrag in der Glocke; wer keine Mailadresse hinterlegt
 hat, bekommt nur die Glocke. Jede Person hat höchstens 10 gültige Keys. Nimm für jedes Programm einen eigenen, dann kannst du
 ihn einzeln widerrufen.
 
@@ -99,7 +99,7 @@ Integrationen** an: Name, Rechte und auf Wunsch die Beschränkung auf eine Grupp
 | Recht | Erlaubt |
 |---|---|
 | `events:read` | Termine an den Verein und an nicht private Gruppen lesen; Webhooks zu Terminen und Zusagen |
-| `members:read` | Mitglieder lesen, nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; Webhooks zu Gruppen-Mitgliedschaften |
+| `members:read` | Mitglieder lesen, nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; Webhooks zu Gruppen-Mitgliedschaften und dazu, wer in der Mitgliederliste erscheint oder verschwindet |
 | `groups:read` | Namen und IDs der nicht privaten Gruppen; mit `members:read` auch, wer dazugehört |
 | `news:read` | Webhook, dass eine Neuigkeit veröffentlicht wurde, ohne ihren Text |
 | `news:read:text` | Veröffentlichte Neuigkeiten an den Verein und an nicht private Gruppen mit Text lesen |
