@@ -79,14 +79,9 @@ Das Zitadel-Admin-Konto braucht ihr selten. Das Passwort steht nur in der `.env`
 
 ## Aussehen anpassen
 
-Name und Farben des Vereins stehen in der `.env` (`CLUB_NAME`, `CLUB_PRIMARY`, `CLUB_LOGO`, ...; erläutert in den Kommentaren
-der Datei). Logos kommen nach `deploy/branding/` und werden mit `CLUB_LOGO=/branding/<datei>` eingebunden. Nach Änderungen:
-
-```bash
-cd /opt/clubforge/deploy
-docker compose build web && docker compose run --rm web && docker compose up -d api   # Web-App und Manifest
-docker compose run --rm zitadel-bootstrap && docker compose restart zitadel-login      # nur mit Zitadel: Anmeldeseite
-```
+Name, Logos, Farben und Begriffe ändern Vereins-Admins in der App unter **Verwaltung › Verein und Marke**. Auf dem Server
+setzt `deploy/branding.sh` die Startwerte in der `.env`; ein Neubau ist nicht nötig. Beides beschreibt
+[Vereinsmarke](vereinsmarke.md).
 
 ## Die App auf dem Handy
 

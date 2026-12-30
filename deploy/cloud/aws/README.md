@@ -8,7 +8,7 @@
 | Datenverkehr | gering | wenige € |
 | Region | `eu-central-1` (Frankfurt) | |
 
-Gesamt grob 25 bis 35 € im Monat. `t4g.small` (2 GB) reicht für den Bau der Web-App nicht. Wer x86 will: `instance_type = "t3.medium"` und
+Gesamt grob 25 bis 35 € im Monat. `t4g.small` (2 GB) reicht für den Betrieb nicht. Wer x86 will: `instance_type = "t3.medium"` und
 `architecture = "amd64"`.
 
 ## Schritt für Schritt

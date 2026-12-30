@@ -6,7 +6,7 @@ Der kleine ARM-Server (CAX11) nur in Deutschland und Finnland.
 
 | Was | Vorgabe | Kosten grob |
 |---|---|---|
-| Server | `cax11` (Ampere arm64, 2 vCPU, 4 GB, 40 GB), Alternative `cx22` (x86) | 4 bis 6 € / Monat |
+| Server | `cax11` (Ampere arm64, 2 vCPU, 4 GB, 40 GB), Alternative `cx23` (x86) | 7 bis 8 € / Monat |
 | Feste IPv4 und IPv6 | Primary IPs, bleiben bei Neubau des Servers | im Serverpreis bzw. gering |
 | Firewall | 22 (einschränkbar), 80, 443 | 0 € |
 | Server-Backups (optional) | `server_backups = true` | +20 % |
@@ -14,7 +14,7 @@ Der kleine ARM-Server (CAX11) nur in Deutschland und Finnland.
 | DNS (optional) | `dns_zone = "mein-verein.example"` | 0 € |
 
 Verfügbarkeit der Typen und Preise stehen in der Konsole; die Servertypen ändern sich. `cax11` ist ARM und nur in
-Falkenstein, Nürnberg und Helsinki bestellbar, dort auch Intel (`cx22`). In Ashburn, Hillsboro und Singapur gibt es nur
+Falkenstein, Nürnberg und Helsinki bestellbar, dort auch `cx23` (x86). In Ashburn, Hillsboro und Singapur gibt es nur
 AMD-Cloud: dort einen AMD-Typ nehmen, nicht `cax11` (`server_type`).
 
 ## Schritt für Schritt
@@ -55,7 +55,7 @@ AMD-Cloud: dort einen AMD-Typ nehmen, nicht `cax11` (`server_type`).
    tofu apply
    ```
 
-8. **Warten und beobachten.** Die Installation läuft beim ersten Start (10 bis 20 Minuten):
+8. **Warten und beobachten.** Die Installation läuft beim ersten Start (wenige Minuten):
 
    ```bash
    $(tofu output -raw installationsprotokoll)
