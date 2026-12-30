@@ -581,7 +581,9 @@ Antwort `403`:
 
 `fields` enthält nur Profilfelder, die die Person für alle Mitglieder freigegeben hat. Eigene Felder des Vereins heißen `own.<id>`, ihr
 Wert ist Text, ein Datum `YYYY-MM-DD`. Dazu kann wie im
-Beispiel eine Kontaktadresse gehören. Die Adresse, mit der sich jemand anmeldet, steht dort nie. Wer für die App gesperrt oder ausgetreten ist, fehlt.
+Beispiel eine Mailadresse für den Kontakt gehören. Die Adresse, mit der sich jemand anmeldet, steht dort nie, die Postanschrift auch
+dann nicht, wenn sie für alle Mitglieder freigegeben ist. Wer für die App gesperrt oder ausgetreten ist, fehlt. Zeigt der Verein
+Mitglieder erst nach ihrer ersten Anmeldung, fehlen bis dahin auch diese.
 
 ## Eigene Termine pflegen
 
@@ -611,13 +613,15 @@ Serie gehören dabei zusammen.
   `409 removed_by_club`. Schick ihn dann nicht unter einem neuen Schlüssel.
 - **Teilt** jemand die Serie („dieser und folgende“), behalten beide Teile deinen Schlüssel. `GET /events/own` zeigt sie einzeln, den zweiten mit
   `from_date`.
-- Im Verein kann, wer den Termin bearbeiten darf, unter „Bearbeiten“ wählen, dass wieder du ihn pflegst. Du bekommst dann `EventUpdated`
+- Im Verein kann, wer den Termin bearbeiten darf, ihn unter „Bearbeiten“ mit „Wieder von ‹Name› pflegen lassen“ an dich
+  zurückgeben. Du bekommst dann `EventUpdated`
   ohne `by_self`; schick den Stand noch einmal.
 
 ### Wen eine Änderung erreicht
 
 Verlegst du einen Termin oder sagst ihn ab, erfahren es alle Betroffenen, wie bei einer Änderung von Hand. Das lässt sich nicht abschalten.
-Nur beim **Anlegen** unterdrückt `quiet: true` die Mitteilungen über neue Termine; nimm das für den ersten Import. In der
+Nur beim **Anlegen** unterdrückt `quiet: true` die Mitteilungen über neue Termine, auch die an Verantwortliche; nimm das für den ersten
+Import. In der
 Zusammenfassung per Mail stehen sie trotzdem.
 
 ### Verantwortliche eintragen
@@ -625,7 +629,7 @@ Zusammenfassung per Mail stehen sie trotzdem.
 `responsible_ids` nennt Personen aus der Zielgruppe. **Sie dürfen den Termin bearbeiten und sehen, wer teilnimmt.** Ein Dienstkonto
 braucht dafür `members:read` und nimmt die IDs aus `GET /members`, der Dienst eines Plugins nimmt seine eigenen Kennungen. Wer nicht (mehr) in
 Frage kommt, steht in `unknown_people`, der Termin wird trotzdem geschrieben. Eingetragene erfahren es gesammelt: eine Mitteilung,
-sobald zehn Minuten nichts mehr dazukam.
+sobald zehn Minuten nichts mehr dazukam, spätestens nach einer halben Stunde.
 
 ### Notbremse
 
@@ -1561,7 +1565,8 @@ kein HTML und kein Skript. Ältere Apps blenden Bausteine einer neueren Version 
 
 <!-- Ende erzeugt -->
 
-Auf der Startseite stehen höchstens drei Karten, alle übrigen unter **Verein › Apps**.
+Unter **Verein › Apps** stehen alle Karten. Auf **Heute** kommen nur solche mit Knopf oder an eine einzelne Person (`owner_type: member`),
+höchstens drei.
 
 ### ui.card und ui.section
 
@@ -1854,10 +1859,12 @@ Antwort `200`:
 |---|---|---|
 | 401 | `unauthenticated` | Kopfzeile fehlt oder passt nicht |
 | 401 | `invalid_token`, `token_expired`, `token_revoked` | Token unbekannt, abgelaufen, widerrufen, oder das Konto ist abgeschaltet |
-| 403 | `missing_scope` | Dem Konto fehlt das Recht; `detail` nennt es |
-| 403 | `namespace_taken` | Der Namespace gehört einem anderen Konto |
-| 403 | `forbidden` | Ein beschränktes Konto wollte nicht nur seine Gruppe benachrichtigen |
-| 404 | `not_found` | Das Modul **Integrationen** ist aus, oder unter diesem Schlüssel gibt es keinen Termin |
+| 403 | `missing_scope` | Dem Konto fehlt das Recht; `scope` und `detail` nennen es |
+| 403 | `module_disabled` | `GET /news`: Das Modul **Neuigkeiten** ist aus |
+| 403 | `namespace_taken` | Der Namespace gehört einem anderen Konto oder Plugin |
+| 403 | `forbidden` | Ein beschränktes Konto wollte nicht nur seine Gruppe benachrichtigen oder einen Termin an den ganzen Verein richten |
+| 403 | `plugin_account` | `GET /changes` ist nichts für den Dienst eines Plugins; er nutzt Webhooks |
+| 404 | `not_found` | Das Modul **Integrationen** ist aus, oder Termin, Gruppe, Schlüssel oder Lauf ist unbekannt oder nicht sichtbar |
 | 409 | `removed_by_club` | Der Verein hat deinen Termin gelöscht oder übernommen; lass es dabei |
 | 409, 422 | `event_past` | Der Termin ist vorbei oder soll in der Vergangenheit beginnen |
 | 409 | `source_not_chosen`, `run_pending` | Mitgliederliste: Das Konto ist nicht als Quelle ausgewählt; es läuft schon ein Abgleich |
@@ -1931,5 +1938,5 @@ Menschen und folgt der Sprache. Prüfe im Programm nur `code` und `path`.
 
 ## Beispiel: Hallenbelegung
 
-[`hallenbelegung.py`](../beispiele/hallenbelegung.py) schreibt eine Karte mit Knopf auf die Startseite und nimmt Knopfdrücke als
+[`hallenbelegung.py`](../beispiele/hallenbelegung.py) schreibt eine Karte mit Knopf auf „Heute“ und nimmt Knopfdrücke als
 Webhook an. Es ist ein guter Anfang für ein eigenes Werkzeug.

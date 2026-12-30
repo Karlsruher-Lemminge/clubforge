@@ -53,21 +53,21 @@ Gerät kann sich jedes Programm unter diesem Namen melden; die Zustimmungsseite 
 | Schalter | Wirkung |
 |---|---|
 | **Assistenten dürfen sich verbinden (MCP)** aus | Assistenten kommen nicht mehr hinein, auch nicht mit Key. Verbindungen ruhen. Keys gelten weiter für eigene Programme |
-| Modul **Zugriff für Programme** aus | Keys und Verbindungen ruhen alle |
+| Modul **Zugriff für Programme** aus | Keys und Verbindungen ruhen alle, auch der Zugriff von [Apps](../betrieb/apps.md#apps-die-für-mitglieder-handeln) im Namen von Mitgliedern |
 
 Beides beendet nichts endgültig. Nach dem Einschalten geht es weiter, solange Keys und Verbindungen nicht abgelaufen sind.
 
 ## Einzelne beenden
 
-Auf derselben Seite stehen **Keys der Mitglieder** und **Verbindungen der Mitglieder**. **Widerrufen** und **Trennen** wirken sofort und
+Auf derselben Seite stehen **Schlüssel der Mitglieder** (die Keys) und **Verbindungen der Mitglieder**. **Widerrufen** und **Trennen** wirken sofort und
 endgültig. Dasselbe geschieht mit **Alle Sitzungen beenden** bei einem Mitglied, beim Austritt, bei der App-Sperre und beim Löschen des
 App-Kontos. Mach das zuerst, wenn ein Gerät oder ein Key verloren ging.
 
-Den Key selbst siehst du nie, nur Name, Rechte und letzte Benutzung.
+Den Key selbst siehst du nie, nur seinen Namen, die Person und die letzte Benutzung, bei Verbindungen dazu den Server des Anbieters.
 
 ## Nachsehen, was geschehen ist
 
-Das Audit-Log enthält neue und beendete Keys und Verbindungen, Änderungen an der Freigabe und **jede Änderung** durch ein Programm oder einen
+**Verwaltung › Protokoll** enthält neue und beendete Keys und Verbindungen, Änderungen an der Freigabe und **jede Änderung** durch ein Programm oder einen
 Assistenten, mit seinem Namen. Was nur gelesen wurde, steht dort nicht; auf dieser Seite siehst du, wann ein Zugang zuletzt benutzt wurde.
 
 ## Voraussetzungen des Servers
