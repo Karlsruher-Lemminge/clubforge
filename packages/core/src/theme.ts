@@ -41,6 +41,11 @@ export interface Theme {
   switchOn: string;
   switchOff: string;
   switchThumb: string;
+  /** Kalender: getönte Fläche eines Feiertags mit Rand und Name (`onHoliday`), ruhigerer Grund am Wochenende. */
+  holiday: string;
+  holidayLine: string;
+  onHoliday: string;
+  weekend: string;
   accent: string;
   /** Kopfleisten der Detailseiten, Seitenleiste. */
   navy: string;
@@ -66,7 +71,7 @@ export interface Theme {
   shadow: object;
 }
 
-type Controls = Pick<Theme, 'goingInk' | 'maybeInk' | 'tint' | 'onTint' | 'rail' | 'onRail' | 'thumb' | 'thumbShadow' | 'switchOn' | 'switchOff' | 'switchThumb'>;
+type Controls = Pick<Theme, 'goingInk' | 'maybeInk' | 'tint' | 'onTint' | 'rail' | 'onRail' | 'thumb' | 'thumbShadow' | 'switchOn' | 'switchOff' | 'switchThumb' | 'holiday' | 'holidayLine' | 'onHoliday' | 'weekend'>;
 
 /**
  * Farben der Bedienelemente aus den Flächen: getönte Aktion, Schiene, Schalter. `min`: Kontrast der Schrift (bei „Gut
@@ -76,6 +81,8 @@ function controls(t: Omit<Theme, keyof Controls>, min = 4.5): Controls {
   const grounds = [t.bg, t.surface, t.surface2];
   const dir = t.dark ? 1 : -1;
   const tint = mixHex(t.surface, t.primary, t.dark ? 0.2 : 0.11);
+  // Fester warmer Ton in der Fläche des Vereins; Tag und Name müssen darauf lesbar bleiben
+  const holiday = ensureContrast(mixHex(t.surface, t.dark ? '#ff2d3a' : '#e0552f', t.dark ? 0.165 : 0.1), [t.text, t.muted], min, t.dark ? -1 : 1);
   const rail = t.dark ? t.surface2 : mixHex(t.surface2, t.text, 0.05);
   return {
     goingInk: ensureContrast(t.going, grounds, min, dir),
@@ -89,6 +96,10 @@ function controls(t: Omit<Theme, keyof Controls>, min = 4.5): Controls {
     switchOn: t.going,
     switchOff: ensureContrast(t.dark ? t.border : '#c0cbd4', grounds, 3, dir),
     switchThumb: t.dark ? t.bg : '#ffffff',
+    holiday,
+    holidayLine: mixHex(holiday, t.dark ? '#ff8a80' : '#c0391b', 0.25),
+    onHoliday: ensureContrast(t.dark ? '#ffc2b5' : '#8f2a17', [holiday, ...grounds], min, dir),
+    weekend: t.dark ? mixHex(t.bg, t.surface, 0.2) : t.surface2,
   };
 }
 
@@ -240,6 +251,12 @@ export function themePairs(t: Theme): [name: string, fg: string, bg: string, min
     ['text/rail', t.text, t.rail, 4.5],
     ['onRail/rail', t.onRail, t.rail, 4.5],
     ['text/thumb', t.text, t.thumb, 4.5],
+    ['text/holiday', t.text, t.holiday, 4.5],
+    ['muted/holiday', t.muted, t.holiday, 4.5],
+    ['onHoliday/holiday', t.onHoliday, t.holiday, 4.5],
+    ['onHoliday/bg', t.onHoliday, t.bg, 4.5],
+    ['text/weekend', t.text, t.weekend, 4.5],
+    ['muted/weekend', t.muted, t.weekend, 4.5],
     // Antwort in Worten („Dabei“ grün mit Haken) auf Seite und Karte
     ...grounds.map(([n, g]): [string, string, string, number] => [`goingInk/${n}`, t.goingInk, g, 4.5]),
     ...grounds.map(([n, g]): [string, string, string, number] => [`maybeInk/${n}`, t.maybeInk, g, 4.5]),

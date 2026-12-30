@@ -1,5 +1,5 @@
 /** Wochenansicht ab Tablet-Breite (F-EVT-01 AK2, Entwurf 0.8.3). */
-import { addDays, dateLocale, dayEntries, fmtDateValue, fmtTime, isoWeek, localDate, placeLabel, softHyphens, WEEK_GAP, weekBlocks, weekColumn, weekInTwoRows, weekRange } from '@clubforge/core';
+import { addDays, dateLocale, dayEntries, fmtDateValue, fmtTime, isoWeek, isWeekend, localDate, placeLabel, softHyphens, WEEK_GAP, weekBlocks, weekColumn, weekInTwoRows, weekRange } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type Dispatch, type ReactNode, type SetStateAction, useCallback, useMemo, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -166,11 +166,12 @@ function DayColumn({ day, todayKey, now, items, previews, focused, roomy }: { da
   const p = dayParts(`${day}T12:00:00.000Z`, fmtLocale);
   const today = day === todayKey;
   const past = day < todayKey;
+  const weekend = isWeekend(day);
   return (
     <View
       testID={`week-col-${day}`}
       style={[
-        [styles.day, { backgroundColor: t.surface, borderColor: t.divider }],
+        [styles.day, holiday ? { backgroundColor: t.holiday, borderColor: t.holidayLine } : { backgroundColor: weekend ? t.weekend : t.surface, borderColor: t.divider }],
         // Heute mit kräftigem Rahmen; der Tag, über den man aus dem Monat kam, in Textfarbe
         today && styles.dayMarked,
         today && { borderColor: t.primary },
@@ -190,17 +191,17 @@ function DayColumn({ day, todayKey, now, items, previews, focused, roomy }: { da
         ) : null}
       </View>
       {holiday ? (
-        <Text testID={`holiday-${day}`} style={{ marginTop: -4, paddingLeft: 2, fontSize: FS.xs + 1, lineHeight: 16, color: t.muted }}>
+        <Text testID={`holiday-${day}`} style={{ marginTop: -4, paddingLeft: 2, fontSize: FS.xs + 1, lineHeight: 16, color: t.onHoliday }}>
           {softHyphens(holiday, WEEK_WORD)}
         </Text>
       ) : null}
-      {dayEntries(items, previews).map((e) => (e.kind === 'occurrence' ? <Tile key={e.row.id} o={e.row} now={now} roomy={roomy} /> : <PreviewTile key={e.row.id} p={e.row} />))}
+      {dayEntries(items, previews).map((e) => (e.kind === 'occurrence' ? <Tile key={e.row.id} o={e.row} now={now} roomy={roomy} raised={weekend && !holiday && !t.dark} /> : <PreviewTile key={e.row.id} p={e.row} />))}
     </View>
   );
 }
 
-/** `roomy`: Spalte breit genug für den Ort; sonst steht er nur im Termin. */
-function Tile({ o: row, now, roomy }: { o: UpcomingRow; now: string; roomy: boolean }) {
+/** `roomy`: Spalte breit genug für den Ort; sonst steht er nur im Termin. `raised`: weiß statt im Grund des hellen Wochenendes. */
+function Tile({ o: row, now, roomy, raised }: { o: UpcomingRow; now: string; roomy: boolean; raised: boolean }) {
   const { shown: o, press } = useRowGestures(row, now);
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -213,7 +214,7 @@ function Tile({ o: row, now, roomy }: { o: UpcomingRow; now: string; roomy: bool
       accessibilityRole="button"
       {...press}
       onPress={() => router.push(`/events/${o.id}`)}
-      style={(s) => [styles.weekItem, { backgroundColor: t.surface2, borderLeftColor: occurrenceColors(o, tone)[0] ?? t.muted }, ...pressed(t)(s as never)]}
+      style={(s) => [styles.weekItem, { backgroundColor: raised ? t.surface : t.surface2, borderLeftColor: occurrenceColors(o, tone)[0] ?? t.muted }, ...pressed(t)(s as never)]}
     >
       <Text style={{ fontFamily: FAMILY.display, fontSize: FS.md, lineHeight: 20, color: cancelled ? t.muted : t.text }}>{fmtTime(o.start_at, dateLocale(locale))}</Text>
       <Text numberOfLines={4} style={{ color: cancelled ? t.muted : t.text, fontSize: FS.sm - 1, lineHeight: 17, fontWeight: '700', textDecorationLine: cancelled ? 'line-through' : 'none' }}>
