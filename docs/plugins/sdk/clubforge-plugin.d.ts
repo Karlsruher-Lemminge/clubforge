@@ -502,6 +502,52 @@ export declare const METHODS: {
     } & Partial<{
         target: string;
     }>, {} & Partial<{}>>;
+    'documents.put': Method<{
+        title: string;
+        content: {
+            [key: string]: Json;
+        };
+        kind: string;
+        key: string;
+    } & Partial<{
+        year: number;
+        final: boolean;
+    }>, {
+        state: "off" | "none" | "waiting" | "stored" | "failed";
+        changed_at: string | null;
+        stored_at: string | null;
+        url: string | null;
+        folder: string | null;
+        access: ({
+            anyone: boolean;
+            domains: string[];
+            groups: string[];
+            people: number;
+        } & Partial<{}>) | null;
+    } & Partial<{}>>;
+    'documents.status': Method<{
+        kind: string;
+        key: string;
+    } & Partial<{}>, {
+        state: "off" | "none" | "waiting" | "stored" | "failed";
+        changed_at: string | null;
+        stored_at: string | null;
+        url: string | null;
+        folder: string | null;
+        access: ({
+            anyone: boolean;
+            domains: string[];
+            groups: string[];
+            people: number;
+        } & Partial<{}>) | null;
+    } & Partial<{}>>;
+    'documents.read': Method<{
+        kind: string;
+        key: string;
+    } & Partial<{}>, {
+        data: ArrayBuffer;
+        mime: string;
+    } & Partial<{}>>;
     'groups.list': Method<{} & Partial<{}>, {
         groups: ({
             id: string;

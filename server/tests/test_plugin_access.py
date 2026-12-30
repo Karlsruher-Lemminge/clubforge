@@ -38,6 +38,7 @@ EVERYONE = {**NOBODY, "everyone": True}
 CARD = {"owner_type": "club", "data": {"v": 1, "title": "Karte", "button": {"label": "Los", "action": "los"}}}
 # Gültige Angaben, damit nie ein 422 an der Stelle des 404 steht. Eine neue Route ohne Eintrag fällt damit auf
 SENT = {
+    ("PUT", "documents/{kind}/{key}"): {"json": {"title": "Plan", "content": {"sections": [{"text": "x"}]}}},
     ("POST", "notify"): {"json": {"notice": "x"}},
     ("PUT", "mute"): {"json": {"muted": True}},
     ("PUT", "consent"): {"json": {"grants": [{"scope": "identity"}]}},
@@ -129,7 +130,8 @@ def test_jeder_endpunkt_antwortet_404(request, client, owner, slug, identity, me
         pid = insert(owner, example("kummerkasten", slug), [])[0]
     else:
         pid = request.getfixturevalue("plugin")[0]
-    url = path.format(collection="notiz", id_=uuid7(), file_id=uuid7(), submission=uuid7())
+    url = path.format(collection="notiz", id_=uuid7(), file_id=uuid7(), submission=uuid7(),
+                      kind="plan", key="2027")
     sent = SENT.get((method, path), {})
     r = ask(client, OLE, method, slug, url, **sent)
     # `no_files`: Notizen nehmen keine an; das sagt der Server erst, wer das Plugin sieht

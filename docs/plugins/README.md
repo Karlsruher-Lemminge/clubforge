@@ -34,6 +34,7 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | auf Termine, Zusagen und Knöpfe reagieren | ja, mit Dienst | [Webhooks](referenz/webhooks.md) |
 | eigene Termine anlegen und pflegen | ja, mit Dienst | [`PUT /events/{key}`](referenz/dienst.md#eigene-termine) |
 | den Verein oder Gruppen benachrichtigen | ja, mit Dienst | [`POST /notify`](referenz/dienst.md#benachrichtigung-senden) |
+| Pläne und Listen als PDF ablegen | nein | [Plan als PDF ablegen](rezepte/plan-als-pdf.md) |
 | einzelne Personen oder eine Rolle benachrichtigen | ja, von einer Seite nur mit festem Text | [`notify.send`](referenz/bruecke.md#notifysend), [`POST /notify`](referenz/dienst.md#an-personen-oder-eine-rolle) |
 | im Kanal einer Gruppe schreiben und auf @Name antworten | ja, mit Dienst | [`POST /messages`](referenz/dienst.md#im-kanal-einer-gruppe-schreiben) |
 | zu festen Zeiten etwas tun | ja, mit Dienst | [Zeitplan](referenz/manifest.md#schedule) |

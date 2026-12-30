@@ -112,5 +112,6 @@
   "plugin_private_group_required": "Please choose {the.acc} the plugin belongs to",
   "plugin_no_private_group": "This plugin does not belong to a single {one}",
   "decline_closed": "Less than {days} days before, only an admin can remove you",
-  "signup_role_full": "No more than {max} can take this task"
+  "signup_role_full": "No more than {max} can take this task",
+  "too_many_documents": "A plugin can have at most {n} documents"
 }

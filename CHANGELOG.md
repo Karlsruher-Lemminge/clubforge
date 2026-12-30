@@ -13,6 +13,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   sich, sobald der Verein eine neue Version einträgt.
 - **Versionen:** „Über die App“ zeigt, ob die App aktuell ist, und alle Plugins mit Version. Unter Verwaltung › System stehen Server, Apps und
   Plugins mit verfügbaren Updates zusammen.
+- **Google Drive (Modul, standardmäßig aus):** Pläne aus Plugins liegen als PDF in einem Ordner des Vereins und bleiben dort aktuell. Den Ordner
+  wählt ein Vereins-Admin und sieht vorher, wer ihn öffnen kann. Einrichtung: [Google Drive](docs/betrieb/google-drive.md).
+- **Dateien einer Gruppe:** Ein Vereins-Admin kann einer Gruppe einen Ordner im Drive zuordnen. Sie sieht ihn im Reiter „Dateien“, sucht darin und
+  fügt Dateien im Chat und in Terminen als Link ein, zum Lesen auch ohne Google-Konto.
+- **Links zu Google Drive und Google Meet** stehen in Chats, Neuigkeiten und Beschreibungen als Karte mit der Art der Datei. Dafür braucht es kein
+  verbundenes Konto.
+- **Plugins:** Mit dem Recht `documents:write` übergibt ein Plugin einen Plan als Daten und bekommt ein PDF, auch ohne Google.
 - **Google Meet:** Wer für einen Termin verantwortlich ist, wird im Treffen automatisch Co-Host, auch bei schon angelegten Treffen.
 - **Einzelner Termin einer Serie:** Unter „Nur diesen Termin“ lassen sich jetzt auch Ort, Verantwortliche, Plätze und Beschreibung ändern,
   etwa für eine Vertretung. Jede Zeile zeigt, ob sie der Serie folgt; „Wieder wie in der Serie“ nimmt die Änderung zurück.

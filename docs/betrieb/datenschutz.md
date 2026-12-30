@@ -123,6 +123,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Entfernte Plugins (Dienstkonto, letzte Zustellung) | Daten sofort; Konto nach der letzten Zustellung `PluginUninstalled`, spätestens nach 8 Tagen. Was der Dienst selbst gespeichert hat, muss er löschen; clubforge kann das nicht prüfen | `plugins/jobs.py` (Worker, stündlich) |
 | Webhook-Zustell-Log | 30 Tage (offene Zustellungen bis zum Abschluss) | `webhooks.housekeeping` (Worker, stündlich) |
 | Google-Gruppen: Mitgliedschaften und Vereinsrollen aus Google (`source = google` in `rudel_membership` und `member_role`), Zuordnungen und Zahlen des letzten Laufs (`google_group_map`, ohne Personen) | Mitgliedschaft bis zum nächsten Abgleich nach dem Verlassen der Google-Gruppe, spätestens bis zur Anonymisierung; Zuordnung und Schlüssel, bis ein Vereins-Admin sie löscht | `google_groups.apply` (eigener Faden im Worker), `lifecycle.py` |
+| Dokumente aus Plugins (`document`): Inhalt des Plans, Personen nur als Kennung | bis das Plugin gelöscht wird; Namen Anonymisierter verschwinden beim nächsten Bau und mit dem nächsten Ablegen aus der Datei im Drive, nicht aus älteren Fassungen dort | `documents.py` (eigener Faden im Worker), `lifecycle.py` |
 | Google-Kalender: übertragene Termine und ihre Zuordnung (`gcal_mapping`) | was nicht mehr übertragen werden soll, beim nächsten Abgleich in Google und in der Zuordnung gelöscht; „Alles aus Google entfernen“ löscht alle übertragenen Termine in Google und alle Zuordnungen | `gcal.sync_occurrence` und `gcal.purge_once` (eigener Faden `gcal.loop` im Worker) |
 | Sitzungen (mit App-Version, Plattform und Hauptversion des Betriebssystems, je Sitzung nur der letzte Stand; dazu der Zeitpunkt der Anmeldung beim Anbieter, falls er ihn nennt) | 90 Tage nach Ablauf bzw. Abmeldung | `lifecycle.retention` |
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
@@ -247,6 +248,16 @@ erfährt clubforge nicht.
 Mit [verbundenem Google-Konto](videotreffen.md) legt der Server Treffen bei Google an. Über den Termin geht dabei nichts an
 Google. Von den Verantwortlichen bekommt Google die Mail-Adresse, damit sie Co-Host sind; einen Tag nach dem letzten Termin trägt der
 Server sie wieder aus. Wer wann eines angelegt hat, merkt sich der Server zwei Tage lang, für das Tageslimit.
+
+## Google Drive
+
+Mit dem Modul [Google Drive](google-drive.md) legt der Server Pläne und Listen aus Plugins als PDF bei Google ab. Standard ist aus. An
+Google geht der fertige Plan, je nach Plugin mit den Namen eingeteilter Mitglieder. Wer den Ordner öffnen kann, bestimmt der Verein im Drive.
+Von den Freigaben speichert der Server die Namen von Gruppen und Domains und die Zahl der Personen, keine Adressen. In die
+Datenschutzerklärung gehört, welche Pläne im Drive liegen und wer sie dort sieht.
+
+Hat eine Gruppe einen eigenen Ordner, fragt der Server bei Google nach Namen und Inhalt der Dateien, sobald jemand aus der Gruppe sie öffnet.
+Google sieht dabei das Konto des Vereins und Suchbegriffe, nicht die Person. Eine Kopie der Dateien speichert der Server nicht.
 
 ## Google-Gruppen
 

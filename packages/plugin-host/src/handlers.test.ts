@@ -288,6 +288,18 @@ describe('Ein Plugin kann an den Adressen der Datensätze nichts ändern', () =>
     expect(url.searchParams.get('cursor')).toBe(bad);
   });
 
+  it('Dokumente: Art und Schlüssel bleiben Teile des Pfads', async () => {
+    const { h, ui, calls } = setup();
+    await h['documents.read']!({ kind: 'plan', key: 'plan-2027' }, ui);
+    expect(calls).toEqual(['DOWNLOAD /api/v1/plugins/auslagen/documents/plan/plan-2027/pdf']);
+    calls.length = 0;
+    for (const bad of ['../x', 'a/b', '', 'a?b']) {
+      expect(await code(h['documents.read']!({ kind: 'plan', key: bad }, ui))).toBe('invalid_params');
+      expect(await code(h['documents.put']!({ kind: 'plan', key: bad, title: 'x', content: {} }, ui))).toBe('invalid_params');
+    }
+    expect(calls).toEqual([]);
+  });
+
   it('Dateien: Name bleibt ein Wert, nur gültige Kennungen gehen hinaus', async () => {
     const { h, ui, calls } = setup();
     await h['files.upload']!({ collection: 'belege', name: 'a&name=b/../c.pdf', data: new ArrayBuffer(4) }, ui);

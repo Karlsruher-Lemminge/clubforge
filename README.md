@@ -72,6 +72,7 @@ Aktuelle Version: **0.9.1**. Was sich ändert, steht im [CHANGELOG](CHANGELOG.md
 | [Plugins](docs/plugins/README.md), [Dienstkonten und Webhooks](docs/api/integration.md) | Modul „Integrationen“. Eigene Seiten eines Plugins öffnen sich nur im Browser und über ihren Link |
 | [Eigene Programme](docs/api/persoenlich.md) und [Assistenten (MCP)](docs/mcp/README.md) | Modul „Zugriff für Programme“. Sie handeln im Namen einer Person und sehen nie mehr als sie |
 | [Google-Kalender](docs/betrieb/google-kalender.md) | Modul „Google-Kalender“ und ein Google-Dienstkonto |
+| [Google Drive](docs/betrieb/google-drive.md) für Pläne als PDF | Modul „Google Drive“ und ein Google-Konto des Vereins |
 | [Bilder, Dateien und GPX-Strecken](docs/betrieb/anhaenge.md) | S3-kompatiblen Speicher |
 | [Videos im Chat](docs/betrieb/anhaenge.md#videos-im-chat-dienst-video) | S3-Speicher, den Dienst `video` und das Modul „Videos“ |
 | [Karten](docs/betrieb/karten.md) | Kartendaten der Region auf dem eigenen Server |

@@ -402,6 +402,51 @@
       "title": "Column",
       "type": "object"
     },
+    "DocumentKind": {
+      "additionalProperties": false,
+      "description": "Art von Dokument, die eine Seite des Plugins übergibt (`documents.put`). clubforge baut daraus ein PDF und legt\nes in den Ordner, den ein Vereins-Admin je Art wählt.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/Text",
+          "description": "Name in der Verwaltung, etwa „Jahresplan“"
+        },
+        "write": {
+          "description": "wer es übergibt: `viewers` (alle, die das Plugin nutzen dürfen) oder `role:<rolle>`",
+          "items": {
+            "pattern": "^(author|viewers|editors|plugin|role:[a-z][a-z0-9_-]{0,39})$",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Write",
+          "type": "array"
+        },
+        "read": {
+          "description": "wer das PDF in clubforge öffnet; wer schreiben darf, darf es immer",
+          "items": {
+            "pattern": "^(author|viewers|editors|plugin|role:[a-z][a-z0-9_-]{0,39})$",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Read",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "write",
+        "read"
+      ],
+      "title": "DocumentKind",
+      "type": "object"
+    },
     "EventLink": {
       "additionalProperties": false,
       "description": "Jeder Datensatz ist eine Veranstaltung der Gruppe. Steht der Tag fest, hält clubforge dazu einen Termin aktuell;\nwas dort geändert wird, kommt zurück. Genannt sind Felder des Schemas.",
@@ -1821,6 +1866,15 @@
       },
       "maxItems": 20,
       "title": "Notices",
+      "type": "array"
+    },
+    "documents": {
+      "description": "Dokumente, die clubforge als PDF bereithält und ablegt; braucht `documents:write`",
+      "items": {
+        "$ref": "#/$defs/DocumentKind"
+      },
+      "maxItems": 10,
+      "title": "Documents",
       "type": "array"
     },
     "checks": {

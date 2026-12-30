@@ -62,6 +62,7 @@ import { ChatDetails, type DetailsView } from '../../src/ui/chat-details';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { GroupAvatar } from '../../src/ui/group-icon';
 import { Eye, EyeOff, Hash, type IconType, LogOut, MoreHorizontal, Timer, Users } from '../../src/ui/icons';
+import { GroupFiles, useFolderGroups } from '../../src/ui/group-files';
 import { ReportGroupImage, useSaveGroupImage } from '../../src/ui/group-image';
 import { Avatar, Badge, Button, Chip, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, IconButton, ListRow, Loading, NavyHeader, SearchToTop, SwitchFace, SwitchRow, Tabs, Tag, Text, TextField, useTightForKeyboard } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
@@ -74,7 +75,7 @@ import { CAPABILITY_LABEL, PALETTE, VISIBILITY } from '../../src/ui/rudel-meta';
 import { Sheet } from '../../src/ui/sheet';
 import { CARD_RADIUS, focusRing, useTheme } from '../../src/ui/theme';
 
-type Tab = 'kanal' | 'themen' | 'mitglieder' | 'info';
+type Tab = 'kanal' | 'themen' | 'dateien' | 'mitglieder' | 'info';
 type Tr = ReturnType<typeof useI18n>['t'];
 
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, alignItems: 'center' as const };
@@ -104,6 +105,7 @@ export function RudelView({ id, home, focusId, resting }: { id: string; home: '/
   const isClubAdmin = useIsClubAdmin();
   const tight = useTightForKeyboard();
   const [tab, setTab] = useState<Tab | null>(null);
+  const hasFolder = useFolderGroups().includes(id);
   // Einmal springen: Wer die Reiter wechselt und zurückkommt, sieht wieder die neuesten Nachrichten
   const [focus, setFocus] = useState(focusId);
   const back = resting !== undefined ? undefined : () => (router.canGoBack() ? router.back() : router.replace(home));
@@ -119,7 +121,9 @@ export function RudelView({ id, home, focusId, resting }: { id: string; home: '/
   const member = rudel.my_role !== null;
   const canManage = rudel.my_role === 'admin' || (isClubAdmin && member);
   const archived = rudel.archived_at !== null;
-  const active: Tab = tab ?? (member ? 'kanal' : 'info');
+  const files = member && hasFolder;
+  const chosen: Tab = tab ?? (member ? 'kanal' : 'info');
+  const active: Tab = chosen === 'dateien' && !files ? 'kanal' : chosen;
   const tabs: { key: Tab; label: string; testID: string }[] = [
     ...(member
       ? ([
@@ -127,6 +131,7 @@ export function RudelView({ id, home, focusId, resting }: { id: string; home: '/
           { key: 'themen', label: cap(terms.topic.other), testID: 'tab-themen' },
         ] as const)
       : []),
+    ...(files ? [{ key: 'dateien' as const, label: tr('rudel.files.tab'), testID: 'tab-dateien' }] : []),
     { key: 'mitglieder', label: cap(M.other), testID: 'tab-mitglieder' },
     { key: 'info', label: tr('rudel.infos'), testID: 'tab-info' },
   ];
@@ -150,6 +155,11 @@ export function RudelView({ id, home, focusId, resting }: { id: string; home: '/
       {active === 'kanal' && member && !tight ? <NextEventBar rudelId={rudel.id} /> : null}
       {active === 'kanal' && member ? <Chat conversationId={rudel.conversation_id} focusId={focus} resting={resting} /> : null}
       {active === 'themen' && member ? <TopicsTab rudel={rudel} archived={archived} /> : null}
+      {active === 'dateien' ? (
+        <Scroll testID="rudel-files">
+          <GroupFiles rudelId={rudel.id} />
+        </Scroll>
+      ) : null}
       {active === 'mitglieder' ? <MembersTab rudel={rudel} member={member} canManage={canManage && !archived} /> : null}
       {active === 'info' ? <InfoTab rudel={rudel} member={member} canManage={canManage && !archived} isClubAdmin={isClubAdmin} /> : null}
     </View>

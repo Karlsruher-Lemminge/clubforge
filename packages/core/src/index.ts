@@ -44,6 +44,7 @@ export * from './layout';
 export * from './window-controls';
 export * from './maintenance';
 export * from './link-preview';
+export * from './service-link';
 export * from './markdown';
 export * from './meeting';
 export * from './occurrence-edit';

@@ -1499,6 +1499,304 @@
       }
     },
     {
+      "name": "documents.put",
+      "identities": [
+        "required"
+      ],
+      "scope": "documents:write",
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB\\uDB40-\\uDB43]*$"
+          },
+          "content": {
+            "type": "object"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 2000,
+            "maximum": 2200
+          },
+          "final": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "title",
+          "content"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "off",
+              "none",
+              "waiting",
+              "stored",
+              "failed"
+            ]
+          },
+          "changed_at": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$",
+            "nullable": true
+          },
+          "stored_at": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0,
+            "nullable": true
+          },
+          "folder": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 0,
+            "nullable": true
+          },
+          "access": {
+            "type": "object",
+            "properties": {
+              "anyone": {
+                "type": "boolean"
+              },
+              "domains": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 300,
+                  "minLength": 0
+                },
+                "maxItems": 500
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 300,
+                  "minLength": 0
+                },
+                "maxItems": 500
+              },
+              "people": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "anyone",
+              "domains",
+              "groups",
+              "people"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "state",
+          "changed_at",
+          "stored_at",
+          "url",
+          "folder",
+          "access"
+        ]
+      }
+    },
+    {
+      "name": "documents.status",
+      "identities": [
+        "required"
+      ],
+      "scope": "documents:write",
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "off",
+              "none",
+              "waiting",
+              "stored",
+              "failed"
+            ]
+          },
+          "changed_at": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$",
+            "nullable": true
+          },
+          "stored_at": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0,
+            "nullable": true
+          },
+          "folder": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 0,
+            "nullable": true
+          },
+          "access": {
+            "type": "object",
+            "properties": {
+              "anyone": {
+                "type": "boolean"
+              },
+              "domains": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 300,
+                  "minLength": 0
+                },
+                "maxItems": 500
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 300,
+                  "minLength": 0
+                },
+                "maxItems": 500
+              },
+              "people": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "anyone",
+              "domains",
+              "groups",
+              "people"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "state",
+          "changed_at",
+          "stored_at",
+          "url",
+          "folder",
+          "access"
+        ]
+      }
+    },
+    {
+      "name": "documents.read",
+      "identities": [
+        "required"
+      ],
+      "scope": "documents:write",
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "binary",
+            "maxBytes": 20971520
+          },
+          "mime": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "data",
+          "mime"
+        ]
+      }
+    },
+    {
       "name": "groups.list",
       "identities": [
         "required"

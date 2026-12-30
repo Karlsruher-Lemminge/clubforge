@@ -461,6 +461,19 @@ class NoticeTemplate(_Strict):
     page: Id | None = Field(default=None, description="diese Seite des Plugins öffnet sich beim Antippen")
 
 
+class DocumentKind(_Strict):
+    """Art von Dokument, die eine Seite des Plugins übergibt (`documents.put`). clubforge baut daraus ein PDF und legt
+    es in den Ordner, den ein Vereins-Admin je Art wählt."""
+
+    id: Id
+    title: Text = Field(description="Name in der Verwaltung, etwa „Jahresplan“")
+    write: Annotated[list[Right], AfterValidator(_unique)] = Field(
+        min_length=1, max_length=20, description="wer es übergibt: `viewers` (alle, die das Plugin nutzen dürfen) oder "
+                                                 "`role:<rolle>`")
+    read: Annotated[list[Right], AfterValidator(_unique)] = Field(
+        min_length=1, max_length=20, description="wer das PDF in clubforge öffnet; wer schreiben darf, darf es immer")
+
+
 # ---------------------------------------------------------------- Manifest
 
 
@@ -505,6 +518,9 @@ class Manifest(_Strict):
     notices: list[NoticeTemplate] = Field(
         default_factory=list, max_length=20,
         description="Benachrichtigungen, die eine Seite auslösen darf; braucht `notify:member` oder `notify:roles`")
+    documents: list[DocumentKind] = Field(
+        default_factory=list, max_length=10,
+        description="Dokumente, die clubforge als PDF bereithält und ablegt; braucht `documents:write`")
     checks: list[Check] = Field(default_factory=list, max_length=5, description=(
         "Bedingungen zu Alter und Geschlecht für `members.check`; braucht `members:checks`"))
     stats: Stats | None = None
@@ -708,6 +724,21 @@ def _cross(m: Manifest) -> list[Issue]:
         if n.page is not None and not any(p.id == n.page and p.kind == "app" for p in m.pages):
             bad(f"/notices/{i}/page", "Diese Seite gibt es im Manifest nicht")
 
+    # Dokumente
+    if bool(m.documents) != ("documents:write" in wanted):
+        bad("/documents", "documents und das Recht documents:write gehören zusammen")
+    if m.documents and not m.has_package:
+        bad("/documents", "documents gilt nur für ein Web-Paket")
+    if len({d.id for d in m.documents}) != len(m.documents):
+        bad("/documents", "Eine ID kommt mehrfach vor")
+    for i, d in enumerate(m.documents):
+        for part, rights in (("read", d.read), ("write", d.write)):
+            for j, r in enumerate(rights):
+                if r.startswith("role:") and r[5:] not in roles:
+                    bad(f"/documents/{i}/{part}/{j}", "Diese Rolle gibt es im Manifest nicht")
+                elif r != "viewers" and not r.startswith("role:"):
+                    bad(f"/documents/{i}/{part}/{j}", "Hier gibt es nur viewers und Rollen")
+
     # Dienst und Ereignisse
     if m.service is not None and m.service.mode == "proxied" and m.service.url is not None:
         bad("/service/url", "Ein Container neben clubforge hat keine eigene Adresse")
@@ -776,8 +807,8 @@ def _cross(m: Manifest) -> list[Issue]:
                             ("tools", m.tools), ("stats", m.stats)):
             if there:
                 bad(f"/{part}", "Das geht nicht zusammen mit private_group")
-        if wanted - {"identity:name", "members:checks"}:
-            bad("/scopes", "Mit private_group gibt es nur die Rechte identity:name und members:checks")
+        if wanted - {"identity:name", "members:checks", "documents:write"}:
+            bad("/scopes", "Mit private_group gibt es nur die Rechte identity:name, members:checks und documents:write")
         for name, c in m.collections.items():
             if c.owner != "rudel" or c.sync:
                 bad(f"/collections/{name}", "Mit private_group hängt jede Sammlung an der Gruppe, ohne sync")

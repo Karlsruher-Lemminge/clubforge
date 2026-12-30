@@ -274,6 +274,9 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     # Datensätze der Plugins von ihr und an ihr (0054).
     conn.execute(text("DELETE FROM plugin_record WHERE author_id = :m OR (owner_type = 'member' AND owner_id = :m)"),
                  {"m": member_id})
+    # Dokumente, in denen sie steht (0116): neu bauen und ablegen, der Name kommt erst dabei dazu
+    conn.execute(text("""UPDATE document SET due_at = now(), waiting_since = now(), tries = 0
+                         WHERE strpos(content::text, :m) > 0"""), {"m": str(member_id)})
     # hochgeladene Dateien ohne Datensatz (0078); an Einträgen anderer bleiben sie, wie deren Text
     conn.execute(text("DELETE FROM plugin_record_file WHERE uploaded_by = :m AND record_id IS NULL"), {"m": member_id})
     # Erweiterungsdaten an der Person (Integrationen, 0026) und von ihr (0054): weich löschen wie `ext.delete`, damit

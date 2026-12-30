@@ -20,6 +20,7 @@ import { GOOGLE_GROUP_ERRORS, GOOGLE_GROUP_STATUSES } from '../google-groups';
 import { HOLIDAY_REGIONS, HOLIDAYS, LOCAL_HOLIDAYS } from '../holidays';
 import { GROUP_SORTS } from '../group-sort';
 import { REPORT_REASONS } from '../moderation';
+import { SERVICE_LINK_KINDS } from '../service-link';
 import { RANGE_PRESETS } from '../search-filters';
 import { NOTIFICATION_LEVELS } from '../notification-levels';
 import { NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '../notification-matrix';
@@ -99,6 +100,7 @@ describe('Katalog deckt den Code ab', () => {
       ...HOLIDAYS.map((k) => `calendar.holidays.${k}`),
       ...HOLIDAY_REGIONS.map((k) => `admin.holidays.region.${k}`),
       ...Object.values(LOCAL_HOLIDAYS).flat().map((k) => `admin.holidays.localHelp.${k}`),
+      ...SERVICE_LINK_KINDS.map((k) => `common.link.${k}`),
       ...REPORT_REASONS.map((r) => `moderation.reason.${r}`),
       ...['message', 'member_profile', 'news_post', 'attachment'].map((k) => `moderation.reportTitle.${k}`),
       ...PROFILE_FIELDS.flatMap((f) => [`profile.field.${f}`, `admin.profileField.${f}`, `directory.field.${f}`]),
@@ -113,6 +115,9 @@ describe('Katalog deckt den Code ab', () => {
       ...GOOGLE_GROUP_STATUSES.map((k) => `admin.ggroups.status.${k}`),
       ...['api', 'account', 'role', 'key', 'map'].map((k) => `admin.ggroups.step.${k}`),
       ...['config', 'map', 'unmap', 'confirm', 'sync', 'applied'].map((k) => `admin.audit.action.google_groups_${k}`),
+      ...['connect', 'disconnect', 'target_set', 'target_delete'].map((k) => `admin.audit.action.drive_${k}`),
+      'admin.audit.area.drive',
+      ...['invalid_state', 'drive_denied', 'drive_scope_missing', 'drive_refused', 'forbidden', 'drive_unreachable'].map((k) => `admin.drive.error.${k}`),
       ...CHANGE_OPS.map((s) => `admin.ms.op.${s}`),
       ...CONFLICT_KINDS.flatMap((s) => [`admin.ms.todoKind.${s}.title`, `admin.ms.todoKind.${s}.why`]),
       ...CHANGE_FIELDS.map((s) => `admin.ms.field.${s}`),

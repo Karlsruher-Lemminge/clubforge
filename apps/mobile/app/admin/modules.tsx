@@ -26,6 +26,7 @@ const SETTINGS: Partial<Record<ModuleKey, string>> = {
   apps: 'apps',
   personal_api: 'programs',
   videos: 'defaults',
+  drive: 'drive',
 };
 
 export default function AdminModules() {

@@ -21,5 +21,17 @@
     },
     "hours": "{count} Std.",
     "minutes": "{count} Min."
+  },
+  "link": {
+    "document": "Google-Dokument",
+    "spreadsheet": "Google-Tabelle",
+    "presentation": "Google-Präsentation",
+    "form": "Google-Formular",
+    "folder": "Google-Drive-Ordner",
+    "file": "Datei in Google Drive",
+    "meet": "Google Meet",
+    "join": "Teilnehmen",
+    "openCard": "Öffnen: {title}",
+    "joinCard": "Teilnehmen: {title}"
   }
 }
