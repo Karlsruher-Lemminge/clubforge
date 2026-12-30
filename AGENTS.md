@@ -498,6 +498,11 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   freigegebener, nicht privater Gruppen; lesen darf ein Plugin allein, was es anspricht. `BotMentioned` trägt nur IDs.
 - Dienste neben clubforge (`deploy/plugin.sh`) richtet nur der Betrieb auf dem Server ein, nie die Verwaltung. Ihr Netz ist
   `internal`; Caddy (`deploy/caddy/dienste.caddy`) lässt von dort nur die Schnittstelle für Dienste durch, nach außen führt nur `plugins/egress.py`.
+- Betreuer (Migration `0118`, Ziele `plugin_manage` und `plugins_manage` in `access_grant`): In `plugins/admin.py` öffnet `_open` nur für
+  Vereins-Admins, `_open_managed` auch für Betreuer. Neue Endpunkte und Felder sind Sache der Vereins-Admins, solange sie nicht ausdrücklich in
+  `_open_managed` bzw. `MANAGER_FIELDS` stehen. Neue Spalten in `plugin`, über die ein Vereins-Admin entscheidet, gehören in `cf_trg_plugin_guard`
+  und als Fall in `test_plugin_managers.py`. `plugin.disabled_by_admin` hält fest, dass ein Vereins-Admin abgeschaltet hat: Wer `status` schreibt,
+  setzt es mit (`change`), Betreuer ändern es nie.
 - Neue Commands, Routen und Fehlercodes in `diag-events.ts` eintragen.
 
 ### Zugriff für Programme (Migration `0057`, `server/clubforge/personal/`)

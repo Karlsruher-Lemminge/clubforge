@@ -1,5 +1,5 @@
 """Freigabe: wer ein Plugin, eine App, persönliche Keys oder MCP nutzen darf (Entwurf 0.9 § 2, Migrationen 0055 und
-0070). Eine Rolle in einer App ist ebenfalls eine Freigabe.
+0070). Eine Rolle in einer App ist ebenfalls eine Freigabe, ebenso die Betreuung von Plugins (0118).
 
 Geprüft wird nur über `may_use` (`cf_may_use`), bei jeder Anfrage: Wer eine Rolle verliert, ist sofort draußen. Keine
 Zeile heißt niemand, auch kein Vereins-Admin. Lesen und schreiben darf die Freigabe nur ein Vereins-Admin."""
@@ -15,7 +15,8 @@ from .errors import Problem, say_group
 from .ids import uuid7
 
 PLUGIN, APP, APP_ROLE = "plugin", "app", "app_role"
-OBJECT = {PLUGIN: "plugin_id", APP: "app_id", APP_ROLE: "app_role_id"}  # Ziel → Spalte mit dessen Kennung
+PLUGIN_MANAGE, PLUGINS_MANAGE = "plugin_manage", "plugins_manage"  # ein Plugin betreuen, alle betreuen
+OBJECT = {PLUGIN: "plugin_id", PLUGIN_MANAGE: "plugin_id", APP: "app_id", APP_ROLE: "app_role_id"}  # Ziel → Spalte
 _SAME = "target = :t AND coalesce(plugin_id, app_id, app_role_id) IS NOT DISTINCT FROM CAST(:p AS uuid)"
 COLUMN = {"club_roles": ("club_role", "club_role"), "rudel_ids": ("rudel", "rudel_id"),
           "member_ids": ("member", "member_id")}  # Feld → Art des Eintrags, Spalte
@@ -33,6 +34,7 @@ class Access(BaseModel):
 
 
 EVERYONE = Access(everyone=True, club_admins=False, club_roles=[], rudel_ids=[], member_ids=[])
+NOBODY = EVERYONE.model_copy(update={"everyone": False})
 
 
 def read(conn: Connection, target: str, obj: UUID | None = None) -> Access:
@@ -45,7 +47,7 @@ def read(conn: Connection, target: str, obj: UUID | None = None) -> Access:
 
 
 def _object_name(conn: Connection, target: str, obj: UUID) -> str:
-    if target == PLUGIN:
+    if target in (PLUGIN, PLUGIN_MANAGE):
         name = conn.execute(text("SELECT slug FROM plugin WHERE id = :p"), {"p": obj}).scalar()
         if name is None:  # auch, wenn es gerade entfernt wird
             raise Problem(404, "plugin_not_found", "Dieses Plugin ist nicht installiert")
@@ -64,6 +66,8 @@ def write(conn: Connection, actor: UUID, target: str, access: Access, obj: UUID 
     heraus, private und archivierte Gruppen bleiben ohne Wirkung stehen (wie `plugins.admin._set_groups`)."""
     if not authz.db_is_club_admin(conn, actor):
         raise Problem(403, "forbidden", "Nur Vereins-Admins dürfen das")
+    if target in (PLUGIN_MANAGE, PLUGINS_MANAGE) and (access.everyone or access.club_admins or access.rudel_ids):
+        raise Problem(422, "invalid_role", "Plugins betreuen nur Vereinsrollen und einzelne Personen")
     # Zwei Admins zugleich: nacheinander, sonst mischen sich ihre Zeilen
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('cf_access:' || :k, 0))"),
                  {"k": f"{target}:{obj}"})
@@ -73,7 +77,11 @@ def write(conn: Connection, actor: UUID, target: str, access: Access, obj: UUID 
     if after == before:
         return
     _store(conn, target, after, obj)
-    audit.write(conn, actor, "access.set", target if obj else "access", obj, note=name,
+    if target in (PLUGIN_MANAGE, PLUGINS_MANAGE):  # eigene Aktion: „Freigabe geändert“ hieße, wer es nutzen darf
+        action, kind, name = "plugin.managers", "plugin", name if obj else None
+    else:
+        action, kind = "access.set", target if obj else "access"
+    audit.write(conn, actor, action, kind, obj, note=name,
                 before=before.model_dump(mode="json"), after=after.model_dump(mode="json"))
 
 
@@ -140,8 +148,8 @@ def apps_of_role(conn: Connection, role: UUID) -> list[str]:
 
 
 def plugins_of_role(conn: Connection, role: UUID) -> list[dict]:
-    """Plugins, deren Freigabe diese Vereinsrolle nennt; `name` deutsch und, wenn vorhanden, englisch"""
+    """Plugins, die diese Vereinsrolle nutzen oder betreuen darf; `name` deutsch und, wenn vorhanden, englisch"""
     return [dict(r) for r in conn.execute(text("""
         SELECT p.slug, v.manifest->'name' AS name FROM access_grant g JOIN plugin p ON p.id = g.plugin_id
         JOIN plugin_version v ON v.id = coalesce(p.active_version, p.pending_version)
-        WHERE g.club_role = :r ORDER BY p.slug"""), {"r": role}).mappings()]
+        WHERE g.club_role = :r GROUP BY p.slug, v.manifest->'name' ORDER BY p.slug"""), {"r": role}).mappings()]

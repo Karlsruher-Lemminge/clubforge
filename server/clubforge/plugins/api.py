@@ -78,6 +78,10 @@ def switched_off(p: CurrentPrincipal) -> dict:
     ausblendet: Sie bleiben im Sync, und in der Liste oben fehlt auch jede Integration ohne Plugin.
 
     Genannt werden alle, auch solche, von denen die Person gerade keine Karte hat: Die App fragt nur beim Öffnen und bei
-    neuer Verbindung. Käme die erste Karte danach, stünde sie sonst bis zur nächsten Frage offen da."""
+    neuer Verbindung. Käme die erste Karte danach, stünde sie sonst bis zur nächsten Frage offen da.
+
+    `manages`: betreut Plugins, ohne Vereins-Admin sein zu müssen; nur für den Eintrag im Menü."""
     with tx(p.member_id) as conn:
-        return {"slugs": conn.execute(text("SELECT cf_plugins_off() || cf_plugins_barred()")).scalar()}
+        r = conn.execute(text("""SELECT cf_plugins_off() || cf_plugins_barred() AS slugs,
+                                        cf_manages_any_plugin() AS manages""")).one()
+        return {"slugs": r.slugs, "manages": r.manages}

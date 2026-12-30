@@ -192,6 +192,8 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen. Beim Hole
 <!-- erzeugt: fehler verwaltung -->
 | Status | Code | Text |
 | --- | --- | --- |
+| 403 | `disabled_by_admin` | „Ein Vereins-Admin hat dieses Plugin abgeschaltet. Nur Vereins-Admins schalten es wieder ein“ |
+| 403 | `forbidden` | „Das dürfen nur Vereins-Admins“, „Dieses Plugin darfst du nicht verwalten“ |
 | 404 | `plugin_not_found` | „Dieses Plugin ist nicht installiert“ |
 | 409 | `namespace_taken` | „Dieser Name gehört schon einem Dienstkonto“, „Unter diesem Namen liegen noch Daten einer früheren Integration“ |
 | 409 | `no_previous` | „Es gibt keine vorherige Fassung“ |

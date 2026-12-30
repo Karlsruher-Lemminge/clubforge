@@ -1,6 +1,6 @@
 # Plugins betreiben
 
-Für Vereins-Admins: Plugins hochladen, prüfen, freigeben, aktualisieren und entfernen. Am Ende steht, was du brauchst, wenn du selbst den Dienst eines
+Für Vereins-Admins und alle, die Plugins betreuen: hochladen, prüfen, freigeben, aktualisieren und entfernen. Am Ende steht, was du brauchst, wenn du selbst den Dienst eines
 Plugins betreibst.
 
 Alles hier findest du im Browser unter **Verwaltung › Plugins**. Ein installiertes Plugin ist dort eine Zeile; tippe darauf, dann klappen seine Einstellungen und Knöpfe auf. Hochladen sowie Daten sichern und einlesen gehen nur dort, alles andere auch in der Handy-App. Fehlt der Punkt, schalte
@@ -79,6 +79,31 @@ an ist. Jedes Mitglied muss außerdem selbst zustimmen.
 
 Wer nicht dazugehört, kann keine Seite des Plugins öffnen und liest „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“
 Eine Ausnahme: Karten und offline verfügbare Daten liegen auf den Geräten **aller** Mitglieder, die App blendet sie nur aus.
+
+## Wer darf Plugins betreuen?
+
+Wer sich mit Technik auskennt, kann Plugins pflegen, ohne Vereins-Admin zu sein. Das vergibst du an Vereinsrollen oder einzelne Personen:
+
+- **Ein Plugin:** am Plugin unter **Wer darf es betreuen?**
+- **Alle Plugins:** unter der Liste bei **Wer darf Plugins betreuen?** Das gilt auch für künftige, und nur damit lassen sich neue hochladen.
+
+| | Betreuer | Vereins-Admin |
+|---|---|---|
+| Neue Fassung ohne zusätzliche Rechte | sofort aktiv | sofort aktiv |
+| Neue Fassung, die mehr darf, oder neues Plugin | lädt hoch, dann wartet sie | gibt frei |
+| Zurückdrehen, abschalten, Einstellungen, nach Updates suchen | ja | ja |
+| Wieder einschalten | nur, was kein Vereins-Admin abgeschaltet hat | ja |
+| Rechte, Freigabe, Gruppen, Rollen, Ziele, öffentlich | nein | ja |
+| Token, Webhook-Geheimnis, Daten sichern, entfernen | nein | ja |
+
+Hat ein Vereins-Admin ein Plugin abgeschaltet, bleibt es für Betreuer aus, auch nach einer neuen Fassung oder dem Zurückdrehen. Was vor dem Update auf diese Version schon
+abgeschaltet war, gilt als von einem Vereins-Admin abgeschaltet.
+
+Betreuer finden die Seite unter **Verein › Plugins betreuen**, am Rechner in der Seitenleiste. Sie sehen nur ihre Plugins und sonst nichts von der Verwaltung. Wartet eine
+Fassung, bekommen alle Vereins-Admins eine Benachrichtigung. Was Betreuer tun, steht unter ihrem Namen im Protokoll.
+
+Eine neue Fassung ändert den Code, der bei allen läuft, die das Plugin nutzen, und zwar mit den Rechten, die es schon hat. Vergib die Betreuung deshalb nur an Leute, denen du das zutraust. Sie brauchen wie
+Vereins-Admins einen [zweiten Schritt beim Anmelden](../betrieb/anmeldung.md#zweiter-schritt-passkey-oder-code).
 
 ## Mitgliedern den Weg zeigen
 
