@@ -67,7 +67,8 @@ Vereinsschrift, Standard-Darstellung und die Darstellung pro Person (Aufbau, Sch
 
 ## 3. Mehrsprachigkeit (Deutsch und Englisch)
 
-> Stand 2026-10-15: noch nicht umgesetzt; kommt nach den Funktionen (§ 4.6).
+> Stand 0.9.1: umgesetzt seit 0.2.2, mit eigenen Katalogen statt `i18next` und gettext (`packages/core/src/i18n`,
+> `server/clubforge/locales`).
 
 - **Oberfläche**: `i18next` mit Namespaces je Modul; Dateien `locales/{de,en}/*.json` in `packages/core`. Die CI bricht ab, wenn ein Schlüssel in einer Sprache fehlt.
 - **Backend**: Mails, Push-Texte, iCal-Texte und Fehlermeldungen über Babel bzw. gettext. Problem-Details enthalten einen stabilen `code`, und die App übersetzt anhand des `code`.
@@ -161,7 +162,7 @@ Ein Plugin ist ein **Manifest** (`clubforge-plugin.json`) plus wahlweise ein **W
   - **Offen: wird entfernt oder bleibt reine Entwickleroption (Entscheidung des Projektverantwortlichen).**
   - Auch als Entwickleroption bleibt es derselbe Code; es ändern sich nur Name, Icon und die feste Instanz.
 
-### 4.6 Stand der Umsetzung (0.2.0, Plugins 2026-12-22)
+### 4.6 Stand der Umsetzung (0.2.0, einzelne Zeilen Stand 0.9.1)
 
 | Punkt | Stand | Ziel |
 |---|---|---|
@@ -169,32 +170,18 @@ Ein Plugin ist ein **Manifest** (`clubforge-plugin.json`) plus wahlweise ein **W
 | Begriffe | alle sechs Grundbegriffe (Gruppe, Abteilung, Mitglied, Termin, Kanal, Thema) mit Einzahl, Mehrzahl und Geschlecht im Admin-Bereich (`club_config.TERM_KEYS`). Ohne Eintrag kommt „Gruppe“ aus `CLUB_GROUP_*`, sonst gilt seit 0.2.1 auch hier der neutrale Standard „Gruppe“ (`terms.Group`, `DEFAULT_GROUP`) | erledigt |
 | Marke | Name, Farben, Logos und Favicon in der Datenbank (`club_asset`), auch für die Zitadel-Anmeldeseite; ENV und `deploy/branding/` sind Startwerte | erledigt |
 | Sportarten | Konfiguration im Admin-Bereich; Startwert für bestehende Instanzen aus Migration `0023`, Vereinswerte im Seed | erledigt |
-| Module | Schalter im Admin-Bereich, geprüft in App (`useModule`) und Server (`module_disabled`); `CF_MODULES` nur Startwert. Was technisch nicht geht (Anhänge ohne S3), steht im Manifest unter `unavailable` | erledigt; `integrations`, `gcal` und `attendance` sind standardmäßig aus |
+| Module | Schalter im Admin-Bereich, geprüft in App (`useModule`) und Server (`module_disabled`); `CF_MODULES` nur Startwert. Was technisch nicht geht (Anhänge ohne S3), steht im Manifest unter `unavailable` | erledigt; standardmäßig aus (Stand 0.9.1): `integrations`, `gcal`, `attendance`, `videos`, `personal_api`, `apps`, `live_location`, `drive` (`club_config.DEFAULT_OFF`) |
 | Register im Code | `HANDLERS`, `CONSUMERS`, `SLOW_CONSUMERS`, `RULES` sind geschlossene Literale | bleibt so (§ 4.3) |
 | Sync-Regeln | `sync-config.yaml` gehört zum Checkout; lokale Änderungen blockieren `update.sh` | bleibt so (§ 4.5) |
-| Integrationen von außen | umgesetzt auf `feat/integrationen` (für 0.2.0): Dienstkonten mit Tokens, `extension_record` mit `aud_*`, Anzeige-Bausteine, signierte Webhooks im eigenen Worker-Faden | § 4.4 |
-| Plugins | Verträge stehen (Manifest, Rechte, Brücke, Schema der Sammlungen, Kopfzeilen), Installation und Anzeige noch nicht | 0.9.0 (§ 4.4) |
+| Integrationen von außen | umgesetzt in 0.2.0: Dienstkonten mit Tokens, `extension_record` mit `aud_*`, Anzeige-Bausteine, signierte Webhooks im eigenen Worker-Faden | § 4.4 |
+| Plugins | Stand 0.9.1: Verträge, Installation (Verwaltung › Plugins) und Anzeige umgesetzt (Migrationen ab `0052`) | § 4.4 |
 | Isolierte Hilfsdienste | Die PDF-Vorschau rendert der Compose-Dienst `pdfrender` aus **demselben** Image: ohne Netz, ohne Geheimnisse, schreibgeschützt, eigene UID. Kein eigenes Image, kein Fremdcode. Ausnahme ist der optionale Dienst `video` (Videos im Chat): gleich isoliert, aber mit eigenem Image-Tag `<Version>-video`, weil ffmpeg rund 430 MB braucht | bleibt so (§ 4.1) |
 | Ausgeblendete Videos | Gemeldet oder noch nicht freigegeben: Andere Geräte bekommen einen Platzhalter ohne Name, Typ, Größe, Datei-ID und Vorschaubild. Anders als bei Bildern enthält er Umwandlungsstand, Dauer, Breite und Höhe, weil sonst die hochladende Person an ihrer eigenen Kachel die Meldung erkennen würde. Preis: Dauer und Format eines gemeldeten Videos stehen in der lokalen Datenbank aller, die die Nachricht sehen; die App zeigt sie nicht. Freigeben lässt der Server ein Video erst nach dem Umwandeln, ablehnen jederzeit; scheitert das Umwandeln, verschwindet es aus der Prüfliste | bleibt so |
 | Ausgeblendetes im älteren Verlauf | Nachrichten außerhalb der 90 Tage kommen vom Server statt aus dem Sync. Für ein ausgeblendetes Bild oder Video bekommen andere dort keine Zeile, auch keinen Platzhalter; eine alte Nachricht, die nur daraus besteht, wirkt leer. Es wird nichts verraten; ein Platzhalter bräuchte eine eigene DEFINER-Funktion. Die hochladende Person bekommt dieselben Spalten wie im Sync | hingenommen |
-| Karten | Kacheln vom eigenen Server (`/maps/`, `deploy/maps.sh`); `CF_MAPS_*` nehmen nur Pfade, keine fremden Adressen | bleibt so |
+| Karten | Kacheln vom eigenen Server (`/maps/`, `deploy/maps.sh`); `CF_MAPS_PMTILES` und `CF_MAPS_ASSETS` nehmen nur Pfade, keine fremden Adressen | bleibt so |
 | OTA-Updates | `expo-updates` fehlt in der App | § 5.4 |
-| Mehrsprachigkeit | fehlt; Texte stehen deutsch im Code | § 3, kommt nach den Funktionen |
+| Mehrsprachigkeit | Deutsch und Englisch seit 0.2.2 | erledigt (§ 3) |
 | White-Label-Build | Entscheidung offen | § 4.5 |
-
----|---|---|
-| Instanz-Manifest | vorhanden (`server/clubforge/manifest.py`, gelesen in `packages/core/src/clubs.ts`), Werte nur aus ENV | Datenbank vor ENV (§ 4.2) |
-| Begriffe | genau **einer**: Gruppe (`CLUB_GROUP_*`) mit Artikel- und Fall-Logik in `terms.py`/`terms.ts`. Der Standardwert „Rudel“ steht im Produktcode (`config.py`) | alle Begriffe aus § 2 als Konfiguration, neutraler Standard |
-| Marke | Name, Farben und Logo über ENV, Schriften fest im Manifest | Konfiguration im Admin-Bereich |
-| Sportarten | `DISCIPLINES` in `packages/core/src/profile.ts` ist Vereinsinhalt im Produktcode | Konfiguration; neutrale Standardwerte, Vereinswerte nur im Seed |
-| Module | `modules` steht nur im Manifest (Quelle `CF_MODULES`) und wird weder in der App noch auf dem Server ausgewertet: alle Funktionen sind immer an | Schalter mit Prüfung in App und Server (§ 4.3) |
-| Register im Code | `HANDLERS`, `CONSUMERS`, `RULES` sind geschlossene Literale | bleibt so (§ 4.3) |
-| Sync-Regeln | `sync-config.yaml` gehört zum Checkout; lokale Änderungen blockieren `update.sh` | bleibt so (§ 4.5) |
-| Integrationen von außen | nicht vorhanden: `CONSUMERS` kennt nur `notifications` und `rides`; keine Webhooks, keine Dienstkonten (Sitzungen gehören immer zu Mitgliedern), keine Erweiterungstabelle | § 4.4, nach dem Admin-Bereich |
-| OTA-Updates | `expo-updates` fehlt in der App | § 5.4 |
-| Mehrsprachigkeit | fehlt; Texte stehen deutsch im Code | § 3, kommt nach den Funktionen |
-
-**In Umsetzung**: der Admin-Bereich mit Vereinskonfiguration als synchronisierten Daten (Begriffe, Marke, Profil-Zusatzfelder und Sportarten, Info-Seiten, Menü-Links, Standardwerte) und den Modulschaltern. Damit sind die Zeilen Manifest, Begriffe, Marke, Sportarten und Module erledigt.
 
 ---
 
@@ -215,7 +202,8 @@ Jede Instanz veröffentlicht `https://<host>/.well-known/clubforge.json`:
   "theme": { "light": { "primary": "#095291", "…": "…" }, "dark": { "…": "…" },
              "fonts": { "heading": "Fjalla One", "body": "Lato" } },
   "terms": { "de": { "group.one": "Rudel", "group.other": "Rudel" }, "en": { "group.one": "Pack" } },
-  "auth": { "issuer": "https://login.example.org", "client_id_native": "…", "client_id_web": "…" },
+  "auth": { "methods": [ { "id": "…", "type": "email", "label": "…", "icon": "…" } ],
+            "redirect_uri_native": "…" },
   "endpoints": { "api": "https://app.example.org/api/v1",
                  "sync": "https://sync.example.org",
                  "push_gateway": "https://push.clubforge.org" },
@@ -230,7 +218,7 @@ Jede Instanz veröffentlicht `https://<host>/.well-known/clubforge.json`:
 }
 ```
 
-`attachments` sagt, ob die Instanz Object Storage für Anhänge eingerichtet hat (SPEC.md § 8.7); ohne blendet die App Anhänge, Strecken-Upload und Profilbild aus. `group_images` meldet, dass der Server eigene Bilder für Gruppen annimmt (F-RUD-05 AK5); fehlt es (ältere Server), bietet die App sie nicht an. `face_check` meldet, dass der Server Gesichter in Profilbildern findet (F-MEM-04); fehlt es, schlägt die App keinen Ausschnitt vor und gibt keinen Hinweis. `maps` beschreibt die Kartenkacheln der Instanz (SPEC.md § 8.8): PMTiles-Datei, Glyphen-Vorlage, Sprite-Basis (die App hängt `/light` bzw. `/dark` an), Namensnennung und Stand; `false`, wenn keine Region geladen ist, dann zeigt die App Strecken ohne Hintergrundkarte. Ein unvollständiges `maps` behandelt die App wie `false`. Das Manifest ist öffentlich und enthält keine Mitgliederdaten. Es wird nur über HTTPS geladen und gecacht (ETag). Der Instanz-Host ist der Vertrauensanker.
+`auth` seit 0.7.0 mit den Anmeldewegen statt `issuer` und `client_id_*` ([SPEC-anmeldung](SPEC-anmeldung.md) § 5). `attachments` sagt, ob die Instanz Object Storage für Anhänge eingerichtet hat (SPEC.md § 8.7); ohne blendet die App Anhänge, Strecken-Upload und Profilbild aus. `group_images` meldet, dass der Server eigene Bilder für Gruppen annimmt (F-RUD-05 AK5); fehlt es (ältere Server), bietet die App sie nicht an. `face_check` meldet, dass der Server Gesichter in Profilbildern findet (F-MEM-04); fehlt es, schlägt die App keinen Ausschnitt vor und gibt keinen Hinweis. `maps` beschreibt die Kartenkacheln der Instanz (SPEC.md § 8.8): PMTiles-Datei, Glyphen-Vorlage, Sprite-Basis (die App hängt `/light` bzw. `/dark` an), Namensnennung und Stand; `false`, wenn keine Region geladen ist, dann zeigt die App Strecken ohne Hintergrundkarte. Ein unvollständiges `maps` behandelt die App wie `false`. Das Manifest ist öffentlich und enthält keine Mitgliederdaten. Es wird nur über HTTPS geladen und gecacht (ETag). Der Instanz-Host ist der Vertrauensanker.
 
 ### 5.2 Ablauf beim ersten Start
 
@@ -240,7 +228,7 @@ Jede Instanz veröffentlicht `https://<host>/.well-known/clubforge.json`:
    - **Verzeichnis durchsuchen**: optional, nur für Instanzen, die sich freiwillig eintragen (Name, Ort, Logo, Host).
 2. **Manifest laden und prüfen**: Prüfung von Schema und `min_app_version`; ist die App zu alt, erscheint „Bitte App aktualisieren“.
 3. **Vorschau**: Logo, Name, Farben und „Verbinden“.
-4. **Anmeldung** beim OIDC-Dienst des Vereins (PKCE, System-Browser). Die Rückleitung erfolgt auf `org.clubforge.app:/oauth/<host>`.
+4. **Anmeldung** beim OIDC-Dienst des Vereins (PKCE, System-Browser; seit 0.7.0 vermittelt die Instanz, SPEC-anmeldung § 4). Die Rückleitung erfolgt auf `org.clubforge.app:/oauth/<host>`.
 5. **Erst-Sync**, dann das Onboarding nach SPEC.md F-AUTH-04, im Vereins-Look.
 
 ### 5.3 Mehrere Vereine

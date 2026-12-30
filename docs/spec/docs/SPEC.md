@@ -140,6 +140,9 @@ Jede Anforderung wird als User Story mit Akzeptanzkriterien (AK) beschrieben. �
 
 ### 3.1 Login und Onboarding (`F-AUTH`)
 
+> **Stand 0.9.1:** Wo F-AUTH-01 bis F-AUTH-03 Zitadel nennen, gilt seit 0.7.0 [SPEC-anmeldung](SPEC-anmeldung.md): clubforge vermittelt
+> die Anmeldung selbst, Zitadel ist ein Weg unter mehreren.
+
 **F-AUTH-01: Anmelden mit einer frei gewählten Methode**
 Als Mitglied will ich mich mit Google, Passkey, Mail-Link (Einmal-Code) oder Passwort anmelden.
 - AK1: Der Klick auf „Anmelden“ leitet zu Zitadel weiter (`login.verein.example.org`). Die Login-Seite trägt Logo, Farben und Schriften des Vereins.
@@ -672,7 +675,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 - AK6: **Berechtigungen:** Es werden **nur** Inhalte gefunden, die die suchende Person auch öffnen dürfte. Das wird serverseitig erzwungen (§ 8.5); Grenzfälle wie Rudelaustritt oder Sichtbarkeitsänderung greifen spätestens nach 60 s.
 - AK7: Die letzten Suchen werden pro Gerät lokal gespeichert und lassen sich löschen.
 
-**F-SRCH-02: Semantische Suche (später, optional)**
+**F-SRCH-02: Semantische Suche (später, optional)** (Stand 0.9.1: umgesetzt, abschaltbar; SPEC-v2 § 6.2)
 - Hybrid-Suche mit Embeddings („Wer fährt zum Langlauf?“ findet „Mitfahrt Waldau“), abschaltbar per Konfiguration. Das Embedding-Modell bzw. der Anbieter wird erst bei Einführung festgelegt; Datenschutz siehe § 10.
 
 ### 3.11 Benachrichtigungen (`F-NOT`)
@@ -790,7 +793,7 @@ Der Admin-Bereich ist in der App (Route `/admin`) für Vereins-Admins erreichbar
    - Direktnachrichten nur die Beteiligten.
 2. **Vereins-Admins** haben alle Verwaltungsrechte, aber **keinen** Lesezugriff auf private Rudel, Direktnachrichten und private Termine, an denen sie nicht beteiligt sind.
 3. **Rudel-Admins** haben in ihrem Rudel implizit alle Capabilities und Moderationsrechte.
-4. Alle Prüfungen laufen zentral in `backend/app/authz.py` (Policy-Funktionen wie `can(member, action, resource)`), und es gibt Tests für jede Zeile der Matrix.
+4. Alle Prüfungen laufen zentral in `server/clubforge/authz.py` (Policy-Funktionen wie `can(member, action, resource)`), und es gibt Tests für jede Zeile der Matrix.
 
 ### 4.2 Capabilities pro Rudel (Standardwerte)
 
@@ -1088,7 +1091,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 > Link per Mail und optionales Zitadel: [SPEC-anmeldung](SPEC-anmeldung.md). Sitzungen und Mitglieds-Prüfung gelten weiter.
 
 - **Betrieb**: eigener Container, Postgres-Datenbank `zitadel` auf derselben Postgres-Instanz (eigener Benutzer), Domain `login.verein.example.org`.
-- **Konfiguration** (als Code in `infra/zitadel/`, angewendet per Terraform-Provider oder Init-Skript):
+- **Konfiguration** (als Code in `deploy/zitadel/`, angewendet per Terraform-Provider oder Init-Skript):
   - Eine Organisation „Sportverein Beispiel“.
   - Ein Projekt „clubforge“ mit zwei Applikationen: **Web** (Confidential Client mit Authorization Code, für das BFF) und **Native** (PKCE, für Phase 5).
   - Identity Provider: **Google**. Ein OAuth-Client im GCP-Projekt des Vereins erlaubt Workspace- und private Konten. **Apple** folgt in Phase 5.
@@ -1309,7 +1312,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 - **Object Storage**: Versionierung bzw. tägliche Spiegelung (`rclone`) in den Backup-Bucket.
 - **Meilisearch**: kein Backup; Neuaufbau per `admin/search/reindex` (< 5 min bei Zielgröße).
 - **Konfiguration und Secrets**: `.env` und Zitadel-Masterkey im Passwortmanager des Vereins (zwei Personen haben Zugriff).
-- **Restore-Test**: vierteljährlich auf Staging, mit Protokoll in `docs/ops/restore-log.md`.
+- **Restore-Test**: vierteljährlich auf Staging, mit Protokoll beim Verein ([Backups](../../betrieb/backups.md)).
 
 ### 11.4 Monitoring
 
@@ -1462,7 +1465,7 @@ Die Kontraste werden gegen WCAG AA geprüft.
    - Kein Zugriff auf Fremdsysteme aus Request-Handlern, nur über Jobs. Ausnahme ist der Zitadel-Callback.
 4. **Entscheidungen** von Gewicht werden als ADR in `docs/adr/` festgehalten.
 5. **Secrets** nur in `.env` auf dem Server bzw. in GitHub Environments; `.env.example` hält alle Schlüssel aktuell.
-6. **Testdaten**: Seed-Skript `backend/app/dev/seed.py` mit fiktiven Mitgliedern, Rudeln, Serien und Chats. **Nie** echte Mitgliederdaten in Tests, Fixtures oder Screenshots.
+6. **Testdaten**: Seed-Skript `server/clubforge/seed.py` mit fiktiven Mitgliedern, Rudeln, Serien und Chats. **Nie** echte Mitgliederdaten in Tests, Fixtures oder Screenshots.
 
 ### 12.6 Vorbereitung auf Variante B
 
