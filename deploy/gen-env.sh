@@ -15,8 +15,8 @@
 # CLUBFORGE_VERSION (z. B. 0.1.0). Ohne beides baut Compose das Image aus dem Quelltext (Entwicklung).
 # Fehlende Angaben im Produktivmodus werden bei interaktivem Aufruf erfragt. Anmeldung (SPEC-anmeldung): ohne --login per
 # Link aus der Mail und über Anbieter aus der Verwaltung (Google, Microsoft …); mit --login zusätzlich Zitadel unter
-# diesem Namen (Profil zitadel). Der Testmodus hat Zitadel immer (Testpersonen mit Passwort für die E2E-Tests). Mit
-# Zitadel lassen sich die Hostnamen später nicht mehr ändern (Zitadel legt seine Domain bei der ersten Initialisierung fest).
+# diesem Namen (Profil zitadel). Der Testmodus hat Zitadel immer (Testpersonen mit Passwort für die E2E-Tests).
+# Hostnamen später ändern: docs/betrieb/fehlerbehebung.md; danach melden sich alle neu an.
 set -euo pipefail
 cd "$(dirname "$0")"
 if [ -e .env ]; then echo ".env existiert bereits – nichts geändert" >&2; exit 0; fi
@@ -121,7 +121,7 @@ umask 077
 {
 	if [ "$public" = 1 ]; then
 		cat <<EOF
-# Produktivmodus: Caddy holt Zertifikate selbst (compose.public.yaml). Die Hostnamen sind nach dem ersten Start fest.
+# Produktivmodus: Caddy holt Zertifikate selbst (compose.public.yaml). Hostnamen später ändern: docs/betrieb/fehlerbehebung.md.
 COMPOSE_PROJECT_NAME=clubforge
 COMPOSE_FILE=compose.yaml:compose.public.yaml${registry_file}
 TLS_MODE=acme
@@ -234,7 +234,7 @@ EOF
 #   CLUB_SIGNAL_DARK=#ff8a4c CLUB_FONT=bigshoulders-barlow CLUB_SCHEME=choice CLUB_SCHEME_DEFAULT=dark
 # Eigene Schrift des Vereins (gehört dem Verein, nie ins Repo oder Image): Dateien je Schnitt als .woff2 und .ttf unter
 # deploy/branding/fonts (von Git ignoriert), hier ohne Endung. Erst dann bietet die Verwaltung die Schrift an
-# (Verein › Marke); CLUB_FONT=custom macht sie zum Startwert. Titel ohne Angabe im fetten Schnitt, Größenfaktoren
+# (Verein und Marke); CLUB_FONT=custom macht sie zum Startwert. Titel ohne Angabe im fetten Schnitt, Größenfaktoren
 # 0.5–1.5 (Standard 1). Für die Anmeldeseite zusätzlich BRAND_FONT=fonts/<text-schnitt>.ttf.
 #   CLUB_CUSTOM_FONT="Vereinsschrift" CLUB_CUSTOM_FONT_REGULAR=fonts/regular CLUB_CUSTOM_FONT_BOLD=fonts/bold
 CLUB_NAME="${CLUB_NAME:-Clubforge}"

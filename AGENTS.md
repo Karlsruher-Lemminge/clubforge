@@ -436,7 +436,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 ### Karten und PDF-Vorschau (Migration `0025`)
 
 - Kacheln sind optional wie S3: `deploy/maps.sh` füllt das Volume `maps-data` (PMTiles, `fonts/`, `sprites/v4`), Caddy
-  liefert es unter `/maps/` (Range-Requests). Die API bekommt nur `CF_MAPS_PMTILES` und `CF_MAPS_BUILD`; das Manifest
+  liefert es unter `/maps/` (Range-Requests). Die API bekommt `CF_MAPS_PMTILES`, `CF_MAPS_BUILD` und `CF_MAPS_ASSETS` (leer = `/maps`); das Manifest
   meldet `maps` als Objekt (absolute URLs) oder `false`. Nur Pfade auf dem eigenen Server (`Maps.problem`: volle oder
   protokollrelative URLs schalten die Karte ab, Warnung beim Start der API). Die Kacheldatei heißt
   `basemap-<Build>.pmtiles`; `maps.sh` löscht die alte erst nach dem Umschalten. Die App prüft es in `parseManifest` (unvollständig → `false`).
@@ -556,7 +556,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Fahrten gehen über dieselben Funktionen wie die Commands (`ride_cancel`, `ride_leave`, `_promote_waitlist`), damit die
   Benachrichtigungen gleich bleiben. Neue Tabellen mit `member_id` in `lifecycle.OWN_ROWS` eintragen, sonst überleben
   sie die Anonymisierung; neue personenbezogene Inhalte in `build_export` aufnehmen (nur eigene Zeilen, keine fremden
-  Texte).
+  Texte). `test_privacy_tables.py` verlangt für jede Spalte mit Bezug zu `member` beides oder einen Grund.
 - Fristen ohne eigenen Job gehören in `lifecycle.retention`; das Verzeichnis steht in `docs/betrieb/datenschutz.md`.
 - `deletion_request` liest die Person selbst und Vereins-Admins, `export_job` nur die Person selbst; beides nicht im Sync.
   Der Download-Link ist mit `CF_SECRET_KEY` signiert, den Inhalt gibt `cf_export_file` (SECURITY DEFINER) heraus.
