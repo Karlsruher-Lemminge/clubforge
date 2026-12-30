@@ -4,7 +4,8 @@
  * dieser Sitzung (der Datenbestand auf dem Gerät bleibt klein). Nur lesen: zusagen und bearbeiten geht dort nicht.
  */
 import { addDays, localDate } from '@clubforge/core';
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
 import { ApiError, type AuthClient } from './auth/types';
 import { useConnected } from './connection';
@@ -64,6 +65,32 @@ const pending = new Map<string, Promise<UpcomingRow[]>>();
 const earliest = new Map<string, string | null>();
 const details = new Map<string, ArchivedOccurrence | null>();
 
+/**
+ * Trägt jemand ältere Termine nach, merkt es die App sonst erst nach einem Neustart: Der Sync meldet Termine vor dem
+ * Fenster nicht. Deshalb gilt alles Geladene nach einer Pause im Hintergrund als veraltet; es bleibt stehen, bis das Neue da ist.
+ */
+const STALE_MS = 5 * 60_000;
+let round = 0;
+let roundAt = Date.now();
+const loadedIn = new Map<string, number>();
+const fresh = (key: string) => loadedIn.get(key) === round;
+const onRound = new Set<() => void>();
+AppState.addEventListener('change', (s) => {
+  if (s !== 'active' || Date.now() - roundAt < STALE_MS) return;
+  round += 1;
+  roundAt = Date.now();
+  onRound.forEach((f) => f());
+});
+const useRound = () =>
+  useSyncExternalStore(
+    (f) => {
+      onRound.add(f);
+      return () => onRound.delete(f);
+    },
+    () => round,
+    () => round,
+  );
+
 const dayStart = (key: string) => new Date(`${key}T00:00:00`).toISOString();
 
 /** Zeile wie aus `Q_UPCOMING`, damit Liste, Woche und Monat sie ohne Sonderweg zeigen; `archived` blendet Zahlen aus. */
@@ -94,11 +121,13 @@ function load(auth: AuthClient, key: string, fromIso: string, toIso: string): Pr
   const running = pending.get(key);
   if (running) return running;
   const q = new URLSearchParams({ from: fromIso, to: toIso });
+  const asked = round;
   const p = auth
     .apiGet<{ occurrences: ApiRow[] }>(`/api/v1/calendar/past?${q}`)
     .then((res) => {
       const rows = res.occurrences.map(toRow);
       ranges.set(key, rows);
+      loadedIn.set(key, asked);
       return rows;
     })
     .finally(() => pending.delete(key));
@@ -124,11 +153,12 @@ export function useArchive(fromIso: string, toIso: string): { rows: UpcomingRow[
   const start = fromIso > floor ? fromIso : floor;
   const need = start < end;
   const key = `${me}|${start}|${end}`;
+  const now = useRound();
   const [, bump] = useReducer((n: number) => n + 1, 0);
   // Netzfehler (ApiError 0) zählt als offline: im Web merkt PowerSync den Ausfall erst später
   const [failed, setFailed] = useState<{ key: string; offline: boolean } | null>(null);
   useEffect(() => {
-    if (!need || ranges.has(key) || !online) return;
+    if (!need || fresh(key) || !online) return;
     let alive = true;
     load(auth, key, start, end).then(
       () => alive && bump(),
@@ -137,7 +167,7 @@ export function useArchive(fromIso: string, toIso: string): { rows: UpcomingRow[
     return () => {
       alive = false;
     };
-  }, [auth, need, key, start, end, online]);
+  }, [auth, need, key, start, end, online, now]);
   if (!need) return { rows: [], state: 'none' };
   const cached = ranges.get(key);
   if (cached) return { rows: cached, state: 'ready' };
@@ -165,13 +195,18 @@ export function useEarliestDay(): string | null {
   const { auth } = useSession();
   const me = useMe();
   const online = useConnected();
+  const now = useRound();
   const [, bump] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
-    if (!online || earliest.has(me)) return;
+    const key = `earliest|${me}`;
+    if (!online || fresh(key)) return;
     let alive = true;
     auth
       .apiGet<{ earliest: string | null }>('/api/v1/calendar/earliest')
-      .then((r) => earliest.set(me, r.earliest))
+      .then((r) => {
+        earliest.set(me, r.earliest);
+        loadedIn.set(key, now);
+      })
       .then(
         () => alive && bump(),
         () => undefined,
@@ -179,7 +214,7 @@ export function useEarliestDay(): string | null {
     return () => {
       alive = false;
     };
-  }, [auth, me, online]);
+  }, [auth, me, online, now]);
   const iso = earliest.get(me);
   return iso ? localDate(iso) : null;
 }
@@ -190,19 +225,22 @@ export function useArchivedOccurrence(id: string, enabled: boolean): { occurrenc
   const me = useMe();
   const online = useConnected();
   const key = `${me}|${id}`;
+  const now = useRound();
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const [failed, setFailed] = useState<{ key: string; offline: boolean } | null>(null);
   useEffect(() => {
-    if (!enabled || !online || details.has(key)) return;
+    if (!enabled || !online || fresh(key)) return;
     let alive = true;
     auth.apiGet<ArchivedOccurrence>(`/api/v1/calendar/occurrences/${encodeURIComponent(id)}`).then(
       (o) => {
         details.set(key, o);
+        loadedIn.set(key, now);
         if (alive) bump();
       },
       (e: unknown) => {
         if (e instanceof ApiError && e.status === 404) {
           details.set(key, null);
+          loadedIn.set(key, now);
           if (alive) bump();
         } else if (alive) setFailed({ key, offline: e instanceof ApiError && e.status === 0 });
       },
@@ -210,7 +248,7 @@ export function useArchivedOccurrence(id: string, enabled: boolean): { occurrenc
     return () => {
       alive = false;
     };
-  }, [auth, enabled, online, key, id]);
+  }, [auth, enabled, online, key, id, now]);
   if (!enabled) return { occurrence: null, state: 'none' };
   if (details.has(key)) {
     const o = details.get(key) ?? null;
