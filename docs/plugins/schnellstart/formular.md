@@ -66,7 +66,7 @@ python3 scripts/plugin.py pack ~/mein-formular
 
 ## 6. Ausprobieren
 
-Lade clubforge neu. Unter **Apps** steht jetzt „Sommerfest“: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und im Profil.
+Lade clubforge neu. Unter **Apps** steht jetzt „Sommerfest“: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und unter **Ich › Dein Verein**.
 
 1. Mit dem zweiten Konto: **Apps › Sommerfest**. In der Handy-App tippst du dort auf **Im Browser öffnen**.
 2. **Weiter zum Formular**. clubforge fragt „Sommerfest möchte wissen, wer du bist“. **Zustimmen**. Das Plugin bekommt nur eine Kennung, nicht den

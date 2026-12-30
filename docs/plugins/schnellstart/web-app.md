@@ -63,7 +63,7 @@ python3 scripts/plugin.py pack ~/mein-brett
 
 ## 5. Ausprobieren
 
-1. Lade clubforge neu und öffne **Schwarzes Brett** unter **Apps**: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und im Profil.
+1. Lade clubforge neu und öffne **Schwarzes Brett** unter **Apps**: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und unter **Ich › Dein Verein**.
    **Erwartet:** „Noch kein Eintrag.“ und ein leeres Formular in den Farben deines Vereins.
 2. Titel eingeben und **Eintragen**.
    **Erwartet:** „Schwarzes Brett: Eingetragen“, der Eintrag steht in der Liste. Einen Knopf zum Löschen gibt es noch nicht: Die Seite weiß nicht, dass

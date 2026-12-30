@@ -34,7 +34,8 @@ Vier Fragen entscheiden nacheinander. Jede prüft der Server.
 4. **Darf die Person das selbst?** Über die Brücke sieht eine Seite nie mehr als das Mitglied, das sie geöffnet hat. Bei Sammlungen gelten die
    [Lese- und Schreibkreise](referenz/sammlungen.md#wer-liest-und-schreibt).
 
-Private Gruppen und Termine nur für sie sieht kein Plugin, auch nicht, wenn die Person Mitglied ist.
+Private Gruppen und Termine nur für sie sieht kein Plugin, auch nicht, wenn die Person Mitglied ist. Einzige Ausnahme ist ein
+[Plugin für eine einzelne Gruppe](#plugin-für-eine-einzelne-gruppe).
 
 ### Rechte
 
@@ -95,8 +96,8 @@ liegen auf den Geräten aller, die den Besitzer sehen. Die App blendet sie ohne 
 
 ## Plugin für eine einzelne Gruppe
 
-Mit `"private_group": true` im Manifest gehört das Plugin zu genau einer Gruppe, die auch privat sein darf. Der Admin wählt sie bei der Freigabe; zur Wahl stehen nur
-Gruppen, in denen der Admin selbst ist. Danach gilt:
+Mit `"private_group": true` im Manifest gehört das Plugin zu genau einer Gruppe, die auch privat sein darf. Der Admin wählt sie bei der Freigabe; private Gruppen stehen nur
+zur Wahl, wenn der Admin selbst Mitglied ist. Danach gilt:
 
 - Nur Mitglieder der Gruppe sehen und öffnen das Plugin. Wer sie verlässt, verliert den Zugang.
 - Alle Sammlungen haben `owner: "rudel"`, sind nur online verfügbar und hängen an dieser Gruppe. Eine andere erreicht das Plugin nicht.
@@ -132,7 +133,7 @@ dort anlegen und ändern, wo eine ausgewählte Gruppe beteiligt ist:
 | `member` | an sich selbst: Mitglieder ausgewählter Gruppen, außerdem wer über eine Rolle schreibt. Der Dienst: an Mitgliedern ausgewählter Gruppen |
 
 Lesen und Löschen beschränkt das nicht, ebenso wenig Benachrichtigungen: Termine, Mitglieder und Webhooks bekommt der Dienst im Rahmen seiner Rechte aus dem
-ganzen Verein. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung bestehen. Was erlaubt ist, liest der Dienst in `groups` von `GET /plugin`: `null` heißt ohne Beschränkung.
+ganzen Verein. Ausnahmen: Zusagen und Anwesenheit einzelner Personen, eigene Termine und der Chat gehen überhaupt nur mit ausgewählten Gruppen und nur dort. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung bestehen. Was erlaubt ist, liest der Dienst in `groups` von `GET /plugin`: `null` heißt ohne Beschränkung.
 
 **Zeig nicht mehr als die App.** Mit `events:read` bekommt der Dienst auch Termine, die nur für einzelne, nicht private Gruppen sind; `rudel_ids` nennt sie. Schreibt er so
 einen Termin in eine Karte für den ganzen Verein, lesen ihn alle. clubforge verhindert das nicht, der Dienst muss filtern:
@@ -214,6 +215,7 @@ Weitet ein Update nichts aus, ist es nach dem Hochladen sofort aktiv. Sonst wart
 - das erste Web-Paket, ein neuer, geänderter oder entfernter Dienst, neue `connect_hosts` oder `egress_hosts`,
 - neue Sammlungen, ein anderer Besitzer, größere Lese- oder Schreibkreise, `sync` von `false` auf `true`,
 - neue Einstellungen mit `page: true` und neue Rollen in `stats.visible_to`,
+- ein geändertes `private_group`, eine neue oder geänderte Verknüpfung (`link`) einer Sammlung, neue oder geänderte `checks`,
 - neue oder geänderte Werkzeuge für Assistenten (`tools`), auch wenn sich nur die Beschreibung ändert.
 
 clubforge behält die aktive, die vorige und die wartende Fassung. Mit **Zurück zu …** dreht der Admin ein Update zurück; Daten ändert das nicht. Darf die vorige mehr als die aktive, braucht auch das eine Freigabe. Eine schon offene Seite
