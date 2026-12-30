@@ -2,11 +2,16 @@
 # Nach kern.yaml. Alles bei offener Tastatur: Weder Eingabefeld noch Knopf dürfen darunter liegen.
 appId: ${APP_ID || "org.clubforge.app"}
 env:
-  PERSON: ${PERSON || "Tom"}
+  # Mia hat im frischen Testverein nur mit Ole eine Direktnachricht
+  PERSON: ${PERSON || "Ole"}
 ---
 - runFlow: bausteine/start.yaml
 - evalScript: ${output.id = Date.now()}
 - runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://chats"}}
+# Die Unterhaltung steht weit oben: erst auf die Liste warten, sonst wird sie überscrollt
+- extendedWaitUntil:
+    visible: {id: chat-title}
+    timeout: 20000
 - scrollUntilVisible: {element: {id: chat-title, text: "${PERSON}"}, centerElement: true, timeout: 40000}
 - tapOn: {id: chat-title, text: "${PERSON}"}
 - extendedWaitUntil:
