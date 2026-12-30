@@ -58,8 +58,12 @@ Aktuelle Version: **0.9.1**. Was sich ändert, steht im [CHANGELOG](CHANGELOG.md
 
 - **Verwaltung** im Browser: Module, Begriffe, Farben und Logo, Infoseiten, Protokoll aller Admin-Aktionen
 - **Anmeldung ohne Passwort** per Link oder Code aus der Mail, dazu Google, Microsoft oder ein
-  [eigener Anbieter](docs/betrieb/anmeldung.md) (OIDC)
-- **Mitglieder abgleichen** mit easyVerein oder einer CSV-Datei
+  [eigener Anbieter](docs/betrieb/anmeldung.md) (OIDC). Ein zweiter Schritt mit Passkey oder Authenticator-App ist für
+  Vereins-Admins Pflicht
+- **Mitglieder abgleichen** mit easyVerein oder einer CSV-Datei, Gruppen und Rollen auf Wunsch mit
+  [Google-Gruppen](docs/betrieb/google-gruppen.md)
+- **Termine nach außen zeigen:** auf der [eigenen Website](docs/betrieb/website-kalender.md) oder einem
+  [Bildschirm im Vereinsheim](docs/betrieb/bildschirm.md), ohne Namen von Mitgliedern
 - **Moderation:** Meldungen, Wortfilter, Bilder erst nach Freigabe, Schreibsperre, Verhaltensregeln
 - **Diagnose:** Mitglieder melden Fehler aus der App und sehen vorher, was sie senden; dazu Versionen im Einsatz
 
@@ -69,8 +73,9 @@ Aktuelle Version: **0.9.1**. Was sich ändert, steht im [CHANGELOG](CHANGELOG.md
 |---|---|
 | Anwesenheit abhaken | Modul „Anwesenheit“ |
 | Live-Standort im Chat, befristet und nur bei offener App | Modul „Live-Standort“, am besten mit [Karten](docs/betrieb/karten.md) |
-| [Plugins](docs/plugins/README.md), [Dienstkonten und Webhooks](docs/api/integration.md) | Modul „Integrationen“. Eigene Seiten eines Plugins öffnen sich nur im Browser und über ihren Link |
+| [Plugins](docs/plugins/README.md), [Dienstkonten und Webhooks](docs/api/integration.md) | Modul „Integrationen“. Seiten mit eigenem Code öffnen sich in den Apps über einen Knopf im Browser |
 | [Eigene Programme](docs/api/persoenlich.md) und [Assistenten (MCP)](docs/mcp/README.md) | Modul „Zugriff für Programme“. Sie handeln im Namen einer Person und sehen nie mehr als sie |
+| [Eigene Apps mit der Vereinsanmeldung](docs/apps/README.md) | Modul „Apps“ |
 | [Google-Kalender](docs/betrieb/google-kalender.md) | Modul „Google-Kalender“ und ein Google-Dienstkonto |
 | [Google Drive](docs/betrieb/google-drive.md) für Pläne als PDF | Modul „Google Drive“ und ein Google-Konto des Vereins |
 | [Bilder, Dateien und GPX-Strecken](docs/betrieb/anhaenge.md) | S3-kompatiblen Speicher |
