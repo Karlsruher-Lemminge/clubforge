@@ -81,7 +81,7 @@ sudo --preserve-env=CF_SMTP_PASSWORD bash install.sh \
       <p class="lead">Five steps. The server pulls a finished image and builds nothing; the first start (certificate, sync) takes a few minutes.</p>
     </div>
     <ol class="roadmap">
-      <li class="done"><small>1</small><strong>Rent a server</strong><span>4 GB of memory. At Hetzner from about 5 € a month. For clubs in the EU, pick a location there. Clubs whose members are in the US can use Ashburn or Hillsboro (AMD cloud only; CAX11 is not available).</span></li>
+      <li class="done"><small>1</small><strong>Rent a server</strong><span>4 GB of memory. At Hetzner from about 7 € a month. For clubs in the EU, pick a location there. Clubs whose members are in the US can use Ashburn or Hillsboro (AMD cloud only; CAX11 is not available).</span></li>
       <li class="done"><small>2</small><strong>Set two names</strong><span><code>app.</code> and <code>sync.</code> on your domain point at the server’s IP address.</span></li>
       <li class="done"><small>3</small><strong>Install</strong><span>Installer over SSH, cloud-init, or an OpenTofu template for Hetzner, AWS, or Google Cloud.</span></li>
       <li class="done"><small>4</small><strong>Sign in the first person</strong><span>The installer prints a sign-in link for the first admin, valid for 15 minutes. After that, the link comes by email.</span></li>
@@ -116,10 +116,10 @@ sudo --preserve-env=CF_SMTP_PASSWORD bash install.sh \
   <div class="wrap">
     <div class="sec-head">
       <h2>What it costs</h2>
-      <p class="lead">Rough figures, as of autumn 2026. Check prices with the provider before you order.</p>
+      <p class="lead">Rough figures, as of December 2026. Check prices with the provider before you order.</p>
     </div>
     <div class="grid">
-      <div class="card"><h3>Hetzner Cloud</h3><p>CAX11 or CX22: about 4 to 6 € a month. The main path. The small ARM server (CAX11) and the Intel server (CX22) run in Falkenstein, Nuremberg, and Helsinki. AMD cloud servers are also available in Ashburn (Virginia), Hillsboro (Oregon), and Singapore. Object Storage exists only in Germany and Finland, so a server in the US or Singapore still stores files and backups in an EU bucket, or the club uses AWS or GCS. For clubs in the EU, the European locations remain the recommendation. For clubs whose members are in the US, Ashburn or Hillsboro is the nearer choice: CAX11 is not available there (AMD types only), and US law applies. That is not “GDPR by default”. Included traffic is smaller outside the EU; check the current price list.</p></div>
+      <div class="card"><h3>Hetzner Cloud</h3><p>CAX11 or CX23: about 7 to 8 € a month. The main path. The small ARM server (CAX11) and the Intel server (CX23) run only in Germany and Finland; the Hetzner console shows what is available right now. AMD cloud servers are also available in Ashburn (Virginia), Hillsboro (Oregon), and Singapore. Object Storage exists only in Germany and Finland, so a server in the US or Singapore still stores files and backups in an EU bucket, or the club uses AWS or GCS. For clubs in the EU, the European locations remain the recommendation. For clubs whose members are in the US, Ashburn or Hillsboro is the nearer choice: CAX11 is not available there (AMD types only), and US law applies. That is not “GDPR by default”. Included traffic is smaller outside the EU; check the current price list.</p></div>
       <div class="card"><h3>AWS</h3><p>EC2 t4g.medium with an Elastic IP: about 25 to 35 € a month, Frankfurt region.</p></div>
       <div class="card"><h3>Google Cloud</h3><p>e2-medium with a static IP: about 25 to 35 € a month, Frankfurt region.</p></div>
       <div class="card"><h3>Other</h3><p>A domain is about 10 to 15 € a year. The certificate and the software cost nothing.</p></div>

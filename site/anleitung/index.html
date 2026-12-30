@@ -62,7 +62,7 @@
 </div>
 
 <h2 id="vorbereiten">1. Vorbereiten</h2>
-<p>Ein frischer Server mit Debian 12/13 oder Ubuntu 24.04 (x86_64 oder arm64), mindestens 2 vCPU, 4 GB Arbeitsspeicher und 40 GB Platte, mit fester IPv4-Adresse und Standort in der EU. Bei Hetzner reicht ein CAX11 oder CX22. Den Vertrag zur Auftragsverarbeitung schließt ihr in der Konsole des Anbieters ab.</p>
+<p>Ein frischer Server mit Debian 12/13 oder Ubuntu 24.04 (x86_64 oder arm64), mindestens 2 vCPU, 4 GB Arbeitsspeicher und 40 GB Platte, mit fester IPv4-Adresse und Standort in der EU. Bei Hetzner reicht ein CAX11 oder CX23. Den Vertrag zur Auftragsverarbeitung schließt ihr in der Konsole des Anbieters ab.</p>
 <p>Vorher im Verein entscheiden:</p>
 <ul>
 <li><strong>Die zwei Namen</strong> für App und Synchronisation. Ein Wechsel nach der Installation geht ohne Datenverlust, meldet aber alle Geräte ab, und installierte Apps brauchen eine Weiterleitung vom alten Namen.</li>
@@ -166,7 +166,7 @@ color_dark    = "#0a2a14"
 color_accent  = "#88ccaa"
 admin_first   = "Vera"
 admin_last    = "Vorstand"</pre>
-<p>Ohne <code>ssh_allowed_cidrs</code> ist SSH aus dem ganzen Internet erreichbar. Standard ist ein CAX11 (arm64) in Falkenstein; <code>server_type = "cx22"</code> nimmt Intel, <code>location</code> auch <code>nbg1</code> oder <code>hel1</code>. Optional: <code>server_backups = true</code> (Images des ganzen Servers von Hetzner, +20 %; ersetzt nicht das verschlüsselte Backup) und <code>volume_size_gb</code> für ein Zusatz-Volume.</p>
+<p>Ohne <code>ssh_allowed_cidrs</code> ist SSH aus dem ganzen Internet erreichbar. Standard ist ein CAX11 (arm64) in Falkenstein; <code>server_type = "cx23"</code> nimmt Intel, <code>location</code> auch <code>nbg1</code> oder <code>hel1</code>. Optional: <code>server_backups = true</code> (Images des ganzen Servers von Hetzner, +20 %; ersetzt nicht das verschlüsselte Backup) und <code>volume_size_gb</code> für ein Zusatz-Volume.</p>
 <h3>Erst die feste IP, dann DNS</h3>
 <p>Damit die Namen beim ersten Start schon auflösen, entsteht die IP zuerst:</p>
 <pre>tofu init

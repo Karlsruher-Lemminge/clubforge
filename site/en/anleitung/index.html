@@ -62,7 +62,7 @@
 </div>
 
 <h2 id="vorbereiten">1. Prepare</h2>
-<p>A fresh server with Debian 12/13 or Ubuntu 24.04 (x86_64 or arm64), at least 2 vCPUs, 4 GB of RAM, and a 40 GB disk, with a fixed IPv4 address and located in the EU. At Hetzner, a CAX11 or CX22 is enough. Sign the data processing agreement in your provider's console.</p>
+<p>A fresh server with Debian 12/13 or Ubuntu 24.04 (x86_64 or arm64), at least 2 vCPUs, 4 GB of RAM, and a 40 GB disk, with a fixed IPv4 address and located in the EU. At Hetzner, a CAX11 or CX23 is enough. Sign the data processing agreement in your provider's console.</p>
 <p>Decide within the club beforehand:</p>
 <ul>
 <li><strong>The two names</strong> for the app and sync. Changing them after the installation loses no data, but it signs out every device, and installed apps need a redirect from the old name.</li>
@@ -166,7 +166,7 @@ color_dark    = "#0a2a14"
 color_accent  = "#88ccaa"
 admin_first   = "Vera"
 admin_last    = "Board"</pre>
-<p>Without <code>ssh_allowed_cidrs</code>, SSH is open to the whole internet. The default is a CAX11 (arm64) in Falkenstein; <code>server_type = "cx22"</code> picks Intel, and <code>location</code> can also be <code>nbg1</code> or <code>hel1</code>. Optional: <code>server_backups = true</code> (images of the whole server by Hetzner, +20 %; no substitute for the encrypted backup) and <code>volume_size_gb</code> for an extra volume.</p>
+<p>Without <code>ssh_allowed_cidrs</code>, SSH is open to the whole internet. The default is a CAX11 (arm64) in Falkenstein; <code>server_type = "cx23"</code> picks Intel, and <code>location</code> can also be <code>nbg1</code> or <code>hel1</code>. Optional: <code>server_backups = true</code> (images of the whole server by Hetzner, +20 %; no substitute for the encrypted backup) and <code>volume_size_gb</code> for an extra volume.</p>
 <h3>Fixed IP first, then DNS</h3>
 <p>So that the names already resolve on first boot, the IP is created first:</p>
 <pre>tofu init

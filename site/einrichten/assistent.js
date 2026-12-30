@@ -355,6 +355,7 @@
       var data = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (!data) return;
       if (!data.v) delete data.version;  // Stand vor 0.8.1: womöglich nur die damalige Vorgabe
+      if (data.server_type === 'cx22') data.server_type = 'cx23';  // Nachfolger, CX22 ist seit 2026 nicht mehr bestellbar
       Object.keys(data).forEach(function (k) {
         if (k === 'route') { var r = form.querySelector('input[name="route"][value="' + data[k] + '"]'); if (r) r.checked = true; }
         else if ($(k) && $(k).type === 'checkbox') $(k).checked = !!data[k];
