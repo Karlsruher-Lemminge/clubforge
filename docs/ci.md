@@ -27,7 +27,7 @@ Actions-Minuten sind in privaten Repos und Forks begrenzt. Schnelle Prüfungen l
 |---|---|---|
 | Push in einen Pull Request | `ci`: `checks` und, wenn App oder Pakete geändert sind, `app` | 5 |
 | Vor dem Mergen: Label `server-tests` | `server` | 30 bis 45 |
-| App geändert, vor einem Release: Label `app-tests` oder von Hand | `app`: APK bauen, Abläufe auf Handy und Tablet | noch nicht gemessen |
+| App geändert, vor einem Release: Label `app-tests` oder von Hand | `app`: APK bauen, Abläufe auf Handy und Tablet | rund 40 min: APK 10 min, danach gleichzeitig Handy 26 min und Tablet 28 min |
 | Push auf `main` | `ci`: nur `checks` | 1 |
 | Vor einem Release: `full` von Hand auf `main`, sonst beim Tag | `server` und `e2e` | 60 bis 90 |
 
