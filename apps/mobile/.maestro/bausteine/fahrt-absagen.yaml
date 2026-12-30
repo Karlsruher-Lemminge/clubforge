@@ -1,0 +1,13 @@
+# Eigene Fahrt am offenen Termin absagen
+appId: ${APP_ID || "org.clubforge.app"}
+---
+- scrollUntilVisible: {element: {id: "ride-cancel-[0-9a-f]{8}-.*"}, centerElement: true}
+- tapOn: {id: "ride-cancel-[0-9a-f]{8}-.*"}
+- extendedWaitUntil:
+    visible: {id: ride-cancel-reason}
+    timeout: 5000
+- takeScreenshot: absagen
+- tapOn: {id: ride-submit}
+- extendedWaitUntil:
+    notVisible: {id: "ride-cancel-[0-9a-f]{8}-.*"}
+    timeout: 20000

@@ -4,6 +4,7 @@
  * alle der Unterhaltung). Sie ändert sich, während die Ansicht offen ist: Gelöschtes und Gemeldetes fällt heraus, ältere
  * Bilder kommen vorn dazu.
  */
+import { StatusBar } from 'expo-status-bar';
 import { dateLocale, fmtDayLong, fmtTime } from '@clubforge/core';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, Image, PanResponder, Platform, Pressable, View, type ViewStyle } from 'react-native';
@@ -188,6 +189,7 @@ export function ImageViewer({ att: first, list, onClose }: { att: AttachmentRow;
   return (
     <AppModal transparent animationType="fade" onRequestClose={onClose} visible>
       <View testID={video ? 'video-viewer' : 'image-viewer'} style={{ flex: 1, backgroundColor: NATIVE ? '#000' : 'rgba(0,0,0,0.9)', padding: 12, paddingLeft: 12 + insets.left, paddingRight: 12 + insets.right, paddingTop: 12 + insets.top, paddingBottom: 12 + insets.bottom, gap: 6 }}>
+        {NATIVE ? <StatusBar style="light" /> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {/* Beim Blättern sagt der Screenreader das neue Bild an */}
           <View testID="image-viewer-title" accessibilityLiveRegion="polite" style={{ flex: 1 }}>

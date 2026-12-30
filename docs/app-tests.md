@@ -1,13 +1,14 @@
 # Android-App bauen und testen
 
-Die CI prüft Server und Web. Die Android-App testen wir vorerst von Hand: APK bauen, Emulator starten, Abläufe laufen
-lassen. Auf jedem Rechner gilt derselbe Weg, weil die drei Teile nichts voneinander wissen:
+Die normale CI prüft Server und Web. Die Android-App prüfen die Abläufe hier: auf dem eigenen Rechner (APK bauen, Emulator
+starten, Abläufe laufen lassen) oder auf GitHub mit dem Label `app-tests` ([CI](ci.md)). Auf jedem Rechner gilt derselbe Weg, weil die Teile nichts voneinander wissen:
 
 | Teil | Was er kennt |
 |---|---|
 | Abläufe für [Maestro](https://docs.maestro.dev/), `apps/mobile/.maestro/` | nur Bedienelemente der App (`testID`) |
 | `scripts/app-test.sh` | ein Gerät (`adb`), eine APK, eine Serveradresse, ein Zertifikat |
-| `scripts/app-emulator.sh` | den Rechner: Linux mit KVM, auch WSL2 |
+| `scripts/app-emulator.sh` | den Rechner: Linux mit KVM, auch WSL2, oder macOS mit Apple-Chip |
+| `scripts/app-test-control.py` | die zweite Person und das Netz: startet `app-test.sh` selbst |
 
 ## Einrichten
 
@@ -18,6 +19,9 @@ export ANDROID_HOME=~/Android/Sdk
 sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64"
 sudo usermod -aG kvm $USER     # nur Linux, danach neu anmelden
 ```
+
+Auf dem Mac heißt das System-Image `system-images;android-34;google_apis;arm64-v8a`. `app-test.sh` braucht dort eine
+neuere Bash (`brew install bash`), weil macOS nur Version 3.2 mitbringt.
 
 Das System-Image muss `google_apis` sein. `google_apis_playstore` erlaubt keinen Root-Zugriff, und ohne ihn nimmt der
 Emulator das Testzertifikat nicht an. Platform, Build-Tools und NDK lädt Gradle beim ersten Build selbst.
@@ -53,9 +57,9 @@ sich mit dem Code aus der Mail an und liest ihn aus Mailpit. Dafür muss Mailpit
 docker compose -f deploy/compose.yaml --profile tools up -d mailpit
 MAILPIT=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' clubforge-mailpit-1)
 
-scripts/app-emulator.sh                  # Android 14; --api 36 für Android 16
+scripts/app-emulator.sh                  # Android 14; --api 36 für Android 16, --tablet für ein Tablet
 scripts/app-test.sh --apk apps/mobile/android/app/build/outputs/apk/release/app-release.apk \
-  --host clubforge.localhost:8443 --ca rootCA.pem --local --mailpit "http://$MAILPIT:8025"
+  --host clubforge.localhost:8443 --ca rootCA.pem --local --mailpit "http://$MAILPIT:8025" alle
 scripts/app-emulator.sh --stop
 ```
 
@@ -66,9 +70,11 @@ beide; der Server braucht dann ein öffentlich gültiges Zertifikat.
 
 Screenshots und Protokolle liegen in `reports/app/`. Alle Optionen: `scripts/app-test.sh --help`.
 
-**macOS und Windows:** Emulator aus Android Studio mit demselben System-Image nehmen (Mac: `arm64-v8a`), der Rest
-bleibt gleich. Container-Adressen sind dort vom Rechner aus nicht erreichbar, der Port von Mailpit muss deshalb
-veröffentlicht sein.
+`alle` steht für alle Abläufe, die mit einem Verein auskommen, rund 25 Minuten; ohne Namen läuft nur `kern`. Handy und
+Tablet nacheinander prüfen, nie zwei Emulatoren zugleich.
+
+**macOS:** Docker Desktop gibt Container-Adressen nicht an den Rechner weiter, der Port von Mailpit muss dort
+veröffentlicht sein. **Windows:** Emulator aus Android Studio mit demselben System-Image nehmen.
 
 **iPhone und iPad im Simulator:** Die Abläufe sind dieselben, `app-test.sh` kann nur Android. Aufruf, Zertifikat und
 bekannte Fallen stehen in [apps/mobile/.maestro/README.md](../apps/mobile/.maestro/README.md). Push, Kamera und
@@ -79,8 +85,17 @@ Hintergrund prüft nur ein echtes Gerät.
 | Datei | Inhalt |
 |---|---|
 | `kern.yaml` | Verein verbinden, anmelden, absagen und zusagen, App neu starten, Chat-Nachricht senden |
-| `termin-anlegen.yaml` | Termin mit Uhrzeit, Ort, Gruppe und Gästen anlegen, zusagen, Gast eintragen |
+| `termin-anlegen.yaml` | Termin mit Uhrzeit, Ort, Gruppe und Gästen anlegen, zusagen, Gast eintragen, absagen |
+| `kalender.yaml` | Woche blättern, Monat, Liste, Filter, Termin öffnen und zurück |
+| `chat.yaml` | senden, antworten, reagieren, Bild anhängen und ansehen, Umfrage anlegen und abstimmen |
+| `mitfahrt.yaml` | Mitfahrt anbieten und absagen |
+| `neuigkeiten.yaml` | Neuigkeit schreiben, reagieren, kommentieren, löschen |
+| `suche.yaml` | Person finden und öffnen, kein Treffer |
+| `profil.yaml` | hell und dunkel, Sprache, Glocke, Benachrichtigungen |
+| `zurueck.yaml` | nur Android: Zurück-Taste nach Kaltstart über einen Link, Rückfrage bei Entwürfen |
+| `offline.yaml` | nur Android mit `--local`: Zusage ohne Netz, Platz inzwischen weg (mit und ohne Warteliste, App beendet), Termin abgesagt, Anmeldeschluss vorbei |
 | `abmelden.yaml` | abmelden, falscher Code, wieder anmelden |
+| `verwaltung.yaml` | als Admin anmelden, Mitglieder, Module, System, Protokoll; ändert nichts |
 | `rundgang.yaml` | Bilder der Hauptseiten hochkant und quer, zum Ansehen |
 | `verein-hinzufuegen.yaml` | zweiten Verein verbinden, nach `kern` |
 | `verein-wechseln.yaml` | zwischen beiden wechseln, Deep Links |
@@ -100,6 +115,12 @@ Beim Schreiben neuer Abläufe:
 - Elemente über ihre `testID` ansprechen, nicht über Texte. Fehlt eine, in der App ergänzen.
 - Vorgaben für Variablen als `${NAME || "wert"}` schreiben. Ein fester Wert unter `env:` überschreibt sonst den beim
   Aufruf übergebenen.
+- Eigene Einträge eindeutig benennen (`Date.now()`), sonst trifft der nächste Lauf die alten.
+- Was eine zweite Person tun muss, ruft `bausteine/steuern.js` bei `app-test-control.py` ab (Trainer:in, zweites Mitglied,
+  Netz trennen).
+- `text` unterscheidet nicht zwischen Groß- und Kleinschreibung: „Dabei“ trifft auch „5 dabei“, `(?-i:Dabei)` nicht.
 - Auf ein Element warten (`extendedWaitUntil`), nie feste Pausen.
 - Die Tastatur offen lassen. Verdeckt sie einen Knopf, ist das ein Fehler der App.
+- Je Adresse schickt der Server höchstens drei Anmelde-Mails in 15 Minuten und zehn am Tag. `kern`, `abmelden` und
+  `verwaltung` brauchen je eine, `offline` je eine für die beiden anderen Personen.
 - E2E, pytest und diese Abläufe nie gleichzeitig: Sie benutzen dieselben Testpersonen.
