@@ -57,7 +57,8 @@ clubforge meldet deinem [Dienst](dienst.md), wenn etwas geschieht. Dazu schickt 
 | `PluginUninstalled` | Plugin entfernt | – | ja | `slug` |
 <!-- Ende erzeugt -->
 
-„Kommt ohne Eintrag“ heißt: Der Dienst bekommt es immer, denn er muss darauf Daten löschen oder neu laden. `person` ist die Kennung oder `null`, wenn die Person nicht zugestimmt hat.
+„Kommt ohne Eintrag“ heißt: Der Dienst bekommt es immer, denn er muss darauf Daten löschen oder neu laden. `person` ist die Kennung oder `null`. Sie steht da, wenn die Person zugestimmt hat oder
+dem Plugin mit diesem Ereignis selbst etwas geschickt hat: mit einem Knopf, einem Formular der App oder einer Frage im Chat. Nimmt sie das zurück oder darf sie das Plugin nicht mehr nutzen, ist es `null`.
 
 Hat der Dienst die Änderung selbst ausgelöst, etwa mit [`PUT /events/{key}`](dienst.md#eigene-termine), steht in `data` zusätzlich `by_self: true`.
 Übergehe diese Meldungen, sonst antwortet er endlos auf sich selbst.
@@ -73,11 +74,11 @@ Die Person hat dem Plugin damit selbst etwas geschickt.
 
 ### `ExtensionSubmitted`
 
-Jemand hat einen Datensatz angelegt oder geändert. `person` steht nur da, wenn `plugin` in `read` der Sammlung steht. Was der Dienst selbst schreibt, wird nicht gemeldet.
+Jemand hat einen Datensatz angelegt oder geändert. `person` steht nur da, wenn `plugin` in `read` der Sammlung steht und die Person zugestimmt oder ein Formular der App benutzt hat. Was der Dienst selbst schreibt, wird nicht gemeldet.
 
 ### `ExtensionDeleted`
 
-Jemand hat einen Datensatz gelöscht. Lösche deine Kopie.
+Jemand hat einen Datensatz gelöscht. Lösche deine Kopie. Für `person` gilt dasselbe wie bei `ExtensionSubmitted`.
 
 ### `ConsentRevoked`
 

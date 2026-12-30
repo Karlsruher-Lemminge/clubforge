@@ -39,7 +39,7 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | PUT | `/member-source` | Ganze Mitgliederliste liefern (`members:sync`) | – |
 | GET | `/member-source/{run_id}` | Stand einer eigenen Lieferung (`members:sync`) | – |
 | GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
-| GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text) | `limit`, `cursor` |
+| GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (`news:read:text`) | `limit`, `cursor` |
 | POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
 | GET | `/occurrences/{occurrence_id}` | Ein einzelner Termin (`events:read`) | – |
 | GET | `/plugin` | Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen | – |
@@ -61,7 +61,7 @@ In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
 - **`GET /events` nennt auch Termine einzelner Gruppen.** Sie stehen in `rudel_ids`; ist es leer, ist der Termin für alle. Was der ganze Verein liest, darf nur Termine
   mit leerem `rudel_ids` nennen ([warum](../datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 - **`GET /changes` ist für Dienstkonten ohne Plugin.** Ein Plugin bekommt dort `403 plugin_account`; nimm [Webhooks](webhooks.md).
-- Ist das Plugin abgeschaltet, antwortet jeder Aufruf mit `token_revoked`.
+- Ist das Plugin abgeschaltet, antwortet jeder Aufruf mit `token_revoked`. Ist das Modul **Integrationen** aus, kommt `404 not_found`.
 
 ## Eigenes Plugin
 
@@ -79,7 +79,7 @@ In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
   ],
   "settings": { "ansprechpartner": "Mia Beispiel", "api_key": "…" },
   "groups": null,
-  "token_expires_at": "2027-10-15T09:00:00.000Z"
+  "token_expires_at": "2027-10-15T09:00:00.123456+00:00"
 }
 ```
 
@@ -102,7 +102,7 @@ curl -X PUT -H "Authorization: Bearer $CLUBFORGE_TOKEN" -H "Content-Type: applic
   https://verein.example.org/api/v1/integration/ext/beispiel/ui.card/heute
 ```
 
-- `type` ist einer der [Anzeige-Bausteine](stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) oder ein eigener Name für Daten, die nur du auswertest. Beides liegt auf den Geräten aller, die den Besitzer sehen: nichts Vertrauliches hineinschreiben.
+- `type` ist einer der [Anzeige-Bausteine](stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) oder ein eigener Name für Daten, die nur du auswertest. Andere Namen mit `ui.` am Anfang lehnt der Server ab. Beides liegt auf den Geräten aller, die den Besitzer sehen: nichts Vertrauliches hineinschreiben.
 - `owner_id` fehlt genau bei `club`. Bei `member` ist es die Kennung.
 - Hat der Admin das Plugin auf Gruppen beschränkt, geht `club` nicht (`invalid_owner`).
 - Der Name einer Sammlung ist als `type` gesperrt (`use_records`).
@@ -178,7 +178,7 @@ Für Plugins gilt außerdem:
 |---|---|---|
 | `title` | ja | höchstens 80 Zeichen |
 | `body` | nein | höchstens 300 Zeichen |
-| `url` | nein | Pfad in der App, beginnt mit `/` |
+| `url` | nein | Pfad in der App, höchstens 200 Zeichen, beginnt mit `/`; nicht unter `/plugins`, `/api` und `/join` |
 | `audience` | statt `to` | `club` oder `rudel` |
 | `rudel_ids` | genau bei `rudel` | 1 bis 20 nicht private Gruppen |
 
@@ -267,7 +267,7 @@ ansprechen. Nachrichten von Plugins lösen nie `BotMentioned` aus, damit sich zw
 - **Es fehlen Personen, ohne dass es dasteht.** Dabei ist nur, wer in einer freigegebenen Gruppe ist, das Plugin nutzen darf und den Zu- und Absagen eigens zugestimmt hat, beim ersten Öffnen oder unter „Ich › Plugins“. Für Summen nimm die Zahlen aus `GET /events`.
 - **Ersetze bei dir immer den ganzen Zeitraum.** Wer widerruft oder die Gruppe verlässt, fehlt beim nächsten Abruf; lösche dann, was du gespeichert hast.
 - `restricted` nennt Termine, zu denen du keine Antworten bekommst: Ihre Teilnehmerliste sehen nur Verantwortliche, oder sie gehen auch an eine private Gruppe. Welcher Grund es ist, steht nicht dabei.
-- Höchstens 62 Tage je Anfrage, ohne Angabe die nächsten 30. Mit `occurrence_id` fragst du nur einen Termin ab.
+- Höchstens 62 Tage je Anfrage, ohne Angabe die nächsten 30. Eine Antwort enthält bis zu 500 Zusagen; mit `cursor=<next_cursor>` geht es weiter. Mit `occurrence_id` fragst du nur einen Termin ab.
 - Einmal je Stunde steht der Abruf im Protokoll des Vereins.
 
 Der Webhook [`CommitmentChanged`](webhooks.md#commitmentchanged) nennt auch mit diesem Recht keine Person. Er sagt dir, wann sich ein Abruf lohnt.
@@ -286,7 +286,7 @@ das Modul Anwesenheit nutzen, sonst kommt `403 module_disabled`.
 }
 ```
 
-- Es gelten dieselben Regeln wie bei den [Zusagen](#zusagen-lesen): eigene Zustimmung, freigegebene Gruppe, nie bei eingeschränkter Teilnehmerliste, höchstens 62 Tage je Anfrage.
+- Es gelten dieselben Regeln wie bei den [Zusagen](#zusagen-lesen): eigene Zustimmung, freigegebene Gruppe, nie bei eingeschränkter Teilnehmerliste, höchstens 62 Tage je Anfrage und 500 Einträge je Antwort.
 - Ohne Angabe bekommst du die letzten 30 Tage.
 - **Wer fehlt, war nicht unbedingt abwesend.** Die Person kann auch nicht eingetragen sein oder nicht zugestimmt haben. Die Antwort unterscheidet das nicht.
 - In der App sehen die Anwesenheit nur die Person selbst, Verantwortliche und Vereins-Admins. Zeig sie auch bei dir nicht mehr Leuten.
@@ -335,7 +335,7 @@ Die Seite holt mit [`identity.token`](bruecke.md#identitytoken) ein Token und sc
 | `exp` | Gültig bis, Unix-Zeit in ganzen Sekunden, fünf Minuten nach `iat` | – |
 | `name` | Anzeigename | `identity:name` |
 | `roles` | Rollen im Plugin, auch `club_admin` | `identity:roles` |
-| `groups` | IDs der nicht privaten Gruppen | `identity:roles` |
+| `groups` | IDs ihrer Gruppen, ohne private, archivierte und „Alle Mitglieder“ | `identity:roles` |
 | `member_id` | Mitglieds-ID | `members:read` |
 | `external_id` | Kennung aus der Mitgliederverwaltung oder `null` | `members:external_id` |
 
@@ -365,6 +365,7 @@ Der Dienst muss Anfragen aus dem Rahmen erlauben: auf `OPTIONS` antworten und `A
 ## Zugang wechseln
 
 - Unter **Verwaltung › Plugins** erzeugt der Admin ein neues Token. Das alte gilt noch 24 Stunden, auf Wunsch endet es sofort.
+- **Neues Webhook-Geheimnis** wechselt nur das Geheimnis. Das alte gilt sofort nicht mehr; trag das neue also gleich beim Dienst ein.
 - Zieht der Dienst auf einen anderen Host um, entstehen neues Token und neues Geheimnis; die alten enden sofort.
 - 30 Tage vor dem Ablauf erinnert clubforge die Vereins-Admins.
 

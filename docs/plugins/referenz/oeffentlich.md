@@ -34,7 +34,7 @@ Beispiel: Kommt ein Feld für das Geburtsdatum dazu, soll das niemand übersehen
 | Einsendungen von einem Anschluss | 10 je Stunde, 30 am Tag |
 | Einsendungen je Formular | 60 je Stunde, 200 am Tag |
 | Einsendungen, die je Formular warten | 200 |
-| Größe einer Einsendung | 200 KB, der Datensatz wie sonst 64 KiB |
+| Größe einer Einsendung | 200 KB, der Datensatz wie sonst 64 KiB, mit `sync: true` 16 KiB |
 
 Dazu kommen ein unsichtbares Feld für Programme und eine Mindestzeit von drei Sekunden. Ein Rätsel zum Lösen gibt es nicht, und auch kein Skript und kein
 Cookie. Ist eine Grenze erreicht, sagt die Seite das; die Eingaben bleiben stehen.
