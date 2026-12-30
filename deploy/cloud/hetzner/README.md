@@ -14,7 +14,7 @@ Der kleine ARM-Server (CAX11) nur in Deutschland und Finnland.
 | DNS (optional) | `dns_zone = "mein-verein.example"` | 0 € |
 
 Verfügbarkeit der Typen und Preise stehen in der Konsole; die Servertypen ändern sich. `cax11` ist ARM und nur in
-Falkenstein, Nürnberg und Helsinki bestellbar, dort auch `cx23` (x86). In Ashburn, Hillsboro und Singapur gibt es nur
+Falkenstein, Nürnberg und Helsinki bestellbar; `cx23` (x86) nur in Deutschland und Finnland. In Ashburn, Hillsboro und Singapur gibt es nur
 AMD-Cloud: dort einen AMD-Typ nehmen, nicht `cax11` (`server_type`).
 
 ## Schritt für Schritt

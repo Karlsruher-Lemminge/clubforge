@@ -30,7 +30,7 @@ hier sind Größenordnungen, keine Zusagen.
 |---|---|
 | **Hetzner Cloud** CAX11 (arm64, 2 vCPU, 4 GB) oder CX23 (x86, 2 vCPU, 4 GB) | ca. 7 bis 8 € im Monat |
 | Hetzner: Server-Backups (optional, +20 %) | ca. 1 € im Monat |
-| Hetzner Object Storage für Backup-Kopien (optional) | ab ca. 5 € im Monat (Grundpreis) |
+| Hetzner Object Storage für Backup-Kopien (optional) | ab ca. 8 € im Monat (Grundpreis) |
 | Hetzner Object Storage für Anhänge (optional) | Grundpreis wie oben, Speicher und Datenverkehr nach Verbrauch (Preisliste des Anbieters) |
 | **AWS** EC2 t4g.medium mit Elastic IP und 40 GB Platte | ca. 25 bis 35 € im Monat |
 | **Google Cloud** e2-medium mit statischer IP und 40 GB Platte | ca. 25 bis 35 € im Monat |
