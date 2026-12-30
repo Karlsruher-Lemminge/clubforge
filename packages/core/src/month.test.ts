@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addDays, addMonths, fmtMonth, isoWeek, mondayOf, monthGrid, monthsBetween, weekRange, weeksBetween } from './month';
+import { addDays, addMonths, fmtMonth, isoWeek, isWeekend, mondayOf, monthGrid, monthsBetween, weekRange, weeksBetween } from './month';
 
 describe('Monatsansicht', () => {
   it('beginnt am Montag und endet am Sonntag', () => {
@@ -62,5 +62,8 @@ describe('Wochenwechsel', () => {
     expect(weekRange('2026-12-28')).toBe('28. Dezember bis 3. Januar');
     expect(weekRange('2026-10-19', 'en')).toBe('October 19 – 25');
     expect(weekRange('2026-09-28', 'en')).toBe('September 28 – October 4');
+  });
+  it('isWeekend: nur Samstag und Sonntag', () => {
+    expect(['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'].map(isWeekend)).toEqual([false, true, true, false]);
   });
 });
