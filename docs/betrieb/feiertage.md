@@ -1,7 +1,7 @@
 # Feiertage im Kalender
 
-Der Kalender zeigt auf Wunsch die gesetzlichen Feiertage eines Bundeslands: in Liste, Woche und Monat, als gedämpfter
-Name am Tag. Eingeschaltet wird das unter **Verein › Verwaltung › Standardwerte › Feiertage im Kalender**. Ohne
+Der Kalender zeigt auf Wunsch die gesetzlichen Feiertage eines Bundeslands: in Liste, Woche und Monat, als getönter
+Tag mit Namen. Eingeschaltet wird das unter **Verein › Verwaltung › Standardwerte › Feiertage im Kalender**. Ohne
 Auswahl zeigt der Kalender keine Feiertage. Feiertage ändern nichts an Terminen: Serien laufen auch an diesen Tagen weiter.
 
 Die Tage rechnet die App selbst aus (`packages/core/src/holidays.ts`), ohne Internet und ohne fremden Dienst. Andere

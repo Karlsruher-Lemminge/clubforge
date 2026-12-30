@@ -1,5 +1,5 @@
 /** Monatsansicht (SPEC-darstellung § 1.2 und § 9). */
-import { addDays, addMonths, dateLocale, dayActions, dayEntries, fmtDayLong, fmtTime, isoWeek, localDate, LONG_PRESS_MS, monthGrid, monthsBetween } from '@clubforge/core';
+import { addDays, addMonths, dateLocale, dayActions, dayEntries, fmtDayLong, fmtTime, isoWeek, isWeekend, localDate, LONG_PRESS_MS, monthGrid, monthsBetween } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -152,7 +152,8 @@ export function MonthView({
     if (today) label = tr('calendar.home.dayA11yToday', { label });
     if (holiday) label = `${label}, ${holiday}`;
     if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
-    const fg = today ? t.bg : inMonth ? t.text : t.faint;
+    // Am Handy steht der Name erst unter dem Raster, dort trägt die Zahl den Ton
+    const fg = today ? t.bg : !inMonth ? t.faint : holiday && !wide ? t.onHoliday : t.text;
     return (
       <Pressable
         key={key}
@@ -169,17 +170,17 @@ export function MonthView({
         style={(s) => [
           styles.monthDay,
           wide ? { minHeight: 96 } : styles.monthDayPhone,
-          { borderColor: active ? t.text : t.divider, backgroundColor: active ? t.surface2 : inMonth ? t.surface : 'transparent' },
+          { borderColor: active ? t.text : holiday && inMonth ? t.holidayLine : t.divider, backgroundColor: !inMonth ? 'transparent' : holiday ? t.holiday : active ? t.surface2 : isWeekend(key) ? t.weekend : t.surface },
           ...pressed(t)(s as never),
         ]}
       >
-        <View style={[styles.monthNum, !wide && styles.monthNumPhone, today && { backgroundColor: t.text }, !wide && !!holiday && !today && { borderWidth: 1, borderColor: t.border }]}>
+        <View style={[styles.monthNum, !wide && styles.monthNumPhone, today && { backgroundColor: t.text }]}>
           <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm, fontWeight: '700', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
         </View>
         {wide ? (
           <View style={{ alignSelf: 'stretch' }}>
             {holiday ? (
-              <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} testID={`holiday-${key}`} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: inMonth ? t.muted : t.faint }}>
+              <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} testID={`holiday-${key}`} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: inMonth ? t.onHoliday : t.faint }}>
                 {holiday}
               </Text>
             ) : null}

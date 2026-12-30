@@ -44,6 +44,8 @@ test('Bundesland wählen, Feiertage in Monat und Woche', async ({ browser }) => 
   // Antippen zeigt die Woche des Tages, dort steht der Name ausgeschrieben
   await mia.page.getByTestId(`month-day-${id.slice('holiday-'.length)}`).click();
   await expect(mia.page.getByTestId(id).first()).toBeVisible();
+  // Tag und Name stehen auf der getönten Fläche
+  await expect(mia.page.getByTestId(id).first().locator('..')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
   await ada.page.getByTestId('holidays-region').click();
   await ada.page.getByTestId('holidays-none').click();

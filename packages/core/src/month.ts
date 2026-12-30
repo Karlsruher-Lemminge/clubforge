@@ -53,6 +53,9 @@ export const addDays = (key: string, n: number): string => new Date(utc(key) + n
 /** Montag der Woche des Tages. */
 export const mondayOf = (key: string): string => addDays(key, -((new Date(utc(key)).getUTCDay() + 6) % 7));
 
+/** Samstag oder Sonntag */
+export const isWeekend = (key: string): boolean => new Date(utc(key)).getUTCDay() % 6 === 0;
+
 /** Ganze Wochen zwischen zwei Montagen (negativ zurück). */
 export const weeksBetween = (fromMonday: string, toMonday: string): number => Math.round((utc(toMonday) - utc(fromMonday)) / (7 * DAY));
 

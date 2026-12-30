@@ -5,7 +5,7 @@
  * Woche wählbar ist, ← → und T, Wischen mit zwei Fingern. Nach vorn bis +12 Monate (Sync-Fenster,
  * SPEC-v2 § 2.3), zurück bis −30 Tage und online bis zum frühesten Termin (archive.ts).
  */
-import { addDays, addMonths, dateLocale, fmtMonth, isoWeek, localDate, mondayOf, monthGrid, monthsBetween, weekRange, weeksBetween } from '@clubforge/core';
+import { addDays, addMonths, dateLocale, fmtMonth, isoWeek, isWeekend, localDate, mondayOf, monthGrid, monthsBetween, weekRange, weeksBetween } from '@clubforge/core';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -154,11 +154,11 @@ export function WeekStrip({
           const active = selected === key;
           const items = days.get(key) ?? [];
           const colors = dayColors(items, tone, t.muted, 4);
+          const holiday = holidayOn(key);
           // Heute dunkel statt in der Vereinsfarbe: die gehört den Aktionen
-          const fg = today ? t.bg : past ? t.faint : t.text;
+          const fg = today ? t.bg : past ? t.faint : holiday ? t.onHoliday : t.text;
           let label = tr('calendar.home.dayA11y', { weekday: p.weekdayShort, day: p.day, month: p.month });
           if (today) label = tr('calendar.home.dayA11yToday', { label });
-          const holiday = holidayOn(key);
           if (holiday) label = `${label}, ${holiday}`;
           if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
           return (
@@ -173,7 +173,10 @@ export function WeekStrip({
               onPress={() => onDay(key)}
               style={(s) => [
                 styles.stripDay,
-                { backgroundColor: today ? t.text : active ? t.surface2 : 'transparent', borderColor: active ? t.text : 'transparent' },
+                {
+                  backgroundColor: today ? t.text : holiday ? t.holiday : active ? t.surface2 : isWeekend(key) ? (t.dark ? t.surface : t.weekend) : 'transparent',
+                  borderColor: active ? t.text : holiday ? (today ? t.onHoliday : t.holidayLine) : 'transparent',
+                },
                 ...pressed(t)(s as never),
               ]}
             >
