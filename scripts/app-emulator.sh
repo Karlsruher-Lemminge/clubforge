@@ -24,6 +24,9 @@ done
 [[ "$api" =~ ^[0-9]+$ ]] || die "Ungültiges API-Level: $api"
 [ -n "${ANDROID_HOME:-}" ] || die "ANDROID_HOME ist nicht gesetzt (docs/app-tests.md)"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+# Fester Ordner: avdmanager folgt sonst XDG_CONFIG_HOME (auf GitHub gesetzt), der Emulator sucht aber unter ~/.android
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
 # Fester Port: So trifft --stop nur diesen Emulator, nie ein angeschlossenes Handy
 port=5580 serial=emulator-5580 avd="clubforge-$api$kind"
 
