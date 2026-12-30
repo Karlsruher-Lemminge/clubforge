@@ -358,6 +358,7 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
 - AK4: Ein einzelner Termin einer Serie kann ein anderes oder kein Videotreffen haben.
 - AK5: Den Link bekommt, wer den Termin sieht (App, Kalender-Abo, eigener API-Key). Mitteilungen und Bildschirme nennen nur den Dienst, der gemeinsame Google-Kalender den Link nur mit Schalter (Standard aus).
 - AK6: Mit einem verbundenen Workspace-Konto legt „Google Meet erstellen“ einen Raum an, für alle, die Termine anlegen dürfen. Der Server bekommt nur das Recht, eigene Räume anzulegen.
+- AK7: Wer für den Termin verantwortlich ist (Serie oder einzelner Termin), ist in einem so angelegten Raum immer Co-Host; Änderungen zieht der Server nach. Scheitert es bei einer Person, sehen das nur Vereins-Admins.
 
 **F-EVT-10: Anhänge an Events**
 - AK1: Dateien wie Ausschreibungen, Startlisten oder GPX-Tracks können am Event (für alle Termine) oder an einem einzelnen Termin hängen. Erlaubt sind bis zu 10 Dateien mit je ≤ 20 MB. Bilder warten nach dem Auswählen auf „Anhängen“, damit sich vorher „Originalgröße“ einschalten lässt (F-CHAT-03 AK7); andere Dateien hängen sofort an.

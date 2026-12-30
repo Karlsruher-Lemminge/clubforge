@@ -2143,7 +2143,10 @@
       "meet_refused": "Google hat Client-ID oder Client-Geheimnis abgelehnt. Bitte prüfen, auch die Rückleitungs-Adresse.",
       "forbidden": "Nur Vereins-Admins können das Konto verbinden.",
       "meet_unreachable": "Google antwortet gerade nicht. Bitte später noch einmal versuchen."
-    }
+    },
+    "cohosts": "Wer für den {event} verantwortlich ist, wird im Treffen Co-Host. Dafür bekommt Google die Mail-Adresse dieser Person.",
+    "cohostErrors": "Kein Co-Host geworden",
+    "cohostErrorsHelp": "Google hat diese Personen abgelehnt. Meist gehört zur Adresse kein Google-Konto. Teilnehmen können sie trotzdem."
   },
   "form": {
     "unsaved": "Noch nicht gespeichert",

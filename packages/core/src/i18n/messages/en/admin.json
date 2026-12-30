@@ -2143,7 +2143,10 @@
       "meet_refused": "Google rejected the client ID or client secret. Please check them, and the redirect address.",
       "forbidden": "Only club admins can connect the account.",
       "meet_unreachable": "Google is not responding right now. Please try again later."
-    }
+    },
+    "cohosts": "Whoever is responsible for the {event} becomes co-host of the meeting. For this, Google receives that person’s email address.",
+    "cohostErrors": "Did not become co-host",
+    "cohostErrorsHelp": "Google rejected these people. Usually the address has no Google account. They can still take part."
   },
   "form": {
     "unsaved": "Not saved yet",
