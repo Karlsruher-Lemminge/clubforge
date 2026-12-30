@@ -130,7 +130,13 @@ def git(*args: str) -> bytes:
 
 def read(folder: Path | None) -> dict[str, bytes]:
     if folder:
-        paths = [p for p in folder.rglob("*") if p.is_file() and not p.is_symlink()]
+        if (folder / ".git").exists():  # Arbeitsordner: was Git ignoriert (node_modules …), kommt nicht hinaus
+            listed = subprocess.run(["git", "-C", str(folder), "ls-files", "-z", "--cached", "--others",
+                                     "--exclude-standard"], check=True, capture_output=True).stdout
+            found = (folder / os.fsdecode(n) for n in listed.split(b"\0") if n)
+        else:
+            found = folder.rglob("*")
+        paths = [p for p in found if p.is_file() and not p.is_symlink()]
         return {n: p.read_bytes() for p in paths if not (n := p.relative_to(folder).as_posix()).startswith(".git/")}
     with tarfile.open(fileobj=io.BytesIO(git("archive", "HEAD"))) as tar:
         return {m.name: tar.extractfile(m).read() for m in tar.getmembers() if m.isfile()}

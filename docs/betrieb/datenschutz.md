@@ -118,7 +118,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Anmeldungen bei Apps (`oidc_login`: App, Zeitpunkt, Rollen, Ende; Zugangstoken und Code nur als Hash) | 30 Tage, Codes 1 Tag, bei der Anonymisierung sofort. Steht im Export, ohne die Hashes | `lifecycle.retention`, `lifecycle.OWN_ROWS` |
 | Abmeldungen an Apps (`oidc_logout`: Kennung, Ergebnis) | 30 Tage | `lifecycle.retention` |
 | Kennungen anonymisierter Personen je App (`oidc_forgotten`), damit der Verein sie dort löschen lassen kann; ohne Bezug zur Person in clubforge | 90 Tage | `lifecycle.retention` |
-| Änderungen über Keys und Assistenten (`personal_change`: Funktion, Zugang, Zeitpunkt, Schlüssel des Programms, Hash der Eingabe und des Bestätigungscodes; keine Inhalte) | 30 Tage, nie bestätigte Vorschauen 1 Tag, bei der Anonymisierung sofort. Steht im Export, ohne die Hashes. Dazu je Änderung ein Eintrag im Audit-Log und der Name des Keys im Ereignis | `personal/changes.py`, `lifecycle.retention`, `lifecycle.OWN_ROWS` |
+| Änderungen über Keys und Assistenten (`personal_change`: Funktion, Zugang, Zeitpunkt, Schlüssel des Programms, Hash der Eingabe und des Bestätigungscodes; keine Inhalte) | 30 Tage, nie bestätigte Vorschauen 1 Tag, bei der Anonymisierung sofort. Steht im Export, ohne die Hashes. Dazu je Änderung ein Eintrag im Protokoll der Verwaltung und der Name des Keys im Ereignis | `personal/changes.py`, `lifecycle.retention`, `lifecycle.OWN_ROWS` |
 | Sitzungen von Plugin-Seiten im System-Browser (Hash, Person, Plugin) | gültig 60 Minuten, längstens bis zum Abmelden, Widerruf oder Abschalten des Plugins; gelöscht einen Tag nach Ablauf | `lifecycle.retention` |
 | Entfernte Plugins (Dienstkonto, letzte Zustellung) | Daten sofort; Konto nach der letzten Zustellung `PluginUninstalled`, spätestens nach 8 Tagen. Was der Dienst selbst gespeichert hat, muss er löschen; clubforge kann das nicht prüfen | `plugins/jobs.py` (Worker, stündlich) |
 | Webhook-Zustell-Log | 30 Tage (offene Zustellungen bis zum Abschluss) | `webhooks.housekeeping` (Worker, stündlich) |
@@ -141,7 +141,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Selbstlöschende Nachrichten | spätestens 1 Stunde nach Ablauf; **in Backups bis zu 30 Tage länger** | `worker.expire_messages` |
 | Meldungen | 12 Monate nach Abschluss; der Text entfernter Inhalte darin 30 Tage nach der Entscheidung | `moderation.housekeeping` (mit der Moderation) |
 | Schreibsperren und Verwarnungen | 12 Monate nach Ablauf | `moderation.housekeeping` (mit der Moderation) |
-| Audit-Log | 2 Jahre | `moderation.housekeeping` (mit der Moderation) |
+| Protokoll der Verwaltung (`audit_log`) | 2 Jahre | `moderation.housekeeping` (mit der Moderation) |
 | Löschanfragen | 2 Jahre nach Erledigung | `lifecycle.retention` |
 | Fehlerberichte (`problem_report`: Beschreibung der Person, Versionen, Sync-Zustand, Fehlercodes, auf Wunsch das technische Protokoll; lesbar für die Person im Export und für Vereins-Admins) | 90 Tage, auch wenn offen; bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
 | Datenexporte | Download 48 Stunden, Eintrag 30 Tage | `lifecycle.retention` |
@@ -222,7 +222,7 @@ ein Platzhalter ohne Namen und Datei, bei Videos mit Dauer und Seitenverhältnis
 ausgestellt wurde, gilt noch bis zu 5 Minuten, zum Abspielen eines Videos bis zu 15.
 
 Der **Wortfilter** vergleicht Nachrichten, Neuigkeiten, Umfragen und Profiltexte auf dem eigenen Server mit einer Wortliste und
-lehnt Treffer ab. Es gibt keine Auswertung durch Dritte; abgelehnte Texte erscheinen nicht im Audit-Log.
+lehnt Treffer ab. Es gibt keine Auswertung durch Dritte; abgelehnte Texte erscheinen nicht im Protokoll der Verwaltung.
 
 Karten kommen vom eigenen Server ([Karten](karten.md)); kein Kartendienst eines Dritten erfährt, wer welche Strecke oder
 welchen Ort ansieht. Erst „Route planen“ übergibt die Koordinaten des Ziels an die Karten-App des Geräts.
@@ -264,7 +264,7 @@ Google sieht dabei das Konto des Vereins und Suchbegriffe, nicht die Person. Ein
 
 Mit [Google-Gruppen](google-gruppen.md) liest der Server stündlich, wer in den zugeordneten Google-Gruppen ist. Standard ist aus.
 Namen, Adressen und Kennungen aus der Antwort speichert er nicht, auch nicht von Personen, die kein Mitglied sind. An Google
-gehen nur die Domain und die Adressen der Google-Gruppen. Das Audit-Log nennt je Lauf nur Zahlen, bei Vereinsrollen wie bei
+gehen nur die Domain und die Adressen der Google-Gruppen. Das Protokoll nennt je Lauf nur Zahlen, bei Vereinsrollen wie bei
 der Vergabe von Hand auch die Person, und der Datenexport einer Person zeigt bei
 ihren Gruppen, dass die Mitgliedschaft aus Google stammt. In der Datenschutzerklärung gehört dazu, dass die Mitgliedschaft in
 Google-Gruppen des Vereins über Gruppen und Vereinsrollen in der App entscheidet.
@@ -293,7 +293,7 @@ Termine privater Gruppen kommen in beiden nicht vor. Gespeichert wird dafür nic
 ## Umfragen auswerten
 
 Wer eine Umfrage angelegt hat, sieht online, wer noch fehlt, und kann das Ergebnis mit Namen als CSV speichern (Eintrag im
-Audit-Log). Gespeichert wird dafür nichts Neues; die Datei liegt danach bei der Person. Bei anonymen Umfragen und geheimen
+Protokoll der Verwaltung). Gespeichert wird dafür nichts Neues; die Datei liegt danach bei der Person. Bei anonymen Umfragen und geheimen
 Wahlen nennen Anzeige und Datei keine Namen, nur Summen.
 
 ## Geheime Wahl
@@ -411,7 +411,7 @@ verweist die Seite auf die Einstellungen in der App.
 
 **Konto und Daten löschen** (Pflicht für die App-Stores). Konten entstehen mit der Mitgliedschaft; die App erklärt das
 unter Ich › Konto und Daten löschen und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail,
-Audit-Log), optional mit dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Für Google Play gibt es die
+Eintrag im Protokoll), optional mit dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Für Google Play gibt es die
 öffentliche Seite `https://<app-adresse>/delete-account` (ohne Anmeldung); sie gehört in die Store-Angaben.
 
 **Nur das App-Konto löschen.** Auf derselben Seite löscht ein Mitglied sein App-Konto selbst, ohne auszutreten und ohne
@@ -429,7 +429,7 @@ dafür anmelden: Diese Sitzung zeigt nur den Hinweis und „App-Konto löschen�
 **Was nach der Anonymisierung bleibt** (steht so in der App und auf `/delete-account`; `test_app_account.py` durchsucht
 die Datenbank danach): Neuigkeiten und Termine samt Text und Bildern ohne Namen, auch bei „Inhalte löschen“; Nachrichten
 ohne Namen, wenn die Person sie behalten wollte; Zusagen vergangener Termine an der namenlosen Person (24 Monate, danach
-nur Zahlen); Texte anderer, auch wenn der Name darin steht; Meldungen mit Beleg bis zu ihrer Frist; Audit-Log (2 Jahre) mit
+nur Zahlen); Texte anderer, auch wenn der Name darin steht; Meldungen mit Beleg bis zu ihrer Frist; Protokoll der Verwaltung (2 Jahre) mit
 der Kennung der Person, Gründen und Notizen der Admins und bei von Hand zugeordneten Anmeldewegen deren Kennung; die externe ID in den Ereignissen der Outbox
 (13 Monate). In Glocke und Zustellaufträgen anderer (90 Tage) ersetzt die Anonymisierung nur den letzten
 Anzeigenamen und „Vorname Nachname“; frühere Namen bleiben dort bis zum Ablauf stehen. Ein einteiliger Anzeigename wird nur
