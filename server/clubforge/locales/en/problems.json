@@ -1,4 +1,6 @@
 {
+  "Dieses Plugin darfst du nicht verwalten": "You are not allowed to manage this plugin",
+  "Plugins betreuen nur Vereinsrollen und einzelne Personen": "Only club roles and individual people can manage plugins",
   "Diese Vereinsrolle hat schon eine Google-Gruppe": "This club role already has a Google group",
   "Der Schlüssel lässt sich nicht lesen. Bitte neu hinterlegen.": "The key cannot be read. Please add it again.",
   "Diese Vereinsrolle kommt aus einer Google-Gruppe des Vereins. Ändern lässt sie sich nur dort.": "This club role comes from one of the club's Google groups. It can only be changed there.",

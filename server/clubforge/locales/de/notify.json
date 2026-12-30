@@ -163,6 +163,8 @@
   "preview_files": "📎 {count} Anhänge",
   "plugin_token": "Zugang des Plugins {name} läuft ab",
   "plugin_token_body": "Bitte bis {when} in der Verwaltung ein neues Token erzeugen.",
+  "plugin_review": "Plugin {name} wartet auf Freigabe",
+  "plugin_review_body": "Bitte Fassung {version} in der Verwaltung ansehen.",
   "plugin_submission": "Neue Einsendung: {form}",
   "plugin_submission_body": "Sie wartet darauf, dass du sie prüfst.",
   "personal_key": "Neuer Schlüssel „{name}“",

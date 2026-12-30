@@ -1324,6 +1324,14 @@
     ],
     "verwaltung": [
       {
+        "status": 403,
+        "code": "forbidden",
+        "texts": [
+          "Das dürfen nur Vereins-Admins",
+          "Dieses Plugin darfst du nicht verwalten"
+        ]
+      },
+      {
         "status": 404,
         "code": "plugin_not_found",
         "texts": [
