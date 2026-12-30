@@ -203,7 +203,7 @@ def test_only_a_valid_key_opens_the_door(client, owner):
     for bad in (None, token_for(MIA), "cfk_" + "x" * 43, "cfi_x"):
         r = post(client, bad, "tools/list")
         assert r.status_code == 401 and r.headers["www-authenticate"].startswith("Bearer "), bad
-    r = post(client, None, "tools/list", Cookie=f"cf_session={raw}")
+    r = post(client, None, "tools/list", Cookie=f"__Host-cf_session={raw}")
     assert r.status_code == 401
     assert client.post(f"/mcp?key={raw}", json={}).status_code == 401
     assert names(client, raw) == READ

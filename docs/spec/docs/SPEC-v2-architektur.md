@@ -198,7 +198,7 @@ Die Web-Variante über React Native Web ist am Desktop weniger „webby“: Text
 
 **Erneuern**: `POST /api/v1/auth/refresh` gibt ein neues Access-Token und ein **neues Refresh-Token** aus (Rotation). Wird ein bereits verbrauchtes Refresh-Token erneut vorgelegt, gilt die Sitzung als kompromittiert und wird beendet. Ausnahme ist das direkt vorige, solange niemand mit dem neuen erneuert hat: Bricht die Verbindung vor der Antwort ab, kennt das Gerät nur dieses. Es gibt dann wieder ein neues aus, das nicht angekommene wird ungültig; wer das noch vorlegt, beendet die Sitzung. Laufzeiten wie F-AUTH-03 AK1: 30 Tage ohne Nutzung, höchstens 180 Tage.
 
-**Web**: Cookie-Sitzung wie SPEC.md § 8.1, Cookie `__Host-cf_session` (seit 0.8.0; das alte `cf_session` gilt bis zum Umschreiben beim nächsten Token-Abruf, ab 0.9.0 nicht mehr). PowerSync-Web braucht ein JWT: `GET /api/v1/auth/token` liefert mit dem Cookie dasselbe 5-Minuten-Access-Token, gehalten nur im Speicher.
+**Web**: Cookie-Sitzung wie SPEC.md § 8.1, Cookie `__Host-cf_session` (seit 0.8.0; das alte `cf_session` gilt nicht mehr). PowerSync-Web braucht ein JWT: `GET /api/v1/auth/token` liefert mit dem Cookie dasselbe 5-Minuten-Access-Token, gehalten nur im Speicher.
 
 **Widerruf**: Austritt, App-Sperre (F-ADM-05), „Sitzung beenden“ (F-AUTH-03 AK3) und Zitadel-Deaktivierung (§ 7) setzen `session.revoked_at`. Neue Access-Tokens gibt es dann nicht mehr, laufende verfallen spätestens nach 5 min, und damit endet auch der Sync. Bekommt die App `session_revoked`, löscht sie die lokale Datenbank dieses Vereins, seine Schlüssel und die Push-Registrierung und zeigt „Zugang beendet“.
 
