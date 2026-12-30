@@ -76,6 +76,7 @@ test('Plugins betreuen: Ada vergibt es, Tom aktualisiert, freigeben kann nur Ada
   // Eigenes Abschalten nimmt Tom zurück. Schaltet Ada ab, bleibt es für Tom aus, auch mit einer neuen Fassung
   const toggle = mine.getByTestId(`plugin-toggle-${slug}`);
   await toggle.click();
+  await mine.getByTestId(`plugin-disable-confirm-${slug}`).click(); // ohne Kontobezug fragt die App nach
   await expect(toggle).toHaveText('Einschalten');
   await toggle.click();
   await expect(toggle).toHaveText('Abschalten');
@@ -83,6 +84,7 @@ test('Plugins betreuen: Ada vergibt es, Tom aktualisiert, freigeben kann nur Ada
   const adaToggle = card.getByTestId(`plugin-toggle-${slug}`);
   if (!(await adaToggle.isVisible())) await card.getByTestId(`plugin-expand-${slug}`).click();
   await adaToggle.click();
+  await card.getByTestId(`plugin-disable-confirm-${slug}`).click();
   await expect(adaToggle).toHaveText('Einschalten');
   await upload(page, manifest(slug, '1.0.2', ['events:read']));
   await expect(mine).toContainText('1.0.2');
