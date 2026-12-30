@@ -2527,6 +2527,11 @@
     },
     {
       "status": 404,
+      "problem": "document_not_found",
+      "code": "not_found"
+    },
+    {
+      "status": 404,
       "problem": "not_found",
       "code": "not_found"
     },
@@ -2582,12 +2587,22 @@
     },
     {
       "status": 409,
+      "problem": "too_many_documents",
+      "code": "rejected"
+    },
+    {
+      "status": 409,
       "problem": "version_conflict",
       "code": "conflict"
     },
     {
       "status": 410,
       "problem": "code_expired",
+      "code": "rejected"
+    },
+    {
+      "status": 413,
+      "problem": "document_too_large",
       "code": "rejected"
     },
     {

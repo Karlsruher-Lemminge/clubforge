@@ -42,7 +42,7 @@
   },
   "local_off": {
     "title": "Programme auf deinem Gerät sind nicht zugelassen",
-    "body": "Der Verein erlaubt über diese Seite nur Assistenten, die im Internet laufen. Für ein Programm auf deinem Gerät kannst du unter Ich › Zugriff für Programme einen Key anlegen."
+    "body": "Der Verein erlaubt über diese Seite nur Assistenten, die im Internet laufen. Für ein Programm auf deinem Gerät kannst du unter Ich › Zugriff für Programme einen Schlüssel anlegen."
   },
   "not_granted": {
     "title": "Nicht freigegeben",

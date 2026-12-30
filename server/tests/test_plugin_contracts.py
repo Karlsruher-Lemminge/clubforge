@@ -264,6 +264,19 @@ def test_ausgang_nur_fuer_container():
     assert parse_manifest(json.dumps(data).encode()).service.egress_hosts == ["buchhaltung.example.org"]
 
 
+@pytest.mark.parametrize("url", ["https://10.0.0.1/", "https://[::1]/", "https://127.0.0.1/x", "https://dienst.local",
+                                 "https://a.internal/", "https://localhost/", "https://dienst/"])
+def test_dienst_und_updates_nur_unter_oeffentlichen_adressen(url):
+    data = example("auslagen")
+    data["service"], data["update_url"] = {"mode": "external", "url": url}, url
+    assert set(issues(data)) == {"/service/url", "/update_url"}
+    # Schon installiert: `registry.read_manifest` liest so ein Manifest weiter
+    m = manifest.Manifest.model_validate_json(json.dumps(data))
+    assert m.service.url == m.update_url == url
+    data["service"]["url"] = data["update_url"] = "https://dienst.example.org/x"
+    assert parse_manifest(json.dumps(data).encode()).update_url
+
+
 # ---------------------------------------------------------------- Update
 
 

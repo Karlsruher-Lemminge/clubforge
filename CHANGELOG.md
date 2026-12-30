@@ -62,6 +62,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Behoben
 
+- **Eigene Schlüssel beenden:** Schaltet der Verein „Zugriff für Programme“ aus, bleibt der Punkt unter „Ich“ für alle, die noch Schlüssel oder
+  verbundene Assistenten haben. Ansehen und beenden geht weiter, anlegen nicht.
+- **Integrationen:** Der Hinweis beim Geheimnis für Webhooks und der Verweis auf eine leere Doku-Seite sind berichtigt.
+- **Plugins:** Interne Adressen für Dienst und Updates (`.local`, private IP) meldet schon das Hochladen statt erst die Freigabe. Bei
+  `decline_closed` erfährt die Seite die Frist (`details.days`).
 - **Gäste bei einmaligen Terminen:** Eine Änderung unter „Weitere Angaben“ blieb ohne Wirkung, wenn sie vorher schon am Termin selbst eingestellt
   waren.
 - **Ganztägige Termine** wurden beim Bearbeiten in der App zu Terminen mit Uhrzeit.
