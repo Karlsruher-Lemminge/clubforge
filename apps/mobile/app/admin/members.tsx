@@ -3,12 +3,12 @@
  * Anmeldung, mehrere Personen in einem Schritt in eine Gruppe holen (`rudel.add_members`), Vereins-Admin, Sitzungen beenden und App sperren/entsperren (Sperre der Moderation, `cf_set_app_access`). Die Liste kommt nur online vom Server (E-Mail und Anmeldungen gehen
  * nicht in den Sync).
  */
-import { cap, dateLocale, fmtDay, fmtNear } from '@clubforge/core';
+import { cap, dateLocale, fmtDay, fmtNear, hiddenUntilLogin } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 
-import { useAllTerms } from '../../src/club-config';
+import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
@@ -16,7 +16,7 @@ import { AdminPage, Hint, SingleAdminWarning, TableHead, useAdminAction, useAdmi
 import { CheckFace, GroupPicker, type PickItem, SelectionBar } from '../../src/ui/admin-forms';
 import { leave, useLeaveGuard } from '../../src/ui/back';
 import { FS } from '../../src/ui/fonts';
-import { Check, Search } from '../../src/ui/icons';
+import { Check, ChevronDown, ChevronUp, Search } from '../../src/ui/icons';
 import { Avatar, Button, Chip, ConfirmButton, EmptyState, Skeleton, SwitchRow, Tabs, Tag, Text, TextField } from '../../src/ui/kit';
 import { Sheet } from '../../src/ui/sheet';
 import { SecondStepOfMember } from '../../src/ui/second-step-admin';
@@ -170,6 +170,10 @@ export default function AdminMembers() {
   const groupsOf = (m: AdminMember) => m.rudel.join(', ') || (m.grouped ? tr('admin.members.privateGroup', { one: terms.group.one }) : tr('admin.members.noGroup', { none: terms.group.none.nom }));
 
   const wide = useAdminWide(900);
+  const hidden = hiddenUntilLogin(useClubConfig());
+  // Eine Spalte, die im Reiter überall dasselbe sagt, fällt weg; die Suche geht über alle und zeigt sie
+  const showGroups = !!query || tab !== 'ungrouped';
+  const showLogin = !!query || tab !== 'never';
   const roleName = new Map(roles.map((r) => [r.id, r.name]));
 
   return (
@@ -188,17 +192,21 @@ export default function AdminMembers() {
           }))}
         />
         <TextField testID="member-search" label={tr('admin.members.search')} value={q} onChangeText={setQ} placeholder={tr('admin.members.searchPlaceholder')} autoCapitalize="none" autoCorrect={false} />
+        {hidden && list?.members.some((m) => m.status === 'active' && !m.listed) ? <Hint testID="members-hidden-hint">{tr('admin.members.hiddenHint')}</Hint> : null}
         {list ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-            <Hint>
-              {list.total > list.members.length
-                ? tr('admin.members.hitsMore', { total: list.total, shown: list.members.length })
-                : tr('admin.members.hits', { count: list.total })}
-            </Hint>
+            {list.total > list.members.length || query ? (
+              <Hint>
+                {list.total > list.members.length
+                  ? tr('admin.members.hitsMore', { total: list.total, shown: list.members.length })
+                  : tr('admin.members.hits', { count: list.total })}
+              </Hint>
+            ) : null}
             {pickable.length > 1 ? (
               <Button
                 testID="members-pick-all"
                 kind="ghost"
+                style={list.total > list.members.length || query ? undefined : { marginLeft: -9 }}
                 label={tr(pickable.every((m) => sel.includes(m.id)) ? 'admin.members.pickNone' : 'admin.members.pickAll')}
                 onPress={() => setSel(pickable.every((m) => sel.includes(m.id)) ? [] : [...new Set([...sel, ...pickable.map((m) => m.id)])])}
               />
@@ -213,12 +221,12 @@ export default function AdminMembers() {
           {wide ? (
             <TableHead
               cols={[
-                { label: '', width: 36 },
-                { label: tr('admin.name'), flex: 2.2 },
-                { label: cap(terms.group.other), flex: 1.5 },
-                { label: tr('admin.members.statusTitle'), width: 104 },
-                { label: tr('admin.members.roles'), flex: 1.1 },
-                { label: tr('admin.members.lastLoginTitle'), width: 116 },
+                { label: '', width: 24 },
+                { label: tr('admin.name'), flex: 2.4 },
+                ...(showGroups ? [{ label: cap(terms.group.other), flex: 1.5 }] : []),
+                { label: tr('admin.members.rolesTitle'), flex: 1.2 },
+                ...(showLogin ? [{ label: tr('admin.members.loginTitle'), width: 108 }] : []),
+                { label: '', width: 18 },
               ]}
             />
           ) : null}
@@ -227,6 +235,13 @@ export default function AdminMembers() {
             const seen = m.last_login_at ?? m.first_login_at;
             const login = seen ? tr('admin.members.lastLogin', { when: fmtNear(seen, dl) }) : tr('admin.members.never');
             const status = memberStatus(m.status, tr);
+            // „aktiv“ ist der Normalfall und bekommt kein Schild
+            const tags = [
+              m.app_blocked_at ? <Tag key="blocked" tone="signal" label={tr('admin.members.blocked')} /> : m.status !== 'active' ? <Tag key="status" tone="muted" label={status} /> : null,
+              m.app_deletion_at ? <Tag key="deletion" tone="muted" label={tr('appAccount.admin.pending')} /> : null,
+            ].filter(Boolean);
+            const roleText = [m.is_club_admin ? tr('admin.members.clubAdmin') : '', ...m.role_ids.map((id) => roleName.get(id))].filter(Boolean).join(', ');
+            const Fold = open === m.id ? ChevronUp : ChevronDown;
             return (
               <View key={m.id} testID={`member-${m.id}`} style={[{ borderTopWidth: wide || i > 0 ? 1 : 0, borderTopColor: t.divider }, open === m.id && { backgroundColor: t.surface2 }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
@@ -236,43 +251,38 @@ export default function AdminMembers() {
                     accessibilityRole="button"
                     accessibilityState={{ expanded: open === m.id }} aria-expanded={open === m.id}
                     style={(st) => [
-                      { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: wide ? 'nowrap' : 'wrap', alignItems: 'center', gap: 12, paddingVertical: 10, paddingRight: 14, minHeight: 56, opacity: st.pressed ? 0.8 : 1 },
+                      { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingRight: 14, minHeight: 56, opacity: st.pressed ? 0.8 : 1 },
                       (st as { focused?: boolean }).focused ? focusRing(t) : null,
                     ]}
                   >
-                    <View style={{ flexGrow: wide ? 2.2 : 1, flexShrink: 1, flexBasis: wide ? 0 : 200, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <View style={{ flexGrow: wide ? 2.4 : 1, flexShrink: 1, flexBasis: 0, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                       <Avatar id={m.id} name={m.display_name} size={36} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{m.display_name}</Text>
-                        <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>{(wide ? [m.email] : [m.email, login]).filter(Boolean).join(' · ') || tr('admin.ms.noEmail')}</Text>
-                        {wide ? null : <Text testID={`groups-${m.id}`} numberOfLines={2} style={{ fontSize: FS.sm, color: t.muted }}>{groupsOf(m)}</Text>}
+                        <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>{m.email || tr('admin.ms.noEmail')}</Text>
+                        {wide ? null : (
+                          <Text testID={`groups-${m.id}`} numberOfLines={2} style={{ fontSize: FS.sm, color: t.muted }}>{[showGroups ? groupsOf(m) : '', roleText, showLogin ? login : ''].filter(Boolean).join(' · ')}</Text>
+                        )}
+                        {tags.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>{tags}</View> : null}
                       </View>
                     </View>
-                    {wide ? <Text testID={`groups-${m.id}`} numberOfLines={2} style={{ flex: 1.5, fontSize: FS.sm, color: m.rudel.length ? t.text : t.muted }}>{groupsOf(m)}</Text> : null}
-                    <View style={{ width: wide ? 104 : undefined, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                      {m.app_blocked_at ? (
-                        <Tag tone="signal" label={tr('admin.members.blocked')} />
-                      ) : (
-                        <Tag tone={m.status === 'active' ? 'chip' : 'muted'} label={status} />
-                      )}
-                      {m.is_club_admin ? <Tag tone="outline" label={tr('admin.members.clubAdmin')} /> : null}
-                      {m.app_deletion_at ? <Tag tone="muted" label={tr('appAccount.admin.pending')} /> : null}
-                      {m.status === 'active' && !m.listed && !m.app_deletion_at ? <Tag tone="muted" label={tr('admin.members.hidden')} /> : null}
-                    </View>
+                    {wide && showGroups ? <Text testID={`groups-${m.id}`} numberOfLines={2} style={{ flex: 1.5, fontSize: FS.sm, color: m.rudel.length ? t.text : t.muted }}>{groupsOf(m)}</Text> : null}
                     {wide ? (
-                      <>
-                        <Text style={{ flex: 1.1, fontSize: FS.sm, color: m.role_ids.length ? t.text : t.muted }}>
-                          {m.role_ids.map((id) => roleName.get(id)).filter(Boolean).join(', ') || tr('admin.members.noRoles')}
-                        </Text>
-                        <Text style={{ width: 116, fontSize: FS.sm, color: t.muted, fontVariant: ['tabular-nums'] }}>{login}</Text>
-                      </>
+                      <Text accessibilityLabel={roleText || tr('admin.members.noRoles')} numberOfLines={2} style={{ flex: 1.2, fontSize: FS.sm, color: roleText ? t.text : t.muted }}>
+                        {roleText || '–'}
+                      </Text>
                     ) : null}
+                    {wide && showLogin ? (
+                      <Text style={{ width: 108, fontSize: FS.sm, color: t.muted, fontVariant: ['tabular-nums'] }}>{seen ? fmtNear(seen, dl) : tr('admin.members.neverShort')}</Text>
+                    ) : null}
+                    <Fold size={18} color={t.muted} />
                   </Pressable>
                 </View>
                 {open === m.id ? (
                   <View style={{ gap: 12, paddingHorizontal: 14, paddingBottom: 16, paddingTop: 4 }}>
                     <Text style={{ fontSize: FS.sm, color: t.muted }}>
                       {tr('admin.members.statusLine', { status, groups: terms.group.other, rudel: groupsOf(m) })}
+                      {m.status === 'active' && !m.listed && !m.app_deletion_at ? `. ${cap(tr('admin.members.hidden'))}` : ''}
                     </Text>
                     <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{tr('admin.members.roles')}</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
