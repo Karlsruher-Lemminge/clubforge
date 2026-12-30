@@ -51,6 +51,7 @@ import { LanguageSwitch } from '../src/ui/language';
 import { PhotoHint } from '../src/ui/photo-hint';
 import { MyReceiptsRow } from '../src/ui/receipts';
 import { MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
+import { ProfileRoles } from '../src/ui/roles';
 import { focusRing, RADIUS, useTheme } from '../src/ui/theme';
 
 const ArrowLeftRight = L.ArrowLeftRight as unknown as IconType;
@@ -67,7 +68,7 @@ interface MemberRow {
 /** Bis zu so vielen Gruppen stehen mit Namen da, sonst zwei und „… weitere“ */
 const NAMED = 3;
 
-/** Kopf des Profils: Avatar, Name, Abteilungen, eine Zeile zu den eigenen Gruppen und „Profil bearbeiten“ als Hauptaktion. */
+/** Kopf des Profils: Avatar, Name, Abteilungen, Rollen, eine Zeile zu den eigenen Gruppen und „Profil bearbeiten“ als Hauptaktion. */
 function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<typeof useProfile> }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -94,6 +95,7 @@ function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<t
           ) : null}
         </View>
       </View>
+      <ProfileRoles testID="my" row={row} />
       {mine.length ? (
         <Pressable
           testID="profile-my-rudel"
