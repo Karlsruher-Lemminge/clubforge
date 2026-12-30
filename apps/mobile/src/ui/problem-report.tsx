@@ -12,6 +12,7 @@ import { collectReport } from '../diagnostics';
 import { useErrorText, useI18n } from '../i18n';
 import type { ClubEntry } from '@clubforge/core';
 import { forgetReportDropped, reportDropped, setReportDraft } from '../lost';
+import { useLeaveGuard } from './back';
 import { FAMILY, FS } from './fonts';
 import { ChevronDown, ChevronUp } from './icons';
 import { Button, Loading, SwitchRow, Text, TextField } from './kit';
@@ -109,6 +110,8 @@ function Form({ session, onRestart }: { session?: ReportSession; onRestart: () =
     setReportDraft(draft);
     return () => setReportDraft(false);
   }, [draft]);
+
+  useLeaveGuard(!!session && !sent && note.trim() !== '');
 
   const final = useMemo(() => (base ? identify(finishReport(base, note, withLog), tried.reports, tried.fresh) : null), [base, note, withLog, tried]);
   if (!final) return <Loading label={tr('common.loading')} />;

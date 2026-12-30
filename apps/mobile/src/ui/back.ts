@@ -47,6 +47,8 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 
+export const hasDrafts = (): boolean => drafts.size > 0;
+
 /** Seite verlassen: sofort, mit ungespeicherten Eingaben erst nach Rückfrage. */
 export function leave(go: Go): void {
   if (drafts.size) setPending(go);
@@ -89,4 +91,10 @@ export function useLeaveGuard(unsaved: boolean): void {
 export function useDraftGuard(values: unknown, more = false, from: unknown = values): void {
   const [start] = useState(from);
   useLeaveGuard(more || draftChanged(start, values));
+}
+
+/** Blatt: Weicht etwas vom Stand beim Öffnen ab? Für `dirty` am `Sheet`. */
+export function useChanged(values: unknown): boolean {
+  const [start] = useState(values);
+  return draftChanged(start, values);
 }

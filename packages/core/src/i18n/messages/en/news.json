@@ -95,5 +95,6 @@
   },
   "emptyRead": "Announcements from the club show up here.",
   "emptyWrite": "Use “Write” above to inform others.",
-  "notFoundTitle": "News post not found"
+  "notFoundTitle": "News post not found",
+  "deleteOther": "As a club admin you can delete this post by {name}, including comments and attachments."
 }

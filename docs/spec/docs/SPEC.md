@@ -163,7 +163,7 @@ Als Verein will ich, dass nur Personen mit aktivem easyVerein-Datensatz die App 
 
 **F-AUTH-04: Onboarding beim ersten Login**
 Als neues Mitglied will ich in unter zwei Minuten startklar sein.
-- AK1: Seite 1 zeigt, wie mich die anderen sehen: Name und Bild zusammen. Der Anzeigename ist änderbar und wird beim Weitergehen gespeichert; gelten im Verein Klarnamen (F-MEM-05 AK3), steht er nur da.
+- AK1: Seite 1 zeigt, wie mich die anderen sehen: Name und Bild zusammen. Der Anzeigename ist änderbar und wird beim Weitergehen gespeichert, mit Verhaltensregeln (AK7) erst nach der Zustimmung; gelten im Verein Klarnamen (F-MEM-05 AK3), steht er nur da.
 - AK2: Das Profilbild ist freiwillig; nach der Auswahl folgt der Zuschnitt (F-MEM-04).
 - AK3: Seite 2 schlägt Gruppen vor, passend zu meinen Abteilungen zuerst; lange Listen sind eingeklappt, keine Gruppe fällt weg. Ich wähle beliebig viele und trete mit einem Knopf allen bei; wo Admins zustimmen, geht eine Anfrage raus.
 - AK4: Seite 3 zeigt Beispiele und bittet um Erlaubnis für Benachrichtigungen. Auf iOS ohne installierte PWA erscheint stattdessen eine Anleitung „Zum Home-Bildschirm hinzufügen“.
@@ -302,7 +302,7 @@ Als Person mit `EVENT_CREATE` lege ich einen Termin oder eine Serie an.
 
 **F-EVT-04: Serie: einzelnen Termin ändern oder absagen**
 Als Verantwortliche:r ändere ich nur diesen einen Termin.
-- AK1: „Nur diesen Termin“: Beginn und Ende, Titel, Ort, Beschreibung, Verantwortliche und Teilnehmerlimit lassen sich für einen Termin überschreiben. Der Termin wird als „geändert“ gekennzeichnet.
+- AK1: „Nur diesen Termin“: Beginn und Ende, Titel, Ort, Beschreibung, Verantwortliche, Teilnehmerlimit und Gäste lassen sich für einen Termin überschreiben. Der Termin wird als „geändert“ gekennzeichnet.
 - AK2: Ein **verschobener** Termin behält seine Identität: Zusagen, Chat und Mitfahrten bleiben erhalten. Alle mit Zusage oder Mitfahrt werden benachrichtigt.
 - AK3: **Absagen** mit Pflicht-Grund (≤ 200 Zeichen, Vorschläge: „Feiertag“, „Halle belegt“, „Wetter“, „Trainer:in krank“). Alle mit Zusage, Wartelistenplatz oder Mitfahrt werden benachrichtigt (§ 5). Mitfahrten werden automatisch als „Termin abgesagt“ markiert.
 - AK4: Eine Absage lässt sich rückgängig machen. Die Zusagen leben dann wieder auf, und die Betroffenen werden erneut benachrichtigt.
@@ -358,6 +358,7 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
 - AK4: Ein einzelner Termin einer Serie kann ein anderes oder kein Videotreffen haben.
 - AK5: Den Link bekommt, wer den Termin sieht (App, Kalender-Abo, eigener API-Key). Mitteilungen und Bildschirme nennen nur den Dienst, der gemeinsame Google-Kalender den Link nur mit Schalter (Standard aus).
 - AK6: Mit einem verbundenen Workspace-Konto legt „Google Meet erstellen“ einen Raum an, für alle, die Termine anlegen dürfen. Der Server bekommt nur das Recht, eigene Räume anzulegen.
+- AK7: Wer für den Termin verantwortlich ist (Serie oder einzelner Termin), ist in einem so angelegten Raum immer Co-Host; Änderungen zieht der Server nach. Scheitert es bei einer Person, sehen das nur Vereins-Admins.
 
 **F-EVT-10: Anhänge an Events**
 - AK1: Dateien wie Ausschreibungen, Startlisten oder GPX-Tracks können am Event (für alle Termine) oder an einem einzelnen Termin hängen. Erlaubt sind bis zu 10 Dateien mit je ≤ 20 MB. Bilder warten nach dem Auswählen auf „Anhängen“, damit sich vorher „Originalgröße“ einschalten lässt (F-CHAT-03 AK7); andere Dateien hängen sofort an.
@@ -431,7 +432,7 @@ Weitere Streckenformate (FIT, TCX) und Trainingseinheiten mit Struktur: [`SPEC-s
 - AK3: Nehme ich meine Zusage zurück, entfallen auch meine Gäste.
 
 **F-RSVP-05: Zusagen verwalten (Verantwortliche)**
-- AK1: Verantwortliche können für Mitglieder zusagen und absagen (z. B. bei telefonischer Absage). Die Teilnehmerliste zeigt: „gesetzt von Tom“.
+- AK1: Verantwortliche können für Mitglieder zusagen und absagen (z. B. bei telefonischer Absage). Die Teilnehmerliste zeigt: „eingetragen von Tom“. Anmeldefrist und Zusagebeginn gelten dafür nicht, nach dem Ende geht es nicht mehr.
 - AK2: Sie können die Teilnehmerliste exportieren (CSV, Name und Zusage-Status) und eine Nachricht an alle mit Zusage senden (sie geht in den Event-Chat und markiert dabei alle Zugesagten).
 
 **F-RSVP-06: Anwesenheit (Modul `attendance`, standardmäßig aus)**
@@ -537,7 +538,7 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 
 **F-CHAT-07: Moderation**
 - AK1: Jede Nachricht lässt sich melden; Ablauf und Bearbeitung der Meldungen stehen in F-CHAT-08.
-- AK2: Rudel-Admins können Themen sperren (nur Lesen), Themen verschieben (in ein anderes Rudel, in dem sie ebenfalls Admin sind) und Nachrichten löschen.
+- AK2: Rudel-Admins können Themen sperren (nur Lesen), Themen verschieben (in ein anderes Rudel, in dem sie ebenfalls Admin sind) und Nachrichten löschen. Umbenennen dürfen sie und wer das Thema angelegt hat.
 
 **F-CHAT-08: Inhalte melden**
 Als Mitglied will ich beleidigende, belästigende oder unpassende Inhalte melden können, ohne dass die gemeldete Person erfährt, wer gemeldet hat. Die Funktion ist außerdem Voraussetzung für die Freigabe in den App-Stores, die für Apps mit nutzergenerierten Inhalten Melden, Blockieren und verbindliche Verhaltensregeln verlangen.
@@ -658,6 +659,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 - AK1: Die Startseite zeigt höchstens drei Neuigkeiten meiner Zielgruppen (F-HOME AK4). Ein eigener Feed (über Heute › „Alle“ und Verein › Neuigkeiten) lässt sich nach Rudeln filtern.
 - AK2: Reaktionen (Emojis, höchstens eine pro Person wie in F-CHAT-03 AK3) und Kommentare (als Unterhaltung, F-CHAT-01).
 - AK3: Neuigkeiten erscheinen im Mail-Digest (F-NOT-03).
+- AK4: Löschen können sie die verfassende Person und Vereins-Admins; fremde Löschungen stehen im Protokoll.
 
 ### 3.10 Suche (`F-SRCH`)
 
@@ -708,14 +710,14 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 ### 3.12 Kalender-Anbindung (`F-CAL`)
 
 **F-CAL-01: Persönliches iCal-Abo**
-- AK1: Unter Ich › Kalender gibt es eine persönliche, geheime URL `webcal://app.verein.example.org/ical/<token>.ics`, mit Knöpfen „In Apple Kalender öffnen“, „Zu Google Kalender hinzufügen“ und „Link kopieren“.
+- AK1: Unter Ich › Einstellungen › Kalender-Abo gibt es eine persönliche, geheime URL `webcal://app.verein.example.org/ical/<token>.ics`, mit Knöpfen „In Apple Kalender öffnen“, „Zu Google Kalender hinzufügen“ und „Link kopieren“.
 - AK2: Inhalt wählbar:
   - „nur meine Zusagen“ (Standard);
   - „alle Termine meiner Rudel“;
   - optional zusätzlich Termine aus einzelnen gewählten Rudeln.
 - AK3: Zeitraum: 3 Monate zurück bis 12 Monate voraus. Serien werden als **einzelne VEVENTs** ausgegeben (robuster als RRULE in den verschiedenen Kalender-Apps). Abgesagte Termine erscheinen mit `STATUS:CANCELLED` und dem Grund im Titel.
 - AK4: Jedes VEVENT enthält: UID (stabil = Termin-ID), Titel, Ort, Beschreibung (gekürzt und mit Link zum Termin in der App), Zusage-Status im Titel-Präfix (z. B. „✓“ bzw. „?“) bei der Auswahl „alle Termine“.
-- AK5: Den Token kann ich neu erzeugen (der alte wird sofort ungültig). Nach Austritt sind die Tokens ungültig.
+- AK5: Den Token kann ich nach Rückfrage neu erzeugen (der alte wird sofort ungültig) oder das Abo beenden. Nach Austritt sind die Tokens ungültig.
 - AK6: Die Antwort wird gecacht (ETag, 5 min); die URL ist rate-limitiert.
 
 **F-CAL-02: Vereinskalender in Google Workspace**
@@ -1044,7 +1046,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | Bereich | Endpunkte |
 |---|---|
 | Auth | `GET /auth/login` (Weiterleitung zu Zitadel), `GET /auth/callback`, `POST /auth/logout`, `GET /me`, `GET/DELETE /me/sessions/{id}` |
-| Ich | `GET/PATCH /me/profile`, `PUT /me/profile/fields/{field}`, `POST /me/avatar`, `GET/PUT /me/notification-prefs`, `POST/DELETE /me/push-subscriptions`, `GET/POST /me/ical-token`, `GET /me/export` (DSGVO-Export) |
+| Ich | `GET/PATCH /me/profile`, `PUT /me/profile/fields/{field}`, `POST /me/avatar`, `GET/PUT /me/notification-prefs`, `POST/DELETE /me/push-subscriptions`, `GET/POST/DELETE /me/ical-token`, `GET /me/export` (DSGVO-Export) |
 | Mitglieder | `GET /members?query&rudel&department&role`, `GET /members/{id}`, `POST /members/{id}/block` |
 | Abteilungen/Rudel | `GET /departments`, `GET/POST /groups`, `GET/PATCH /groups/{id}`, `POST /groups/{id}/join`, `POST /groups/{id}/leave`, `GET/POST/DELETE /groups/{id}/members[/{mid}]`, `GET/PUT /groups/{id}/capabilities`, `GET/POST /groups/{id}/join-requests[/{rid}/decide]` |
 | Events | `GET /occurrences?from&to&rudel&mine` (Kalender), `POST /events`, `GET/PATCH/DELETE /events/{id}` (mit `scope=all\|this_and_following` und `from_occurrence`), `POST /events/{id}/preview` (Vorschau der Folgen, F-EVT-05 AK4), `GET /occurrences/{id}`, `PATCH /occurrences/{id}` (nur dieser Termin), `POST /occurrences/{id}/cancel`, `POST /occurrences/{id}/uncancel`, `GET /occurrences/{id}/history` |

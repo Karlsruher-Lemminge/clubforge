@@ -46,6 +46,7 @@ test('Admin: Begriff „Team“ und Mitfahrten aus → Mitglied sieht den neuen 
   await a.page.getByTestId('admin-verein').click();
   await a.page.getByTestId('club-tab-terms').click();
   await a.page.getByTestId('terms-reset').click();
+  await a.page.getByTestId('terms-reset-confirm').click();
   await expect(a.page.getByTestId('admin-done')).toHaveText('Begriffe zurückgesetzt.');
   await expect(b.page.getByTestId('rides')).toBeVisible({ timeout: 60_000 });
   await expect(club.getByTestId('nav-rudel')).toContainText('Gruppen');
@@ -66,6 +67,8 @@ test('Admin: Begriff „Team“ und Mitfahrten aus → Mitglied sieht den neuen 
   await sina.click();
   await sina.getByTestId('member-block-reason').fill('E2E Sperre');
   await sina.getByTestId('member-block').click();
+  await expect(sina.getByTestId('member-block-confirm')).toHaveText('Sina Sperrprobe sperren');
+  await sina.getByTestId('member-block-confirm').click();
   await expect(a.page.getByTestId('admin-done')).toHaveText('Gesperrt: keine Anmeldung, kein Sync.');
   await expect(sina.getByText('gesperrt', { exact: true })).toBeVisible();
   await sina.getByTestId('member-unblock').click();
@@ -135,6 +138,7 @@ test('Admin: Warnung, solange nur eine Person den Verein verwaltet', async ({ br
     const card = a.page.getByTestId(`member-${tom}`);
     await card.click();
     await card.getByTestId('member-admin').click();
+    await card.getByTestId('member-admin-yes').click();
     await expect(a.page.getByTestId('admin-done')).toHaveText('Ist jetzt Vereins-Admin.');
     await expect(warning).toHaveCount(0);
     await a.page.goBack();
@@ -147,6 +151,7 @@ test('Admin: Warnung, solange nur eine Person den Verein verwaltet', async ({ br
     await a.page.getByTestId('member-search').fill('tom.trainer');
     await card.click();
     await card.getByTestId('member-admin').click();
+    await card.getByTestId('member-admin-yes').click();
     await expect(a.page.getByTestId('admin-done')).toHaveText('Ist kein Vereins-Admin mehr.');
     await expect(warning).toBeVisible();
   } finally {

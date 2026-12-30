@@ -40,8 +40,6 @@
   "dismissHint": "Schließt den Hinweis",
   "updateBanner": "Bitte App aktualisieren: Dieser Verein verlangt mindestens Version {min}. Bis dahin funktioniert nicht alles.",
   "offlineBanner": "Offline – du siehst den letzten Stand. Zusagen und Nachrichten werden gesendet, sobald du wieder online bist.",
-  "reloadBanner": "Eine neue Version der App ist da.",
-  "reload": "Neu laden",
   "split": {
     "chats": "Wähle links eine Unterhaltung.",
     "rudel": "Wähle links {a.acc}.",
@@ -52,5 +50,21 @@
     "title": "Diesen Link gibt es nicht mehr",
     "body": "Vielleicht wurde der Inhalt gelöscht.",
     "home": "Zur Startseite"
+  },
+  "update": {
+    "ready": "Neue Version bereit",
+    "readyVersion": "Version {version} ist bereit",
+    "store": "Version {version} gibt es jetzt",
+    "moment": "Dauert nur einen Augenblick.",
+    "have": "Du hast {version}.",
+    "now": "Aktualisieren",
+    "busy": "Wird aktualisiert …",
+    "get": "Öffnen",
+    "later": "Später",
+    "news": "Was ist neu",
+    "done": "Aktualisiert",
+    "doneVersion": "Aktualisiert auf {version}",
+    "version": "Version {version}",
+    "dot": "{label}, neue Version bereit"
   }
 }

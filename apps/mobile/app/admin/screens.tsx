@@ -12,6 +12,7 @@ import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { AddPanel, GroupPicker, Topic, UnsavedBar } from '../../src/ui/admin-forms';
+import { leave, useLeaveGuard } from '../../src/ui/back';
 import { FS } from '../../src/ui/fonts';
 import { Monitor } from '../../src/ui/icons';
 import { SecretBox, whenText } from '../../src/ui/integrations-admin';
@@ -49,6 +50,8 @@ export default function ScreensAdmin() {
   const [saved, setSaved] = useState<ScreenForm>(EMPTY);
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  // Bearbeiten meldet `UnsavedBar`, Anlegen hat keine
+  useLeaveGuard(open && !editing && !sameValue(form, EMPTY));
   // wo der Link entstand, steht er auch: am Bildschirm oder unter dem Formular
   const [link, setLink] = useState<{ at: string; url: string } | null>(null);
   const words = { events: terms.event.other, groups: terms.group.other };
@@ -136,7 +139,7 @@ export default function ScreensAdmin() {
                   title={s.name}
                   sub={s.last_seen_at ? tr('admin.screens.seen', { when: whenText(s.last_seen_at, tr, locale) }) : tr('admin.screens.never')}
                   open={editing === s.id}
-                  onToggle={() => (editing === s.id ? show(false) : edit(s))}
+                  onToggle={() => leave(() => (editing === s.id ? show(false) : edit(s)))}
                 >
                   {fields}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -152,7 +155,7 @@ export default function ScreensAdmin() {
 
         {list ? (
           <View testID="screen-form">
-            <AddPanel testID="screen-add" label={tr('admin.screens.new')} open={open && !editing} onOpen={show}>
+            <AddPanel testID="screen-add" label={tr('admin.screens.new')} open={open && !editing} onOpen={(v) => leave(() => show(v))}>
               {fields}
             </AddPanel>
           </View>

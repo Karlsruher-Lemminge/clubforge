@@ -102,6 +102,14 @@ def update_scope(p: CurrentPrincipal, scope: Scope) -> TokenOut:
     return _out(_fernet().decrypt(row.token_enc.encode()).decode(), row.scope, row.created_at)
 
 
+@router.delete("/me/ical-token", status_code=204)
+def end_subscription(p: CurrentPrincipal) -> None:
+    """Abo beenden: Der Link gilt sofort nicht mehr. Ohne Abo ein Nichts, auch bei Wiederholung."""
+    with tx(p.member_id) as conn:
+        conn.execute(text("UPDATE ical_token SET revoked_at = now() WHERE member_id = :m AND revoked_at IS NULL"),
+                     {"m": p.member_id})
+
+
 # ---------------------------------------------------------------- Feed
 
 _hits: dict[str, deque[float]] = {}

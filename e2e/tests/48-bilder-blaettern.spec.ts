@@ -13,8 +13,8 @@ async function newTopic(page: Page, subject: string) {
   await openChannel(page, 'Schwimmen Frühgruppe');
   await page.getByTestId('tab-themen').click();
   await page.getByTestId('topic-new').click();
-  await page.getByTestId('topic-subject').fill(subject);
-  await page.getByTestId('topic-create').click();
+  await page.getByTestId('dm-topic-subject').fill(subject);
+  await page.getByTestId('dm-start').click();
   await expect(page.getByTestId('conversation-page')).toBeVisible({ timeout: 30_000 });
   // bis der Server das Thema hat: Anhängen braucht ihn
   await expect.poll(async () => (await ownerSql(`SELECT 1 FROM conversation WHERE subject = $1`, [subject])).length, { timeout: 30_000 }).toBe(1);

@@ -1,0 +1,15 @@
+[
+  {
+    "version": "0.9.1",
+    "de": [
+      "Die Suche ist schneller und findet auch Wortteile: „Training“ findet „Schwimmtraining“.",
+      "Treffer sagen, warum sie passen, etwa „Synonym“ oder „ähnlich geschrieben“.",
+      "Auf Android bleiben die Knöpfe der Anmeldung bei offener Tastatur sichtbar."
+    ],
+    "en": [
+      "Search is faster and also finds parts of words.",
+      "Results tell you why they match, such as “synonym” or “similar spelling”.",
+      "On Android, the sign-in buttons stay visible while the keyboard is open."
+    ]
+  }
+]

@@ -150,6 +150,8 @@ def forget_actions(slug: str, p: CurrentPrincipal) -> dict[str, bool]:
 class MyPlugin(BaseModel):
     slug: str
     name: Name
+    version: str
+    publisher: str
     enabled: bool
     identity: Literal["required", "none"]
     possible: list[str]
@@ -168,7 +170,8 @@ def my_plugins(p: CurrentPrincipal) -> list[MyPlugin]:
         for r in conn.execute(text("SELECT id, slug, manifest FROM cf_my_plugins()")).all():
             own = [GrantOut.model_validate(dict(g)) for g in grants if g["plugin_id"] == r.id]
             m, active = Manifest.model_validate(r.manifest), on.get(r.id)
-            out.append(MyPlugin(slug=r.slug, name=m.name, enabled=active is not None, identity=m.identity,
+            out.append(MyPlugin(slug=r.slug, name=m.name, version=m.version, publisher=m.publisher.name,
+                                enabled=active is not None, identity=m.identity,
                                 possible=consent.possible(active) if active else [], grants=own,
                                 notifies=active is not None and any(s.startswith("notify:") for s in active.scopes),
                                 muted=r.id in muted))

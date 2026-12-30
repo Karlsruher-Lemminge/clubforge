@@ -7,6 +7,7 @@
   und über `cf_meet_credentials` für Personen, die Termine anlegen dürfen. Heraus geht nur der fertige Link.
 - Räume entstehen mit `accessType: OPEN`: Das Konto des Vereins sitzt in keinem Treffen und könnte niemanden
   hereinlassen, Mitglieder mit privatem Google-Konto oder ohne Konto stünden sonst vor der Tür.
+- Wer für den Termin verantwortlich ist, wird Co-Host; das gleicht der Worker ab (`meet_cohosts.py`).
 - Google wird nie innerhalb einer Datenbank-Transaktion gerufen.
 """
 
@@ -119,9 +120,13 @@ def status(p: CurrentPrincipal) -> dict:
     with tx(p.member_id) as conn:
         _admin(conn, p.member_id)
         a, login = _account(conn), _login_client(conn)
+        failed = conn.execute(text("""SELECT DISTINCT ON (c.member_id) m.display_name AS name, c.email, c.error
+                                      FROM meet_cohost c JOIN member m ON m.id = c.member_id
+                                      WHERE c.error IS NOT NULL ORDER BY c.member_id, c.tried_at DESC
+                                      LIMIT 50""")).mappings().all()
     return {"connected": bool(a), "email": a.email if a else None, "last_error": a.last_error if a else None,
             "connected_at": a.connected_at if a else None, "login_client": bool(login),
-            "redirect_uri": redirect_uri()}
+            "redirect_uri": redirect_uri(), "cohost_errors": sorted(map(dict, failed), key=lambda x: x["name"])}
 
 
 @router.post("/admin/meet/connect")
@@ -271,14 +276,18 @@ def _note(member_id: UUID, error: str | None) -> None:
         conn.execute(text("SELECT cf_meet_note(:e)"), {"e": error and error[:300]})
 
 
+def call(h: httpx.Client, a, method: str, url: str, **kw) -> httpx.Response:
+    """Aufruf mit dem Konto des Vereins; ist das Token vor der Zeit widerrufen, einmal mit einem frischen"""
+    r = h.request(method, url, headers={"Authorization": f"Bearer {_access_token(h, a)}"}, **kw)
+    if r.status_code == 401:
+        _tokens.clear()
+        r = h.request(method, url, headers={"Authorization": f"Bearer {_access_token(h, a)}"}, **kw)
+    return r
+
+
 def _space(a) -> str:
     with http() as h:
-        for _ in range(2):
-            r = h.post(SPACES_URL, json={"config": {"accessType": "OPEN", "entryPointAccess": "ALL"}},
-                       headers={"Authorization": f"Bearer {_access_token(h, a)}"})
-            if r.status_code != 401:
-                break
-            _tokens.clear()  # widerrufen, bevor es ablief: einmal mit einem frischen Token
+        r = call(h, a, "POST", SPACES_URL, json={"config": {"accessType": "OPEN", "entryPointAccess": "ALL"}})
     if r.status_code != 200:
         raise Refused("meet_refused", _reason(r))
     url = r.json()["meetingUri"]

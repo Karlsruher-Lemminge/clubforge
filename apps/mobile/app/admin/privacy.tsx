@@ -15,7 +15,7 @@ import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
 import { UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
-import { Button, Section, Segmented, Text, TextField } from '../../src/ui/kit';
+import { Button, ConfirmButton, Section, Segmented, Text, TextField } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
 import { MarkdownField } from '../../src/ui/markdown-field';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
@@ -151,7 +151,7 @@ export default function AdminLegal() {
 
       <UnsavedBar testID="legal-save" dirty={draft.dirty} busy={a.busy} invalid={!valid} onDiscard={draft.reset} onSave={() => void save()} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Button testID="legal-reset" kind="secondary" label={tr('admin.resetStart')} disabled={a.busy} onPress={() => void a.run('config.unset', { key: 'legal' }, tr('admin.legal.reset')).then((r) => (r === null ? undefined : (draft.reset(), check())))} />
+        <ConfirmButton testID="legal-reset" label={tr('admin.resetStart')} confirm={tr('admin.legal.resetConfirm')} disabled={a.busy} onPress={() => void a.run('config.unset', { key: 'legal' }, tr('admin.legal.reset')).then((r) => (r === null ? undefined : (draft.reset(), check())))} />
         <Button testID="legal-open" kind="ghost" label={tr('admin.legal.open')} onPress={() => void Linking.openURL(`${auth.apiBase}/privacy${lang === 'en' ? '?lang=en' : ''}`)} />
       </View>
     </AdminPage>

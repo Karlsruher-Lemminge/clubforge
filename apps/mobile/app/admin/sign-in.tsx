@@ -13,6 +13,7 @@ import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
 import { AddPanel, Topic } from '../../src/ui/admin-forms';
+import { useLeaveGuard } from '../../src/ui/back';
 import { FS } from '../../src/ui/fonts';
 import { Button, Chip, ConfirmButton, Group, Skeleton, Switch, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { SecondStepRules } from '../../src/ui/second-step-admin';
@@ -54,6 +55,8 @@ interface Listing {
   templates: Record<string, { issuer?: string }>;
 }
 
+/** Schlüsselreihenfolge zählt nicht: Die Datenbank gibt sie anders zurück */
+const sorted = (o: Record<string, string>) => JSON.stringify(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
 const pairs = (o: Record<string, string>) =>
   Object.entries(o)
     .map(([k, v]) => `${k}=${v}`)
@@ -88,6 +91,7 @@ export default function AuthAdmin() {
   const patch = async (id: string, body: object) => {
     const r = await action.wrap(() => auth.apiSend<Provider>('PATCH', `${base}/${id}`, body), tr('admin.saved'));
     if (r) await load();
+    return r;
   };
 
   const create = async (template: Template, id: string) => {
@@ -143,7 +147,7 @@ function useStatus() {
   return (p: Provider) => (p.available ? null : tr(`admin.auth.reason.${p.reason ?? 'incomplete'}`));
 }
 
-function EmailProvider({ p, smtp, required, busy, patch, open, onToggle }: { p: Provider; smtp: boolean; required: boolean; busy: boolean; patch: (id: string, body: object) => Promise<void>; open: boolean; onToggle: () => void }) {
+function EmailProvider({ p, smtp, required, busy, patch, open, onToggle }: { p: Provider; smtp: boolean; required: boolean; busy: boolean; patch: (id: string, body: object) => Promise<Provider | null>; open: boolean; onToggle: () => void }) {
   const { t: tr } = useI18n();
   const status = useStatus()(p);
   const all = p.settings.sources == null;
@@ -237,7 +241,7 @@ function OidcProvider({
   /** Form des Ausstellers aus der Vorlage */
   hint?: string;
   busy: boolean;
-  patch: (id: string, body: object) => Promise<void>;
+  patch: (id: string, body: object) => Promise<Provider | null>;
   test: () => Promise<{ ok: boolean; reason: string | null; detail?: string } | null>;
   remove: () => Promise<void>;
 }) {
@@ -257,19 +261,45 @@ function OidcProvider({
   const [result, setResult] = useState<string | null>(null);
   const zitadelFromFile = p.template === 'zitadel' && !p.client_id;
 
-  const save = () =>
+  const domainList = domains.split(/[,\s]+/).filter(Boolean);
+  // „Prüfen“ gilt dem gespeicherten Stand
+  const dirty =
+    label.trim() !== p.label ||
+    issuer.trim() !== (p.issuer ?? '') ||
+    clientId.trim() !== (p.client_id ?? '') ||
+    !!secret ||
+    domainList.join() !== p.allowed_domains.join() ||
+    sorted(parsePairs(claims)) !== sorted(p.required_claims) ||
+    sorted(parsePairs(extra)) !== sorted(p.extra_params) ||
+    byEmail !== p.link_by_email;
+  useLeaveGuard(dirty);
+  const noIssuer = !!p.issuer && !issuer.trim();
+  const noClient = !!p.client_id && !clientId.trim();
+  const blocked = busy || !dirty || !label.trim() || noIssuer || noClient;
+  const missing = tr('admin.auth.reason.incomplete');
+  const moved = p.has_secret && !!issuer.trim() && issuer.trim() !== p.issuer && !secret;
+
+  const save = () => {
+    setResult(null);
     void patch(p.id, {
       label: label.trim(),
       ...(zitadelFromFile ? {} : { issuer: issuer.trim() || null, client_id: clientId.trim() || null }),
       ...(secret ? { client_secret: secret } : {}),
-      allowed_domains: domains
-        .split(/[,\s]+/)
-        .map((d) => d.trim())
-        .filter(Boolean),
+      allowed_domains: domainList,
       required_claims: parsePairs(claims),
       extra_params: parsePairs(extra),
       link_by_email: byEmail,
-    }).then(() => setSecret(''));
+    }).then((r) => {
+      if (!r) return; // abgelehnt: Alles bleibt stehen, auch das Geheimnis
+      setSecret('');
+      setLabel(r.label);
+      setIssuer(r.issuer ?? '');
+      setClientId(r.client_id ?? '');
+      setDomains(r.allowed_domains.join(', '));
+      setClaims(pairs(r.required_claims));
+      setExtra(pairs(r.extra_params));
+    });
+  };
 
   const guided = !zitadelFromFile;
   const check = () =>
@@ -279,8 +309,8 @@ function OidcProvider({
   const credentials = (
     <View style={{ gap: 14 }}>
       {/* Der Aussteller von Google steht fest und kommt aus der Vorlage */}
-      {p.template === 'google' ? null : <TextField testID={`auth-${p.id}-issuer`} label={tr('admin.auth.issuer')} value={issuer} placeholder={hint} onChangeText={setIssuer} autoCapitalize="none" autoCorrect={false} />}
-      <TextField testID={`auth-${p.id}-client`} label={tr('admin.auth.clientId')} value={clientId} onChangeText={setClientId} autoCapitalize="none" autoCorrect={false} />
+      {p.template === 'google' ? null : <TextField testID={`auth-${p.id}-issuer`} label={tr('admin.auth.issuer')} value={issuer} placeholder={hint} onChangeText={setIssuer} error={noIssuer ? missing : null} autoCapitalize="none" autoCorrect={false} />}
+      <TextField testID={`auth-${p.id}-client`} label={tr('admin.auth.clientId')} value={clientId} onChangeText={setClientId} error={noClient ? missing : null} autoCapitalize="none" autoCorrect={false} />
       <TextField
         testID={`auth-${p.id}-secret`}
         label={tr('admin.auth.secret')}
@@ -291,12 +321,16 @@ function OidcProvider({
         autoCapitalize="none"
         autoCorrect={false}
       />
+      {moved ? <Hint testID={`auth-${p.id}-secret-again`}>{tr('admin.auth.secretAgain')}</Hint> : null}
     </View>
   );
   const buttons = (
-    <View style={styles.row}>
-      <Button testID={`auth-${p.id}-save`} label={tr('common.save')} disabled={busy || !label.trim()} onPress={save} />
-      <Button testID={`auth-${p.id}-test`} kind="secondary" label={tr('admin.auth.test')} disabled={busy} onPress={check} />
+    <View style={{ gap: 8 }}>
+      <View style={styles.row}>
+        <Button testID={`auth-${p.id}-save`} label={tr('common.save')} disabled={blocked} onPress={save} />
+        <Button testID={`auth-${p.id}-test`} kind="secondary" label={tr('admin.auth.test')} disabled={busy || dirty} onPress={check} />
+      </View>
+      {dirty ? <Hint>{tr('admin.auth.saveFirst')}</Hint> : null}
     </View>
   );
 
@@ -342,7 +376,7 @@ function OidcProvider({
               <TextField testID={`auth-${p.id}-label`} label={tr('admin.auth.label')} value={label} onChangeText={setLabel} maxLength={80} />
               {p.template === 'google' ? (
                 <>
-                  <TextField testID={`auth-${p.id}-issuer`} label={tr('admin.auth.issuer')} value={issuer} placeholder={hint} onChangeText={setIssuer} autoCapitalize="none" autoCorrect={false} />
+                  <TextField testID={`auth-${p.id}-issuer`} label={tr('admin.auth.issuer')} value={issuer} placeholder={hint} onChangeText={setIssuer} error={noIssuer ? missing : null} autoCapitalize="none" autoCorrect={false} />
                   <Hint>{tr('admin.auth.googleHelp')}</Hint>
                 </>
               ) : null}
@@ -352,7 +386,7 @@ function OidcProvider({
               <SwitchRow testID={`auth-${p.id}-by-email`} label={tr('admin.auth.byEmail')} help={tr('admin.auth.byEmailHelp')} value={byEmail} onChange={setByEmail} />
               <Text style={[styles.meta, { color: t.muted }]}>{`${tr('admin.auth.id')}: ${p.id}`}</Text>
               <View style={styles.row}>
-                <Button testID={`auth-${p.id}-save-more`} kind="secondary" label={tr('common.save')} disabled={busy || !label.trim()} onPress={save} />
+                <Button testID={`auth-${p.id}-save-more`} kind="secondary" label={tr('common.save')} disabled={blocked} onPress={save} />
                 <ConfirmButton testID={`auth-${p.id}-delete`} label={tr('common.delete')} confirm={tr('admin.auth.deleteConfirm')} disabled={busy} onPress={() => void remove()} />
               </View>
             </View>

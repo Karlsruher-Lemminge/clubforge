@@ -26,6 +26,12 @@ describe('Hinweis zu einer Zusage', () => {
     expect(answerNotice(row({ ok: 1, result: '{"status":"going"}' }), 'de', 'Der Termin', '')).toBeNull();
   });
 
+  it('spricht bei Zusagen für andere niemanden als „du“ an', () => {
+    expect(answerNotice(row({ ok: 1, result: '{"status":"waitlist","waitlist_pos":2}', about: null }), 'de', 'Der Termin', '')?.text).toBe(
+      'Der Termin ist voll, die Zusage steht auf der Warteliste (Platz 2).',
+    );
+  });
+
   it('kennt jeden Grund in beiden Sprachen', () => {
     for (const locale of ['de', 'en'] as const) {
       const texts = CODES.map((code) => answerNotice(row({ code }), locale, 'E', 'Ersatz')!.text);

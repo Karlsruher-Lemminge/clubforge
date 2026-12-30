@@ -37,6 +37,9 @@ export interface PluginGrant {
 export interface MyPlugin {
   slug: string;
   name: ManifestText;
+  /** Aktive Fassung und wer sie anbietet; ein älterer Server nennt beides nicht */
+  version?: string;
+  publisher?: string;
   enabled: boolean;
   identity: 'required' | 'none';
   /** Wozu die Person zustimmen kann; leer, wenn das Plugin abgeschaltet ist */

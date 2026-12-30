@@ -84,7 +84,7 @@ Käme sie ohne diese Wege nicht mehr hinein, lehnt clubforge das Lösen ab. Es z
 ist oder der Link per Mail an eine Adresse geht, die kein anderes Mitglied hat. Dann hilft es, die Adresse zu ergänzen oder die App
 zu sperren.
 
-Der persönliche **Kalender-Link bleibt gültig**. Hatte ihn jemand Fremdes, erzeugt die Person unter Ich › Kalender-Abo einen neuen.
+Der persönliche **Kalender-Link bleibt gültig**. Hatte ihn jemand Fremdes, erzeugt die Person unter Ich › Kalender-Abo einen neuen oder beendet das Abo.
 
 ## Wie clubforge die Person erkennt
 

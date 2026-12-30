@@ -432,6 +432,7 @@ PUBLIC = {
     "GET /api/v1/notifications/unsubscribe", "POST /api/v1/notifications/unsubscribe",
     "GET /api/v1/plugins/{slug}/public", "POST /api/v1/plugins/{slug}/session",
     "GET /api/v1/push/vapid-key", "GET /api/v1/readyz", "GET /api/v1/version",
+    "GET /api/v1/version/notes",
     "GET /api/v1/webapp/manifest.webmanifest", "GET /api/v1/webapp/{file}", "GET /privacy",
     "GET /delete-account", "GET /plugins/{path:path}", "GET /plugins/open", "GET /plugins/open.js",
     "GET /mcp", "DELETE /mcp",  # immer 405

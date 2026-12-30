@@ -103,7 +103,7 @@ function GuestSheet({ max, onAdd, onClose }: { max: number; onAdd: (name: string
     onClose();
   };
   return (
-    <Sheet testID="guest-sheet" title={tr('guests.sheet')} onClose={onClose} footer={<Button testID="guest-add" label={tr('guests.add')} disabled={!name.trim()} onPress={add} style={{ alignSelf: 'stretch', minHeight: 52 }} />}>
+    <Sheet testID="guest-sheet" title={tr('guests.sheet')} dirty={!!(name.trim() || note.trim())} onClose={onClose} footer={<Button testID="guest-add" label={tr('guests.add')} disabled={!name.trim()} onPress={add} style={{ alignSelf: 'stretch', minHeight: 52 }} />}>
       <TextField testID="guest-name" label={tr('guests.name')} help={tr('guests.limit', { count: max })} value={name} onChangeText={setName} maxLength={80} autoFocus returnKeyType="done" onSubmitEditing={add} />
       <TextField testID="guest-note" label={tr('guests.note')} value={note} onChangeText={setNote} maxLength={140} placeholder={tr('guests.notePlaceholder')} />
     </Sheet>

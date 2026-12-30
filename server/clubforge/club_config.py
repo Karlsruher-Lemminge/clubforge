@@ -30,7 +30,7 @@ from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
               "search", "legal", "chats", "members", "moderation", "files", "videos", "personal_api",
-              "profile_fields", "calendar", "read_receipts", "real_names", "sign_in"]
+              "profile_fields", "calendar", "read_receipts", "real_names", "sign_in", "app_releases"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -392,13 +392,27 @@ class Calendar(_Strict):
         return self
 
 
+class AppRelease(_Strict):
+    version: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20, pattern=r"^\d+\.\d+\.\d+$")]
+    url: HttpsUrl
+
+
+class AppReleases(_Strict):
+    """Welche Version der installierten Apps wo bereitliegt (Hinweis „Version … gibt es jetzt“). Die Version des Servers
+    sagt das nicht: Die Apps kommen über TestFlight, Stores oder eine Download-Seite, meist später."""
+    ios: AppRelease | None = None
+    android: AppRelease | None = None
+    macos: AppRelease | None = None
+    windows: AppRelease | None = None
+
+
 CATALOG: dict[str, type[BaseModel]] = {
     "terms": Terms, "brand": Brand, "modules": Modules, "profile": Profile, "info_pages": InfoPages,
     "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
     "legal": Legal, "chats": Chats, "members": Members, "moderation": Moderation, "files": Files,
     "personal_api": PersonalApi,
     "videos": Videos, "profile_fields": ProfileFields, "calendar": Calendar,
-    "read_receipts": ReadReceipts, "real_names": RealNames, "sign_in": SignIn,
+    "read_receipts": ReadReceipts, "real_names": RealNames, "sign_in": SignIn, "app_releases": AppReleases,
 }
 
 

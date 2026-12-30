@@ -412,6 +412,15 @@ def place_archive(conn: Connection, actor: UUID, cmd: PlaceRef) -> dict:
     return {"id": str(cmd.id)}
 
 
+def place_unarchive(conn: Connection, actor: UUID, cmd: PlaceRef) -> dict:
+    _admin(conn, actor)
+    before = _row(conn, "place", cmd.id, PLACE_COLS)
+    if before["archived_at"] is not None:
+        conn.execute(text("UPDATE place SET archived_at = NULL, updated_at = now() WHERE id = :id"), {"id": cmd.id})
+        audit(conn, actor, "place.unarchive", "place", cmd.id, before=_jsonable(before))
+    return {"id": str(cmd.id)}
+
+
 def _jsonable(d: dict) -> dict:
     return {k: v.isoformat() if isinstance(v, datetime) else v for k, v in d.items()}
 
@@ -444,6 +453,7 @@ HANDLERS: dict = {
     "place.update": (PlaceUpdate, place_update),
     "place.delete": (PlaceRef, place_delete),
     "place.archive": (PlaceRef, place_archive),
+    "place.unarchive": (PlaceRef, place_unarchive),
     "search.reindex": (Empty, search_reindex),
 }
 

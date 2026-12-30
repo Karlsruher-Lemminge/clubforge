@@ -57,7 +57,8 @@ export function answerNotice(row: AnswerResultRow, locale: Locale, eventNom: str
   if (row.ok) {
     const res = waitlisted(row);
     if (res?.status !== 'waitlist') return null;
-    text = translate(locale, 'errors.waitlist', { eventNom, pos: res.waitlist_pos ?? '' });
+    // Ohne `about` steht die Zusage für jemand anderen: „du stehst auf der Warteliste“ wäre falsch
+    text = translate(locale, about ? 'errors.waitlist' : 'errors.waitlistOther', { eventNom, pos: res.waitlist_pos ?? '' });
   } else if (about) {
     const key = REJECTION[row.code ?? ''];
     if (key) text = translate(locale, key, { eventNom });

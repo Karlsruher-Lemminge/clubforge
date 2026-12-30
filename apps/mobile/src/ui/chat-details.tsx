@@ -6,6 +6,7 @@ import {
   addParticipants,
   canArchiveChat,
   dmHistoryForNew,
+  fmtTerms,
   leaveConversation,
   type MessageTtlDays,
   type NotifyLevelChoice,
@@ -83,6 +84,8 @@ export function ChatDetails({
   const level = (c.notify_level ?? 'default') as NotifyLevelChoice;
   const member = people.includes(me);
   const moderator = c.kind === 'topic' && (c.my_role === 'admin' || !!c.club_admin);
+  // Wie auf dem Server (conversation.update): Admins und wer das Thema angelegt hat
+  const mayRename = c.kind === 'topic' && !c.rudel_archived_at && (moderator || c.created_by === me);
   const go = (to: string) => {
     onClose();
     leaveFromSheet(() => router.push(to as never));
@@ -91,7 +94,9 @@ export function ChatDetails({
     view === 'main'
       ? title
       : view === 'name'
-        ? tr('chat.details.name')
+        ? c.kind === 'topic'
+          ? fmtTerms(tr('chat.details.topicName'), terms.group, terms)
+          : tr('chat.details.name')
         : view === 'notify'
           ? tr('nav.notifications')
           : view === 'people'
@@ -117,6 +122,7 @@ export function ChatDetails({
         <>
           <Group>
             {other ? <ListRow testID="chat-profile" icon={User} title={tr('chat.details.profile')} onPress={() => go(`/members/${other}`)} /> : null}
+            {mayRename ? <ListRow testID="chat-rename" icon={Pencil} title={fmtTerms(tr('chat.details.topicName'), terms.group, terms)} subtitle={c.subject ?? undefined} onPress={() => setView('name')} /> : null}
             {group && member ? <ListRow testID="chat-rename" icon={Pencil} title={tr('chat.details.name')} subtitle={c.subject || tr('chat.details.noName')} onPress={() => setView('name')} /> : null}
             {group ? <ListRow testID="chat-people" icon={Users} title={tr('chat.details.people')} subtitle={tr('chat.details.peopleCount', { count: people.length, max: MAX_PEOPLE })} onPress={() => setView('people')} /> : null}
             <ListRow testID="chat-notify" icon={Bell} title={tr('nav.notifications')} subtitle={tr(level === 'default' ? 'chat.notifyHelp.default' : `chat.notify.${level}`)} onPress={() => setView('notify')} />
@@ -179,7 +185,7 @@ export function ChatDetails({
           {children}
         </>
       ) : view === 'name' ? (
-        <GroupName conversationId={c.id} subject={c.subject} onDone={() => setView('main')} />
+        <ChatName conversationId={c.id} subject={c.subject} topic={c.kind === 'topic'} onDone={() => setView('main')} />
       ) : view === 'notify' ? (
         <View accessibilityRole="radiogroup" accessibilityLabel={tr('nav.notifications')}>
           <Group>
@@ -204,18 +210,18 @@ export function ChatDetails({
   );
 }
 
-/** Name einer Unterhaltung mit mehreren: jede beteiligte Person darf ihn ändern (Server: `conversation.update`). */
-function GroupName({ conversationId, subject, onDone }: { conversationId: string; subject: string | null; onDone: () => void }) {
+/** Name einer Unterhaltung mit mehreren (jede beteiligte Person darf ihn ändern) oder Betreff eines Themas (`conversation.update`). */
+function ChatName({ conversationId, subject, topic, onDone }: { conversationId: string; subject: string | null; topic: boolean; onDone: () => void }) {
   const db = usePowerSync();
   const { t: tr } = useI18n();
   const [name, setName] = useState(subject ?? '');
   const changed = name.trim().length > 0 && name.trim() !== (subject ?? '');
   return (
     <>
-      <TextField testID="chat-name" label={tr('chat.details.nameField')} value={name} onChangeText={setName} maxLength={120} placeholder={tr('chat.new.titlePlaceholder')} />
+      <TextField testID="chat-name" label={tr(topic ? 'chat.details.topicField' : 'chat.details.nameField')} value={name} onChangeText={setName} maxLength={120} placeholder={tr(topic ? 'chat.new.topicSubjectPlaceholder' : 'chat.new.titlePlaceholder')} />
       <Button
         testID="chat-name-save"
-        label={tr('chat.details.saveName')}
+        label={tr(topic ? 'chat.details.saveTopic' : 'chat.details.saveName')}
         disabled={!changed}
         onPress={() => {
           void updateConversation(db, { conversation_id: conversationId, subject: name.trim() });

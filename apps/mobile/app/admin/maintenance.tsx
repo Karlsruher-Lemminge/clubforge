@@ -1,5 +1,5 @@
 /**
- * Verwaltung › Wartung und Hinweise (F-ADM-10): Wartungsfenster ankündigen, beenden, absagen; Systemhinweis für alle
+ * Verwaltung › Wartung und Hinweise (F-ADM-10): Wartungsfenster ankündigen, ändern, beenden, absagen; Systemhinweis für alle
  * setzen und entfernen. Nur Vereins-Admins, nur online (der Server prüft das Recht). Die Banner selbst lesen alle Geräte
  * aus dem Sync (ui/banners.tsx). Erreichbar über Verwaltung › Wartung und Hinweise und das Profil.
  */
@@ -14,6 +14,7 @@ import { useSession } from '../../src/session';
 import { DateField, TimeField } from '../../src/ui/date-field';
 import { AdminPage, Hint } from '../../src/ui/admin';
 import { AddPanel } from '../../src/ui/admin-forms';
+import { leave, useLeaveGuard } from '../../src/ui/back';
 import { FS } from '../../src/ui/fonts';
 import { Button, ConfirmButton, Group, Section, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { ChoiceGrid } from '../../src/ui/profile-kit';
@@ -33,6 +34,13 @@ function expiryLabel(d: 0 | 1 | 7, tr: Tr): string {
   if (d === 1) return tr('admin.maintenance.oneDay');
   return tr('admin.maintenance.sevenDays');
 }
+
+type MaintenanceWindow = ReturnType<typeof useMaintenanceWindows>['data'][number];
+
+const wallTime = (iso: string) => fmtTime(iso).slice(0, 5);
+const fieldsOf = (w: MaintenanceWindow) => ({ date: localDate(w.starts_at), from: wallTime(w.starts_at), endDay: localDate(w.ends_at), to: wallTime(w.ends_at), message: w.message ?? '' });
+/** Unverändert bleibt der gespeicherte Zeitpunkt auf die Sekunde stehen; das Feld kennt nur Minuten. */
+const keepIso = (stored: string, day: string, time: string) => (localDate(stored) === day && wallTime(stored) === time ? new Date(stored).toISOString() : berlinToIso(day, time));
 
 export default function MaintenanceAdmin() {
   const t = useTheme();
@@ -57,6 +65,12 @@ export default function MaintenanceAdmin() {
   const [level, setLevel] = useState<'info' | 'warning'>('info');
   const [expiry, setExpiry] = useState<0 | 1 | 7>(0);
   const [adding, setAdding] = useState<'window' | 'notice' | null>(null);
+  /** Fenster, das gerade geändert wird; `endDay` nur dort, weil ein Fenster über mehrere Tage gehen kann */
+  const [editing, setEditing] = useState<MaintenanceWindow | null>(null);
+  const [endDay, setEndDay] = useState('');
+  const loaded = editing && fieldsOf(editing);
+  useLeaveGuard(adding === 'window' && !!(loaded ? date !== loaded.date || from !== loaded.from || to !== loaded.to || endDay !== loaded.endDay || message !== loaded.message : message.trim()));
+  useLeaveGuard(adding === 'notice' && !!notice.trim());
   const dl = dateLocale(locale);
   // Schnellwahl: abends nach dem Training, morgens vor dem Alltag; sie füllt nur die Felder
   const evening = berlinToIso(todayValue(), '20:00');
@@ -80,12 +94,45 @@ export default function MaintenanceAdmin() {
 
   const validDate = isDateValue(date) && isTime(from) && isTime(to) && berlinToIso(date, from) > new Date().toISOString();
   const create = (startIso: string, endIso: string) =>
-    run('maintenance.create', { id: uuid7(), starts_at: startIso, ends_at: endIso, message: message.trim() || null, notify }, tr('admin.maintenance.created')).then((ok) => ok && setAdding(null));
+    run('maintenance.create', { id: uuid7(), starts_at: startIso, ends_at: endIso, message: message.trim() || null, notify }, tr('admin.maintenance.created')).then((ok) => ok && (setMessage(''), setAdding(null)));
   const createPlanned = () => {
     const start = berlinToIso(date, from);
     let end = berlinToIso(date, to);
     if (end <= start) end = new Date(Date.parse(end) + 24 * HOUR).toISOString(); // über Mitternacht
     void create(start, end);
+  };
+
+  const showForm = (w: MaintenanceWindow | null) => {
+    setEditing(w);
+    if (w) {
+      const f = fieldsOf(w);
+      setDate(f.date);
+      setFrom(f.from);
+      setEndDay(f.endDay);
+      setTo(f.to);
+      setMessage(f.message);
+    } else if (editing) setMessage('');
+    setAdding('window');
+  };
+  const closeForm = () => {
+    if (editing) setMessage('');
+    setEditing(null);
+    setAdding(null);
+  };
+  // Ein laufendes Fenster hat seinen Beginn schon hinter sich; verlängern und den Text ändern geht trotzdem
+  const editTimes = editing && isDateValue(date) && isTime(from) && isDateValue(endDay) && isTime(to) ? { start: keepIso(editing.starts_at, date, from), end: keepIso(editing.ends_at, endDay, to) } : null;
+  const editError = !editTimes
+    ? null
+    : editTimes.end <= editTimes.start
+      ? tr('admin.maintenance.endBefore')
+      : Date.parse(editTimes.end) <= now
+        ? tr('admin.maintenance.endPast')
+        : Date.parse(editTimes.end) - Date.parse(editTimes.start) > 7 * 24 * HOUR
+          ? tr('admin.maintenance.tooLong')
+          : null;
+  const save = () => {
+    if (!editing || !editTimes) return;
+    void run('maintenance.update', { id: editing.id, starts_at: editTimes.start, ends_at: editTimes.end, message: message.trim() || null }, tr('admin.maintenance.updated')).then((ok) => ok && closeForm());
   };
 
   const current = maintenanceState(windows, now, true);
@@ -121,10 +168,11 @@ export default function MaintenanceAdmin() {
                         {w.message ? <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{w.message}</Text> : null}
                       </View>
                       <Tag label={running ? tr('admin.maintenance.running') : tr('admin.maintenance.planned')} tone={running ? 'signal' : 'chip'} />
+                      <Button testID={`maint-edit-${w.id}`} kind="secondary" label={tr('admin.maintenance.edit')} disabled={busy} onPress={() => leave(() => showForm(w))} />
                       {running ? (
                         <Button testID={`maint-close-${w.id}`} kind="secondary" label={tr('admin.maintenance.close')} disabled={busy} onPress={() => void run('maintenance.close', { id: w.id }, tr('admin.maintenance.closed'))} />
                       ) : null}
-                      <ConfirmButton testID={`maint-cancel-${w.id}`} label={tr('admin.maintenance.cancel')} confirm={tr('admin.maintenance.cancelConfirm')} disabled={busy} onPress={() => void run('maintenance.cancel', { id: w.id }, tr('admin.maintenance.cancelled'))} />
+                      <ConfirmButton testID={`maint-cancel-${w.id}`} label={tr('admin.maintenance.cancel')} confirm={tr('admin.maintenance.cancelConfirm')} disabled={busy} onPress={() => void run('maintenance.cancel', { id: w.id }, tr('admin.maintenance.cancelled')).then((ok) => ok && editing?.id === w.id && closeForm())} />
                     </View>
                   );
                 })}
@@ -133,7 +181,31 @@ export default function MaintenanceAdmin() {
             {past.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.maintenance.recent', { list: recent })}</Text> : null}
           </Section>
 
-          <AddPanel testID="maint-open" label={tr('admin.maintenance.announce')} open={adding === 'window'} onOpen={(v) => setAdding(v ? 'window' : null)}>
+          <AddPanel testID="maint-open" label={tr('admin.maintenance.announce')} title={editing ? tr('admin.maintenance.editTitle') : undefined} open={adding === 'window'} onOpen={(v) => leave(() => (v ? showForm(null) : closeForm()))}>
+            {editing ? (
+              <View style={{ gap: 14 }}>
+                <View style={styles.fields}>
+                  <View style={{ flexGrow: 2, flexBasis: 160, minWidth: 0 }}>
+                    <DateField testID="maint-edit-date" label={tr('admin.maintenance.day')} value={date} onChange={(v) => (endDay === date && setEndDay(v), setDate(v))} />
+                  </View>
+                  <View style={{ flexGrow: 1, flexBasis: 100, minWidth: 0 }}>
+                    <TimeField testID="maint-edit-start" label={tr('admin.maintenance.start')} value={from} onChange={setFrom} />
+                  </View>
+                </View>
+                <View style={styles.fields}>
+                  <View style={{ flexGrow: 2, flexBasis: 160, minWidth: 0 }}>
+                    <DateField testID="maint-edit-end-date" label={tr('admin.maintenance.endDay')} min={date} value={endDay} onChange={setEndDay} />
+                  </View>
+                  <View style={{ flexGrow: 1, flexBasis: 100, minWidth: 0 }}>
+                    <TimeField testID="maint-edit-end" label={tr('admin.maintenance.end')} value={to} onChange={setTo} error={editError} />
+                  </View>
+                </View>
+                <TextField testID="maint-edit-message" label={tr('admin.maintenance.message')} value={message} onChangeText={setMessage} maxLength={500} placeholder={tr('admin.maintenance.messagePh')} />
+                <View style={styles.buttons}>
+                  <Button testID="maint-save" label={tr('common.save')} disabled={busy || !editTimes || !!editError} onPress={save} />
+                </View>
+              </View>
+            ) : (
             <View style={{ gap: 14 }}>
               <Hint>{tr('admin.maintenance.intro')}</Hint>
               <View style={styles.buttons}>
@@ -172,6 +244,7 @@ export default function MaintenanceAdmin() {
                 />
               </View>
             </View>
+            )}
           </AddPanel>
         </View>
 
@@ -201,7 +274,7 @@ export default function MaintenanceAdmin() {
             )}
           </Section>
 
-          <AddPanel testID="notice-open" label={tr('admin.maintenance.notice')} open={adding === 'notice'} onOpen={(v) => setAdding(v ? 'notice' : null)}>
+          <AddPanel testID="notice-open" label={tr('admin.maintenance.notice')} open={adding === 'notice'} onOpen={(v) => leave(() => (setNotice(''), setEditing(null), setAdding(v ? 'notice' : null)))}>
             <View style={{ gap: 14 }}>
               <TextField testID="notice-text" label={tr('admin.text')} value={notice} onChangeText={setNotice} maxLength={500} multiline placeholder={tr('admin.maintenance.noticePh')} />
               <ChoiceGrid

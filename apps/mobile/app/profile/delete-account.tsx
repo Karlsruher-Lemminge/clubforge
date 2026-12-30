@@ -13,6 +13,7 @@ import { useTerms } from '../../src/clubs/branding';
 import { useClubs } from '../../src/clubs/context';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
+import { useLeaveGuard } from '../../src/ui/back';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Check, Download } from '../../src/ui/icons';
 import { Button, DetailScreen, Loading, Tag, Text, TextField } from '../../src/ui/kit';
@@ -39,7 +40,10 @@ export default function DeleteAccount() {
       .apiGet<{ request: DeletionRequest | null }>('/api/v1/me/deletion-request')
       .then((r) => {
         setReq(r.request);
-        if (r.request?.status === 'open') setErase(r.request.erase_messages);
+        if (r.request?.status === 'open') {
+          setErase(r.request.erase_messages);
+          setNote(r.request.note ?? '');
+        }
       })
       .catch((e) => {
         setReq(null);
@@ -65,6 +69,7 @@ export default function DeleteAccount() {
     try {
       await auth.apiSend('DELETE', '/api/v1/me/deletion-request');
       setReq((r) => (r ? { ...r, status: 'withdrawn' } : r));
+      setNote('');
     } catch (e) {
       setError(e);
     } finally {
@@ -73,6 +78,8 @@ export default function DeleteAccount() {
   };
 
   const open = req?.status === 'open';
+  const noteChanged = note.trim() !== ((open && req.note) || '');
+  useLeaveGuard(noteChanged);
   const statusLabel = (status: DeletionRequest['status']) => tr(`profile.deletionStatus.${status}`);
   const steps = [1, 2, 3, 4].map((n) => ({ n, title: tr(`profile.delete.step${n}`), text: fmtTerms(tr(`profile.delete.step${n}Text`), g) }));
   return (
@@ -120,8 +127,9 @@ export default function DeleteAccount() {
               })}
             </Text>
             <EraseBox value={erase} onChange={setErase} help={tr('profile.delete.eraseHelpOpen')} />
+            <TextField testID="delete-note" label={tr('profile.delete.note')} multiline value={note} onChangeText={setNote} maxLength={1000} style={{ backgroundColor: t.bg }} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {erase !== req.erase_messages ? <Button testID="delete-update" kind="secondary" style={{ flexGrow: 1 }} label={tr('profile.delete.update')} disabled={busy} onPress={() => void send()} /> : null}
+              {erase !== req.erase_messages || noteChanged ? <Button testID="delete-update" kind="secondary" style={{ flexGrow: 1 }} label={tr('profile.delete.update')} disabled={busy} onPress={() => void send()} /> : null}
               <Button testID="delete-withdraw" kind="secondary" style={{ flexGrow: 1 }} label={tr('profile.delete.withdraw')} disabled={busy} onPress={() => void withdraw()} />
             </View>
           </Panel>

@@ -104,4 +104,17 @@ export function AccessTopic({ title, help, stored, busy, onSave, testID, childre
   );
 }
 
+/** Wie `AccessTopic`, aber ohne eigenes „Speichern“: Die Seite speichert die Auswahl zusammen mit allem Übrigen. */
+export function AccessDraft({ title, help, value, onChange, testID, children }: { title: string; help?: string; value: Access; onChange: (a: Access) => void; testID: string; children?: ReactNode }) {
+  const summary = useAccessSummary(value);
+  const [open, setOpen] = useState(false);
+  return (
+    <Topic title={title} sub={open ? undefined : (summary ?? ' ')} subID={`${testID}-picker-summary`} toggleID={`${testID}-edit`} open={open} onToggle={() => setOpen(!open)}>
+      {help ? <Hint>{help}</Hint> : null}
+      <AccessPicker testID={`${testID}-picker`} value={value} onChange={onChange} />
+      {children ? <View style={styles.row}>{children}</View> : null}
+    </Topic>
+  );
+}
+
 const styles = StyleSheet.create({ row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } });

@@ -2,7 +2,7 @@
  * Verwaltung › Orte (F-ADM-07, F-EVT-09): Vereinsorte für Termine und Treffpunkte von Fahrten. Löschen geht nur, wenn
  * kein Termin und keine Fahrt den Ort nutzt; sonst archivieren (bleibt an alten Terminen stehen).
  */
-import { uuid7 } from '@clubforge/core';
+import { draftChanged, uuid7 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -11,6 +11,7 @@ import { useAllTerms } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { ClosablePanel, Topic } from '../../src/ui/admin-forms';
+import { leave, useLeaveGuard } from '../../src/ui/back';
 import { MapPin, Plus } from '../../src/ui/icons';
 import { Button, ConfirmButton, EmptyState, Group, Segmented, Skeleton, TextField } from '../../src/ui/kit';
 
@@ -32,6 +33,9 @@ export default function AdminPlaces() {
   const a = useAdminAction();
   const { data: places, isLoading } = useQuery<Place>('SELECT id, name, address, lat, lon, archived_at FROM place ORDER BY archived_at IS NOT NULL, name');
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [stored, setStored] = useState<Draft | null>(null);
+  const begin = (d: Draft | null) => (setDraft(d), setStored(d));
+  useLeaveGuard(!!draft && draftChanged(stored, draft));
 
   const valid = !!draft && !!draft.name.trim() && [draft.lat, draft.lon].every((v) => !v.trim() || Number.isFinite(num(v)));
   const save = () => {
@@ -39,7 +43,7 @@ export default function AdminPlaces() {
     const payload = { id: draft.id, name: draft.name.trim(), address: draft.address.trim() || null, lat: num(draft.lat), lon: num(draft.lon) };
     void a.run(draft.fresh ? 'place.create' : 'place.update', payload, tr('admin.places.saved')).then((r) => r && setDraft(null));
   };
-  const open = (p: Place) => setDraft({ id: p.id, name: p.name, address: p.address ?? '', lat: p.lat?.toString() ?? '', lon: p.lon?.toString() ?? '', fresh: false });
+  const open = (p: Place) => begin({ id: p.id, name: p.name, address: p.address ?? '', lat: p.lat?.toString() ?? '', lon: p.lon?.toString() ?? '', fresh: false });
 
   const [filter, setFilter] = useState<'active' | 'archived' | 'all'>('active');
   const shown = places.filter((p) => filter === 'all' || (filter === 'archived') === !!p.archived_at);
@@ -62,8 +66,10 @@ export default function AdminPlaces() {
         <Button testID="place-save" label={tr('common.save')} disabled={!valid || a.busy} onPress={save} />
         {d.fresh ? null : (
           <>
-            {places.find((p) => p.id === d.id)?.archived_at ? null : (
-              <Button kind="secondary" label={tr('admin.places.archive')} disabled={a.busy} onPress={() => void a.run('place.archive', { id: d.id }, tr('admin.places.archivedDone')).then((r) => r && setDraft(null))} />
+            {places.find((p) => p.id === d.id)?.archived_at ? (
+              <Button testID="place-unarchive" kind="secondary" label={tr('admin.places.unarchive')} disabled={a.busy} onPress={() => void a.run('place.unarchive', { id: d.id }, tr('admin.places.unarchived')).then((r) => r && setDraft(null))} />
+            ) : (
+              <Button testID="place-archive" kind="secondary" label={tr('admin.places.archive')} disabled={a.busy} onPress={() => void a.run('place.archive', { id: d.id }, tr('admin.places.archivedDone')).then((r) => r && setDraft(null))} />
             )}
             <ConfirmButton testID="place-delete" label={tr('common.delete')} confirm={tr('admin.places.deleteConfirm')} disabled={a.busy} onPress={() => void a.run('place.delete', { id: d.id }, tr('admin.places.deleted')).then((r) => r && setDraft(null))} />
           </>
@@ -78,17 +84,17 @@ export default function AdminPlaces() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Segmented
             value={filter}
-            onChange={setFilter}
+            onChange={(k) => leave(() => (setDraft(null), setFilter(k)))}
             options={[
               { key: 'active', label: tr('admin.places.filterActive'), testID: 'places-filter-active' },
               { key: 'archived', label: tr('admin.places.filterArchived'), testID: 'places-filter-archived' },
               { key: 'all', label: tr('admin.places.filterAll'), testID: 'places-filter-all' },
             ]}
           />
-          {draft ? null : <Button testID="place-add" label={tr('admin.places.add')} icon={Plus} onPress={() => setDraft({ id: uuid7(), name: '', address: '', lat: '', lon: '', fresh: true })} />}
+          {draft ? null : <Button testID="place-add" label={tr('admin.places.add')} icon={Plus} onPress={() => begin({ id: uuid7(), name: '', address: '', lat: '', lon: '', fresh: true })} />}
         </View>
         {draft?.fresh ? (
-          <ClosablePanel title={tr('admin.places.newTitle')} onClose={() => setDraft(null)}>
+          <ClosablePanel title={tr('admin.places.newTitle')} onClose={() => leave(() => setDraft(null))}>
             {editor(draft)}
           </ClosablePanel>
         ) : null}
@@ -101,7 +107,7 @@ export default function AdminPlaces() {
                 title={p.name}
                 sub={[p.archived_at && filter === 'all' ? tr('admin.archived') : null, p.address || tr('admin.places.noAddress'), geo(p) ? null : tr('admin.places.noCoords')].filter(Boolean).join(' · ')}
                 open={draft?.id === p.id}
-                onToggle={() => (draft?.id === p.id ? setDraft(null) : open(p))}
+                onToggle={() => leave(() => (draft?.id === p.id ? setDraft(null) : open(p)))}
               >
                 {draft?.id === p.id ? editor(draft) : null}
               </Topic>

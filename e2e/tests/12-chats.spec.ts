@@ -23,8 +23,8 @@ test('Thema: Tom legt an, Mia sieht Zähler und „Neu“, nach dem Lesen ist er
   await openChannel(tom.page, 'Schwimmen Frühgruppe');
   await tom.page.getByTestId('tab-themen').click();
   await tom.page.getByTestId('topic-new').click();
-  await tom.page.getByTestId('topic-subject').fill(subject);
-  await tom.page.getByTestId('topic-create').click();
+  await tom.page.getByTestId('dm-topic-subject').fill(subject);
+  await tom.page.getByTestId('dm-start').click();
   await expect(tom.page.getByTestId('conversation-page')).toBeVisible({ timeout: 30_000 });
   await say(tom.page, 'Hallo Thema');
 

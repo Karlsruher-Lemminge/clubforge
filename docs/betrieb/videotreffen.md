@@ -27,6 +27,12 @@ Nehmt ein Konto des Vereins, kein persönliches: Ihm gehören die Treffen.
 - **Zugang:** Wer den Link hat, kommt ohne Anklopfen hinein. Das Vereinskonto sitzt in keinem Treffen und könnte niemanden hereinlassen.
   Verbietet eure Organisation offene Treffen, lehnt Google ab.
 - **Wer:** alle, die Termine anlegen dürfen, höchstens 20 Treffen je Person und Tag. Eine Serie hat einen Link für alle Termine.
+- **Co-Hosts:** Wer für den Termin verantwortlich ist, wird im Treffen Co-Host, bei Serien auch die Vertretung für einen einzelnen Termin.
+  Das gilt auch für Treffen, die clubforge früher angelegt hat, und folgt Änderungen meist innerhalb einer Minute. Eingetragen wird die Adresse der
+  Google-Anmeldung, sonst eine Adresse in der Domain des Vereinskontos, sonst die erste hinterlegte. Lehnt Google jemanden ab, steht das
+  unter Verwaltung › Videotreffen. Einen Tag nach dem letzten Termin werden die Co-Hosts wieder ausgetragen. Damit Google Co-Hosts zulässt,
+  schaltet clubforge im Raum die Moderation ein; Chat, Reaktionen und Bildschirm bleiben für alle frei. Eingefügte Links anderer Konten
+  bleiben unberührt. Steht derselbe Link an mehreren Terminen, sind die Verantwortlichen aller dieser Termine Co-Host.
 - **Speicherung:** Client-Geheimnis und Zugang liegen verschlüsselt in der Datenbank. „Trennen“ widerruft den Zugang bei Google und löscht
   ihn hier; vorhandene Links gelten weiter.
 

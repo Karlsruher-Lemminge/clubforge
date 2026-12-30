@@ -64,6 +64,15 @@ Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit;
   **vor dem zweiten Update im Web alles senden lassen** (online öffnen, bis nichts mehr wartet). `--rollback` erinnert daran; das
   zweite Update selbst kann es nicht, es läuft mit dem Skript von 0.7.
 
+## Hinweis auf eine neue Version
+
+- **Web-App:** Die neue Fassung lädt im Hintergrund, dann erscheint „Neue Version bereit“ (am Handy als Karte, am Rechner in der
+  Seitenleiste). Beim Öffnen und nach zehn Minuten im Hintergrund wechselt sie von selbst, aber nie mit ungesendeten Änderungen, offenen
+  Eingaben, einem offenen Plugin, laufendem Hochladen oder während ein anderes Fenster benutzt wird. „Später“ gilt bis zum nächsten Tag.
+- **Installierte Apps:** Sie erfahren es aus Verwaltung › System › „Installierte Apps“. Dort trägt ein Vereins-Admin je Plattform Version und
+  Link ein, sobald sie wirklich bereitliegt.
+- **Mindestversion:** Der Hinweis bleibt stehen und hat einen Knopf, wenn es etwas zu laden gibt.
+
 ## Mindestversionen der Geräte
 
 Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC-v2 § 3.8, Entscheidung B7).
@@ -82,6 +91,7 @@ Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC
 2. `scripts/set-version.sh 0.2.0` ausführen (setzt alle Stellen).
 3. `CHANGELOG.md`: den Abschnitt „Unveröffentlicht“ in `## [0.2.0] - JJJJ-MM-TT` umbenennen, einen neuen leeren
    „Unveröffentlicht“ darüber anlegen und die Vergleichslinks am Ende anpassen. Nur Nutzersicht, keine Interna.
+   Dazu oben in `server/clubforge/release_notes.json` höchstens drei kurze Sätze je Sprache für „Was ist neu“ in der App.
 4. `scripts/site-versionen.py` ausführen (Versionsseite und Feed der Projektwebseite unter `site/versionen/` aus dem
    CHANGELOG, eingecheckt), dann `scripts/check-version.sh` (prüft auch, dass die Versionsseite aktuell ist) und
    `scripts/changelog-section.sh 0.2.0` lokal prüfen.

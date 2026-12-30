@@ -67,5 +67,6 @@
     "server_error": "Der Server konnte das nicht ausführen.",
     "google_managed": "Diese Mitgliedschaft kommt aus einer Google-Gruppe des Vereins und lässt sich nur dort ändern."
   },
-  "google_managed": "Diese Mitgliedschaft kommt aus einer Google-Gruppe des Vereins und lässt sich nur dort ändern."
+  "google_managed": "Diese Mitgliedschaft kommt aus einer Google-Gruppe des Vereins und lässt sich nur dort ändern.",
+  "waitlistOther": "{^eventNom} ist voll, die Zusage steht auf der Warteliste (Platz {pos})."
 }

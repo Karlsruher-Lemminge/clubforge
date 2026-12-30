@@ -19,6 +19,7 @@ import { ExtCards, ExtMenu, HomeBlocks, useHasApps } from './extensions';
 import { FS } from './fonts';
 import { Contact, type IconType, Newspaper, Settings, Users } from './icons';
 import { GroupAvatar } from './group-icon';
+import { Groups, listGroups, SortButton } from './group-list';
 import { Button, Group, ListRow, Screen, ScreenHeader, Section, Text, useTextScale } from './kit';
 import { useWidthClass } from './layout';
 import { CARD_RADIUS, focusRing, useTheme } from './theme';
@@ -125,7 +126,7 @@ function Tile({ icon: Icon, title, subtitle, onPress, testID }: { icon: IconType
   );
 }
 
-/** Eigene Gruppen ohne ausgeblendete und archivierte, darunter der Weg zu allen. */
+/** Eigene Gruppen ohne ausgeblendete und archivierte, in derselben Reihenfolge wie auf der Gruppenseite; daneben der Weg zu allen. */
 function MyGroups({ navId }: { navId: string | undefined }) {
   const tone = useGroupTone();
   const { t: tr, locale } = useI18n();
@@ -134,26 +135,32 @@ function MyGroups({ navId }: { navId: string | undefined }) {
   const next = useRudelNext();
   const M = useAllTerms().member;
   const mine = useMyRudel();
-  const rows = mine.data.filter((r) => !r.hidden && !r.archived_at);
+  const rows = listGroups(mine.data.filter((r) => !r.hidden && !r.archived_at), next);
   return (
     <Section
       testID="club-groups"
       title={tr('home.club.mine', { groups: g.other })}
       action={<Button testID={navId} kind="ghost" label={tr('home.club.allGroups', { groups: g.other })} onPress={() => router.navigate('/groups')} />}
     >
-      <Group>
-        {rows.map((r) => (
+      <SortButton testID="club-sort" rows={rows} />
+      <Groups
+        rows={rows}
+        render={(r) => (
           <ListRow
             key={r.id}
             testID={`club-rudel-${r.id}`}
             leading={<GroupAvatar id={r.id} name={r.name} color={tone(r.id, r.color)} size={36} />}
             title={r.name}
-            subtitle={next.has(r.id) ? tr('home.club.next', { when: fmtStart(next.get(r.id)!, loc) }) : `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}
+            subtitle={r.next ? tr('home.club.next', { when: fmtStart(r.next, loc) }) : `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}
             onPress={() => router.push(`/groups/${r.id}`)}
           />
-        ))}
-        {!mine.isLoading && !rows.length ? <ListRow icon={Users} title={tr('home.club.none', { noneDat: g.none.dat })} onPress={() => router.navigate('/groups')} /> : null}
-      </Group>
+        )}
+      />
+      {!mine.isLoading && !rows.length ? (
+        <Group>
+          <ListRow icon={Users} title={tr('home.club.none', { noneDat: g.none.dat })} onPress={() => router.navigate('/groups')} />
+        </Group>
+      ) : null}
     </Section>
   );
 }

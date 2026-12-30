@@ -2,7 +2,7 @@
  * Neuer Chat (F-CHAT-06, Entwurf „Startblock“): ein bis neun Personen auswählen; mit einer Person wird die bestehende
  * Unterhaltung geöffnet. Ohne Suche stehen oben die Personen, mit denen ich am meisten direkt schreibe, darunter die
  * eigenen Gruppen: Dort startet die Auswahl ein neues Thema (F-CHAT-01, dieselbe Funktion wie auf der Gruppen-Seite).
- * Mit `?thema=1` („Thema starten“) stehen nur die Gruppen da.
+ * Mit `?thema=1` („Thema starten“) stehen nur die Gruppen da, mit `&rudel=<id>` ist eine schon gewählt.
  */
 import { cap, createTopic, dateLocale, fmtStamp, fmtTerms, startDirect } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
@@ -21,7 +21,7 @@ import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Check, Search, X } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
-import { Avatar, Button, KeyboardSafe, NavyHeader, Screen, Tag, Text, TextField, TextInput, useTextScale, useTightForKeyboard } from '../../src/ui/kit';
+import { Avatar, Button, KeyboardSafe, NavyHeader, Screen, SwitchRow, Tag, Text, TextField, TextInput, useTextScale, useTightForKeyboard } from '../../src/ui/kit';
 import { focusRing, INPUT_RADIUS, markInk, RADIUS, statusFill, type Theme, useTheme } from '../../src/ui/theme';
 import { useReserveToastSpace } from '../../src/ui/toast-space';
 
@@ -40,7 +40,8 @@ function contextLine(c: FrequentContact | undefined, tr: Tr): string | undefined
 const firstName = (name: string) => name.split(/\s+/)[0] || name;
 
 export default function NewChat() {
-  const topic = useLocalSearchParams<{ thema?: string }>().thema === '1';
+  const params = useLocalSearchParams<{ thema?: string; rudel?: string }>();
+  const topic = params.thema === '1';
   const t = useTheme();
   const stack = useTextScale() >= 1.5;
   const tight = useTightForKeyboard();
@@ -55,7 +56,8 @@ export default function NewChat() {
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
   const [chosen, setChosen] = useState<{ id: string; name: string }[]>([]);
-  const [rudel, setRudel] = useState<RudelRow | null>(null);
+  const [rudelId, setRudelId] = useState<string | null>(topic ? (params.rudel ?? null) : null);
+  const [adminsOnly, setAdminsOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const q = search.trim();
   const searching = q.length >= 2;
@@ -71,21 +73,22 @@ export default function NewChat() {
     : frequent.data.filter((c) => matches(c.display_name)).slice(0, FREQUENT_SHOWN);
   const mayTopic = useTopicGroups().ids;
   const groups = myRudel.data.filter((r) => mayTopic.has(r.id) && matches(r.name));
+  const rudel = myRudel.data.find((r) => r.id === rudelId && mayTopic.has(r.id)) ?? null;
   const full = chosen.length >= MAX_OTHERS;
 
   const toggle = (id: string, name: string) => {
-    setRudel(null);
+    setRudelId(null);
     setChosen((cur) => (cur.some((c) => c.id === id) ? cur.filter((c) => c.id !== id) : cur.length < MAX_OTHERS ? [...cur, { id, name }] : cur));
   };
   const pickRudel = (r: RudelRow) => {
     setChosen([]);
-    setRudel((cur) => (cur?.id === r.id ? null : r));
+    setRudelId(rudel?.id === r.id ? null : r.id);
   };
 
   const start = async () => {
     setBusy(true);
     try {
-      const id = rudel ? await createTopic(db, me, rudel.id, subject.trim()) : await startDirect(db, me, chosen.map((c) => c.id), title);
+      const id = rudel ? await createTopic(db, me, rudel.id, subject.trim(), adminsOnly) : await startDirect(db, me, chosen.map((c) => c.id), title);
       router.replace(`/chats/${id}`);
     } finally {
       setBusy(false);
@@ -98,18 +101,22 @@ export default function NewChat() {
   let disabled = busy;
   let field: ReactNode = null;
   if (rudel) {
-    note = fmtTerms(tr('chat.new.noteTopic', { name: rudel.name, count: rudel.member_count }), g, terms);
+    note = fmtTerms(tr(adminsOnly ? 'chat.new.noteTopicAdmins' : 'chat.new.noteTopic', { name: rudel.name, count: rudel.member_count }), g, terms);
     cta = fmtTerms(tr('chat.new.startTopic'), g, terms);
     disabled ||= !subject.trim();
     field = (
-      <TextField
-        testID="dm-topic-subject"
-        label={tr('chat.new.topicSubject')}
-        value={subject}
-        onChangeText={setSubject}
-        maxLength={120}
-        placeholder={tr('chat.new.topicSubjectPlaceholder')}
-      />
+      <>
+        <TextField
+          testID="dm-topic-subject"
+          label={tr('chat.new.topicSubject')}
+          value={subject}
+          onChangeText={setSubject}
+          maxLength={120}
+          placeholder={tr('chat.new.topicSubjectPlaceholder')}
+        />
+        {/* Über der Tastatur gehört der Platz dem Betreff */}
+        {tight ? null : <SwitchRow testID="dm-topic-admins-only" label={tr('rudel.topics.adminsOnly')} value={adminsOnly} onChange={setAdminsOnly} />}
+      </>
     );
   } else if (topic) {
     note = fmtTerms(tr('chat.new.noteTopicPick'), g);
@@ -139,7 +146,7 @@ export default function NewChat() {
     );
   }
 
-  const tokens = rudel ? [{ id: rudel.id, name: rudel.name, testID: `dm-chosen-rudel-${rudel.id}`, remove: () => setRudel(null) }] : chosen.map((c) => ({ ...c, testID: `dm-chosen-${c.id}`, remove: () => toggle(c.id, c.name) }));
+  const tokens = rudel ? [{ id: rudel.id, name: rudel.name, testID: `dm-chosen-rudel-${rudel.id}`, remove: () => setRudelId(null) }] : chosen.map((c) => ({ ...c, testID: `dm-chosen-${c.id}`, remove: () => toggle(c.id, c.name) }));
   const reserve = useReserveToastSpace(!tight || tokens.length > 0);
   const searchLabel = fmtTerms(tr(topic ? 'chat.new.searchGroup' : 'chat.new.searchAny'), g, terms);
 

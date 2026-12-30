@@ -1,17 +1,22 @@
 /** Profil › Über die App: Versionen von App und Server des aktiven Vereins, Fehler melden, Lizenz und Quelltext. */
-import { dateLocale, diag, fmtDay } from '@clubforge/core';
+import { compareVersions, dateLocale, diag, fmtDay, manifestText, type MyPlugin } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, type TextStyle, View } from 'react-native';
 
-import { APP_BUILD, APP_VERSION, LICENSE_NAME, PROJECT_URL, SOURCE_URL } from '../../src/config';
+import { APP_BUILD, APP_VERSION, LICENSE_NAME, PROJECT_URL, SAME_ORIGIN, SOURCE_URL } from '../../src/config';
+import { useModule } from '../../src/club-config';
 import { useClubs } from '../../src/clubs/context';
+import { platformName } from '../../src/diagnostics';
 import { useI18n } from '../../src/i18n';
+import { useMyPlugins } from '../../src/plugins/data';
 import { useSession } from '../../src/session';
+import { useAppUpdate } from '../../src/ui/app-update';
 import { useBranding } from '../../src/clubs/branding';
 import { ClubforgeMark, LogoImage } from '../../src/ui/brand';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import { Button, DetailScreen, SwitchRow, Text } from '../../src/ui/kit';
+import { Button, DetailScreen, SwitchRow, Tag, Text } from '../../src/ui/kit';
+import { copyText } from '../../src/ui/problem-report';
 import { MenuRow, MenuSection } from '../../src/ui/profile-kit';
 import { hasPublisherLinks, PublisherLinks } from '../../src/ui/publisher';
 import { CARD_RADIUS, RADIUS, useTheme } from '../../src/ui/theme';
@@ -26,10 +31,14 @@ const withBuild = (version: string, build?: string | null) => (build ? `${versio
 
 export default function About() {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const { auth } = useSession();
   const { active, requiredApp } = useClubs();
   const brand = useBranding();
+  const { update, openNews } = useAppUpdate();
+  const [plugins, setPlugins] = useState<MyPlugin[]>([]);
+  const integrations = useModule('integrations');
+  const [copied, setCopied] = useState(false);
   const [server, setServer] = useState<ServerVersion | null>(null);
   const [unreachable, setUnreachable] = useState(false);
 
@@ -51,6 +60,14 @@ export default function About() {
   const serverHint = unreachable ? (cached ? tr('profile.about.unreachableCached') : tr('profile.about.unreachable')) : active?.host;
 
   const club = active?.manifest?.club.name ?? null;
+  const app = withBuild(APP_VERSION, APP_BUILD);
+  const platform = tr(`diag.platform.${platformName()}`);
+  // „aktuell“ nur, wenn die App es weiß: im Web vom Server, sonst bleibt es offen
+  const current = !update && SAME_ORIGIN && !!server && compareVersions(APP_VERSION, server.version) >= 0;
+  const copy = () => {
+    const lines = [`App ${app}, ${platform}`, `Server ${serverText}`, ...plugins.map((p) => `${manifestText(p.name, locale)} ${p.version}`)];
+    void copyText(lines.join('\n')).then(() => setCopied(true), () => undefined);
+  };
   const versionText = { fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: t.text } as const;
 
   return (
@@ -82,9 +99,22 @@ export default function About() {
           <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted, marginBottom: 4 }}>
             {tr('profile.about.versions')}
           </Text>
-          <MenuRow testID="about-app-version" title={tr('profile.about.app')} trailing={<Text selectable style={versionText}>{withBuild(APP_VERSION, APP_BUILD)}</Text>} />
+          <MenuRow testID="about-app-version" title={tr('profile.about.app')} hint={platform} trailing={
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+              {update || current ? <Tag testID="about-app-state" tone={update ? 'signal' : 'chip'} label={!update ? tr('profile.about.current') : update.version ? tr('profile.about.available', { version: update.version }) : tr('profile.about.availableNow')} /> : null}
+              <Text selectable style={versionText}>{app}</Text>
+            </View>
+          } />
+          {update ? (
+            <View style={{ alignItems: 'flex-start', paddingVertical: 10 }}>
+              <Button testID="about-update-now" label={tr(update.busy ? 'nav.update.busy' : update.store ? 'nav.update.get' : 'nav.update.now')} disabled={update.busy} onPress={update.run} />
+            </View>
+          ) : null}
           <MenuRow testID="about-server-version" title={serverTitle} hint={serverHint} trailing={<Text selectable style={versionText}>{serverText}</Text>} />
+          <MenuRow testID="about-news" title={tr('profile.about.news')} onPress={openNews} />
         </View>
+        {integrations ? <Plugins list={plugins} onList={setPlugins} style={versionText} /> : null}
+        <Button testID="about-copy" kind="secondary" style={{ minHeight: 48 }} label={tr(copied ? 'profile.about.copied' : 'profile.about.copy')} onPress={copy} />
 
         {hasPublisherLinks ? (
           <View testID="about-legal">
@@ -110,6 +140,27 @@ export default function About() {
         </View>
       </View>
     </DetailScreen>
+  );
+}
+
+/** Plugins mit Version für alle Mitglieder; ob es Neues gibt, sehen Vereins-Admins unter Verwaltung › System. */
+function Plugins({ list, onList, style }: { list: MyPlugin[]; onList: (l: MyPlugin[]) => void; style: TextStyle }) {
+  const { t: tr, locale } = useI18n();
+  const { data } = useMyPlugins();
+  useEffect(() => onList((data ?? []).filter((p) => p.version)), [data, onList]);
+  if (!list.length) return null;
+  return (
+    <MenuSection title={tr('profile.about.plugins')} testID="about-plugins">
+      {list.map((p) => (
+        <MenuRow
+          key={p.slug}
+          testID={`about-plugin-${p.slug}`}
+          title={manifestText(p.name, locale)}
+          hint={[p.publisher ? tr('profile.about.pluginBy', { name: p.publisher }) : '', p.enabled ? '' : tr('profile.about.pluginOff')].filter(Boolean).join(', ')}
+          trailing={<Text selectable style={style}>{p.version}</Text>}
+        />
+      ))}
+    </MenuSection>
   );
 }
 

@@ -17,7 +17,17 @@ from datetime import UTC, datetime
 import psycopg
 from sqlalchemy import Connection, text
 
-from . import embeddings, late_decline, lifecycle, link_preview, live_location, member_sync, service_events, videos
+from . import (
+    embeddings,
+    late_decline,
+    lifecycle,
+    link_preview,
+    live_location,
+    meet_cohosts,
+    member_sync,
+    service_events,
+    videos,
+)
 from .commands import housekeeping as command_housekeeping
 from .db import engine
 from .delivery import deliver_once
@@ -337,6 +347,7 @@ def main() -> None:
     threading.Thread(target=webhook_loop, args=(lambda: stop,), name="webhooks", daemon=True).start()
     # Google-Kalender (F-CAL-02) im eigenen Faden: ein langsames oder gestörtes Google hält den Worker nicht auf
     threading.Thread(target=gcal_loop, args=(lambda: stop,), name="gcal", daemon=True).start()
+    threading.Thread(target=meet_cohosts.loop, args=(lambda: stop,), name="meet-cohosts", daemon=True).start()
     threading.Thread(target=google_groups_loop, args=(lambda: stop,), name="google-groups", daemon=True).start()
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
     for i in range(link_preview.THREADS):  # wartet auf fremde Seiten

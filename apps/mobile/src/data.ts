@@ -7,6 +7,7 @@ import {
   Q_ADDABLE_MEMBERS,
   Q_AM_CLUB_ADMIN,
   Q_ATTENDANCE,
+  Q_ANSWER_FOR,
   Q_ATTENDANCE_CANDIDATES,
   Q_CAPABILITY_GRANTS,
   Q_CAN_CREATE_EVENT,
@@ -213,13 +214,17 @@ export interface OccurrenceRow extends UpcomingRow {
   responsible_ids: string | null;
   may_edit: number;
   min_participants: number | null;
-  /** Gäste: wirksam (Termin vor Event), die Abweichung des Termins und der Wert des Events (A4) */
+  /** Gäste: wirksam, Termin vor Event (A4) */
   allow_guests: number | null;
   max_guests: number | null;
+  /** Abweichungen des Termins; leer heißt: Wert des Events */
+  location_override: string | null;
+  description_override: string | null;
+  meeting_override: string | null;
+  capacity_override: number | null;
   allow_guests_override: number | null;
   max_guests_override: number | null;
-  event_allow_guests: number | null;
-  event_max_guests: number | null;
+  occ_responsible_ids: string | null;
   /** Vereinsort des Events (F-EVT-09); Koordinaten nur, wenn gepflegt */
   place_name: string | null;
   place_address: string | null;
@@ -274,6 +279,8 @@ export interface ParticipantRow {
   comment: string | null;
   display_name: string | null;
   avatar_color: string | null;
+  /** nur, wenn jemand anderes geantwortet hat (F-RSVP-05 AK1) */
+  set_by_name: string | null;
 }
 
 export interface RudelRow {
@@ -499,6 +506,11 @@ export const useAttendance = (occurrenceId: string) => useQuery<AttendanceRow>(Q
 export function useAttendanceCandidates(occurrenceId: string, search: string) {
   const me = useMe();
   return useQuery<{ id: string; display_name: string }>(Q_ATTENDANCE_CANDIDATES, [occurrenceId, search, me]);
+}
+/** Für wen Verantwortliche antworten können, mit der bisherigen Antwort */
+export function useAnswerFor(occurrenceId: string, search: string) {
+  const me = useMe();
+  return useQuery<{ id: string; display_name: string; avatar_color: string | null; status: string | null; waitlist_pos: number | null }>(Q_ANSWER_FOR, [occurrenceId, search, me]);
 }
 export function useMyAttendance(occurrenceId: string) {
   const me = useMe();
