@@ -1,6 +1,6 @@
 # clubforge – Darstellung: Aufbau, Vereinsmarke und persönliche Einstellungen
 
-> Status: **v1.6** · Stand: 2026-12-29 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und § 5.1 (Manifest)
+> Status: **v1.8** · Stand: 2026-12-29 · Ergänzt [`SPEC-plattform.md`](SPEC-plattform.md) § 2 (Theme) und § 5.1 (Manifest)
 >
 > Entwurf: Design-Leinwand „clubforge Interface“, Variante A „Startblock“ (53 Bildschirme, App und Verwaltung,
 > 2026-10-22), nicht im Repo.
@@ -124,9 +124,9 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   (Plätze, Warteliste, Frist), Beschreibung und Weitere („Vielleicht“, Teilnehmerliste, Mindestzahl). Jede Zeile
   zeigt ihren aktuellen Wert und klappt beim Antippen auf. Offen ist „Wann“ und, was zum Anlegen fehlt (Ort leer, keine
   Gruppe gewählt); die Vorgaben des Vereins gelten ohne Öffnen.
-- **Jede Angabe einmal:** Tag (14 Tage), Beginn und Dauer als Schnellwahl. Die Felder des Systems für Datum, Beginn und
-  Ende erscheinen erst über „Anderer Tag“, „Andere Zeit“ oder „Ende wählen“ (oder wenn der Wert nicht in der
-  Schnellwahl liegt, etwa ein mehrtägiger Termin). Plätze als „ohne Grenze“, 8, 12, 16, 20 und „Andere Zahl“; die
+- **Tag und Zeit:** Tag (14 Tage) als Schnellwahl, das Datumsfeld erscheint über „Anderer Tag“, der letzte Tag über „Anderer
+  Endtag“ (oder wenn der Wert es verlangt, etwa ein mehrtägiger Termin). Beginn und Ende sind Felder; darunter stehen beim
+  Anlegen „Übliche Zeiten“ des Vereins als Zeitspanne („19:30–20:30“), ein Tipp setzt beide. Plätze als „ohne Grenze“, 8, 12, 16, 20 und „Andere Zahl“; die
   Warteliste nur mit Grenze. Wiederholung zuerst „Einmalig, Wöchentlich, Täglich“, die übrigen über „Mehr …“.
 - **Gäste:** ein Zähler von 0 bis 10 je Zusage, 0 heißt keine.
 - **Ganztägig:** ein Schalter unter dem Tag; statt Beginn und Dauer steht dann „Letzter Tag“. Ein einzelner Termin folgt darin seiner Serie.
@@ -257,3 +257,4 @@ Verein selbst; ihre Dateien liegen nur auf dessen Server, nie im Repo oder im ge
 | 1.5 | 2026-12-26 | Ansicht „Minimalistisch“ entfällt (§ 3.1), „Gut lesbar“ bleibt |
 | 1.6 | 2026-12-29 | Termin bearbeiten auf einer Seite wie das Anlegen, Gäste als Zähler, Verantwortliche und Gäste nicht mehr unter „Mehr“ (§ 1.3) |
 | 1.7 | 2026-12-29 | Ganztägig, Rückfrage vor der Vorlage, Serie beenden (§ 1.3); „Ich“: Gruppen als eine Zeile, „Dein Verein“ und „Auf diesem Gerät“ als eigene Abschnitte; Gruppen unter „Verein“ sortiert |
+| 1.8 | 2026-12-29 | Termin anlegen: „Übliche Zeiten“ mit Überschrift, als Zeitspanne statt Beginn und Dauer (§ 1.3) |

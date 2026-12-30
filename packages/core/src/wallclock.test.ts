@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fmtDateValue, fmtDuration, fmtTimeValue, fmtWall, isDateValue, minutesBetween, nextFullHour, shiftWall, suggestedStart, todayValue, usualTimes } from './wallclock';
+import { fmtDateValue, fmtDuration, fmtTimeValue, fmtWall, fmtWallSpan, isDateValue, minutesBetween, nextFullHour, shiftWall, suggestedStart, todayValue, usualTimes } from './wallclock';
 import { fmtTime } from './format';
 
 describe('Datum und Uhrzeit in Formularen', () => {
@@ -71,6 +71,16 @@ describe('suggestedStart', () => {
     expect(suggestedStart(new Date('2026-12-31T20:15:00Z'))).toEqual({ date: '2027-01-01', time: '18:00' }); // 21:15
     expect(suggestedStart(new Date('2026-10-17T21:30:00Z'))).toEqual({ date: '2026-10-18', time: '18:00' }); // 23:30
     expect(suggestedStart(new Date('2026-12-02T01:15:00Z'))).toEqual({ date: '2026-12-02', time: '18:00' }); // 02:15
+  });
+});
+
+describe('fmtWallSpan', () => {
+  it('zeigt Beginn und Ende, auch über Mitternacht', () => {
+    expect(fmtWallSpan('19:30', 60)).toBe('19:30–20:30');
+    expect(fmtWallSpan('07:05', 90)).toBe('07:05–08:35');
+    expect(fmtWallSpan('23:00', 120)).toBe('23:00–01:00');
+    expect(fmtWallSpan('18:00', 90, 'en')).toMatch(/^06:00\sPM–07:30\sPM$/);
+    expect(fmtWallSpan('', 60)).toBe('');
   });
 });
 

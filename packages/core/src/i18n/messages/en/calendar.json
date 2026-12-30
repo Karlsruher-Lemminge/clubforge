@@ -441,7 +441,7 @@
     "maybeOff": "no “maybe”",
     "listOwn": "list for organisers only",
     "minN": "at least {count}",
-    "hours": "{n} h",
+    "usualTimes": "Usual times",
     "otherEndDay": "Different end day",
     "template": "Template",
     "rowExtras": "More",

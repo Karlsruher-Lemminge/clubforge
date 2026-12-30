@@ -19,7 +19,8 @@ test('Datum und Uhrzeit: Auswahl statt Textfeld, mit Wochentag, Ende nach dem Be
   await expect(t.getByTestId('ev-submit')).toBeInViewport();
   await expect(t.getByTestId('ev-row-extras-toggle')).toHaveAttribute('aria-expanded', 'false');
   await expect(t.getByTestId('ev-row-rsvp-toggle')).toHaveCount(0);
-  await expect(t.locator('[data-testid^="ev-timechip-"]')).toHaveCount(3);
+  const usual = t.locator('[data-testid^="ev-timechip-"]');
+  await expect(usual).toHaveCount(3);
   await t.getByTestId('ev-daychip-other').click();
   // Vorgabe: nächste volle Stunde, spätabends der nächste Abend um 18 Uhr (`suggestedStart`), 90 Minuten; der Tag angezeigt mit Wochentag
   const date = t.getByTestId('ev-date');
@@ -28,7 +29,15 @@ test('Datum und Uhrzeit: Auswahl statt Textfeld, mit Wochentag, Ende nach dem Be
   await expect(t.getByTestId('ev-date-label')).toHaveText(weekdayLabel(await date.inputValue()));
   await expect(t.getByTestId('event-form')).toContainText('Dauer 1 Std. 30 Min.');
 
+  // Übliche Zeiten zeigen die Zeitspanne, ein Tipp setzt genau diese in Beginn und Ende
+  await expect(t.getByTestId('event-form')).toContainText('Übliche Zeiten');
+  const span = /(\d{2}:\d{2})–(\d{2}:\d{2})/.exec(await usual.first().innerText());
+  await usual.first().click();
+  await expect(t.getByTestId('ev-time')).toHaveValue(span?.[1] ?? 'keine Zeitspanne');
+  await expect(t.getByTestId('ev-end-time')).toHaveValue(span?.[2] ?? 'keine Zeitspanne');
+
   await t.getByTestId('ev-time').fill('10:00');
+  await t.getByTestId('ev-end-time').fill('11:30');
   // Die Auswahl des Browsers bedienen (Tastatur im Datumsfeld), nicht nur den Wert setzen
   await date.fill('2026-10-17');
   await expect(t.getByTestId('ev-date-label')).toHaveText('Sa., 17. Okt. 2026');

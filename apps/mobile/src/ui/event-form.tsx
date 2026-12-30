@@ -7,7 +7,7 @@
  * ist nur, was zum Anlegen noch fehlt. Der Knopf steht im festen Fuß der Seite (`ScreenFooter`), zurück geht es über den
  * Pfeil im Kopf. Ein einmaliger Termin (`once`) und ein einzelner Termin einer Serie (`series`) haben denselben Aufbau.
  */
-import { cap, dateLocale, draftChanged, fmtDateValue, fmtDay, fmtDuration, fmtTime, fmtWall, isDateValue, isTime, localDate, MAX_GUESTS, MAX_OPEN_DAYS, meetingAndPlace, meetingService, meetingText, minutesBetween, type OccurrenceValues, OPENS_NOW, type OpensChoice, opensChoice, opensTooLate, opensWall, placeLabel, readInvitation, rsvpOpensOf, sameField, type SharedField, shiftWall, todayValue, toRsvpOpens, type UsualTime, usualTimes, withResponsibles } from '@clubforge/core';
+import { cap, dateLocale, draftChanged, fmtDateValue, fmtDay, fmtDuration, fmtTime, fmtWall, fmtWallSpan, isDateValue, isTime, localDate, MAX_GUESTS, MAX_OPEN_DAYS, meetingAndPlace, meetingService, meetingText, minutesBetween, type OccurrenceValues, OPENS_NOW, type OpensChoice, opensChoice, opensTooLate, opensWall, placeLabel, readInvitation, rsvpOpensOf, sameField, type SharedField, shiftWall, todayValue, toRsvpOpens, type UsualTime, usualTimes, withResponsibles } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { type ReactNode, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
@@ -366,12 +366,6 @@ export function RadioCard({
   );
 }
 
-/** „1½ Std.“ für ganze und halbe Stunden, sonst „1 Std. 45 Min.“ */
-function useShortDuration() {
-  const { t: tr, locale } = useI18n();
-  return (min: number) => (min % 30 === 0 && min >= 60 ? tr('calendar.form.hours', { n: `${Math.floor(min / 60)}${min % 60 ? '½' : ''}` }) : fmtDuration(min, locale));
-}
-
 /** Beginn und Ende als Felder; gespeichert wird die Dauer. Der letzte Tag erscheint nur, wenn der Termin darüber hinausgeht. */
 export function TimeFields({
   date,
@@ -437,24 +431,26 @@ const Q_USUAL_TIMES = `
   FROM event e JOIN occurrence o ON o.event_id = e.id
   WHERE coalesce(e.all_day, 0) = 0 GROUP BY 1, 2 ORDER BY n DESC LIMIT 20`;
 
-/** Drei übliche Zeiten des Vereins; ein Tipp setzt Beginn und Ende. */
+/** Drei übliche Zeiten des Vereins als Zeitspanne wie die Felder darüber; ein Tipp setzt Beginn und Ende. */
 function UsualTimes({ time, duration, onPick }: { time: string; duration: number; onPick: (u: UsualTime) => void }) {
-  const { locale } = useI18n();
-  const short = useShortDuration();
+  const { t: tr, locale } = useI18n();
   const { data, isLoading } = useQuery<UsualTime>(Q_USUAL_TIMES);
   const times = useMemo(() => usualTimes(data), [data]);
   if (isLoading) return null;
   return (
-    <View style={wrap}>
-      {times.map((u) => (
-        <Chip
-          key={u.time}
-          testID={`ev-timechip-${u.time.replace(':', '')}`}
-          label={`${fmtWall(u.time, dateLocale(locale))}, ${short(u.duration_min)}`}
-          selected={time === u.time && duration === u.duration_min}
-          onPress={() => onPick(u)}
-        />
-      ))}
+    <View style={{ gap: 8 }}>
+      <SubLabel>{tr('calendar.form.usualTimes')}</SubLabel>
+      <View style={wrap}>
+        {times.map((u) => (
+          <Chip
+            key={u.time}
+            testID={`ev-timechip-${u.time.replace(':', '')}`}
+            label={fmtWallSpan(u.time, u.duration_min, dateLocale(locale))}
+            selected={time === u.time && duration === u.duration_min}
+            onPress={() => onPick(u)}
+          />
+        ))}
+      </View>
     </View>
   );
 }

@@ -30,6 +30,13 @@ export const fmtDateValue = (ymd: string, locale = 'de-DE'): string =>
 export const fmtWall = (hhmm: string, locale = 'de-DE'): string =>
   isTime(hhmm) ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(`2026-01-01T${hhmm}:00Z`)) : '';
 
+/** Zeitspanne ab `hhmm`: „19:30–20:30“; über Mitternacht steht nur die Uhrzeit des Endes da. */
+export function fmtWallSpan(hhmm: string, minutes: number, locale = 'de-DE'): string {
+  if (!isTime(hhmm)) return '';
+  const end = (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) + minutes) % 1440;
+  return `${fmtWall(hhmm, locale)}–${fmtWall(`${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`, locale)}`;
+}
+
 /** Uhrzeit allein stehend wie „19:30 Uhr“, auf Englisch „07:30 PM“. */
 export const fmtTimeValue = (hhmm: string, locale = 'de-DE'): string => (isTime(hhmm) ? `${fmtWall(hhmm, locale)}${locale.startsWith('de') ? ' Uhr' : ''}` : '');
 
