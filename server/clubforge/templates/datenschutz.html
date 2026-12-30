@@ -20,10 +20,15 @@ Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ conta
   <tr><td>Freiwillige Profilangaben (z. B. Telefon, Geburtstag)</td><td>Austausch unter Mitgliedern</td><td>Einwilligung je Feld, jederzeit widerrufbar (Art. 6 Abs. 1 lit. a DSGVO)</td></tr>
   <tr><td>Adresse im Profil, falls der Verein das Feld anbietet (selbst eingetragen oder aus der Mitgliederverwaltung)</td><td>Eigene Angaben prüfen, Austausch unter Mitgliedern</td><td>Andere sehen sie erst mit Einwilligung der Person, jederzeit widerrufbar (Art. 6 Abs. 1 lit. a DSGVO)</td></tr>
   <tr><td>Push-Benachrichtigungen</td><td>Hinweise aufs Gerät</td><td>Einwilligung über die Berechtigung des Geräts</td></tr>
+{% if attendance %}
+  <tr><td>Anwesenheit: wer bei einem Termin war und wer es eingetragen hat</td><td>Nachweis, wer bei einem Termin war</td><td>Mitgliedschaft (Art. 6 Abs. 1 lit. b DSGVO)</td></tr>
+{% endif %}
+  <tr><td>Zweiter Schritt beim Anmelden, wenn du ihn eingerichtet hast: Art, Name des Geräts, Schlüssel zum Prüfen, letzte Nutzung</td><td>Schutz des Kontos</td><td>Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO)</td></tr>
   <tr><td>Sitzungen, Geräte (App-Version, Plattform, Hauptversion des Betriebssystems), Protokoll von Verwaltungsaktionen</td><td>Sicherheit, Nachvollziehbarkeit, Planung von Aktualisierungen</td><td>Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO)</td></tr>
   <tr><td>Fehlerberichte, die du über „Fehler melden“ selbst sendest (Beschreibung, Versionen, technischer Zustand)</td><td>Fehler finden und beheben</td><td>Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO)</td></tr>
 </table>
-<p>Es gibt kein Tracking und keine Werbung.</p>
+<p>Es gibt kein Tracking und keine Werbung. Gesicht und Fingerabdruck, mit denen du einen Passkey bestätigst, bleiben auf
+deinem Gerät.</p>
 
 <h2>Wer die Daten sieht</h2>
 <ul>
@@ -34,12 +39,28 @@ Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ conta
   <li>Admins des Vereins bzw. einer Gruppe, soweit es ihre Aufgabe erfordert (z. B. Meldungen prüfen).</li>
   <li>Der Server wird für den Verein betrieben {% if hosting %}von {{ hosting }}{% else %}[Name des Hosting-Anbieters, Serverstandort]{% endif %};
     mit dem Anbieter besteht ein Vertrag zur Auftragsverarbeitung.</li>
-  <li>Für Push-Benachrichtigungen erhalten die Dienste von Apple, Google bzw. Mozilla eine Geräteadresse und einen
-    Kurztext.</li>
+  <li>Push-Benachrichtigungen laufen über den Dienst deines Geräts oder Browsers (Apple, Google, Microsoft oder
+    Mozilla){% if push_gateway %}, bei der installierten App zuvor über {{ push_gateway }}{% endif %}. Diese Dienste erhalten die Adresse
+    deines Geräts und den Zeitpunkt. Den Inhalt verschlüsselt unser Server für dein Gerät, sie können ihn nicht lesen.</li>
+{% if attendance %}
+  <li>Die Anwesenheit sehen die Verantwortlichen des Termins, Vereins-Admins und du selbst.</li>
+{% endif %}
   <li>Wer eine Nachricht schreibt, sieht die Namen derer, die sie gelesen haben, ohne Uhrzeit. Für dich schaltest
     du das unter Ich aus; dann siehst du es auch bei anderen nicht. Der Verein kann es ganz abschalten.</li>
   <li>Teilst du in einem Chat deinen Standort, sehen ihn die Personen dort bis zum Ende, das du gewählt hast. Gespeichert
     wird nur der letzte Punkt, nie der Weg; am Ende wird er gelöscht. Nur möglich, wenn der Verein es eingeschaltet hat.</li>
+{% if gcal %}
+  <li>Termine des Vereins und offener Gruppen überträgt der Server in die dafür eingerichteten Google-Kalender: Titel,
+    Zeit, Ort und Beschreibung. Wer zusagt oder verantwortlich ist, überträgt er nicht.</li>
+{% endif %}
+  <li>Hat der Verein ein Google-Konto für Google Meet verbunden, legt der Server auf Wunsch Videotreffen bei Google an. Bist du für
+    einen solchen Termin verantwortlich, bekommt Google deine E-Mail-Adresse, damit du das Treffen leiten kannst. Einen Tag
+    nach dem letzten Termin trägt der Server dich dort wieder aus. Nimmst du teil, gelten die Bedingungen von Google.</li>
+{% if drive %}
+  <li>Pläne aus Plugins legt der Server als PDF in Google Drive ab, je nach Plan mit den Namen der eingeteilten Mitglieder.
+    Wer den Ordner öffnen kann, bestimmt der Verein. Öffnest oder suchst du Dateien im Ordner einer Gruppe, fragt unser
+    Server bei Google nach; Google erfährt den Suchbegriff, nicht, wer du bist.</li>
+{% endif %}
 {% if link_previews %}
   <li>Teilst du im Chat einen Link, auch in einer Direktnachricht, ruft unser Server die Seite ab, um Titel und Bild
     anzuzeigen. Der Anbieter der Seite erfährt dabei nicht, wer den Link geteilt hat.</li>
@@ -56,6 +77,7 @@ Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ conta
     entfällt mit deiner Rückkehr oder wenn du 30 Tage in der Mitgliederverwaltung fehlst.</li>
   <li>Glocke 90 Tage, gelöschte Nachrichten 30 Tage, Zusagen 24 Monate nach dem Termin (danach nur noch Zählungen),
     Meldungen 12 Monate nach Abschluss, Protokoll der Ereignisse 13 Monate, Protokoll der Verwaltung 2 Jahre,
+    {% if attendance %}Anwesenheit 24 Monate nach dem Termin, {% endif %}zweiter Schritt, bis du ihn entfernst,
     Sitzungen 90 Tage nach Ablauf, Fehlerberichte 90 Tage, Datensicherungen 30 Tage.</li>
 </ul>
 

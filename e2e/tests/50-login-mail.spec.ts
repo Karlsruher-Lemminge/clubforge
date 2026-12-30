@@ -100,7 +100,7 @@ test('Abmelden und wieder anmelden: keine zweite Begrüßung', async ({ browser 
   await page.context().close();
 });
 
-test('Sitzungs-Cookie: neuer Name, altes wird umgeschrieben, Abmelden löscht beide', async ({ browser }) => {
+test('Sitzungs-Cookie: nur der neue Name gilt, Abmelden löscht ihn', async ({ browser }) => {
   // Im echten Browser, weil er Zeilen für `__Host-` ohne Secure, Path=/ oder mit Domain still verwirft (auch beim Löschen)
   const page = await freshPage(browser);
   const ctx = page.context();
@@ -114,13 +114,6 @@ test('Sitzungs-Cookie: neuer Name, altes wird umgeschrieben, Abmelden löscht be
   const [first, ...rest] = await session();
   expect(first.name).toBe('__Host-cf_session');
   expect(rest).toEqual([]);
-
-  // Browser mit der Sitzung aus 0.7: bleibt angemeldet und bekommt den neuen Namen
-  await ctx.clearCookies({ name: '__Host-cf_session' });
-  await ctx.addCookies([{ name: 'cf_session', value: first.value, url: process.env.CF_BASE_URL!, httpOnly: true, secure: true, sameSite: 'Lax' }]);
-  await page.reload();
-  await expectHome(page);
-  await expect.poll(session).toEqual([first]);
 
   await page.getByTestId('nav-profil').click();
   await page.getByTestId('profile-logout').click();

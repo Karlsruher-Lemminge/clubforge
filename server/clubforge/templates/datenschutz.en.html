@@ -20,10 +20,14 @@ Contact for privacy questions: {% if contact_is_mail %}<a href="mailto:{{ contac
   <tr><td>Optional profile details (for example phone, birthday)</td><td>Contact among members</td><td>Consent per field, withdrawable at any time (Art. 6 (1) (a) GDPR)</td></tr>
   <tr><td>Address in the profile, if the club offers the field (entered by the person or from the membership register)</td><td>Checking one’s own details, contact among members</td><td>Others only see it with the person’s consent, withdrawable at any time (Art. 6 (1) (a) GDPR)</td></tr>
   <tr><td>Push notifications</td><td>Notices on the device</td><td>Consent via the device permission</td></tr>
+{% if attendance %}
+  <tr><td>Attendance: who was at an event and who recorded it</td><td>Record of who was at an event</td><td>Membership (Art. 6 (1) (b) GDPR)</td></tr>
+{% endif %}
+  <tr><td>Second step when signing in, if you have set it up: type, device name, key used for checking, last use</td><td>Protecting the account</td><td>Legitimate interest (Art. 6 (1) (f) GDPR)</td></tr>
   <tr><td>Sessions, devices (app version, platform, major version of the operating system), log of administration actions</td><td>Security, accountability, planning updates</td><td>Legitimate interest (Art. 6 (1) (f) GDPR)</td></tr>
   <tr><td>Problem reports you send yourself through “Report a problem” (description, versions, technical state)</td><td>Finding and fixing faults</td><td>Legitimate interest (Art. 6 (1) (f) GDPR)</td></tr>
 </table>
-<p>There is no tracking and no advertising.</p>
+<p>There is no tracking and no advertising. The face or fingerprint you use to confirm a passkey stays on your device.</p>
 
 <h2>Who sees the data</h2>
 <ul>
@@ -34,11 +38,28 @@ Contact for privacy questions: {% if contact_is_mail %}<a href="mailto:{{ contac
   <li>Admins of the club or of a group, as far as their task requires (for example reviewing reports).</li>
   <li>The server is operated for the club {% if hosting %}by {{ hosting }}{% else %}[name of the hosting provider, server location]{% endif %};
     there is a data-processing agreement with the provider.</li>
-  <li>For push notifications the services of Apple, Google or Mozilla receive a device address and a short text.</li>
+  <li>Push notifications travel through the service of your device or browser (Apple, Google, Microsoft or
+    Mozilla){% if push_gateway %}, for the installed app first through {{ push_gateway }}{% endif %}. These services receive your device’s
+    address and the time. Our server encrypts the content for your device; they cannot read it.</li>
+{% if attendance %}
+  <li>Attendance is visible to the people responsible for the event, club admins and you.</li>
+{% endif %}
   <li>Whoever writes a message can see the names of the people who have read it, without times. You can turn this off for
     yourself under Me; then you cannot see it for others either. The club can turn it off completely.</li>
   <li>If you share your location in a chat, the people there see it until the end you chose. Only the latest point is
     stored, never the route; it is deleted at the end. Only available if the club has turned it on.</li>
+{% if gcal %}
+  <li>The server copies events of the club and of open groups to the Google calendars set up for them: title, time, place and
+    description. It does not copy who is going or who is responsible.</li>
+{% endif %}
+  <li>If the club has connected a Google account for Google Meet, the server creates video meetings at Google on request. If you are
+    responsible for such an event, Google receives your email address so that you can run the meeting. One day after the
+    last event the server removes you there. If you take part, Google’s terms apply.</li>
+{% if drive %}
+  <li>The server stores plans from plugins as PDF files in Google Drive, depending on the plan with the names of the
+    members assigned. The club decides who can open the folder. When you open or search files in a group’s folder, our
+    server asks Google; Google learns the search term, not who you are.</li>
+{% endif %}
 {% if link_previews %}
   <li>If you share a link in a chat, including in a direct message, our server fetches the page to show its title and
     image. The provider of the page does not learn who shared the link.</li>
@@ -55,6 +76,7 @@ Contact for privacy questions: {% if contact_is_mail %}<a href="mailto:{{ contac
     again; it is removed when you return or have been missing from the membership register for 30 days.</li>
   <li>Bell 90 days, deleted messages 30 days, responses 24 months after the event (only counts after that),
     reports 12 months after they are closed, the event log 13 months, the administration log 2 years,
+    {% if attendance %}attendance 24 months after the event, {% endif %}second step until you remove it,
     sessions 90 days after they expire, problem reports 90 days, backups 30 days.</li>
 </ul>
 

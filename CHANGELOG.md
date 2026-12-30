@@ -61,9 +61,19 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Gäste als Zähler:** Statt „Wie sonst“, „Erlaubt“ und einer Auswahl aus 1, 2, 3 und 5 stellst du 0 bis 10 Gäste pro Zusage ein. Beim Anlegen
   stehen „Verantwortlich“ und „Gäste“ jetzt oben statt unter „Mehr“.
 - **Übliche Zeiten beim Anlegen:** Die Vorschläge haben eine Überschrift und zeigen Beginn und Ende („19:30–20:30“) statt Beginn und Dauer.
+- **Sitzung im Browser:** Das alte Cookie `cf_session` aus 0.7 gilt nicht mehr. Neu anmelden muss sich nur, wer die Web-App seit dem
+  Update auf 0.8 oder neuer nicht geöffnet hat; nach 30 Tagen ohne Nutzung wäre die Sitzung ohnehin abgelaufen. Wer direkt von 0.7
+  aktualisiert, meldet im Browser alle ab: vorher dort alles senden lassen. Die Apps betrifft das nicht.
+- **Datenschutzseite:** Sie nennt jetzt den zweiten Schritt beim Anmelden und Google Meet, dazu Anwesenheit, Google-Kalender und Google Drive,
+  wenn sie eingeschaltet sind.
 
 ### Behoben
 
+- **Meine Daten herunterladen:** Es fehlten der eigene Lesestand, Videotreffen mit dir als Co-Host, Termine, für die du verantwortlich oder zu denen
+  du eingeladen bist, Beitrittsanfragen, eigene Rechte in Gruppen, bestätigte Verhaltensregeln, Verwarnungen und Sperren, angelegte Orte und
+  Umfrageoptionen, vorgemerkte späte Absagen und das Kalender-Abo (ohne den Link).
+- **Datenschutzseite:** Sie sagte, Push-Dienste bekämen einen Kurztext. Tatsächlich ist der Inhalt für sie verschlüsselt.
+- **Karten:** `CF_MAPS_ASSETS` aus der `.env` kommt jetzt bei der API an.
 - **Eigene Schlüssel beenden:** Schaltet der Verein „Zugriff für Programme“ aus, bleibt der Punkt unter „Ich“ für alle, die noch Schlüssel oder
   verbundene Assistenten haben. Ansehen und beenden geht weiter, anlegen nicht.
 - **Integrationen:** Der Hinweis beim Geheimnis für Webhooks und der Verweis auf eine leere Doku-Seite sind berichtigt.

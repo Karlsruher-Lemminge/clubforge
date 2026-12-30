@@ -539,17 +539,22 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
     files: dict[str, object] = {}
     files["profil.json"] = {
         "mitglied": _rows(conn, """SELECT id, display_name, first_name, last_name, email, status, joined_year,
-                                          external_id, is_club_admin, app_help, created_at, deactivated_at,
-                                          app_deletion_at
+                                          external_id, is_club_admin, app_help, created_at, first_login_at,
+                                          deactivated_at, app_deletion_at, app_blocked_at, app_blocked_reason, idp_email
                                    FROM member WHERE id = :member_id""", **m)[0],
         "adressen": _rows(conn, "SELECT email_normalized, source, priority, confirmed_at FROM member_email "
                                 "WHERE member_id = :member_id ORDER BY priority", **m),
+        # geteilte Adressen, die ein Admin ihr zugeordnet hat (Migration 0089)
+        "festgelegte_adressen": _rows(conn, "SELECT email_normalized, created_at FROM email_owner "
+                                            "WHERE member_id = :member_id ORDER BY 1", **m),
         # verknüpfte Anmeldekonten (SPEC-anmeldung § 3): Anbieter, Kennung, Adresse, Herkunft, letzte Nutzung
         "anmeldewege": _rows(conn, """SELECT provider, subject, email, origin, created_at, last_used_at
                                      FROM member_identity WHERE member_id = :member_id ORDER BY created_at""", **m),
         # ohne Schlüssel und Kennungen der Geräte
         "zweiter_schritt": _rows(conn, """SELECT kind, name, created_at, last_used_at FROM second_factor
                                          WHERE member_id = :member_id ORDER BY created_at""", **m),
+        "zweiter_schritt_frist": _rows(conn, "SELECT due_at FROM second_factor_grace "
+                                             "WHERE member_id = :member_id", **m),
         "profilfelder": _rows(conn, "SELECT field, value, visibility, origin, updated_at FROM member_profile_field "
                                     "WHERE member_id = :member_id", **m),
         # aus der Mitgliederquelle, nur für Ja/Nein-Fragen von Plugins (Migration 0110)
@@ -564,6 +569,20 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                                         WHERE mr.member_id = :member_id""", **m),
         "rudel": _rows(conn, """SELECT r.name, rm.role, rm.source, rm.created_at FROM rudel_membership rm
                                 JOIN rudel r ON r.id = rm.rudel_id WHERE rm.member_id = :member_id""", **m),
+        "beitrittsanfragen": _rows(conn, """SELECT r.name, j.status, j.created_at, j.decided_at
+                                            FROM rudel_join_request j JOIN rudel r ON r.id = j.rudel_id
+                                            WHERE j.member_id = :member_id
+                                            ORDER BY j.created_at""", **m),
+        "rechte_in_rudeln": _rows(conn, """SELECT r.name, g.capability AS recht FROM rudel_capability_grant g
+                                           JOIN rudel r ON r.id = g.rudel_id
+                                           WHERE g.subject_type = 'member' AND g.subject_id = :member_id
+                                           ORDER BY 1, 2""", **m),
+        "verhaltensregeln": _rows(conn, "SELECT rules_version AS fassung, accepted_at FROM rules_acceptance "
+                                        "WHERE member_id = :member_id ORDER BY 1", **m),
+        # Verwarnungen und Sperren gegen sie, ohne wer sie verhängt oder gemeldet hat
+        "massnahmen": _rows(conn, """SELECT s.kind, r.name AS rudel, s.reason, s.until, s.created_at, s.lifted_at
+                                     FROM member_sanction s LEFT JOIN rudel r ON r.id = s.rudel_id
+                                     WHERE s.member_id = :member_id ORDER BY s.created_at""", **m),
     }
     files["zusagen.json"] = _rows(conn, """
         SELECT c.status, c.waitlist_pos, c.comment, c.created_at, c.updated_at, o.start_at,
@@ -577,6 +596,36 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                a.marked_at AS erfasst_am, a.received_at AS eingegangen_am
         FROM attendance a JOIN occurrence o ON o.id = a.occurrence_id JOIN event e ON e.id = o.event_id
         WHERE a.member_id = :member_id ORDER BY o.start_at""", **m)
+    files["beteiligung.json"] = {
+        "verantwortlich": _rows(conn, """
+            SELECT e.title AS termin, NULL::timestamptz AS start_at FROM event_responsible r
+            JOIN event e ON e.id = r.event_id WHERE r.member_id = :member_id
+            UNION ALL
+            SELECT coalesce(o.title_override, e.title), o.start_at FROM occurrence_responsible x
+            JOIN occurrence o ON o.id = x.occurrence_id JOIN event e ON e.id = o.event_id
+            WHERE x.member_id = :member_id ORDER BY 2 NULLS FIRST, 1""", **m),
+        "eingeladen": _rows(conn, """SELECT e.title AS termin FROM event_invitee i JOIN event e ON e.id = i.event_id
+                                     WHERE i.member_id = :member_id ORDER BY e.created_at""", **m),
+        "spaete_absagen": _rows(conn, """
+            SELECT coalesce(o.title_override, e.title) AS termin, o.start_at, d.was AS vorher, d.changed_at,
+                   d.reported_at
+            FROM late_decline d JOIN occurrence o ON o.id = d.occurrence_id JOIN event e ON e.id = o.event_id
+            WHERE d.member_id = :member_id ORDER BY o.start_at""", **m),
+        "anwesenheit_zurueckgenommen": _rows(conn, """
+            SELECT coalesce(o.title_override, e.title) AS termin, o.start_at, w.marked_at AS erfasst_am
+            FROM attendance_withdrawn w JOIN occurrence o ON o.id = w.occurrence_id JOIN event e ON e.id = o.event_id
+            WHERE w.member_id = :member_id ORDER BY o.start_at""", **m),
+        "orte_angelegt": _rows(conn, """SELECT name, address, lat, lon, created_at, archived_at FROM place
+                                        WHERE created_by = :member_id ORDER BY created_at""", **m),
+        "umfrageoptionen": _rows(conn, """SELECT poll_id, label, starts_at, ends_at, created_at FROM poll_option
+                                          WHERE added_by = :member_id ORDER BY created_at""", **m),
+    }
+    # nur mit verbundenem Google-Konto: Als Co-Host geht ihre Adresse an Google
+    files["videotreffen.json"] = {
+        "co_host": _rows(conn, """SELECT code AS treffen, email, error AS fehler, tried_at FROM meet_cohost
+                                  WHERE member_id = :member_id ORDER BY tried_at""", **m),
+        "angelegt": _rows(conn, "SELECT created_at FROM meet_space WHERE member_id = :member_id ORDER BY 1", **m),
+    }
     files["nachrichten.json"] = _rows(conn, """
         SELECT msg.id, msg.conversation_id, c.kind AS unterhaltung, msg.body, msg.reply_to_id,
                msg.created_at, msg.edited_at, msg.deleted_at, msg.link_preview - 'held' AS linkvorschau,
@@ -614,14 +663,24 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
     files["einstellungen.json"] = {
         "benachrichtigungen": _rows(conn, "SELECT event_type, push, mail, bell FROM notification_pref "
                                           "WHERE member_id = :member_id", **m),
-        "ruhezeit": _rows(conn, "SELECT quiet_enabled, quiet_from, quiet_to, locale FROM member_setting "
+        "ruhezeit": _rows(conn, "SELECT quiet_enabled, quiet_from, quiet_to, locale, digest, onboarded_at, "
+                                "dismissed_hints FROM member_setting "
                                 "WHERE member_id = :member_id", **m),
         "rudel": _rows(conn, "SELECT rudel_id, subscribe_new_topics FROM rudel_notification_pref "
                              "WHERE member_id = :member_id", **m),
         "termine": _rows(conn, "SELECT event_id, notify_new_occurrences, reminder_min FROM event_notification_pref "
                                "WHERE member_id = :member_id", **m),
-        "unterhaltungen": _rows(conn, "SELECT conversation_id, notify_level, archived, joined_at FROM "
-                                      "conversation_participant WHERE member_id = :member_id", **m),
+        # mit Lesestand: nur der eigene, nie der anderer
+        "unterhaltungen": _rows(conn, """
+            SELECT p.conversation_id, c.kind, p.notify_level, p.archived, p.joined_at, p.last_read_message_id,
+                   p.last_read_at, coalesce(c.created_by = :member_id, false) AS selbst_angelegt
+            FROM conversation_participant p JOIN conversation c ON c.id = p.conversation_id
+            WHERE p.member_id = :member_id ORDER BY p.joined_at""", **m),
+        # der Link selbst bleibt draußen: Er ist ein Schlüssel
+        "kalender_abo": _rows(conn, "SELECT scope AS auswahl, created_at, revoked_at FROM ical_token "
+                                    "WHERE member_id = :member_id ORDER BY created_at", **m),
+        "mailzustellung": _rows(conn, "SELECT bounce_count AS unzustellbar, last_bounce_at FROM member_mail_state "
+                                      "WHERE member_id = :member_id", **m),
         # nur der letzte Punkt laufender Freigaben, einen Verlauf gibt es nicht
         "live_standort": _rows(conn, "SELECT conversation_id, started_at, expires_at, lat, lon, accuracy, at "
                                      "FROM live_location WHERE member_id = :member_id", **m),
@@ -734,16 +793,22 @@ README = """Datenexport aus {club}
 
 Erstellt am {at} für {name}. Die Dateien sind JSON (UTF-8):
 
-profil.json         Stammdaten, Adressen, Profilfelder, Verlauf der Freigaben, Abteilungen, Rollen, Rudel
+profil.json         Stammdaten, Adressen, Anmeldewege, zweiter Schritt, Profilfelder, Verlauf der Freigaben,
+                    Abteilungen, Rollen, Gruppen, bestätigte Verhaltensregeln, Verwarnungen und Sperren
 zusagen.json        Zusagen zu Terminen, mit Gästen
 anwesenheit.json    eingetragene Anwesenheit bei Terminen
+beteiligung.json    Termine, für die du verantwortlich bist oder eingeladen wurdest, vorgemerkte späte Absagen,
+                    zurückgenommene Anwesenheit, von dir angelegte Orte und Umfrageoptionen
+videotreffen.json   Videotreffen, bei denen du Co-Host bist (mit der Adresse, die Google bekommt), und wann du welche
+                    angelegt hast
 nachrichten.json    selbst geschriebene Nachrichten, mit früheren Fassungen bearbeiteter Nachrichten
 reaktionen.json     eigene Reaktionen
 umfragen.json       eigene Stimmen
+geheime-wahlen.json geheime Wahlen, an denen du teilgenommen hast; wie du gewählt hast, weiß der Server nicht
 mitfahrten.json     angebotene Fahrten und Mitfahrten
 neuigkeiten.json    selbst geschriebene Neuigkeiten
 termine.json        selbst angelegte Termine
-einstellungen.json  Benachrichtigungen, Ruhezeit, Unterhaltungen, Blockierungen
+einstellungen.json  Benachrichtigungen, Ruhezeit, Unterhaltungen mit deinem Lesestand, Kalender-Abo, Blockierungen
 geraete.json        Sitzungen und Push-Geräte
 loeschanfragen.json Löschanfragen
 fehlerberichte.json gesendete Fehlerberichte (höchstens 90 Tage alt)

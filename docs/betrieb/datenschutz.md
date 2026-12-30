@@ -129,9 +129,9 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
 | Anwesenheit (`attendance`, nur mit eingeschaltetem Modul: Person, da oder nicht da, wer es wann eingetragen hat) | 24 Monate nach dem Termin gelöscht, bei der Anonymisierung und beim Löschen des ganzen Events sofort; es bleibt eine Zahl je Termin (`attendance_total`), nur für Verantwortliche und Vereins-Admins (nach dem Löschen des Events für niemanden) und nie auf Geräten | `lifecycle.retention`, `lifecycle.anonymize_due`, Trigger `event_attendance` |
 | Vorgemerkte späte Absagen (`late_decline`: Termin, Person, vorige Antwort, Zeitpunkt; nur auf dem Server), um sie den Verantwortlichen gebündelt zu melden | bis zum Beginn des Termins, höchstens 24 Stunden; bei der Anonymisierung sofort | `late_decline.report` (Worker, jede Minute), `lifecycle.OWN_ROWS` |
-| Lesestand (`conversation_participant`: Person, Unterhaltung, zuletzt gelesene Nachricht) und Schalter der Lesebestätigung (`read_receipt`). Wer eine Nachricht geschrieben hat, sieht die Namen der Lesenden, wenn Verein und beide Personen sie eingeschaltet haben; Standard an, ohne Uhrzeiten | solange die Person in der Unterhaltung ist, der Schalter bis zur Anonymisierung. Im Export steht nur der Schalter | `cf_message_readers`, `lifecycle.OWN_ROWS` |
+| Lesestand (`conversation_participant`: Person, Unterhaltung, zuletzt gelesene Nachricht) und Schalter der Lesebestätigung (`read_receipt`). Wer eine Nachricht geschrieben hat, sieht die Namen der Lesenden, wenn Verein und beide Personen sie eingeschaltet haben; Standard an, ohne Uhrzeiten | solange die Person in der Unterhaltung ist, der Schalter bis zur Anonymisierung. Beides steht im Export, nur für die Person selbst | `cf_message_readers`, `lifecycle.OWN_ROWS` |
 | Live-Standort (`live_location`, nur mit eingeschaltetem Modul: Person, Chat, Beginn, Ende, letzter Punkt auf rund 11 m gerundet, Genauigkeit; kein Verlauf) | mit „Beenden“ und beim Abmelden sofort, beim Ablauf, nach Verlassen des Chats, Sperre, Austritt oder Ausschalten des Moduls binnen etwa einer Minute; sichtbar ist er dann schon nicht mehr. Nicht im Backup, im WAL oder in Protokollen. Steht im Export, solange er gilt | `live_location.sweep` (Worker, jede Minute), `cf_live_points`, `lifecycle.OWN_ROWS` |
-| Co-Hosts der Videotreffen (`meet_cohost`: Person, Adresse) und angelegte Treffen (`meet_space`: Person, Zeitpunkt), nur mit verbundenem Google-Konto | Co-Hosts bis einen Tag nach dem letzten Termin, Treffen 2 Tage; bei der Anonymisierung sofort | `meet_cohosts`, `lifecycle.retention`, `lifecycle.OWN_ROWS` |
+| Co-Hosts der Videotreffen (`meet_cohost`: Person, Adresse) und angelegte Treffen (`meet_space`: Person, Zeitpunkt), nur mit verbundenem Google-Konto | Co-Hosts bis einen Tag nach dem letzten Termin, Treffen 2 Tage; bei der Anonymisierung sofort. Steht im Export | `meet_cohosts`, `lifecycle.retention`, `lifecycle.OWN_ROWS` |
 | Zurückgenommene Anwesenheit (`attendance_withdrawn`: Termin, Person, Zeitpunkt; nur auf dem Server) | 21 Tage nach dem Ende des Termins, bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
 | Teilnahme an geheimen Wahlen (`poll_ballot`: Person und Umfrage, ohne Zeitpunkt und ohne Wahl; `poll_tally`: Summen je Option) | mit der Nachricht der Umfrage; die Teilnahme auch bei der Anonymisierung, die Summe bleibt. Die Teilnahme steht im Export | `lifecycle.OWN_ROWS` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
@@ -400,9 +400,11 @@ CF_LEGAL_ACCOUNT_DELETION_URL=
 Den Vereinsnamen nimmt die Seite aus der Marke (Verwaltung › Verein und Marke), sonst aus `CF_CLUB_NAME`.
 
 **Auskunft.** Jedes Mitglied lädt seine Daten selbst herunter: Ich › Meine Daten herunterladen (ZIP mit JSON:
-Profil, Zusagen, Anwesenheit, eigene Nachrichten, Reaktionen, Stimmen, Mitfahrten, Neuigkeiten, Einstellungen, Geräte, eigene
-Meldungen, Erweiterungsdaten von Integrationen zur eigenen Person, Liste der hochgeladenen Dateien ohne deren Inhalt;
-die Dateien selbst öffnet man in der App). Höchstens drei Exporte in 24 Stunden, jeder 48 Stunden abrufbar. Der
+Profil, Zusagen, Anwesenheit, Verantwortung und Einladungen, eigene Nachrichten, Reaktionen, Stimmen, Mitfahrten,
+Videotreffen, Neuigkeiten, Einstellungen, eigener Lesestand, Geräte, eigene Meldungen, Verwarnungen und Sperren,
+Erweiterungsdaten von Integrationen zur eigenen Person, Liste der hochgeladenen Dateien ohne deren Inhalt; die Dateien selbst
+öffnet man in der App). Was nicht darin steht und warum, führt `server/tests/test_privacy_tables.py` je Spalte auf, etwa die Glocke
+(zitiert andere) und Meldungen gegen die Person (schützen, wer gemeldet hat). Höchstens drei Exporte in 24 Stunden, jeder 48 Stunden abrufbar. Der
 Download-Link gilt nur 10 Minuten; die App holt beim Tippen einen neuen. Stammdaten aus easyVerein gibt die
 Mitgliederverwaltung heraus.
 

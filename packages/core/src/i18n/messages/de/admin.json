@@ -1782,7 +1782,7 @@
       "noSmtp": "Ohne Mailversand (SMTP) bekommt niemand einen Link. Die Technik richtet ihn in der Umgebung des Servers ein.",
       "socialNoSmtp": "Google oder Microsoft ist aktiv, aber der Server verschickt keine Mails. Den Link per Mail bekommt deshalb niemand: Wer kein Konto bei einem der anderen Anmeldewege hat, kann sich nicht anmelden. Die Technik richtet den Mailversand (SMTP) in der Umgebung des Servers ein.",
       "sources": "Diese Adressen bekommen einen Link",
-      "sourcesHelp": "Adressen aus der Mitgliederquelle. Eine Adresse, die zu mehreren Mitgliedern gehört, bekommt nie einen Link.",
+      "sourcesHelp": "Adressen aus der Mitgliederquelle. Gehört eine Adresse zu mehreren Mitgliedern, bekommt sie erst einen Link, wenn ein Admin sie einer Person zuordnet.",
       "required": "Google oder Microsoft ist aktiv. Dann muss es auch den Link per Mail geben, für alle ohne ein solches Konto.",
       "toAll": "An alle Adressen aus der Mitgliederquelle",
       "toSome": "An: {names}"

@@ -40,11 +40,10 @@ def test_cookie_nur_aus_der_app(client, cookie, headers, status):
         assert r.json()["code"] == "foreign_context"
 
 
-@pytest.mark.parametrize("name", [auth.SESSION_COOKIE, auth.LEGACY_SESSION_COOKIE])
 @pytest.mark.parametrize("foreign", [{"Origin": "null"}, CROSS, {**NAVIGATE, "Sec-Fetch-Dest": "iframe"}])
-def test_token_nie_aus_dem_rahmen(client, cookie, name, foreign):
+def test_token_nie_aus_dem_rahmen(client, cookie, foreign):
     """`/auth/token` liest das Cookie anders als der Rest; die Prüfung muss dort unabhängig davon greifen."""
-    h = {"Cookie": f"{name}={cookie[1]['Cookie'].split('=', 1)[1]}"}
+    h = cookie[1]
     r = client.get("/api/v1/auth/token", headers={**h, **foreign})
     assert (r.status_code, r.json()["code"]) == (401, "foreign_context") and "set-cookie" not in r.headers
     assert client.get("/api/v1/auth/token", headers=h).status_code == 200

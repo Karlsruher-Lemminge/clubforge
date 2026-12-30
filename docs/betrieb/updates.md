@@ -264,7 +264,7 @@ selbst ist ein normales `update.sh --version 0.2.0`; vorher lesen:
   | Variable | Wofür | Standard |
   |---|---|---|
   | `CF_S3_ENDPOINT`, `CF_S3_REGION`, `CF_S3_BUCKET`, `CF_S3_ACCESS_KEY`, `CF_S3_SECRET_KEY`, `CF_S3_PREFIX`, `CF_S3_PRESIGN` | Object Storage für Anhänge, siehe [Anhänge](anhaenge.md) | leer: keine Anhänge |
-  | `CF_MAPS_PMTILES`, `CF_MAPS_BUILD` | Kartenkacheln; trägt `maps.sh` selbst ein (nur Pfade wie `/maps/basemap-<Build>.pmtiles`, keine fremden Adressen), siehe [Karten](karten.md) | leer: Strecken ohne Hintergrundkarte |
+  | `CF_MAPS_PMTILES`, `CF_MAPS_BUILD`, `CF_MAPS_ASSETS` | Kartenkacheln; die ersten beiden trägt `maps.sh` selbst ein (nur Pfade wie `/maps/basemap-<Build>.pmtiles`, keine fremden Adressen). `CF_MAPS_ASSETS` ist der Pfad zu Schriften und Symbolen, leer heißt `/maps`. Siehe [Karten](karten.md) | leer: Strecken ohne Hintergrundkarte |
   | `CF_PRIVACY_CONTACT`, `CF_CLUB_ADDRESS` | Kontakt und Anschrift im Standardtext der Seite `/privacy`, siehe [Datenschutz](datenschutz.md) | leer |
   | `CF_LEGAL_PRIVACY_URL`, `CF_LEGAL_IMPRINT_URL`, `CF_LEGAL_ACCOUNT_DELETION_URL` | eigene Datenschutz-, Impressums- und Kontolöschungsseite des Vereins statt der des Servers | leer: Seiten des Servers |
   | `CF_MODULES` | nur noch **Startwert** der Module; danach schalten Vereins-Admins sie im Admin-Bereich | alle an |
