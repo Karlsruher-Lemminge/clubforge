@@ -3,6 +3,8 @@
 ruft er per http ab (bausteine/steuern.js). Nur Standardbibliothek, lauscht nur auf 127.0.0.1.
 
   /offline, /online        Verbindung des Emulators zum Server trennen und wieder herstellen (nur mit --local)
+  /silent                  dasselbe ohne Abbruch, wie WLAN ohne Internet: Offene Verbindungen bleiben stehen, es
+                           kommt nur nichts mehr durch. Auch nach /online bleiben sie tot, erst neue gehen wieder
   /event?waitlist=0|1      TRAINER legt morgen einen Termin mit einem Platz an → {"id": …, "title": …};
                            mit closing=1 endet die Anmeldung in ein bis zwei Minuten
   /closed?id=…             antwortet, sobald die Anmeldung zu ist
@@ -143,7 +145,9 @@ class Line:
     ab, neue kommen nicht zustande. `adb reverse --remove` ließe die offenen und damit den Abgleich weiterlaufen."""
 
     online = True
+    silent = False
     open: set[socket.socket] = set()
+    dead: set[socket.socket] = set()
 
     def __init__(self, port: int) -> None:
         self.port = port
@@ -155,6 +159,11 @@ class Line:
     def accept(self) -> None:
         while True:
             near = self.listener.accept()[0]
+            if Line.silent:
+                # Verbunden, aber stumm; das Lesen merkt, wenn das Gerät aufgibt
+                Line.dead.add(near)
+                threading.Thread(target=self.copy, args=(near, near), daemon=True).start()
+                continue
             try:
                 if not Line.online:
                     raise OSError
@@ -171,7 +180,8 @@ class Line:
     def copy(src: socket.socket, dst: socket.socket) -> None:
         try:
             while data := src.recv(65536):
-                dst.sendall(data)
+                if src not in Line.dead:
+                    dst.sendall(data)
         except OSError:
             pass
         for s in (src, dst):
@@ -180,6 +190,7 @@ class Line:
     @staticmethod
     def cut(s: socket.socket) -> None:
         Line.open.discard(s)
+        Line.dead.discard(s)
         try:
             s.shutdown(socket.SHUT_RDWR)
         except OSError:
@@ -187,12 +198,15 @@ class Line:
         s.close()
 
 
-def network(on: bool) -> dict:
+def network(on: bool, silent: bool = False) -> dict:
     if not lines:
         raise RuntimeError("Trennen geht nur im Android-Emulator mit --local")
-    Line.online = on
-    for s in [] if on else list(Line.open):
-        Line.cut(s)
+    Line.online, Line.silent = on, silent
+    if silent:
+        Line.dead |= Line.open
+    elif not on:
+        for s in list(Line.open):
+            Line.cut(s)
     return {"online": on}
 
 
@@ -200,6 +214,8 @@ def answer(path: str, q: dict[str, str]) -> dict:
     match path:
         case "/offline" | "/online":
             return network(path == "/online")
+        case "/silent":
+            return network(False, silent=True)
         case "/event":
             return event(q.get("waitlist") == "1", q.get("closing") == "1")
         case "/going":

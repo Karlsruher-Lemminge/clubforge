@@ -15,6 +15,7 @@ import { Pressable, View, type ViewStyle } from 'react-native';
 import { useGroupTone } from '../group-tones';
 import { useTerms } from '../clubs/branding';
 import { useMyRudel, usePlaces } from '../data';
+import type { DraftKeeper } from '../event-draft';
 import { type EventTemplate, jsonIds, useMyEventTemplates } from '../event-templates';
 import { useI18n } from '../i18n';
 import { useSession } from '../session';
@@ -612,6 +613,7 @@ export function EventForm({
   datePinned,
   intro,
   error,
+  draft,
 }: {
   initial: EventValues;
   /** Eingaben, mit denen es weitergeht; „geändert“ misst sich weiter an `initial` */
@@ -628,6 +630,8 @@ export function EventForm({
   templates?: boolean;
   /** Tag kam von außen (Kalendertag, Terminfindung): Vorlagen lassen ihn stehen */
   datePinned?: boolean;
+  /** Beim Anlegen: sichert die Eingaben, bis der Termin angelegt oder verworfen ist */
+  draft?: DraftKeeper;
   /** Hinweis unter „Wer kann zusagen?“ (beim Anlegen: Vorgaben des Vereins) */
   intro?: string;
 }) {
@@ -643,10 +647,11 @@ export function EventForm({
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
   const [v, setV] = useState(resume ?? initial);
-  useDraftGuard(v, false, initial);
+  useDraftGuard(v, false, initial, draft?.drop);
+  useEffect(() => draft?.keep(v), [draft, v]);
   const [preview, setPreview] = useState<string[]>([]);
   const [tpl, setTpl] = useState<string | null>(null);
-  const [dateTouched, setDateTouched] = useState(!!datePinned);
+  const [dateTouched, setDateTouched] = useState(!!datePinned || !!resume);
   const [today] = useState(() => todayValue());
   const tone = useGroupTone();
   const [customDeadline, setCustomDeadline] = useState(!isChipDeadline(v.rsvp_deadline_min));
@@ -772,11 +777,11 @@ export function EventForm({
   // Das Feld des Systems erst über „Anderer Tag“ oder wenn der Tag nicht in der Leiste steht
   const [otherDay, setOtherDay] = useState(false);
   const showDate = otherDay || !dayStrip.includes(v.date);
-  const [allRepeat, setAllRepeat] = useState(() => !['none', 'weekly', 'daily'].includes(initial.repeat.kind));
+  const [allRepeat, setAllRepeat] = useState(() => !['none', 'weekly', 'daily'].includes(v.repeat.kind));
   const own = useMyEventTemplates();
   // Offen ist, was zum Anlegen fehlt
   const [open, setOpen] = useState<Record<string, boolean>>(() => ({
-    who: (initial.visibility === 'rudel' && initial.rudel_ids.length === 0) || (initial.visibility === 'private' && initial.invitee_ids.length === 0),
+    who: (v.visibility === 'rudel' && v.rudel_ids.length === 0) || (v.visibility === 'private' && v.invitee_ids.length === 0),
   }));
   const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
   const deadline = v.rsvp_deadline_min ?? 0;

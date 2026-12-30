@@ -39,7 +39,7 @@ while [ $# -gt 0 ]; do
 	-h | --help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	-*) die "Unbekannte Option: $1" ;;
 	# Erst kern (meldet an), am Schluss, was sich um- oder abmeldet
-	alle) flows+=(kern termin-anlegen kalender chat mitfahrt neuigkeiten suche profil zurueck offline abmelden verwaltung) ;;
+	alle) flows+=(kern termin-anlegen entwurf kalender chat mitfahrt neuigkeiten suche profil zurueck offline netzabbruch abmelden verwaltung) ;;
 	*) flows+=("$1") ;;
 	esac
 	shift

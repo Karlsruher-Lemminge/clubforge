@@ -358,6 +358,8 @@
     "footer": "Previews of other {groups} are marked “Preview” in the calendar. You can hide them there, below the events."
   },
   "form": {
+    "draftBack": "Continuing your draft ({when})",
+    "draftRestart": "Start over",
     "what": "What's on?",
     "templates": "Like an earlier one of yours",
     "descriptionHint": "What should everyone know? For example equipment or meeting point.",

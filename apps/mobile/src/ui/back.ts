@@ -50,7 +50,7 @@ export function useBackKey(hasHistory: () => boolean): void {
   }, [hasHistory]);
 }
 
-const drafts = new Set<object>();
+const drafts = new Set<{ discard?: Go }>();
 const listeners = new Set<() => void>();
 let pending: Go | null = null;
 const setPending = (go: Go | null) => {
@@ -64,6 +64,9 @@ const subscribe = (l: () => void) => {
 };
 
 export const hasDrafts = (): boolean => drafts.size > 0;
+
+/** Verworfen: Formulare mit gesichertem Entwurf löschen ihn. */
+export const discardDrafts = (): void => drafts.forEach((d) => d.discard?.());
 
 /** Seite verlassen: sofort, mit ungespeicherten Eingaben erst nach Rückfrage. */
 export function leave(go: Go): void {
@@ -82,10 +85,12 @@ export function usePendingLeave(): { go: Go | null; stay: Go } {
   return { go: useSyncExternalStore(subscribe, () => pending, () => null), stay: () => setPending(null) };
 }
 
-export function useLeaveGuard(unsaved: boolean): void {
+export function useLeaveGuard(unsaved: boolean, onDiscard?: Go): void {
+  const discard = useRef(onDiscard);
+  discard.current = onDiscard;
   useEffect(() => {
     if (!unsaved) return;
-    const draft = {};
+    const draft = { discard: () => discard.current?.() };
     drafts.add(draft);
     const key =
       Platform.OS === 'android'
@@ -104,9 +109,9 @@ export function useLeaveGuard(unsaved: boolean): void {
 }
 
 /** Formular: fragt nach, sobald `values` vom Stand beim Öffnen (oder von `from`) abweicht. */
-export function useDraftGuard(values: unknown, more = false, from: unknown = values): void {
+export function useDraftGuard(values: unknown, more = false, from: unknown = values, onDiscard?: Go): void {
   const [start] = useState(from);
-  useLeaveGuard(more || draftChanged(start, values));
+  useLeaveGuard(more || draftChanged(start, values), onDiscard);
 }
 
 /** Blatt: Weicht etwas vom Stand beim Öffnen ab? Für `dirty` am `Sheet`. */

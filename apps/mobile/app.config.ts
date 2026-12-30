@@ -161,6 +161,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // Teilen aus anderen Apps (CF_SHARE_EXTENSION=0 baut ohne)
   plugins.push('./plugins/with-share');
   plugins.push('./plugins/with-android-signing');
+  plugins.push('./plugins/with-android-ping');
   // Exportkontrolle (ITSAppUsesNonExemptEncryption): nur HTTPS und die Kryptografie des Systems (expo-crypto), damit
   // ausgenommen. Auch Mitteilungen entschlüsselt die App mit der Kryptografie des Systems (CryptoKit, push-crypto).
   // Ohne den Eintrag fragt App Store Connect bei jedem Build nach und TestFlight hält ihn zurück.

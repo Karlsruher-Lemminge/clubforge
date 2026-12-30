@@ -13,7 +13,7 @@ maestro test -e HOST=clubforge.localhost:8443 -e MAIL=mia.mitglied@example.org -
 
 - **Reihenfolge:** `kern` zuerst, es beginnt mit leerer App und meldet an. Alle anderen setzen das voraus, untereinander
   sind sie unabhängig. Nur `verwaltung` meldet selbst neu an (als Admin) und gehört ans Ende.
-- **Nur Android:** `zurueck` und `offline`. Unterschiede in gemeinsamen Abläufen stehen unter `when: {platform: …}`.
+- **Nur Android:** `zurueck`, `offline` und `netzabbruch`. Unterschiede in gemeinsamen Abläufen stehen unter `when: {platform: …}`.
 - **Name des Servers:** `*.localhost` löst der Simulator wie der Mac auf, ohne Eintrag in `/etc/hosts`.
 - **Andere Kennung:** `-e APP_ID=<bundle-id>`, wenn der Build nicht `org.clubforge.app` heißt.
 - **Bilder:** landen unter `~/.maestro/tests/`, mit `--test-output-dir` woanders. `rundgang` lohnt sich auch dunkel
