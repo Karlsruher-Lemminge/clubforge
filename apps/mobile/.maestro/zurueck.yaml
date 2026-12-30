@@ -1,0 +1,30 @@
+# Zurück-Taste, nur Android: schließt Blatt und Dialog, fragt vor dem Verwerfen, geht nach einem Link auf die übergeordnete
+# Seite und verlässt die App erst auf „Heute“. Nach kern.yaml.
+appId: ${APP_ID || "org.clubforge.app"}
+---
+- runFlow: bausteine/start.yaml
+- evalScript: ${output.id = Date.now()}
+# Kaltstart über einen Link: Es gibt keinen Verlauf, Zurück führt trotzdem in den Kalender
+- stopApp
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://events/new"}}
+- extendedWaitUntil:
+    visible: {id: ev-title}
+    timeout: 60000
+- tapOn: {id: ev-title}
+- inputText: Entwurf ${output.id}
+- hideKeyboard
+- back
+- extendedWaitUntil:
+    visible: {id: "leave-stay|sheet-stay"}
+    timeout: 5000
+- back
+- assertVisible: {id: ev-title, text: "Entwurf ${output.id}"}
+- back
+- tapOn: {id: "leave-discard|sheet-discard"}
+- extendedWaitUntil:
+    visible: {id: calendar}
+    timeout: 15000
+- tapOn: {id: nav-heute}
+- extendedWaitUntil:
+    visible: {id: nav-heute, selected: true}
+    timeout: 10000

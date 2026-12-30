@@ -68,6 +68,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Karte am Termin:** Hat ein einzelner Termin einer Serie einen anderen Ort, zeigt die Karte nicht mehr den Ort der Serie.
 - **Termin bearbeiten bei Störungen:** Kommt beim Speichern nur ein Teil an, steht das jetzt da. Die Eingaben bleiben, „Speichern“ holt den Rest nach.
 - **Mitgliederliste:** Rollen stehen unter dem Namen. Mit mehreren Rollen brach er vorher mitten im Wort um, und die Rollen liefen aus der Karte.
+- **Android, Zurück-Taste:** Wer die App über einen Link oder eine Mitteilung öffnete, landete mit der Zurück-Taste außerhalb der App. Jetzt
+  geht es auf die übergeordnete Seite, wie mit dem Pfeil oben.
+- **Android, Textfelder:** Nach dem Antippen klebte der Text am linken Rand des Feldes.
+- **Android quer:** Beim Tippen verdeckte ein Eingabefeld des Systems die ganze Seite, bei der Suche auch die Treffer.
+- **Protokoll auf Englisch:** Die Uhrzeit brach mitten in „AM“ um.
 
 ## [0.9.1] - 2026-12-29
 

@@ -192,7 +192,7 @@ function AuditGroup({ entries, open, onOpen }: { entries: Entry[]; open: string 
         accessibilityState={{ expanded: shown }} aria-expanded={shown}
         style={({ pressed }) => [styles.head, pressed && { backgroundColor: t.surface2 }]}
       >
-        <Text style={{ width: 48, flexShrink: 0, fontSize: FS.sm + 1, lineHeight: 22, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(first.at, dl)}</Text>
+        <Text style={{ minWidth: 48, flexShrink: 0, fontSize: FS.sm + 1, lineHeight: 22, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(first.at, dl)}</Text>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text style={{ fontSize: FS.md, lineHeight: 22, fontWeight: '700', color: t.text }}>{tr('admin.audit.times', { action: actionLabel(first.action, tr), count: entries.length })}</Text>
           <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.audit.bySince', { name: actor, time: fmtTime(last.at, dl) })}</Text>
@@ -223,7 +223,7 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
         accessibilityState={{ expanded: open }} aria-expanded={open}
         style={({ pressed }) => [styles.head, pressed && { backgroundColor: t.surface2 }]}
       >
-        <Text style={{ width: 48, flexShrink: 0, fontSize: FS.sm + 1, lineHeight: 22, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(e.at, dl)}</Text>
+        <Text style={{ minWidth: 48, flexShrink: 0, fontSize: FS.sm + 1, lineHeight: 22, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(e.at, dl)}</Text>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text style={{ fontSize: FS.md, lineHeight: 22, fontWeight: '700', color: t.text }}>{actionLabel(e.action, tr)}</Text>
           {e.note ? <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{e.note}</Text> : null}

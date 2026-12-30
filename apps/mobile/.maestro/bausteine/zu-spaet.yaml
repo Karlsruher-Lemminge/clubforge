@@ -1,0 +1,40 @@
+# Zusage ohne Netz, während online etwas dazwischenkommt. EVENT: Parameter für /event, DANACH: /going (Platz vergeben),
+# /cancel (abgesagt) oder /closed (Anmeldeschluss vorbei), siehe scripts/app-test-control.py. NEUSTART 1: Die App wird offline
+# beendet und erst mit Netz wieder geöffnet. Prüft den Hinweis; output.fall trägt id und title.
+appId: ${APP_ID || "org.clubforge.app"}
+---
+- runScript: {file: steuern.js, env: {PFAD: "/event?${EVENT}"}}
+- evalScript: ${output.fall = output.antwort}
+- runFlow: {file: oeffnen.yaml, env: {LINK: "org.clubforge.app://events/${output.fall.id}"}}
+- extendedWaitUntil:
+    visible: {id: rsvp-going}
+    timeout: 30000
+# Ein offener Hinweis bliebe stehen und fasste den neuen Fall mit den alten zusammen („6 Antworten …“)
+- runFlow:
+    when: {visible: {id: toast-close}}
+    commands:
+      - tapOn: {id: toast-close}
+      - extendedWaitUntil:
+          notVisible: {id: toast}
+          timeout: 10000
+- runScript: {file: steuern.js, env: {PFAD: /offline}}
+- extendedWaitUntil:
+    visible: {id: offline-banner}
+    timeout: 60000
+- tapOn: {id: rsvp-going}
+- extendedWaitUntil:
+    visible: {id: pending}
+    timeout: 10000
+- takeScreenshot: offline-${output.fall.title}
+- runScript: {file: steuern.js, env: {PFAD: "${DANACH}?id=${output.fall.id}"}}
+- runFlow:
+    when: {true: "${NEUSTART == 1}"}
+    commands: [stopApp]
+- runScript: {file: steuern.js, env: {PFAD: /online}}
+- runFlow:
+    when: {true: "${NEUSTART == 1}"}
+    commands: [launchApp]
+- extendedWaitUntil:
+    visible: {id: toast-open, text: ".*${output.fall.title}.*"}
+    timeout: 90000
+- takeScreenshot: hinweis-${output.fall.title}

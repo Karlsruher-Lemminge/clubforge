@@ -534,7 +534,10 @@
     "subtitle": "Roles, access and sessions.",
     "search": "Search",
     "searchPlaceholder": "Name or email",
-    "hits": "{total} results",
+    "hits": {
+      "one": "{count} result",
+      "other": "{count} results"
+    },
     "hitsMore": "{total} results, the first {shown}",
     "lastLogin": "Last: {when}",
     "never": "never signed in",

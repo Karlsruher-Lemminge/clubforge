@@ -13,8 +13,9 @@ Runner wird nichts installiert (Docker, `curl`, `openssl`, `node` und `python3` 
 | `.github/workflows/full.yml` | manuell, `release.yml` | `server` und `e2e` zusammen |
 | `.github/workflows/release.yml` | Tags `v*` | baut und veröffentlicht die Images, erst nach grünem `full` auf demselben Commit ([Versionen](versionen.md)) |
 | `.github/workflows/desktop.yml` | Tags `v*`, manuell (`workflow_dispatch`) | Windows-Installer der Desktop-App (NSIS, ohne Signatur) als Artefakt |
+| `.github/workflows/app.yml` | Label `app-tests` am Pull Request, manuell | Android-App bauen, Maestro-Abläufe im Emulator auf Handy und Tablet ([App-Tests](app-tests.md)) |
 | `.github/ci/changes.sh` | `checks` | entscheidet, ob `app` und die Prüfung der Caddyfiles laufen |
-| `.github/actions/stack-up/` | von `server` und `e2e` genutzt | Images bauen (`clubforge:dev`, `-video`, `-test`), Testzertifikat und `deploy/.env` erzeugen, Stack starten, auf Bereitschaft warten, Testverein anlegen |
+| `.github/actions/stack-up/` | von `server`, `e2e` und `app` genutzt | Images bauen (`clubforge:dev`, `-video`, `-test`), Testzertifikat und `deploy/.env` erzeugen, Stack starten, auf Bereitschaft warten, Testverein anlegen |
 | `.github/ci/compose.ci.yaml` | von `stack-up` | Compose-Ergänzung: die API vertraut dem selbstsignierten Testzertifikat; dazu Hilfsdienste für E2E (`assistent`, `beispiel-app`) und Ausnahmen, die nie in den Betrieb gehören |
 | `.github/ci/check-contract.py` | `server` | prüft in der JUnit-Datei, dass alle Contract-Tests gelaufen sind |
 
@@ -26,6 +27,7 @@ Actions-Minuten sind in privaten Repos und Forks begrenzt. Schnelle Prüfungen l
 |---|---|---|
 | Push in einen Pull Request | `ci`: `checks` und, wenn App oder Pakete geändert sind, `app` | 5 |
 | Vor dem Mergen: Label `server-tests` | `server` | 30 bis 45 |
+| App geändert, vor einem Release: Label `app-tests` oder von Hand | `app`: APK bauen, Abläufe auf Handy und Tablet | noch nicht gemessen |
 | Push auf `main` | `ci`: nur `checks` | 1 |
 | Vor einem Release: `full` von Hand auf `main`, sonst beim Tag | `server` und `e2e` | 60 bis 90 |
 

@@ -1,0 +1,41 @@
+# Zusage ohne Netz: kommt nach dem Verbinden an; ist der Platz inzwischen weg oder der Termin abgesagt, erfährt die Person
+# es (Hinweis, Status, Glocke), auch wenn die App zwischendurch beendet war. Nach kern.yaml, nur Android-Emulator mit
+# --local: Das Netz trennt scripts/app-test-control.py.
+appId: ${APP_ID || "org.clubforge.app"}
+onFlowComplete:
+  - runScript: {file: bausteine/steuern.js, env: {PFAD: /online}}
+---
+- runFlow: bausteine/start.yaml
+
+# Voll, ohne Warteliste: abgelehnt
+- runFlow: {file: bausteine/zu-spaet.yaml, env: {EVENT: waitlist=0, DANACH: /going, NEUSTART: 0}}
+- assertVisible: {text: ".*(voll|full).*"}
+- extendedWaitUntil:
+    notVisible: {id: pending}
+    timeout: 30000
+- assertNotVisible: {id: my-status, text: "Dabei|Going"}
+
+# Voll, mit Warteliste: Warteliste statt „Dabei“
+- runFlow: {file: bausteine/zu-spaet.yaml, env: {EVENT: waitlist=1, DANACH: /going, NEUSTART: 0}}
+- extendedWaitUntil:
+    visible: {id: my-status, text: ".*(Warteliste|[Ww]aiting list|[Ww]aitlist).*"}
+    timeout: 30000
+
+# Dasselbe, die App war zwischendurch beendet
+- runFlow: {file: bausteine/zu-spaet.yaml, env: {EVENT: waitlist=0, DANACH: /going, NEUSTART: 1}}
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://notifications"}}
+- extendedWaitUntil:
+    visible: {text: ".*${output.fall.title}.*"}
+    timeout: 60000
+- takeScreenshot: glocke
+
+# Inzwischen abgesagt
+- runFlow: {file: bausteine/zu-spaet.yaml, env: {EVENT: waitlist=0, DANACH: /cancel, NEUSTART: 0}}
+- assertNotVisible: {id: my-status, text: "Dabei|Going"}
+
+# Anmeldeschluss inzwischen vorbei
+- runFlow: {file: bausteine/zu-spaet.yaml, env: {EVENT: closing=1, DANACH: /closed, NEUSTART: 0}}
+- extendedWaitUntil:
+    notVisible: {id: pending}
+    timeout: 30000
+- assertNotVisible: {id: my-status, text: "Dabei|Going"}

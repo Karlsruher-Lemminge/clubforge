@@ -1,0 +1,46 @@
+# Verwaltung als Vereins-Admin: Startseite, Mitglied suchen und öffnen, Bereiche, Protokoll. Ändert nichts. Beginnt mit
+# leerer App und meldet ADMIN an, deshalb als letzter Ablauf: Danach ist die App als Admin angemeldet.
+appId: ${APP_ID || "org.clubforge.app"}
+env:
+  ADMIN: ${ADMIN || "ada.admin@example.org"}
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow: {file: bausteine/anmelden.yaml, env: {MAIL: "${ADMIN}"}}
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://admin"}}
+- extendedWaitUntil:
+    visible: {id: admin-home}
+    timeout: 30000
+- takeScreenshot: verwaltung
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://admin/members"}}
+- extendedWaitUntil:
+    visible: {id: member-search}
+    timeout: 20000
+- tapOn: {id: member-search}
+- inputText: mia.mitglied
+- hideKeyboard
+- extendedWaitUntil:
+    visible: {text: "Mia,.*mia.mitglied@example.org.*"}
+    timeout: 20000
+- takeScreenshot: mitglieder
+- tapOn: {text: "Mia,.*mia.mitglied@example.org.*"}
+- extendedWaitUntil:
+    visible: {id: "member-role-.*|member-admin|member-block|member-end-sessions"}
+    timeout: 10000
+- takeScreenshot: mitglied
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://admin/modules"}}
+- extendedWaitUntil:
+    visible: {id: "module-row-.*"}
+    timeout: 20000
+- takeScreenshot: module
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://admin/system"}}
+- extendedWaitUntil:
+    visible: {id: admin-system-page}
+    timeout: 20000
+- takeScreenshot: system
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://admin/audit-log"}}
+- extendedWaitUntil:
+    visible: {id: admin-audit}
+    timeout: 20000
+- takeScreenshot: protokoll

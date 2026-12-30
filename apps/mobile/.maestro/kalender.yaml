@@ -1,0 +1,50 @@
+# Kalender: Woche blättern, Monat, Tag im Monat, Filter; Tag und Termin öffnen und mit dem Pfeil zurück. Nach kern.yaml.
+appId: ${APP_ID || "org.clubforge.app"}
+---
+- runFlow: bausteine/start.yaml
+- tapOn: {id: nav-kalender}
+- extendedWaitUntil:
+    visible: {id: calendar}
+    timeout: 20000
+- extendedWaitUntil:
+    visible: {id: "occ-[0-9a-f]{8}-.*|week-item-.*"}
+    timeout: 30000
+- tapOn: {id: week-next}
+- extendedWaitUntil:
+    visible: {id: "occ-[0-9a-f]{8}-.*|week-item-.*"}
+    timeout: 15000
+- takeScreenshot: woche
+- tapOn: {id: mode-month}
+- extendedWaitUntil:
+    visible: {id: month-view}
+    timeout: 10000
+- tapOn: {id: month-next}
+- copyTextFrom: {id: month-title}
+- evalScript: ${output.monat = maestro.copiedText}
+- takeScreenshot: monat
+- tapOn: {id: month-prev}
+- assertNotVisible: {id: month-title, text: "${output.monat}"}
+- tapOn: {id: mode-list}
+- extendedWaitUntil:
+    visible: {id: "occ-[0-9a-f]{8}-.*"}
+    timeout: 15000
+- tapOn: {id: filter-mine}
+- extendedWaitUntil:
+    visible: {id: "occ-[0-9a-f]{8}-.*", text: ".*(?-i:Dabei|Going).*"}
+    timeout: 15000
+- takeScreenshot: meine
+# Groß geschrieben, sonst zählt „5 dabei“ mit. „Ohne Antwort“ zeigt keinen beantworteten Termin („Meine“ enthält auch Einladungen ohne Antwort)
+- tapOn: {id: filter-open}
+- extendedWaitUntil:
+    notVisible: {id: "occ-[0-9a-f]{8}-.*", text: ".*(?-i:Dabei|Going).*"}
+    timeout: 10000
+- assertVisible: {id: "occ-[0-9a-f]{8}-.*"}
+- tapOn: {id: "occ-[0-9a-f]{8}-.*", index: 0}
+- extendedWaitUntil:
+    visible: {id: occurrence}
+    timeout: 15000
+- tapOn: {id: back}
+- extendedWaitUntil:
+    visible: {id: calendar}
+    timeout: 10000
+- tapOn: {id: filter-all}
