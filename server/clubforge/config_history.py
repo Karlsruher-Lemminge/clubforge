@@ -42,6 +42,9 @@ router = APIRouter(prefix="/api/v1/admin/config-history")
 
 HOUR = 3  # nachts, Ortszeit
 KEEP = timedelta(days=730)
+# Das Audit-Log trägt den Beginn der Transaktion: Was beim Festhalten gerade gespeichert wurde, zählt erst zum nächsten
+# Stand, sein Eintrag liegt aber davor
+SLACK = timedelta(minutes=5)
 FAILING = timedelta(days=2)  # so lange darf die Ablage scheitern, bevor die Vereins-Admins einen Hinweis bekommen
 PER_RUN = 20
 MAX_LISTED = 1000
@@ -239,6 +242,7 @@ def _entry(conn: Connection, c: Change, since: datetime, until: datetime) -> Any
     """Letzter Eintrag im Audit-Log zu dieser Änderung. Die Kennung fehlt dort bei Reihenfolgen, Anmeldewegen und
     Rollen von Apps; dann zählt jeder Eintrag zu dieser Art."""
     target = SECTIONS[c.section].logged
+    since, until = since - SLACK, until + SLACK
     if c.section == "settings":
         ident: Any = club_config.setting_id(c.key)
     elif c.section == "google_group_map":
@@ -306,8 +310,6 @@ def snapshot_once(now: datetime | None = None) -> UUID | None:
 
 RECIPIENT = r"^age1[02-9ac-hj-np-z]{58}$"  # nur X25519: Schlüssel für Zusatzprogramme (age1yubikey1…) startet age nie
 MIME = "application/octet-stream"
-
-
 LAST_STORED = """SELECT id, stored_at, stored_name, stored_ref FROM config_snapshot WHERE stored_at >= :u
                  ORDER BY at DESC LIMIT 1"""
 

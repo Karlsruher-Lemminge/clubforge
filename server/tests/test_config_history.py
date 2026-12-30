@@ -207,6 +207,14 @@ def test_missing_log_entry_is_marked(club):
     assert club.sql("SELECT unlogged, changes FROM config_snapshot WHERE id = :i", i=s)[0] == (1, 3)
 
 
+def test_change_saved_while_recording_counts_as_logged(club):
+    config_history.snapshot_once(club.now)
+    club.do(club_admin.role_create, club_admin.RoleCreate(id=uuid7(), name="Knapp"))
+    club.sql("UPDATE audit_log SET at = :t", t=club.now - timedelta(seconds=2))
+    [c] = club.changes(club.night())
+    assert not c["unlogged"] and c["actor"] == "ada"
+
+
 # ---------------------------------------------------------------- Rechte
 
 
