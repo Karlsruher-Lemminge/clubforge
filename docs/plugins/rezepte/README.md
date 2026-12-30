@@ -28,6 +28,7 @@ Jedes Feld, jede Methode und jede Grenze zum Nachschlagen: [Referenz](../referen
 | [Abstimmung „Mitglied des Jahres“](abstimmung.md) | nein |
 | [Termine anzeigen](termine-anzeigen.md) | nein |
 | [Nur für bestimmte Vereinsrollen](nur-fuer-rollen.md) | nein |
+| [Plan als PDF ablegen](plan-als-pdf.md) | nein |
 | [Karte in der App](karte-startseite.md) | ein Skript genügt |
 | [Benachrichtigung senden](benachrichtigung-senden.md) | ein Skript genügt |
 | [Mitglieder aus einem anderen Programm liefern](mitglieder-liefern.md) | ein Skript genügt |

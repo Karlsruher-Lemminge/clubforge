@@ -636,5 +636,23 @@
   "createOnlyAdminsTitle": "Nur für Vereins-Admins",
   "notFoundTitle": "{^this.nom} gibt es für dich nicht",
   "noNext": "{count}, {none.nom} geplant",
-  "leaveGoogle": "Du bist über eine Google-Gruppe des Vereins dabei. Austreten kannst du nur dort; ein Vereins-Admin hilft dir."
+  "leaveGoogle": "Du bist über eine Google-Gruppe des Vereins dabei. Austreten kannst du nur dort; ein Vereins-Admin hilft dir.",
+  "files": {
+    "tab": "Dateien",
+    "search": "Dateien suchen, Wortanfang genügt",
+    "up": "Zurück zu „{name}“",
+    "top": "Zum Anfang des Ordners",
+    "opening": "Wird geöffnet …",
+    "changed": "Geändert am {day}",
+    "onlyGoogle": "öffnet in Google",
+    "inGoogle": "„{name}“ in Google Drive öffnen",
+    "empty": "Dieser Ordner ist leer",
+    "noHits": "Keine Datei gefunden",
+    "more": "Es gibt mehr Dateien, als hier stehen. Such nach dem Namen oder öffne den Ordner in Google Drive.",
+    "pick": "Datei auswählen",
+    "fromDevice": "Vom Gerät",
+    "fromDrive": "Aus Google Drive",
+    "insert": "Datei aus Google Drive einfügen",
+    "noLink": "Zu dieser Datei gibt es keinen Link."
+  }
 }

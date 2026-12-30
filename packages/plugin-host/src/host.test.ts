@@ -60,7 +60,7 @@ function setup(over: Partial<Omit<HostOptions, 'plugin'>> & { plugin?: Partial<H
   opened.push(host);
   return { app, frame, attributes, host, onClose, onError, post, load: () => load({}), connect: (pathname?: string) => connect({ self: Object.assign(self, pathname ? { location: { pathname } } : {}) as unknown as Window, timeoutMs: 1000 }) };
 }
-const ALL_SCOPES = ['events:read', 'members:read', 'members:checks', 'groups:read', 'stats:read', 'stats:pseudonymous', ...ACT_COMMANDS.map((c) => `act:${c}`)];
+const ALL_SCOPES = ['documents:write', 'events:read', 'members:read', 'members:checks', 'groups:read', 'stats:read', 'stats:pseudonymous', ...ACT_COMMANDS.map((c) => `act:${c}`)];
 const opened: { close(): void }[] = [];
 afterEach(() => opened.splice(0).forEach((h) => h.close()));
 

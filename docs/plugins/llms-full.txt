@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 380.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 400.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -44,6 +44,7 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | auf Termine, Zusagen und Knöpfe reagieren | ja, mit Dienst | [Webhooks](referenz/webhooks.md) |
 | eigene Termine anlegen und pflegen | ja, mit Dienst | [`PUT /events/{key}`](referenz/dienst.md#eigene-termine) |
 | den Verein oder Gruppen benachrichtigen | ja, mit Dienst | [`POST /notify`](referenz/dienst.md#benachrichtigung-senden) |
+| Pläne und Listen als PDF ablegen | nein | [Plan als PDF ablegen](rezepte/plan-als-pdf.md) |
 | einzelne Personen oder eine Rolle benachrichtigen | ja, von einer Seite nur mit festem Text | [`notify.send`](referenz/bruecke.md#notifysend), [`POST /notify`](referenz/dienst.md#an-personen-oder-eine-rolle) |
 | im Kanal einer Gruppe schreiben und auf @Name antworten | ja, mit Dienst | [`POST /messages`](referenz/dienst.md#im-kanal-einer-gruppe-schreiben) |
 | zu festen Zeiten etwas tun | ja, mit Dienst | [Zeitplan](referenz/manifest.md#schedule) |
@@ -389,7 +390,7 @@ Gruppen, in denen der Admin selbst ist. Danach gilt:
 - Nur Mitglieder der Gruppe sehen und öffnen das Plugin. Wer sie verlässt, verliert den Zugang.
 - Alle Sammlungen haben `owner: "rudel"`, sind nur online verfügbar und hängen an dieser Gruppe. Eine andere erreicht das Plugin nicht.
 - Die Seite erfährt die Gruppe in [`context.get`](referenz/bruecke.md#contextget) als `group`, mit `admin` für ihre Admins und die Vereins-Admins.
-- Einen Dienst, öffentliche Formulare, Werkzeuge für Assistenten und Statistik gibt es damit nicht, und als Rechte nur `identity:name` und `members:checks`: So verlässt nichts aus der Gruppe clubforge.
+- Einen Dienst, öffentliche Formulare, Werkzeuge für Assistenten und Statistik gibt es damit nicht, und als Rechte nur `identity:name`, `members:checks` und `documents:write`. Aus der Gruppe heraus kommt damit nur, was das Plugin als [Dokument](rezepte/plan-als-pdf.md) übergibt, und das erst, wenn ein Vereins-Admin dafür einen Ordner wählt.
 - Wechseln lässt sich die Gruppe nur, solange das Plugin keine Daten hat.
 
 Dazu passen [verknüpfte Sammlungen](referenz/sammlungen.md#verknüpfte-sammlungen): Sie halten zu jeder Veranstaltung einen Termin in der Gruppe aktuell. Ein ganzes Plugin dafür
@@ -1043,6 +1044,7 @@ Jedes Feld, jede Methode und jede Grenze zum Nachschlagen: [Referenz](referenz/R
 | [Abstimmung „Mitglied des Jahres“](rezepte/abstimmung.md) | nein |
 | [Termine anzeigen](rezepte/termine-anzeigen.md) | nein |
 | [Nur für bestimmte Vereinsrollen](rezepte/nur-fuer-rollen.md) | nein |
+| [Plan als PDF ablegen](rezepte/plan-als-pdf.md) | nein |
 | [Karte in der App](rezepte/karte-startseite.md) | ein Skript genügt |
 | [Benachrichtigung senden](rezepte/benachrichtigung-senden.md) | ein Skript genügt |
 | [Mitglieder aus einem anderen Programm liefern](rezepte/mitglieder-liefern.md) | ein Skript genügt |
@@ -3054,6 +3056,181 @@ Beides steuert nur die Anzeige. Ob jemand lesen oder schreiben darf, entscheiden
 
 ---
 
+Datei: docs/plugins/rezepte/plan-als-pdf.md
+
+# Plan als PDF ablegen
+
+**Ergebnis:** Ein Plan aus deinem Plugin liegt als PDF im Ordner des Vereins, immer in derselben Datei und wenige Minuten nach der letzten
+Änderung aktuell. Ist clubforge einmal nicht erreichbar, haben alle den letzten Stand.
+
+Du übergibst Text und Tabellen, clubforge baut das PDF mit Logo, Stand und Seitenzahl. Den Ordner wählt ein Vereins-Admin unter
+**Verwaltung › Google Drive**. Dein Plugin kennt den Speicher nicht und bekommt keinen Zugang dazu. Ohne Google Drive funktioniert alles bis auf das
+Ablegen: Das PDF gibt es dann mit [`documents.read`](referenz/bruecke.md#documentsread) zum Herunterladen.
+
+**Grundlage:** [Vorlage `web-app`](../../plugins/vorlagen/web-app). Kopiere den Ordner und ersetze drei Dateien.
+
+Datei `clubforge-plugin.json`:
+
+```json clubforge-plugin.json
+{
+  "manifest": 1,
+  "id": "jahresplan",
+  "version": "1.0.0",
+  "min_clubforge": "0.9.1",
+  "name": { "de": "Jahresplan" },
+  "description": { "de": "Veranstaltungen des Jahres sammeln. Der Plan liegt immer aktuell als PDF im Ordner des Vereins." },
+  "publisher": { "name": "Beispielverein" },
+  "scopes": ["documents:write"],
+  "roles": [
+    { "id": "planung", "label": { "de": "Planung" } }
+  ],
+  "pages": [
+    { "id": "start", "title": { "de": "Jahresplan" }, "kind": "app", "path": "index.html" }
+  ],
+  "collections": {
+    "veranstaltungen": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tag", "titel"],
+        "properties": {
+          "tag": { "type": "string", "format": "date" },
+          "titel": { "type": "string", "minLength": 1, "maxLength": 100 }
+        }
+      },
+      "owner": "club",
+      "read": ["viewers"],
+      "write": ["role:planung"]
+    }
+  },
+  "documents": [
+    { "id": "plan", "title": { "de": "Jahresplan" }, "read": ["viewers"], "write": ["role:planung"] }
+  ]
+}
+```
+
+Datei `index.html`:
+
+```html index.html
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Jahresplan</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main>
+      <p id="fehler" role="alert"></p>
+      <form id="formular">
+        <label>Tag <input name="tag" type="date" required></label>
+        <label>Veranstaltung <input name="titel" required maxlength="100"></label>
+        <button>Eintragen</button>
+      </form>
+      <ul id="liste"></ul>
+      <p id="ablage"></p>
+      <button id="pdf" type="button" class="leise">Als PDF speichern</button>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
+```
+
+Datei `app.js`:
+
+```js app.js
+import { connect } from './clubforge-plugin.js';
+import { useTheme } from './farben.js';
+
+const $ = (id) => document.getElementById(id);
+const PLAN = { kind: 'plan', key: 'plan' };
+const STATES = { waiting: 'wird gleich abgelegt', stored: 'ist abgelegt', failed: 'ließ sich noch nicht ablegen' };
+const day = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+let bridge;
+
+async function run(action) {
+  $('fehler').textContent = '';
+  try {
+    await action();
+  } catch (e) {
+    $('fehler').textContent = e.code === 'forbidden' ? 'Das darf nur die Rolle „Planung“.' : `Das hat nicht geklappt (${e.code ?? e.message}).`;
+  }
+}
+
+/** Immer der ganze Plan. Ist er unverändert, tut clubforge nichts. */
+async function hand(records) {
+  const rows = records.map((r) => [day(r.data.tag), r.data.titel]);
+  const content = { sections: [{ table: { head: ['Tag', 'Veranstaltung'], widths: [1, 4], rows } }] };
+  try {
+    return await bridge.call('documents.put', { ...PLAN, title: 'Jahresplan', content });
+  } catch (e) {
+    if (e.code !== 'forbidden') throw e;
+    return bridge.call('documents.status', PLAN); // wer nur liest
+  }
+}
+
+async function load() {
+  const { records } = await bridge.call('records.list', { collection: 'veranstaltungen', limit: 100 });
+  records.sort((a, b) => a.data.tag.localeCompare(b.data.tag));
+  $('liste').replaceChildren(...records.map((r) => Object.assign(document.createElement('li'), { textContent: `${day(r.data.tag)}: ${r.data.titel}` })));
+  const { state, folder } = await hand(records);
+  $('ablage').textContent = STATES[state] ? `Das PDF ${STATES[state]} (${folder}).` : '';
+}
+
+$('formular').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  run(async () => {
+    await bridge.call('records.put', { collection: 'veranstaltungen', owner: { type: 'club' }, data });
+    e.target.reset();
+    await load();
+  });
+});
+
+$('pdf').onclick = () => run(async () => {
+  const { data, mime } = await bridge.call('documents.read', PLAN);
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([data], { type: mime })), download: 'Jahresplan.pdf' });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+});
+
+run(async () => {
+  bridge = await connect();
+  await useTheme(bridge);
+  await load();
+});
+```
+
+## Was in `content` steht
+
+```js
+const content = {
+  subtitle: 'Alle Veranstaltungen mit Helfern',
+  landscape: true, // Querformat
+  sections: [
+    { heading: 'Hinweise', text: 'Treffpunkt ist eine Stunde vor Beginn.', items: ['Warnweste mitbringen'] },
+    { heading: 'Mai', table: { head: ['Tag', 'Helfer'], widths: [1, 4], rows: [['01.05.2027', [{ person }, 'Gast']]] } },
+  ],
+};
+```
+
+## Grenzen
+
+- Ein Abschnitt hat `heading`, `text`, `items` (Aufzählung) und `table`, alles freiwillig. HTML und Bilder gibt es nicht; `<b>` erscheint als Text.
+- Ein Feld in `items` und `rows` ist ein Text, `{ person }` oder eine Liste daraus. Nimm für Mitglieder immer `{ person }` mit der Kennung aus
+  deinem Plugin: Den Namen setzt clubforge ein, und wer den Verein verlässt und gelöscht wird, verschwindet auch aus dem PDF.
+- Höchstens 60 Abschnitte, 12 Spalten, 500 Zeilen je Tabelle, 500 Zeichen je Feld und 300 KB je Dokument, 200 Dokumente je Plugin. Darüber kommt
+  `rejected` mit `document_too_large` oder `too_many_documents`.
+- Abgelegt wird zehn Minuten nach der letzten Änderung, spätestens nach einer Stunde. `final: true` legt sofort ab und dazu eine zweite Datei mit
+  Datum, die sich nicht mehr ändert, etwa für eine freigegebene Aufstellung.
+- Wer den Ordner öffnen kann, sieht den Plan, auch ohne dein Plugin nutzen zu dürfen. `access` nennt Gruppen und die Zahl der Personen. Schreib keine
+  Telefonnummern hinein, die in clubforge nur wenige sehen.
+
+---
+
 Datei: docs/plugins/rezepte/schema-aendern.md
 
 # Sammlungsschema ändern
@@ -3538,6 +3715,9 @@ abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
 | [`members.search`](#memberssearch) | `members:read` | nein | nein |
 | [`members.check`](#memberscheck) | `members:checks` | nein | nein |
 | [`notify.send`](#notifysend) | – | nein | nein |
+| [`documents.put`](#documentsput) | `documents:write` | nein | nein |
+| [`documents.status`](#documentsstatus) | `documents:write` | nein | nein |
+| [`documents.read`](#documentsread) | `documents:write` | nein | nein |
 | [`groups.list`](#groupslist) | `groups:read` | nein | nein |
 | [`stats.series`](#statsseries) | `stats:read` | nein | nein |
 | [`stats.commitments`](#statscommitments) | `stats:pseudonymous` | nein | nein |
@@ -4254,6 +4434,113 @@ await bridge.call('notify.send', { notice: 'eingereicht', target: beleg });
 - Schreib nichts Vertrauliches in `title` und `body`: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
 
 Besondere Fehler: `not_found`, wenn es die Vorlage nicht gibt; `missing_scope`; `rate_limited` über den [Grenzen](referenz/grenzwerte.md#benachrichtigungen-von-einer-seite); `rejected` mit `empty_role`, wenn niemand die Rolle hat, und mit `invalid_target`, wenn die Vorlage kein `page` hat.
+
+## `documents.put`
+
+Übergibt einen Plan oder eine Liste als Daten. clubforge baut daraus ein PDF und legt es in den Ordner, den ein Vereins-Admin gewählt hat.
+
+Recht: `documents:write`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `kind` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | `id` aus `documents` im Manifest |
+| `key` | ja | Text, 1 bis 60 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Bestimmt die Datei: gleicher Schlüssel, gleiche Datei |
+| `title` | ja | Text, 1 bis 120 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Überschrift und Dateiname |
+| `content` | ja | Objekt | Abschnitte mit Text, Aufzählung oder Tabelle: [Plan als PDF](rezepte/plan-als-pdf.md) |
+| `year` | nein | Ganzzahl, 2.000 bis 2.200 | Jahr für den Platzhalter `{Jahr}` im Ordner; ohne Angabe das laufende |
+| `final` | nein | `true` \| `false` | Sofort ablegen, dazu eine unveränderliche Fassung mit Datum |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `state` | ja | `off` \| `none` \| `waiting` \| `stored` \| `failed` | `off`: wird nicht abgelegt, `none`: noch nichts übergeben, `waiting`: Ablage steht aus, `stored`: abgelegt, `failed`: gescheitert, clubforge versucht es weiter |
+| `changed_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Letzte Änderung |
+| `stored_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Zuletzt abgelegt |
+| `url` | ja | Text, höchstens 500 Zeichen oder `null` | Vollständige Adresse mit `https` |
+| `folder` | ja | Text, höchstens 300 Zeichen oder `null` | Name des Ordners |
+| `access` | ja | Objekt oder `null` | Wer den Ordner öffnen kann; `null`: unbekannt |
+| `access.anyone` | ja | `true` \| `false` | Alle mit dem Link |
+| `access.domains` | ja | Liste aus Text, höchstens 300 Zeichen, höchstens 500 | Ganze Organisationen |
+| `access.groups` | ja | Liste aus Text, höchstens 300 Zeichen, höchstens 500 | Gruppen beim Speicherdienst, nicht die der App |
+| `access.people` | ja | Ganzzahl, höchstens 1.000 | Zahl der einzeln eingetragenen Personen |
+
+```js
+const { state, url } = await bridge.call('documents.put', {
+  kind: 'plan', key: 'plan-2027', title: 'Jahresplan 2027', year: 2027,
+  content: { sections: [{ heading: 'Mai', table: { head: ['Tag', 'Was'], rows: [['01.05.2027', 'Mailauf']] } }] },
+});
+```
+
+- **Schick immer das Ganze,** nach jeder Änderung und beim Öffnen der Seite. Unverändert geschieht nichts.
+- **Den Ordner bestimmt nie das Plugin.** Es erfährt seinen Namen, den Link und wer ihn öffnen kann, aber keine Adressen.
+- Mitglieder nennst du als `{ person }` mit der Kennung aus deinem Plugin, den Namen setzt clubforge ein. Aufbau und Grenzen: [Plan als PDF ablegen](rezepte/plan-als-pdf.md).
+- Ältere clubforge kennen die Methode nicht (`unknown_method`) und lehnen ein Manifest mit `documents` ab. Setze `min_clubforge` auf `0.9.2`.
+
+Besondere Fehler: `not_found`, wenn die Art nicht unter `documents` steht; `forbidden`, wenn die Person sie nicht schreiben darf; `rejected` mit `document_too_large` und `too_many_documents`.
+
+## `documents.status`
+
+Sagt, ob und wo ein Dokument abgelegt ist.
+
+Recht: `documents:write`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `kind` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | `id` aus `documents` im Manifest |
+| `key` | ja | Text, 1 bis 60 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Schlüssel wie bei `documents.put` |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `state` | ja | `off` \| `none` \| `waiting` \| `stored` \| `failed` | `off`: wird nicht abgelegt, `none`: noch nichts übergeben, `waiting`: Ablage steht aus, `stored`: abgelegt, `failed`: gescheitert, clubforge versucht es weiter |
+| `changed_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Letzte Änderung |
+| `stored_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Zuletzt abgelegt |
+| `url` | ja | Text, höchstens 500 Zeichen oder `null` | Vollständige Adresse mit `https` |
+| `folder` | ja | Text, höchstens 300 Zeichen oder `null` | Name des Ordners |
+| `access` | ja | Objekt oder `null` | Wer den Ordner öffnen kann; `null`: unbekannt |
+| `access.anyone` | ja | `true` \| `false` | Alle mit dem Link |
+| `access.domains` | ja | Liste aus Text, höchstens 300 Zeichen, höchstens 500 | Ganze Organisationen |
+| `access.groups` | ja | Liste aus Text, höchstens 300 Zeichen, höchstens 500 | Gruppen beim Speicherdienst, nicht die der App |
+| `access.people` | ja | Ganzzahl, höchstens 1.000 | Zahl der einzeln eingetragenen Personen |
+
+```js
+const { state, folder } = await bridge.call('documents.status', { kind: 'plan', key: 'plan-2027' });
+```
+
+Lesen dürfen es die Rollen unter `read` und `write`. `failed` ist kein Grund für eine Meldung an alle: clubforge versucht es weiter, und Vereins-Admins sehen den Grund in der Verwaltung.
+
+## `documents.read`
+
+Holt das PDF, frisch gebaut aus dem letzten Stand. Das geht auch, wenn der Verein nichts ablegt.
+
+Recht: `documents:write`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `kind` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | `id` aus `documents` im Manifest |
+| `key` | ja | Text, 1 bis 60 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Schlüssel wie bei `documents.put` |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `data` | ja | `ArrayBuffer`, höchstens 20 MB | PDF |
+| `mime` | ja | Text, höchstens 100 Zeichen | `application/pdf` |
+
+```js
+const { data, mime } = await bridge.call('documents.read', { kind: 'plan', key: 'plan-2027' });
+const address = URL.createObjectURL(new Blob([data], { type: mime }));
+```
+
+Besondere Fehler: `not_found`, solange noch nichts übergeben wurde.
 
 ## `ui.toast`
 
@@ -5169,6 +5456,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `slots` | nein | Liste aus [Slot](referenz/manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md) |
 | `public_forms` | nein | Liste aus [PublicForm](referenz/manifest.md#publicform), höchstens 10 | Formulare für Leute ohne Konto: [Öffentliche Formulare](referenz/oeffentlich.md) |
 | `notices` | nein | Liste aus [NoticeTemplate](referenz/manifest.md#noticetemplate), höchstens 20 | Benachrichtigungen, die eine Seite mit [`notify.send`](referenz/bruecke.md#notifysend) auslösen darf |
+| `documents` | nein | Liste aus [DocumentKind](referenz/manifest.md#documentkind), höchstens 10 | Pläne und Listen, die eine Seite mit [`documents.put`](referenz/bruecke.md#documentsput) als PDF ablegt |
 | `checks` | nein | Liste aus [Check](referenz/manifest.md#check), höchstens 5 | Bedingungen zu Alter und Geschlecht, die [`members.check`](referenz/bruecke.md#memberscheck) beantwortet; braucht das Recht `members:checks` |
 | `stats` | nein | [Stats](referenz/manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
@@ -5192,6 +5480,7 @@ Nimm die höchste Version aus dieser Tabelle, die du brauchst. Ältere Server le
 | `0.8.7` | Formulare und Tabellen in der App, `stats:read`, `stats:pseudonymous`, `chat:write`, `mode: proxied` |
 | `0.8.9` | `members:sync`; `chat:mentions`, denn vorher kam `BotMentioned` nie an |
 | `0.8.19` | `private_group` |
+| `0.9.2` | `documents`, `documents:write` und die Methoden dazu |
 | `0.9.0` | `checks` mit `members:checks` und `members.check`, `ui.share` |
 
 ## Text
@@ -5420,6 +5709,17 @@ Eine Vorlage für [`notify.send`](referenz/bruecke.md#notifysend).
 | `body` | nein | [Text](referenz/manifest.md#text), höchstens 1.000 Zeichen | Text darunter |
 | `page` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Seite des Plugins mit `kind: app`, die sich beim Antippen öffnet |
 
+## DocumentKind
+
+Eine Art von Dokument für [`documents.put`](referenz/bruecke.md#documentsput).
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Eindeutiger Name im Manifest |
+| `title` | ja | [Text](referenz/manifest.md#text), höchstens 80 Zeichen | Name in der Verwaltung, etwa „Jahresplan“ |
+| `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | wer es übergibt: `viewers` (alle, die das Plugin nutzen dürfen) oder `role:<rolle>` |
+| `read` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | wer das PDF in clubforge öffnet; wer schreiben darf, darf es immer |
+
 ## Check
 
 Eine feste Bedingung zu Alter und Geschlecht für [`members.check`](referenz/bruecke.md#memberscheck).
@@ -5475,6 +5775,11 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 
 - `notices` braucht ein Web-Paket und `identity: required`.
 - Eine Vorlage an `self` verlangt das Recht `notify:member`, eine an `role:<id>` das Recht `notify:roles`. Die Rolle steht in `roles`; `role:club_admin` geht nicht.
+
+**Dokumente**
+
+- `documents` und das Recht `documents:write` gehören zusammen und brauchen ein Web-Paket und `identity: required`.
+- Unter `read` und `write` stehen nur `viewers` und Rollen aus `roles`.
 
 **`identity: none`**
 
@@ -5621,6 +5926,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `notify:send` | Benachrichtigungen an den Verein oder an Gruppen senden | Glocke und Push mit dem Namen des Plugins; höchstens 6 je Stunde, an den ganzen Verein 2 je Tag. | Dienst |
 | `notify:member` | Einzelne Personen benachrichtigen | Glocke und Push an Personen, die dem Plugin zugestimmt haben, oder an die Person, die es gerade benutzt; eigenes Kontingent, je Person abschaltbar. | `identity: required` |
 | `notify:roles` | Rollen des Plugins benachrichtigen | Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer das ist; eigenes Kontingent, je Person abschaltbar. | – |
+| `documents:write` | Dokumente ablegen | Übergibt Pläne und Listen, clubforge macht daraus PDFs. Sie lassen sich in der App öffnen und kommen in den Ordner, den ein Vereins-Admin unter „Google Drive“ wählt. Das Plugin sieht nur den Link und wer den Ordner öffnen kann, nie den Zugang zu Google. | `identity: required` |
 | `events:write` | Eigene Termine anlegen und ändern | Unter dem Namen des Plugins, nur in freigegebenen Gruppen und nur selbst angelegte Termine. Was jemand von Hand ändert, bleibt. Es kann Personen als Verantwortliche eintragen, die ihm ihre Kennung gegeben haben: Sie dürfen den Termin bearbeiten und sehen, wer teilnimmt. | Dienst |
 | `events:write:club` | Eigene Termine für den ganzen Verein | Auch Termine an alle Mitglieder statt nur an freigegebene Gruppen. | `events:write`, Dienst |
 | `chat:write` | In Kanälen schreiben | Unter dem Namen des Plugins, nur in Kanälen freigegebener Gruppen, nie in Direktnachrichten. | Dienst |
@@ -5655,6 +5961,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `notify:send` | – | `POST /notify` | – |
 | `notify:member` | [`notify.send`](referenz/bruecke.md#notifysend) an die Person selbst | `POST /notify` mit `to.persons` | – |
 | `notify:roles` | [`notify.send`](referenz/bruecke.md#notifysend) an eine Rolle | `POST /notify` mit `to.role` | – |
+| `documents:write` | [`documents.put`](referenz/bruecke.md#documentsput), [`documents.status`](referenz/bruecke.md#documentsstatus), [`documents.read`](referenz/bruecke.md#documentsread) | – | – |
 | `stats:read` | [`stats.series`](referenz/bruecke.md#statsseries) | – | – |
 | `stats:pseudonymous` | [`stats.commitments`](referenz/bruecke.md#statscommitments) | – | – |
 | `identity:name` | – | – | `name` |

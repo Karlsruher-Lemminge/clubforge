@@ -111,6 +111,9 @@ abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
 | [`members.search`](#memberssearch) | `members:read` | nein | nein |
 | [`members.check`](#memberscheck) | `members:checks` | nein | nein |
 | [`notify.send`](#notifysend) | – | nein | nein |
+| [`documents.put`](#documentsput) | `documents:write` | nein | nein |
+| [`documents.status`](#documentsstatus) | `documents:write` | nein | nein |
+| [`documents.read`](#documentsread) | `documents:write` | nein | nein |
 | [`groups.list`](#groupslist) | `groups:read` | nein | nein |
 | [`stats.series`](#statsseries) | `stats:read` | nein | nein |
 | [`stats.commitments`](#statscommitments) | `stats:pseudonymous` | nein | nein |
@@ -862,6 +865,119 @@ await bridge.call('notify.send', { notice: 'eingereicht', target: beleg });
 - Schreib nichts Vertrauliches in `title` und `body`: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
 
 Besondere Fehler: `not_found`, wenn es die Vorlage nicht gibt; `missing_scope`; `rate_limited` über den [Grenzen](grenzwerte.md#benachrichtigungen-von-einer-seite); `rejected` mit `empty_role`, wenn niemand die Rolle hat, und mit `invalid_target`, wenn die Vorlage kein `page` hat.
+
+## `documents.put`
+
+Übergibt einen Plan oder eine Liste als Daten. clubforge baut daraus ein PDF und legt es in den Ordner, den ein Vereins-Admin gewählt hat.
+
+<!-- erzeugt: methode documents.put -->
+Recht: `documents:write`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `kind` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | `id` aus `documents` im Manifest |
+| `key` | ja | Text, 1 bis 60 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Bestimmt die Datei: gleicher Schlüssel, gleiche Datei |
+| `title` | ja | Text, 1 bis 120 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Überschrift und Dateiname |
+| `content` | ja | Objekt | Abschnitte mit Text, Aufzählung oder Tabelle: [Plan als PDF](../rezepte/plan-als-pdf.md) |
+| `year` | nein | Ganzzahl, 2.000 bis 2.200 | Jahr für den Platzhalter `{Jahr}` im Ordner; ohne Angabe das laufende |
+| `final` | nein | `true` \| `false` | Sofort ablegen, dazu eine unveränderliche Fassung mit Datum |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `state` | ja | `off` \| `none` \| `waiting` \| `stored` \| `failed` | `off`: wird nicht abgelegt, `none`: noch nichts übergeben, `waiting`: Ablage steht aus, `stored`: abgelegt, `failed`: gescheitert, clubforge versucht es weiter |
+| `changed_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Letzte Änderung |
+| `stored_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Zuletzt abgelegt |
+| `url` | ja | Text, höchstens 500 Zeichen oder `null` | Vollständige Adresse mit `https` |
+| `folder` | ja | Text, höchstens 300 Zeichen oder `null` | Name des Ordners |
+| `access` | ja | Objekt oder `null` | Wer den Ordner öffnen kann; `null`: unbekannt |
+| `access.anyone` | ja | `true` \| `false` | Alle mit dem Link |
+| `access.domains` | ja | Liste aus Text, höchstens 300 Zeichen, höchstens 500 | Ganze Organisationen |
+| `access.groups` | ja | Liste aus Text, höchstens 300 Zeichen, höchstens 500 | Gruppen beim Speicherdienst, nicht die der App |
+| `access.people` | ja | Ganzzahl, höchstens 1.000 | Zahl der einzeln eingetragenen Personen |
+<!-- Ende erzeugt -->
+
+```js
+const { state, url } = await bridge.call('documents.put', {
+  kind: 'plan', key: 'plan-2027', title: 'Jahresplan 2027', year: 2027,
+  content: { sections: [{ heading: 'Mai', table: { head: ['Tag', 'Was'], rows: [['01.05.2027', 'Mailauf']] } }] },
+});
+```
+
+- **Schick immer das Ganze,** nach jeder Änderung und beim Öffnen der Seite. Unverändert geschieht nichts.
+- **Den Ordner bestimmt nie das Plugin.** Es erfährt seinen Namen, den Link und wer ihn öffnen kann, aber keine Adressen.
+- Mitglieder nennst du als `{ person }` mit der Kennung aus deinem Plugin, den Namen setzt clubforge ein. Aufbau und Grenzen: [Plan als PDF ablegen](../rezepte/plan-als-pdf.md).
+- Ältere clubforge kennen die Methode nicht (`unknown_method`) und lehnen ein Manifest mit `documents` ab. Setze `min_clubforge` auf `0.9.2`.
+
+Besondere Fehler: `not_found`, wenn die Art nicht unter `documents` steht; `forbidden`, wenn die Person sie nicht schreiben darf; `rejected` mit `document_too_large` und `too_many_documents`.
+
+## `documents.status`
+
+Sagt, ob und wo ein Dokument abgelegt ist.
+
+<!-- erzeugt: methode documents.status -->
+Recht: `documents:write`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `kind` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | `id` aus `documents` im Manifest |
+| `key` | ja | Text, 1 bis 60 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Schlüssel wie bei `documents.put` |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `state` | ja | `off` \| `none` \| `waiting` \| `stored` \| `failed` | `off`: wird nicht abgelegt, `none`: noch nichts übergeben, `waiting`: Ablage steht aus, `stored`: abgelegt, `failed`: gescheitert, clubforge versucht es weiter |
+| `changed_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Letzte Änderung |
+| `stored_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Zuletzt abgelegt |
+| `url` | ja | Text, höchstens 500 Zeichen oder `null` | Vollständige Adresse mit `https` |
+| `folder` | ja | Text, höchstens 300 Zeichen oder `null` | Name des Ordners |
+| `access` | ja | Objekt oder `null` | Wer den Ordner öffnen kann; `null`: unbekannt |
+| `access.anyone` | ja | `true` \| `false` | Alle mit dem Link |
+| `access.domains` | ja | Liste aus Text, höchstens 300 Zeichen, höchstens 500 | Ganze Organisationen |
+| `access.groups` | ja | Liste aus Text, höchstens 300 Zeichen, höchstens 500 | Gruppen beim Speicherdienst, nicht die der App |
+| `access.people` | ja | Ganzzahl, höchstens 1.000 | Zahl der einzeln eingetragenen Personen |
+<!-- Ende erzeugt -->
+
+```js
+const { state, folder } = await bridge.call('documents.status', { kind: 'plan', key: 'plan-2027' });
+```
+
+Lesen dürfen es die Rollen unter `read` und `write`. `failed` ist kein Grund für eine Meldung an alle: clubforge versucht es weiter, und Vereins-Admins sehen den Grund in der Verwaltung.
+
+## `documents.read`
+
+Holt das PDF, frisch gebaut aus dem letzten Stand. Das geht auch, wenn der Verein nichts ablegt.
+
+<!-- erzeugt: methode documents.read -->
+Recht: `documents:write`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `kind` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | `id` aus `documents` im Manifest |
+| `key` | ja | Text, 1 bis 60 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Schlüssel wie bei `documents.put` |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `data` | ja | `ArrayBuffer`, höchstens 20 MB | PDF |
+| `mime` | ja | Text, höchstens 100 Zeichen | `application/pdf` |
+<!-- Ende erzeugt -->
+
+```js
+const { data, mime } = await bridge.call('documents.read', { kind: 'plan', key: 'plan-2027' });
+const address = URL.createObjectURL(new Blob([data], { type: mime }));
+```
+
+Besondere Fehler: `not_found`, solange noch nichts übergeben wurde.
 
 ## `ui.toast`
 

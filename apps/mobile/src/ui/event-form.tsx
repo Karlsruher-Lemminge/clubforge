@@ -24,6 +24,7 @@ import { DiscardDialog } from './confirm';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { GroupChoice } from './group-choice';
+import { FilePickSheet, useFolderGroups } from './group-files';
 import { ChevronDown, ChevronUp } from './icons';
 import { Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, Chip, Group, HScroll, ScreenFooter, ScreenReveal, SwitchRow, Text, TextField, TextInput, useTextScale } from './kit';
 import { useFormColumns } from './layout';
@@ -631,6 +632,8 @@ export function EventForm({
   intro?: string;
 }) {
   const guests = useModule('guests');
+  const folderGroups = useFolderGroups();
+  const [pickingFile, setPickingFile] = useState(false);
   const { auth } = useSession();
   const { data: myRudel } = useMyRudel();
   const { data: places } = usePlaces();
@@ -1022,9 +1025,22 @@ export function EventForm({
       ) : null}
     </View>
   );
+  const fileGroups = v.visibility === 'rudel' ? myRudel.filter((r) => v.rudel_ids.includes(r.id) && folderGroups.includes(r.id)) : [];
   const descriptionRow = (
     <FormRow id="description" nested={nested} label={tr('calendar.description')} value={origin(v.description.trim().split('\n')[0] || tr('calendar.form.none'), 'description')} open={!!open.description} onToggle={() => toggle('description')}>
       <TextField testID="ev-description" label={tr('calendar.description')} placeholder={tr('calendar.form.descriptionHint')} value={v.description} onChangeText={(x) => set('description', x)} multiline />
+      {fileGroups.length ? <Button testID="ev-drive-file" kind="secondary" label={tr('rudel.files.insert')} onPress={() => setPickingFile(true)} /> : null}
+      {pickingFile ? (
+        <FilePickSheet
+          groups={fileGroups}
+          onClose={() => setPickingFile(false)}
+          onPick={(f, url) => {
+            setPickingFile(false);
+            // Eigener Absatz: Daraus macht die Terminseite eine Karte
+            set('description', [v.description.trimEnd(), `[${f.name.replace(/[[\]]/g, ' ').trim()}](${url})`].filter(Boolean).join('\n\n'));
+          }}
+        />
+      ) : null}
       {reset('description', 'description')}
     </FormRow>
   );

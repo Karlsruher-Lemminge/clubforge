@@ -158,6 +158,17 @@ _TABLE = (
                 "das ist; eigenes Kontingent, je Person abschaltbar.",
                 "In-app notice and push to everyone with a role the admin assigned. The plugin does not learn who they "
                 "are; separate quota, can be turned off per person.")),
+    Scope("documents:write", "write",
+          Label("Dokumente ablegen", "File documents"),
+          Label("Übergibt Pläne und Listen, clubforge macht daraus PDFs. Sie lassen sich in der App öffnen und kommen "
+                "in den Ordner, den ein Vereins-Admin unter „Google Drive“ wählt. Das Plugin sieht nur den Link und "
+                "wer den Ordner öffnen kann, nie den Zugang zu Google.",
+                "Hands over plans and lists that clubforge turns into PDFs. They can be opened in the app and go to "
+                "the folder a club admin chooses under “Google Drive”. The plugin only sees the link and who can open "
+                "the folder, never the access to Google."),
+          identity=True,
+          warning=Label("Namen aus den Plänen liegen dann auch in diesem Ordner. Wer ihn öffnen kann, sieht sie.",
+                        "Names in the plans are then also in that folder. Anyone who can open it sees them.")),
     Scope("events:write", "write",
           Label("Eigene Termine anlegen und ändern", "Create and change its own events"),
           Label("Unter dem Namen des Plugins, nur in freigegebenen {other} und nur selbst angelegte Termine. Was "

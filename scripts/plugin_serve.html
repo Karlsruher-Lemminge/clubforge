@@ -251,7 +251,7 @@ async function run(it, method, params) {
     if (params.data.byteLength > 20 * 1024 * 1024) return bad('invalid_params');
     return server(method, { ...params, data: await base64(params.data) });
   }
-  if (method === 'files.read') {
+  if (method === 'files.read' || method === 'documents.read') {
     const a = await server(method, params);
     return a.ok ? { ok: true, result: { ...a.result, data: Uint8Array.from(atob(a.result.data), (c) => c.charCodeAt(0)).buffer } } : a;
   }

@@ -537,6 +537,16 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Welche Termine auf Antwort warten, steht zweimal (`UNANSWERED`, `packages/core/src/open-answers.ts`); beide prüfen
   `server/tests/data/open_answers.json`.
 
+### Google Drive (Migrationen `0116`, `0117`)
+
+- Modul `drive`, standardmäßig aus. Das Google-Konto des Vereins verbindet `google_account.py` (auch für Meet), `drive.py` spricht mit Google,
+  `documents.py` legt Pläne aus Plugins als PDF ab (`document_pdf.py`), `group_files.py` zeigt einer Gruppe ihren Ordner. Google wird nie
+  innerhalb einer Datenbank-Transaktion gefragt.
+- clubforge ändert keine Freigaben. Was eine Gruppe sieht, hängt am Ordner: `Tree.climb` weist für jede Datei nach, dass sie darin liegt, und
+  lehnt Ordner mit eingeschränktem Zugriff ab. Nie einer Datei-Kennung aus der Anfrage vertrauen.
+- Der Zugang (`drive_account`) kommt für Mitglieder nur über `cf_group_drive` (DEFINER, prüft die Mitgliedschaft). Tests nutzen den Google-Ersatz
+  aus `test_documents.py`, nie das echte Google.
+
 ### Datenschutz (Migration `0027`)
 
 - Lebenszyklus im Worker (`lifecycle.py`, Faden `privacy`): Export sofort, Anonymisierung und Aufbewahrung stündlich.

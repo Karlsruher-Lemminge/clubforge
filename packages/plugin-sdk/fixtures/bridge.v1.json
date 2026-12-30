@@ -279,6 +279,89 @@
    "result": {}
   },
   {
+   "method": "documents.put",
+   "params": {
+    "kind": "plan",
+    "key": "plan-2027",
+    "title": "Jahresplan 2027",
+    "year": 2027,
+    "content": {
+     "sections": [
+      {
+       "heading": "Mai",
+       "table": {
+        "head": [
+         "Tag",
+         "Helfer"
+        ],
+        "rows": [
+         [
+          "01.05.2027",
+          [
+           {
+            "person": "0192f0c1-0000-7000-8000-000000000002"
+           },
+           "Gast"
+          ]
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "result": {
+    "state": "waiting",
+    "changed_at": "2026-10-15T18:00:00.000Z",
+    "stored_at": "2026-10-15T18:10:00.000Z",
+    "url": "https://drive.google.com/file/d/abc/view",
+    "folder": "Pläne",
+    "access": {
+     "anyone": false,
+     "domains": [],
+     "groups": [
+      "Zeitnahme"
+     ],
+     "people": 2
+    }
+   }
+  },
+  {
+   "method": "documents.status",
+   "params": {
+    "kind": "plan",
+    "key": "plan-2027"
+   },
+   "result": {
+    "state": "stored",
+    "changed_at": "2026-10-15T18:00:00.000Z",
+    "stored_at": "2026-10-15T18:10:00.000Z",
+    "url": "https://drive.google.com/file/d/abc/view",
+    "folder": "Pläne",
+    "access": {
+     "anyone": false,
+     "domains": [],
+     "groups": [
+      "Zeitnahme"
+     ],
+     "people": 2
+    }
+   }
+  },
+  {
+   "method": "documents.read",
+   "params": {
+    "kind": "plan",
+    "key": "plan-2027"
+   },
+   "result": {
+    "data": {
+     "$bytes": "%PDF-"
+    },
+    "mime": "application/pdf"
+   }
+  },
+  {
    "method": "groups.list",
    "params": {},
    "result": {

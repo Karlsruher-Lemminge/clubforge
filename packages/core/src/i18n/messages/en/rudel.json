@@ -636,5 +636,23 @@
   "createOnlyAdminsTitle": "Club admins only",
   "notFoundTitle": "{^this.nom} does not exist for you",
   "noNext": "{count}, {none.nom} planned",
-  "leaveGoogle": "You are here through one of the club's Google groups. You can only leave there; a club admin can help you."
+  "leaveGoogle": "You are here through one of the club's Google groups. You can only leave there; a club admin can help you.",
+  "files": {
+    "tab": "Files",
+    "search": "Search files by start of a word",
+    "up": "Back to “{name}”",
+    "top": "To the top of the folder",
+    "opening": "Opening …",
+    "changed": "Changed on {day}",
+    "onlyGoogle": "opens in Google",
+    "inGoogle": "Open “{name}” in Google Drive",
+    "empty": "This folder is empty",
+    "noHits": "No file found",
+    "more": "There are more files than shown here. Search by name or open the folder in Google Drive.",
+    "pick": "Choose a file",
+    "fromDevice": "From this device",
+    "fromDrive": "From Google Drive",
+    "insert": "Insert file from Google Drive",
+    "noLink": "There is no link for this file."
+  }
 }

@@ -10,14 +10,15 @@ import json
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
+from urllib.parse import quote
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi import APIRouter, Depends, Header, Path, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection, text
 
-from .. import auth, login_broker
+from .. import auth, documents, login_broker
 from ..auth import CurrentPrincipal
 from ..config import settings
 from ..db import tx
@@ -350,6 +351,32 @@ def notify(u: CurrentPluginUser, body: NoticeIn) -> dict:
     with plugin_tx(u) as conn:
         notices.from_page(conn, u, body.notice, body.target)
     return {}
+
+
+# ---------------------------------------------------------------- Dokumente
+
+DocumentKey = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,60}$")]
+
+
+@router.put("/documents/{kind}/{key}", summary="Dokument übergeben (documents.put)")
+def put_document(kind: str, key: DocumentKey, u: CurrentPluginUser, body: documents.DocumentIn) -> dict:
+    with plugin_tx(u) as conn:
+        return documents.put(conn, u, kind, key, body)
+
+
+@router.get("/documents/{kind}/{key}", summary="Stand der Ablage (documents.status)")
+def document_state(kind: str, key: DocumentKey, u: CurrentPluginUser) -> dict:
+    with plugin_tx(u) as conn:
+        return documents.state(conn, u, kind, key)
+
+
+@router.get("/documents/{kind}/{key}/pdf", summary="PDF eines Dokuments (documents.save)")
+def document_pdf(kind: str, key: DocumentKey, u: CurrentPluginUser) -> Response:
+    with plugin_tx(u) as conn:
+        name, build = documents.pdf(conn, u, kind, key)
+    return Response(build(), media_type="application/pdf", headers={
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}", "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff"})
 
 
 # ---------------------------------------------------------------- Lesewege

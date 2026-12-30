@@ -48,6 +48,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `slots` | nein | Liste aus [Slot](manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](stellen-und-bloecke.md) |
 | `public_forms` | nein | Liste aus [PublicForm](manifest.md#publicform), höchstens 10 | Formulare für Leute ohne Konto: [Öffentliche Formulare](oeffentlich.md) |
 | `notices` | nein | Liste aus [NoticeTemplate](manifest.md#noticetemplate), höchstens 20 | Benachrichtigungen, die eine Seite mit [`notify.send`](bruecke.md#notifysend) auslösen darf |
+| `documents` | nein | Liste aus [DocumentKind](manifest.md#documentkind), höchstens 10 | Pläne und Listen, die eine Seite mit [`documents.put`](bruecke.md#documentsput) als PDF ablegt |
 | `checks` | nein | Liste aus [Check](manifest.md#check), höchstens 5 | Bedingungen zu Alter und Geschlecht, die [`members.check`](bruecke.md#memberscheck) beantwortet; braucht das Recht `members:checks` |
 | `stats` | nein | [Stats](manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
@@ -72,6 +73,7 @@ Nimm die höchste Version aus dieser Tabelle, die du brauchst. Ältere Server le
 | `0.8.7` | Formulare und Tabellen in der App, `stats:read`, `stats:pseudonymous`, `chat:write`, `mode: proxied` |
 | `0.8.9` | `members:sync`; `chat:mentions`, denn vorher kam `BotMentioned` nie an |
 | `0.8.19` | `private_group` |
+| `0.9.2` | `documents`, `documents:write` und die Methoden dazu |
 | `0.9.0` | `checks` mit `members:checks` und `members.check`, `ui.share` |
 
 ## Text
@@ -332,6 +334,19 @@ Eine Vorlage für [`notify.send`](bruecke.md#notifysend).
 | `page` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Seite des Plugins mit `kind: app`, die sich beim Antippen öffnet |
 <!-- Ende erzeugt -->
 
+## DocumentKind
+
+Eine Art von Dokument für [`documents.put`](bruecke.md#documentsput).
+
+<!-- erzeugt: manifest DocumentKind -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Eindeutiger Name im Manifest |
+| `title` | ja | [Text](manifest.md#text), höchstens 80 Zeichen | Name in der Verwaltung, etwa „Jahresplan“ |
+| `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | wer es übergibt: `viewers` (alle, die das Plugin nutzen dürfen) oder `role:<rolle>` |
+| `read` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | wer das PDF in clubforge öffnet; wer schreiben darf, darf es immer |
+<!-- Ende erzeugt -->
+
 ## Check
 
 Eine feste Bedingung zu Alter und Geschlecht für [`members.check`](bruecke.md#memberscheck).
@@ -393,6 +408,11 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 
 - `notices` braucht ein Web-Paket und `identity: required`.
 - Eine Vorlage an `self` verlangt das Recht `notify:member`, eine an `role:<id>` das Recht `notify:roles`. Die Rolle steht in `roles`; `role:club_admin` geht nicht.
+
+**Dokumente**
+
+- `documents` und das Recht `documents:write` gehören zusammen und brauchen ein Web-Paket und `identity: required`.
+- Unter `read` und `write` stehen nur `viewers` und Rollen aus `roles`.
 
 **`identity: none`**
 

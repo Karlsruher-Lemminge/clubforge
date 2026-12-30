@@ -29,6 +29,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `notify:send` | Benachrichtigungen an den Verein oder an Gruppen senden | Glocke und Push mit dem Namen des Plugins; höchstens 6 je Stunde, an den ganzen Verein 2 je Tag. | Dienst |
 | `notify:member` | Einzelne Personen benachrichtigen | Glocke und Push an Personen, die dem Plugin zugestimmt haben, oder an die Person, die es gerade benutzt; eigenes Kontingent, je Person abschaltbar. | `identity: required` |
 | `notify:roles` | Rollen des Plugins benachrichtigen | Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer das ist; eigenes Kontingent, je Person abschaltbar. | – |
+| `documents:write` | Dokumente ablegen | Übergibt Pläne und Listen, clubforge macht daraus PDFs. Sie lassen sich in der App öffnen und kommen in den Ordner, den ein Vereins-Admin unter „Google Drive“ wählt. Das Plugin sieht nur den Link und wer den Ordner öffnen kann, nie den Zugang zu Google. | `identity: required` |
 | `events:write` | Eigene Termine anlegen und ändern | Unter dem Namen des Plugins, nur in freigegebenen Gruppen und nur selbst angelegte Termine. Was jemand von Hand ändert, bleibt. Es kann Personen als Verantwortliche eintragen, die ihm ihre Kennung gegeben haben: Sie dürfen den Termin bearbeiten und sehen, wer teilnimmt. | Dienst |
 | `events:write:club` | Eigene Termine für den ganzen Verein | Auch Termine an alle Mitglieder statt nur an freigegebene Gruppen. | `events:write`, Dienst |
 | `chat:write` | In Kanälen schreiben | Unter dem Namen des Plugins, nur in Kanälen freigegebener Gruppen, nie in Direktnachrichten. | Dienst |
@@ -64,6 +65,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `notify:send` | – | `POST /notify` | – |
 | `notify:member` | [`notify.send`](bruecke.md#notifysend) an die Person selbst | `POST /notify` mit `to.persons` | – |
 | `notify:roles` | [`notify.send`](bruecke.md#notifysend) an eine Rolle | `POST /notify` mit `to.role` | – |
+| `documents:write` | [`documents.put`](bruecke.md#documentsput), [`documents.status`](bruecke.md#documentsstatus), [`documents.read`](bruecke.md#documentsread) | – | – |
 | `stats:read` | [`stats.series`](bruecke.md#statsseries) | – | – |
 | `stats:pseudonymous` | [`stats.commitments`](bruecke.md#statscommitments) | – | – |
 | `identity:name` | – | – | `name` |

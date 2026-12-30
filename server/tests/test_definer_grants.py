@@ -78,7 +78,7 @@ def test_powersync_streams_call_no_database_function():
 # Positivliste (Migration 0043): Was cf_api ausführen darf, brauchen Policies oder die API. Eine neue DEFINER-Funktion
 # bekommt cf_api über die Default Privileges automatisch; dann hier eintragen oder in der Migration entziehen.
 API_MAY_EXECUTE = {
-    "cf_plugin_member_checks(uuid,uuid[],integer)",
+    "cf_plugin_member_checks(uuid,uuid[],integer)", "cf_drive_connected()", "cf_group_drive(uuid)",
     "cf_occurrence_history(uuid)", "cf_link_decline_days(uuid)", "cf_plugin_own_group(uuid)",
     "cf_occurrence_has_deps(uuid)", "cf_service_event_ids()", "cf_service_occurrence_ids()",
     "cf_service_responsible(uuid[],uuid[])", "cf_service_live_groups(uuid[])", "cf_service_event_state()",

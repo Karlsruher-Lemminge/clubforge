@@ -37,6 +37,7 @@ Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten
 - [Mitglieder aus einem anderen Programm liefern](rezepte/mitglieder-liefern.md): Eure Mitgliederverwaltung bleibt führend.
 - [Namen anzeigen](rezepte/namen-anzeigen.md): In einer Liste steht bei jedem Eintrag, von wem er ist, etwa wer welchen Kuchen mitbringt.
 - [Nur für bestimmte Vereinsrollen](rezepte/nur-fuer-rollen.md): Es gibt drei Stufen.
+- [Plan als PDF ablegen](rezepte/plan-als-pdf.md): Ein Plan aus deinem Plugin liegt als PDF im Ordner des Vereins, immer in derselben Datei und wenige Minuten nach der letzten Änderung aktuell.
 - [Sammlungsschema ändern](rezepte/schema-aendern.md): Eine Sammlung bekommt neue Felder, und die alten Einträge funktionieren weiter.
 - [Termine anzeigen](rezepte/termine-anzeigen.md): Eine Seite listet die Termine der nächsten 30 Tage.
 - [Umfrage mit Auswertung für ausgewählte Rollen](rezepte/umfrage-auswertung.md): Alle Mitglieder füllen ein Formular aus.
