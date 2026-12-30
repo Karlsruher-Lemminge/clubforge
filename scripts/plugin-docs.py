@@ -671,15 +671,7 @@ class Blocks:
         return table(
             ["`type`", "Erlaubte Schlüsselwörter"],
             [
-                # `enum` steht im Code bei jedem Typ, gilt aber nur für Texte und Zahlen (record_schema._check)
-                [
-                    f"`{t}`",
-                    ", ".join(
-                        f"`{k}`"
-                        for k in words
-                        if k != "type" and (k != "enum" or t in ("string", "number", "integer"))
-                    ),
-                ]
+                [f"`{t}`", ", ".join(f"`{k}`" for k in words if k != "type")]
                 for t, words in self.facts["keywords"].items()
             ],
         )

@@ -64,6 +64,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `rules_not_accepted` | 403 | `rejected` mit `details.problem` | „Bitte bestätige zuerst die Verhaltensregeln“ |
 | `stats_forbidden` | 403 | `forbidden` | „Diese Statistik sehen nur bestimmte Rollen des Plugins“ |
 | `collection_not_found` | 404 | `not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
+| `document_not_found` | 404 | `not_found` | „Diese Art von Dokument gibt es im Plugin nicht“, „Dieses Dokument gibt es noch nicht“ |
 | `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“, „Datei nicht gefunden“ |
 | `notice_not_found` | 404 | `not_found` | „Diese Vorlage gibt es im Plugin nicht“ |
 | `page_not_found` | 404 | `unavailable` | „Diese Seite gibt es im Plugin nicht“ |
@@ -75,8 +76,10 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `no_subject` | 409 | `conflict` | „Für diese Person gibt es bei diesem Plugin keine Kennung“ |
 | `record_id_taken` | 409 | `rejected` mit `details.problem` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
+| `too_many_documents` | 409 | `rejected` mit `details.problem` | „Ein Plugin hat höchstens … Dokumente“ |
 | `version_conflict` | 409 | `conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | `code_expired` | 410 | `rejected` mit `details.problem` | „Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte öffne die Seite noch einmal aus der App“ |
+| `document_too_large` | 413 | `rejected` mit `details.problem` | „Das Dokument ist zu groß“ |
 | `too_large` | 413 | `rejected` mit `details.problem` | „Hier sind Dateien bis … MB erlaubt“, „Bilder dürfen höchstens 10 MB groß sein“, „Dateien dürfen höchstens 20 MB groß sein“ |
 | `unsupported_type` | 415 | `rejected` mit `details.problem` | „Hier gehen nur: …“, „HEIC-Bilder werden nicht angenommen, bitte als JPEG hochladen“, „Erlaubt sind Bilder, PDF, Office-Dateien, ZIP und GPX“ |
 | `blocked_word` | 422 | `rejected` mit `details.problem` | „Der Text enthält ein Wort, das hier nicht erlaubt ist“ |
@@ -101,8 +104,6 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `attachments_off` | 503 | `unavailable` | „Anhänge sind auf diesem Server nicht eingerichtet“ |
 | `upload_busy` | 503 | `offline` | „Das Hochladen hat zu lange gedauert, bitte noch einmal versuchen“, „Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen“ |
 <!-- Ende erzeugt -->
-
-[`documents.put`](bruecke.md#documentsput) meldet außerdem `rejected` mit `document_too_large` und `too_many_documents`.
 
 Nicht aufgeführt sind allgemeine Störungen: ohne Verbindung und bei Status 502 bis 504 kommt `offline`, bei 429 `rate_limited`.
 

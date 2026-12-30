@@ -400,6 +400,7 @@ describe('Fehler der API', () => {
   it('nennt bei rejected den Code und lässt Unerwartetes roh, damit das Plugin nur `internal` sieht', () => {
     expect((toBridgeError(problem(422, 'invalid_record')) as BridgeError).details).toEqual({ problem: 'invalid_record' });
     expect((toBridgeError({ ...problem(409, 'limit_reached'), problem: { limit: 'schicht-voll', detail: 'geheim' } }) as BridgeError).details).toEqual({ problem: 'limit_reached', limit: 'schicht-voll' });
+    expect((toBridgeError({ ...problem(409, 'decline_closed'), problem: { days: 14, detail: 'geheim' } }) as BridgeError).details).toEqual({ problem: 'decline_closed', days: 14 });
     expect(toBridgeError(problem(500))).not.toBeInstanceOf(BridgeError);
     expect(toBridgeError(new TypeError('x'))).toBeInstanceOf(TypeError);
   });

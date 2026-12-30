@@ -830,7 +830,7 @@ Einen Termin der eigenen Serie ändern oder absagen. Recht: `events:write`.
 | `title` | Text oder `null` |  | Titel. Höchstens 120 Zeichen |
 | `location` | Text oder `null` |  | Ort. Höchstens 200 Zeichen |
 | `description` | Text oder `null` |  | Beschreibung. Höchstens 10000 Zeichen |
-| `capacity` | Zahl oder `null` |  | Höchstzahl der Personen, `null` ohne Grenze. 1 bis 10000 |
+| `capacity` | Zahl oder `null` |  | Höchstzahl nur für diesen Termin, `null`: wie in der Serie. 1 bis 10000 |
 | `local_start` | Zeitpunkt oder `null` |  | Neuer Beginn in Ortszeit, ohne Zeitzone |
 | `duration_min` | Zahl oder `null` |  | Dauer in Minuten. 1 bis 20160 |
 | `responsible_ids` | Liste: UUID |  | Verantwortlich nur für diesen Termin. Höchstens 20 Einträge |
@@ -1559,9 +1559,9 @@ kein HTML und kein Skript. Ältere Apps blenden Bausteine einer neueren Version 
 
 | Typ | Besitzer | Wo |
 |---|---|---|
-| `ui.card` | `club`, `rudel`, `member` | Karte auf der Startseite |
+| `ui.card` | `club`, `rudel`, `member` | Karte unter Verein › Apps, mit Knopf oder an einer Person auch auf „Heute“ |
 | `ui.section` | `event`, `occurrence` | Abschnitt im Termin (an der Serie: in jedem Einzeltermin) |
-| `ui.menu` | `club`, `rudel`, `member` | Eintrag im Profil, öffnet einen Link im Browser |
+| `ui.menu` | `club`, `rudel`, `member` | Eintrag unter Apps, öffnet einen Link im Browser |
 
 <!-- Ende erzeugt -->
 

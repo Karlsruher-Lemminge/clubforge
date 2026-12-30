@@ -54,7 +54,7 @@ GROUP = Group("Gruppe", "Gruppen", "f")  # nicht der Begriff der Instanz, auf de
 _SURFACES = {
     "seite": ("bridge.py", "records.py", "linked.py", "session.py", "registry.py", "consent.py", "tokens.py",
               "notices.py",
-              "stats.py", "files.py", "../files.py", "../conduct.py"),
+              "stats.py", "files.py", "../files.py", "../documents.py", "../conduct.py"),
     "dienst": ("../integrations.py", "../service_events.py", "records.py", "registry.py", "notices.py",
                "files.py", "chat.py"),
     "verwaltung": ("admin.py",),

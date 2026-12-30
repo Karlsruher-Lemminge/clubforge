@@ -4038,7 +4038,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 
 **Ergebnis**: `{}`.
 
-Besondere Fehler: `not_found`, `forbidden`, `conflict`; `rejected` mit `decline_closed` bei einer [Eintragung](referenz/sammlungen.md#eintragung) nach der Frist.
+Besondere Fehler: `not_found`, `forbidden`, `conflict`; `rejected` mit `decline_closed` bei einer [Eintragung](referenz/sammlungen.md#eintragung) nach der Frist, `details.days` nennt ihre Tage (ab 0.9.2).
 
 ```js
 await bridge.call('records.delete', { collection: 'antworten', id: '01990000-0000-7000-8000-000000000001' });
@@ -5124,6 +5124,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `rules_not_accepted` | 403 | `rejected` mit `details.problem` | „Bitte bestätige zuerst die Verhaltensregeln“ |
 | `stats_forbidden` | 403 | `forbidden` | „Diese Statistik sehen nur bestimmte Rollen des Plugins“ |
 | `collection_not_found` | 404 | `not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
+| `document_not_found` | 404 | `not_found` | „Diese Art von Dokument gibt es im Plugin nicht“, „Dieses Dokument gibt es noch nicht“ |
 | `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“, „Datei nicht gefunden“ |
 | `notice_not_found` | 404 | `not_found` | „Diese Vorlage gibt es im Plugin nicht“ |
 | `page_not_found` | 404 | `unavailable` | „Diese Seite gibt es im Plugin nicht“ |
@@ -5135,8 +5136,10 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `no_subject` | 409 | `conflict` | „Für diese Person gibt es bei diesem Plugin keine Kennung“ |
 | `record_id_taken` | 409 | `rejected` mit `details.problem` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
+| `too_many_documents` | 409 | `rejected` mit `details.problem` | „Ein Plugin hat höchstens … Dokumente“ |
 | `version_conflict` | 409 | `conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | `code_expired` | 410 | `rejected` mit `details.problem` | „Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte öffne die Seite noch einmal aus der App“ |
+| `document_too_large` | 413 | `rejected` mit `details.problem` | „Das Dokument ist zu groß“ |
 | `too_large` | 413 | `rejected` mit `details.problem` | „Hier sind Dateien bis … MB erlaubt“, „Bilder dürfen höchstens 10 MB groß sein“, „Dateien dürfen höchstens 20 MB groß sein“ |
 | `unsupported_type` | 415 | `rejected` mit `details.problem` | „Hier gehen nur: …“, „HEIC-Bilder werden nicht angenommen, bitte als JPEG hochladen“, „Erlaubt sind Bilder, PDF, Office-Dateien, ZIP und GPX“ |
 | `blocked_word` | 422 | `rejected` mit `details.problem` | „Der Text enthält ein Wort, das hier nicht erlaubt ist“ |
@@ -5160,8 +5163,6 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `storage_error` | 502 | `offline` | „Die Datei konnte nicht gespeichert werden“ |
 | `attachments_off` | 503 | `unavailable` | „Anhänge sind auf diesem Server nicht eingerichtet“ |
 | `upload_busy` | 503 | `offline` | „Das Hochladen hat zu lange gedauert, bitte noch einmal versuchen“, „Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen“ |
-
-[`documents.put`](referenz/bruecke.md#documentsput) meldet außerdem `rejected` mit `document_too_large` und `too_many_documents`.
 
 Nicht aufgeführt sind allgemeine Störungen: ohne Verbindung und bei Status 502 bis 504 kommt `offline`, bei 429 `rate_limited`.
 
@@ -5656,7 +5657,7 @@ Für `settings` und Formularfelder mit Auswahl.
 | `url` | nein | Text, höchstens 500 Zeichen | Vorschlag für die Adresse; der Admin darf eine andere eintragen |
 | `egress_hosts` | nein | Liste aus Hostname, höchstens 10 | nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei |
 
-Adressen brauchen `https` und Port 443, ohne Zugangsdaten. Bei `egress_hosts` und `connect_hosts` lehnt der Prüfer außerdem IP-Adressen und Namen auf `.local`, `.internal` oder `.localhost` ab. Die `url` des Dienstes prüft clubforge darauf erst bei der Freigabe: Sie muss öffentlich erreichbar sein, höchstens 500 Zeichen haben, kein `?` enthalten (`invalid_url`) und darf nicht die Adresse von clubforge selbst sein (`own_host`).
+Adressen brauchen `https` und Port 443, ohne Zugangsdaten. Namen auf `.local`, `.internal` oder `.localhost` und private IP-Adressen lehnt der Prüfer bei `url` und `update_url` ab, bei `egress_hosts` und `connect_hosts` jede IP-Adresse. Bei der Freigabe darf die `url` außerdem kein `?` enthalten (`invalid_url`) und nicht die Adresse von clubforge selbst sein (`own_host`).
 
 ## AssistantTool
 
