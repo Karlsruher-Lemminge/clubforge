@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 const load = createRequire(fileURLToPath(new URL('../../../apps/mobile/package.json', import.meta.url)));
 type Manifest = { manifest: { $: Record<string, string>; application: { $: Record<string, string>; service?: { $: Record<string, string> }[] }[] } };
 const signing = load('./plugins/with-android-signing') as { addSigning(gradle: string): string };
+const ping = load('./plugins/with-android-ping') as { addPing(kotlin: string): string };
 const push = load('./plugins/with-native-push') as {
   keychainGroups(existing: string[] | undefined, bundleId: string): string[];
   setService(m: Manifest): Manifest;
@@ -48,6 +49,14 @@ describe('Config-Plugins', () => {
 
   it('bricht ab, wenn sich die Vorlage geändert hat', () => {
     expect(() => signing.addSigning('android {}')).toThrow(/Vorlage/);
+  });
+
+  it('setzt den HTTP/2-Ping genau einmal und vor dem Start von React Native', () => {
+    const once = ping.addPing('  override fun onCreate() {\n    loadReactNative(this)\n  }\n');
+    expect(once.match(/setOkHttpClientFactory/g)).toHaveLength(1);
+    expect(once.indexOf('pingInterval(')).toBeLessThan(once.indexOf('loadReactNative(this)'));
+    expect(ping.addPing(once)).toBe(once);
+    expect(() => ping.addPing('class MainApplication')).toThrow(/Vorlage/);
   });
 
   it('lässt die eigene App-ID an erster Stelle, damit das Refresh-Token nicht in die gemeinsame Gruppe fällt', () => {
