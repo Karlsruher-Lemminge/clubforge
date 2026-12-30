@@ -5,7 +5,7 @@
 # clubforge
 
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.9.1-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.9.2-informational)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/Status-Pilotphase-orange)](#status)
 [![Docker Hub](https://img.shields.io/docker/v/clubforgeapp/clubforge?label=Docker%20Hub&logo=docker&logoColor=white)](https://hub.docker.com/r/clubforgeapp/clubforge)
 
@@ -38,7 +38,7 @@ available offline, in German and English. Each club runs its own server. It is i
   [installieren](docs/betrieb/desktop-app.md), mit Offline-Start und Push.
 - Die Apps für iOS und Android sind noch nicht in den Stores. Die Desktop-App für macOS und Windows ist eine Vorschau.
 
-Aktuelle Version: **0.9.1**. Was sich ändert, steht im [CHANGELOG](CHANGELOG.md), die Regeln dazu in
+Aktuelle Version: **0.9.2**. Was sich ändert, steht im [CHANGELOG](CHANGELOG.md), die Regeln dazu in
 [docs/versionen.md](docs/versionen.md).
 
 ## Funktionen
@@ -77,7 +77,7 @@ Aktuelle Version: **0.9.1**. Was sich ändert, steht im [CHANGELOG](CHANGELOG.md
 | [Eigene Programme](docs/api/persoenlich.md) und [Assistenten (MCP)](docs/mcp/README.md) | Modul „Zugriff für Programme“. Sie handeln im Namen einer Person und sehen nie mehr als sie |
 | [Eigene Apps mit der Vereinsanmeldung](docs/apps/README.md) | Modul „Apps“ |
 | [Google-Kalender](docs/betrieb/google-kalender.md) | Modul „Google-Kalender“ und ein Google-Dienstkonto |
-| [Google Drive](docs/betrieb/google-drive.md) für Pläne als PDF (ab der nächsten Version) | Modul „Google Drive“ und ein Google-Konto des Vereins |
+| [Google Drive](docs/betrieb/google-drive.md) für Pläne als PDF | Modul „Google Drive“ und ein Google-Konto des Vereins |
 | [Bilder, Dateien und GPX-Strecken](docs/betrieb/anhaenge.md) | S3-kompatiblen Speicher |
 | [Videos im Chat](docs/betrieb/anhaenge.md#videos-im-chat-dienst-video) | S3-Speicher, den Dienst `video` und das Modul „Videos“ |
 | [Karten](docs/betrieb/karten.md) | Kartendaten der Region auf dem eigenen Server |

@@ -3070,8 +3070,7 @@ Du übergibst Text und Tabellen, clubforge baut das PDF mit Logo, Stand und Seit
 **Verwaltung › Google Drive**. Dein Plugin kennt den Speicher nicht und bekommt keinen Zugang dazu. Ohne Google Drive funktioniert alles bis auf das
 Ablegen: Das PDF gibt es dann mit [`documents.read`](referenz/bruecke.md#documentsread) zum Herunterladen.
 
-**Fassung:** Dokumente gibt es ab clubforge 0.9.2. Setze `min_clubforge` in deinem Plugin auf `0.9.2`, sobald euer Verein diese Fassung hat; im Beispiel steht der
-Entwicklungsstand davor.
+**Fassung:** Dokumente gibt es ab clubforge 0.9.2, deshalb steht `min_clubforge` im Beispiel darauf.
 
 **Grundlage:** [Vorlage `web-app`](../../plugins/vorlagen/web-app). Kopiere den Ordner und ersetze drei Dateien.
 
@@ -3082,7 +3081,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "jahresplan",
   "version": "1.0.0",
-  "min_clubforge": "0.9.1",
+  "min_clubforge": "0.9.2",
   "name": { "de": "Jahresplan" },
   "description": { "de": "Veranstaltungen des Jahres sammeln. Der Plan liegt immer aktuell als PDF im Ordner des Vereins." },
   "publisher": { "name": "Beispielverein" },

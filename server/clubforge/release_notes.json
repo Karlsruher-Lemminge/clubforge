@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.9.2",
+    "de": [
+      "Termine bearbeitest du auf einer Seite, und bei einer Serie lässt sich auch nur ein einzelner Termin ändern.",
+      "Feiertage und Wochenenden sind im Kalender hervorgehoben.",
+      "Bricht das Netz unbemerkt weg, sagt die Handy-App das und holt danach alles von selbst nach."
+    ],
+    "en": [
+      "You edit events on a single page, and you can change just one date of a series.",
+      "Public holidays and weekends stand out in the calendar.",
+      "If the connection drops unnoticed, the phone app tells you and catches up on its own."
+    ]
+  },
+  {
     "version": "0.9.1",
     "de": [
       "Die Suche ist schneller und findet auch Wortteile: „Training“ findet „Schwimmtraining“.",

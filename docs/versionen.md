@@ -56,7 +56,7 @@ Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit;
   0.7 kennt es nicht. Wer die Web-App unter 0.8 benutzt hat, muss sich dort neu anmelden, und **noch nicht gesendete
   Änderungen in diesem Browser gehen verloren**. Die nativen Apps und die Desktop-App betrifft das nicht. `update.sh` warnt
   davor.
-  Seit der Version nach 0.9.1 gilt das alte Cookie `cf_session` auch umgekehrt nicht mehr: Wer die Web-App zuletzt unter 0.7
+  Seit 0.9.2 gilt das alte Cookie `cf_session` auch umgekehrt nicht mehr: Wer die Web-App zuletzt unter 0.7
   geöffnet hatte, meldet sich dort neu an.
   0.7 löscht das neue Cookie auch nicht. Damit es nach einem zweiten Update niemanden wieder anmeldet, der sich unter 0.7
   abgemeldet hat, beendet `--rollback` alle Web-Sitzungen, die seit dem Update benutzt wurden. Meldet das Skript, dass das nicht
