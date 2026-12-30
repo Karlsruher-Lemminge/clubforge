@@ -16,11 +16,11 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, Search } from '../../src/ui/icons';
-import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, ScreenScroll, Tag, Text, useTextScale } from '../../src/ui/kit';
+import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, ScreenScroll, Text, useTextScale } from '../../src/ui/kit';
 import { scrollMemory } from '../../src/ui/remember';
 import { ClubAdminTag, useDirectoryFilters } from '../../src/ui/roles';
 import { SearchField } from '../../src/ui/search-field';
-import { RestingPane, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
+import { RestingPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { CARD_RADIUS, choiceLook, focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Option {
@@ -119,7 +119,6 @@ export function Directory() {
   const g = useTerms();
   const terms = useAllTerms();
   const selected = useSelectedId('/members');
-  const pane = useInListPane();
   const large = useTextScale() >= 1.5;
   // Suche, Filter und Scrollstand bleiben, wenn man aus einem Profil zurückkommt; je Person, die IDs gelten nur in ihrem Verein
   const me = useMe();
@@ -235,13 +234,14 @@ export function Directory() {
             <Group>
               {sec.rows.map((m) => {
                 const { full, nick } = memberName(m);
-                const tags =
+                // Unter dem Namen, nicht daneben: Mit mehreren Rollen bliebe ihm sonst kein Platz
+                const roles =
                   m.roles || m.is_club_admin ? (
-                    <View style={large ? { alignItems: 'flex-start', gap: 4, marginTop: 4 } : { maxWidth: pane ? 130 : 160, alignItems: 'flex-end', gap: 4 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4, marginTop: 4 }}>
                       {m.is_club_admin ? <ClubAdminTag testID="dir-club-admin" /> : null}
-                      {m.roles ? <Tag label={m.roles} /> : null}
+                      {m.roles ? <Text testID="dir-roles" style={{ flexShrink: 1, fontSize: FS.sm, color: t.text }}>{m.roles}</Text> : null}
                     </View>
-                  ) : undefined;
+                  ) : null;
                 const departments = m.departments ? <Text numberOfLines={large ? 2 : 1} style={{ fontSize: FS.sm, color: t.muted }}>{m.departments}</Text> : undefined;
                 return (
                   <ListRow
@@ -257,8 +257,7 @@ export function Directory() {
                         {nick ? <Text style={{ fontWeight: '400', color: t.muted }}>{` (${nick})`}</Text> : null}
                       </Text>
                     }
-                    subtitle={large ? <>{departments}{tags}</> : departments}
-                    trailing={large ? undefined : tags}
+                    subtitle={departments || roles ? <>{departments}{roles}</> : undefined}
                   />
                 );
               })}

@@ -35,6 +35,10 @@ test('Mitglieder: Ansprechpersonen, Zeichen, Rollenblatt und Filter', async ({ b
   await p.getByTestId('dir-filter-rolle-club_admin').click();
   await expect(p.getByTestId(`dir-member-${ada}`).getByTestId('dir-club-admin')).toBeVisible({ timeout: 30_000 });
   await expect(p.getByTestId(`dir-member-${tom}`)).toHaveCount(0);
+  // Rollen stehen unter dem Namen und lassen ihm die ganze Breite
+  const row = p.getByTestId(`dir-member-${ada}`);
+  const [name, roles] = [await row.getByTestId('dir-name').boundingBox(), await row.getByTestId('dir-roles').boundingBox()];
+  expect(roles!.y).toBeGreaterThanOrEqual(name!.y + name!.height);
   await expectLayout(p, 'Verzeichnis nach Vereins-Admins');
   await mia.ctx.close();
 });
