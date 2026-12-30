@@ -100,6 +100,8 @@ RULES: list[Rule] = [
          recipients=r.plugin_message),
     Rule("plugin_token_expiring", "Zugang eines Plugins läuft ab (Vereins-Admins)", "Verein", ("PluginTokenExpiring",),
          bell=True, recipients=r.plugin_token_expiring),
+    Rule("config_backup_failing", "Kopie der Einstellungen gelingt nicht (Vereins-Admins)", "Verein",
+         ("ConfigBackupFailing",), mail=True, bell=True, recipients=r.config_backup_failing),
     Rule("plugin_submission", "Einsendung aus einem öffentlichen Formular, die ich prüfen soll", "Verein",
          ("PluginSubmitted",), push=True, bell=True,
          hint="Nur die erste, solange keine andere wartet", recipients=r.plugin_submission),

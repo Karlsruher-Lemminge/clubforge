@@ -18,6 +18,7 @@ import psycopg
 from sqlalchemy import Connection, text
 
 from . import (
+    config_history,
     documents,
     embeddings,
     late_decline,
@@ -349,6 +350,7 @@ def main() -> None:
     # Google-Kalender (F-CAL-02) im eigenen Faden: ein langsames oder gestörtes Google hält den Worker nicht auf
     threading.Thread(target=gcal_loop, args=(lambda: stop,), name="gcal", daemon=True).start()
     threading.Thread(target=meet_cohosts.loop, args=(lambda: stop,), name="meet-cohosts", daemon=True).start()
+    threading.Thread(target=config_history.loop, args=(lambda: stop,), name="config-history", daemon=True).start()
     threading.Thread(target=documents.loop, args=(lambda: stop,), name="documents", daemon=True).start()
     threading.Thread(target=google_groups_loop, args=(lambda: stop,), name="google-groups", daemon=True).start()
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()

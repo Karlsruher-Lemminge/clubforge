@@ -1183,6 +1183,17 @@ def plugin_token_expiring(ctx: Ctx) -> Iterable[Notice]:
                         when=_when(datetime.fromisoformat(p["expires_at"]), loc)), "/admin/plugins")
 
 
+def config_backup_failing(ctx: Ctx) -> Iterable[Notice]:
+    """Die verschlüsselte Kopie der Einstellungen gelingt seit zwei Tagen nicht: an alle aktiven Vereins-Admins."""
+    for m in ctx.conn.execute(text("""SELECT id FROM member WHERE status = 'active' AND is_club_admin
+                                      ORDER BY id""")).scalars():
+        loc = _loc(ctx, m)
+        yield Notice(m, _L(loc, "notify.config_backup", "Kopie der Einstellungen gelingt nicht"),
+                     _L(loc, "notify.config_backup_body", "Seit {when} kam keine Kopie an. Der Grund steht in der "
+                        "Verwaltung unter Änderungsverlauf.",
+                        when=_when(datetime.fromisoformat(ctx.payload["since"]), loc)), "/admin/config-history")
+
+
 def plugin_submission(ctx: Ctx) -> Iterable[Notice]:
     """Einsendung aus einem öffentlichen Formular (plugins/public_form.py): an alle, die sie prüfen. Der Text nennt nur
     das Plugin, nie den Inhalt: Den schreibt irgendwer aus dem Netz."""

@@ -189,6 +189,7 @@
   "personal_key_created": "Neuer Schlüssel für den Zugriff durch Programme",
   "identity_changed": "Anmeldeweg verknüpft oder entfernt",
   "service_events_blocked": "Programm hat zu viele Termine geändert (Vereins-Admins)",
+  "config_backup_failing": "Kopie der Einstellungen gelingt nicht (Vereins-Admins)",
   "plugin_token_expiring": "Zugang eines Plugins läuft ab (Vereins-Admins)",
   "plugin_submission": "Einsendung aus einem öffentlichen Formular, die ich prüfen soll",
   "assistant_connected": "Neuer Assistent oder neue App mit Zugriff",

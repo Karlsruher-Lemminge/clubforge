@@ -182,5 +182,7 @@
   "second_factor_added": "Second step set up",
   "second_factor_removed": "Second step removed",
   "second_factor_added_body": "Your account now has {way}. Was this not you? Then tell the club right away.",
-  "second_factor_removed_body": "We removed {way} from your account. Was this not you? Then tell the club right away."
+  "second_factor_removed_body": "We removed {way} from your account. Was this not you? Then tell the club right away.",
+  "config_backup": "The copy of the settings is failing",
+  "config_backup_body": "No copy has arrived since {when}. You can see why in admin under change history."
 }

@@ -35,7 +35,7 @@ router = APIRouter(prefix="/api/v1")
 API, UPLOAD = "https://www.googleapis.com/drive/v3", "https://www.googleapis.com/upload/drive/v3/files"
 SCOPE = "https://www.googleapis.com/auth/drive"
 FOLDER = "application/vnd.google-apps.folder"
-FIELDS = "id,name,mimeType,trashed,driveId,parents,webViewLink,capabilities(canAddChildren)"
+FIELDS = "id,name,mimeType,trashed,driveId,parents,webViewLink,capabilities(canAddChildren,canTrashChildren)"
 ALL = {"supportsAllDrives": "true"}
 LISTED = {**ALL, "includeItemsFromAllDrives": "true"}
 MAX_LISTED = 500  # Ordner je Ebene, Freigaben je Ordner
@@ -156,6 +156,15 @@ class Drive:
             f = self._upload("PATCH", f"{UPLOAD}/{old['id']}", params, meta, data)
         return Stored(f["id"], f.get("webViewLink") or f"https://drive.google.com/file/d/{f['id']}/view")
 
+    def add(self, folder_id: str, name: str, data: bytes, mime: str, mark: str) -> Stored:
+        """Neue Datei, nie eine Änderung an einer bestehenden: Das geht auch in einem Ordner, in dem das Konto nichts
+        löschen darf. Liegt sie schon da, ging beim letzten Mal nur die Antwort verloren."""
+        self.folder(folder_id)
+        f = self._marked(folder_id, mark) or self._upload(
+            "POST", UPLOAD, {**ALL, "uploadType": "multipart", "fields": "id,webViewLink"},
+            {"name": name, "parents": [folder_id], "mimeType": mime, "appProperties": {"clubforge": mark}}, data, mime)
+        return Stored(f["id"], f.get("webViewLink") or f"https://drive.google.com/file/d/{f['id']}/view")
+
     def _file(self, file_id: str | None) -> dict | None:
         """Die Datei von letztem Mal; None, wenn sie im Drive gelöscht wurde"""
         if not file_id:
@@ -175,10 +184,11 @@ class Drive:
                                                           "fields": "files(id,parents)"})["files"]
         return found[0] if found else None
 
-    def _upload(self, method: str, url: str, params: dict, meta: dict, data: bytes) -> dict:
+    def _upload(self, method: str, url: str, params: dict, meta: dict, data: bytes,
+                mime: str = "application/pdf") -> dict:
         b = f"cf-{secrets.token_hex(16)}"
         body = (f"--{b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{json.dumps(meta)}\r\n"
-                f"--{b}\r\nContent-Type: application/pdf\r\n\r\n").encode() + data + f"\r\n--{b}--\r\n".encode()
+                f"--{b}\r\nContent-Type: {mime}\r\n\r\n").encode() + data + f"\r\n--{b}--\r\n".encode()
         return self._json(method, url, params=params, content=body,
                           headers={"Content-Type": f"multipart/related; boundary={b}"})
 
