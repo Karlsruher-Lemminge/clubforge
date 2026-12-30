@@ -5,6 +5,8 @@
 - Zusätzliche Policies neben denen der Vereins-Admins. Was allein ein Vereins-Admin entscheidet (Rechte, Ziele, wer es
   nutzt), halten Trigger fest, falls eine Prüfung in Python fehlt: `cf_trg_plugin_guard` und zwei weitere. Sie gelten
   nur für direktes Schreiben der API, nicht in DEFINER-Funktionen.
+- `disabled_by_admin`: Was ein Vereins-Admin abschaltet, schaltet nur ein Vereins-Admin wieder ein. Wer bisher schon
+  abgeschaltet hat, war Vereins-Admin.
 - Der zweite Schritt gilt für sie wie für Vereins-Admins: Wer eine Fassung hochlädt, bringt Code in den Verein.
 
 Revision ID: 0118
@@ -27,6 +29,12 @@ ALTER TABLE access_grant DROP CONSTRAINT access_grant_target_check, DROP CONSTRA
     AND (target = 'app') = (app_id IS NOT NULL) AND (target = 'app_role') = (app_role_id IS NOT NULL)),
   ADD CONSTRAINT access_grant_manage_check CHECK (target NOT IN ('plugin_manage', 'plugins_manage')
     OR subject_type IN ('club_role', 'member'));
+"""
+
+DISABLED = """
+ALTER TABLE plugin ADD COLUMN disabled_by_admin boolean NOT NULL DEFAULT false;
+UPDATE plugin SET disabled_by_admin = true WHERE status = 'disabled';
+ALTER TABLE plugin ADD CONSTRAINT plugin_disabled_by_admin_check CHECK (NOT disabled_by_admin OR status <> 'enabled');
 """
 
 FUNCTIONS = """
@@ -125,6 +133,11 @@ BEGIN
      OR (NEW.public AND NOT OLD.public) OR (OLD.groups_bound AND NOT NEW.groups_bound) THEN
     RAISE EXCEPTION 'nur Vereins-Admins' USING ERRCODE = 'insufficient_privilege';
   END IF;
+  -- Was ein Vereins-Admin abgeschaltet hat, bleibt aus; als Betreuer lässt sich so auch nichts sperren
+  IF NEW.disabled_by_admin IS DISTINCT FROM OLD.disabled_by_admin
+     OR (OLD.disabled_by_admin AND NEW.status IS DISTINCT FROM OLD.status) THEN
+    RAISE EXCEPTION 'nur Vereins-Admins' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   -- Die erste Fassung gibt ein Vereins-Admin frei, jede weitere darf kein neues Pflichtrecht verlangen
   IF NEW.active_version IS DISTINCT FROM OLD.active_version AND (OLD.active_version IS NULL OR NOT EXISTS (
        SELECT 1 FROM plugin_version v WHERE v.id = NEW.active_version AND v.plugin_id = OLD.id
@@ -143,7 +156,8 @@ BEGIN
   IF (NEW.id, NEW.rudel_id, NEW.created_by, NEW.events_blocked_at, NEW.events_released_until)
      IS DISTINCT FROM (OLD.id, OLD.rudel_id, OLD.created_by, OLD.events_blocked_at, OLD.events_released_until)
      OR NOT EXISTS (SELECT 1 FROM plugin p WHERE p.account_id = NEW.id
-                    AND NEW.scopes <@ (p.scopes || ('ext:write:' || p.slug))) THEN
+                    AND NEW.scopes <@ (p.scopes || ('ext:write:' || p.slug))
+                    AND (NEW.disabled_at IS NOT NULL OR NOT p.disabled_by_admin)) THEN
     RAISE EXCEPTION 'nur Vereins-Admins' USING ERRCODE = 'insufficient_privilege';
   END IF;
   RETURN NEW;
@@ -204,7 +218,7 @@ MANAGERS = """
 
 
 def upgrade() -> None:
-    op.execute(GRANTS + FUNCTIONS + POLICIES + GUARDS)
+    op.execute(GRANTS + DISABLED + FUNCTIONS + POLICIES + GUARDS)
     op.execute(_synced("(cf_is_club_admin() OR cf_manages_plugin(p_plugin))"))
     op.execute(_namespaces("(cf_i_am_club_admin() OR cf_manages_plugins())"))
     op.execute(_second_factor(MANAGERS))
@@ -244,6 +258,7 @@ DROP POLICY webhook_subscription_manage_update ON webhook_subscription;
 DROP POLICY webhook_delivery_manage_select ON webhook_delivery;
 DROP POLICY event_source_manage_select ON event_source;
 DROP FUNCTION cf_manages_account(uuid), cf_manages_any_plugin(), cf_manages_plugin(uuid), cf_manages_plugins();
+ALTER TABLE plugin DROP COLUMN disabled_by_admin;
 DELETE FROM access_grant WHERE target IN ('plugin_manage', 'plugins_manage');
 ALTER TABLE access_grant DROP CONSTRAINT access_grant_manage_check, DROP CONSTRAINT access_grant_target_check,
   DROP CONSTRAINT access_grant_object_check,

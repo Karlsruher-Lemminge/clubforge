@@ -66,6 +66,8 @@ export interface AdminPlugin {
   slug: string;
   name: ManifestText;
   status: 'enabled' | 'disabled';
+  /** Ein Vereins-Admin hat abgeschaltet: Betreuer schalten es nicht wieder ein */
+  disabled_by_admin?: boolean;
   version: string | null;
   previous_version: string | null;
   manifest: PluginManifest | null;

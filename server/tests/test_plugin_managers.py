@@ -199,6 +199,68 @@ def test_abschalten_einstellen_und_webhook(client, owner, slug):  # noqa: F811
     assert {r.action for r in logged(owner, slug)} >= {"plugin.disable", "plugin.enable", "plugin.settings"}
 
 
+def account_off(owner, slug) -> bool:  # noqa: F811
+    return one(owner, "SELECT a.disabled_at FROM service_account a JOIN plugin p ON p.account_id = a.id "
+                      "WHERE p.slug = :s", s=slug).disabled_at is not None
+
+
+LOCKED = (403, "disabled_by_admin")
+
+
+def test_vom_admin_abgeschaltet_bleibt_aus(client, owner, slug, tx):  # noqa: F811
+    install(client, calendar(slug))
+    ok(manage(client, slug, TOM))
+    ok(manage(client, None, TOM))
+
+    def still_off():
+        row = plugin(owner, slug)
+        assert (row.status, row.disabled_by_admin, account_off(owner, slug)) == ("disabled", True, True)
+
+    ok(call(client, "PATCH", f"/{slug}", json={"status": "disabled"}))
+    still_off()
+    mine = next(p for p in ok(call(client, "GET", who=TOM))["plugins"] if p["slug"] == slug)
+    assert mine["disabled_by_admin"] is True
+    # weder direkt noch über nochmaliges Abschalten
+    assert problem(call(client, "PATCH", f"/{slug}", who=TOM, json={"status": "enabled"})) == LOCKED
+    ok(call(client, "PATCH", f"/{slug}", who=TOM, json={"status": "disabled"}))
+    assert problem(call(client, "PATCH", f"/{slug}", who=TOM, json={"status": "enabled"})) == LOCKED
+    still_off()
+    # neue Fassung und Zurückdrehen gehen, schalten aber nicht ein
+    r = ok(upload(client, calendar(slug, "1.1.0"), who=TOM), 201)
+    assert (r["state"], r["status"]) == ("active", "disabled") and entry(client, slug)["version"] == "1.1.0"
+    still_off()
+    r = ok(call(client, "POST", f"/{slug}/rollback", who=TOM))
+    assert (r["state"], r["status"]) == ("active", "disabled") and entry(client, slug)["version"] == "1.0.0"
+    still_off()
+    # an Python vorbei
+    a = plugin(owner, slug).account_id
+    for sql, values in (("UPDATE plugin SET status = 'enabled' WHERE slug = :s", {"s": slug}),
+                        ("UPDATE plugin SET status = 'enabled', disabled_by_admin = false WHERE slug = :s",
+                         {"s": slug}),
+                        ("UPDATE plugin SET disabled_by_admin = false WHERE slug = :s", {"s": slug}),
+                        ("UPDATE service_account SET disabled_at = NULL WHERE id = :a", {"a": a})):
+        with pytest.raises(DBAPIError) as e, tx(TOM) as c:
+            c.execute(text(sql), values)
+        assert e.value.orig.sqlstate == "42501", sql
+    still_off()
+    assert ok(call(client, "PATCH", f"/{slug}", json={"status": "enabled"}))["status"] == "enabled"
+    row = plugin(owner, slug)
+    assert (row.status, row.disabled_by_admin, account_off(owner, slug)) == ("enabled", False, False)
+    # die Sperre ist damit weg: Betreuer schalten wieder ab und ein
+    for status in ("disabled", "enabled"):
+        assert ok(call(client, "PATCH", f"/{slug}", who=TOM, json={"status": status}))["status"] == status
+
+
+def test_admin_sperrt_was_ein_betreuer_abgeschaltet_hat(client, owner, slug):  # noqa: F811
+    install(client, calendar(slug))
+    ok(manage(client, slug, TOM))
+    ok(call(client, "PATCH", f"/{slug}", who=TOM, json={"status": "disabled"}))
+    assert plugin(owner, slug).disabled_by_admin is False
+    ok(call(client, "PATCH", f"/{slug}", json={"status": "disabled"}))
+    assert plugin(owner, slug).disabled_by_admin is True
+    assert problem(call(client, "PATCH", f"/{slug}", who=TOM, json={"status": "enabled"})) == LOCKED
+
+
 def test_mehr_rechte_warten_und_melden_sich(client, owner, slug):  # noqa: F811
     install(client, calendar(slug))
     ok(manage(client, slug, TOM))
@@ -305,6 +367,7 @@ def test_ohne_modul_auch_fuer_betreuer_zu(client, owner, slug):  # noqa: F811
     "UPDATE plugin SET public_forms = '{\"x\": \"y\"}' WHERE slug = :s",
     "UPDATE plugin SET installed_by = cf_member() WHERE slug = :s",
     "UPDATE plugin SET status = 'removing' WHERE slug = :s",
+    "UPDATE plugin SET status = 'disabled', disabled_by_admin = true WHERE slug = :s",
     "UPDATE plugin SET active_version = pending_version WHERE slug = :s",
     "UPDATE service_account SET scopes = scopes || '{members:read}' WHERE id = :a",
     "UPDATE service_account SET scopes = scopes || '{ext:write:fremd}' WHERE id = :a",

@@ -92,8 +92,12 @@ Wer sich mit Technik auskennt, kann Plugins pflegen, ohne Vereins-Admin zu sein.
 | Neue Fassung ohne zusätzliche Rechte | sofort aktiv | sofort aktiv |
 | Neue Fassung, die mehr darf, oder neues Plugin | lädt hoch, dann wartet sie | gibt frei |
 | Zurückdrehen, abschalten, Einstellungen, nach Updates suchen | ja | ja |
+| Wieder einschalten | nur, was kein Vereins-Admin abgeschaltet hat | ja |
 | Rechte, Freigabe, Gruppen, Rollen, Ziele, öffentlich | nein | ja |
 | Token, Webhook-Geheimnis, Daten sichern, entfernen | nein | ja |
+
+Hat ein Vereins-Admin ein Plugin abgeschaltet, bleibt es für Betreuer aus, auch nach einer neuen Fassung oder dem Zurückdrehen. Was vor dem Update auf diese Version schon
+abgeschaltet war, gilt als von einem Vereins-Admin abgeschaltet.
 
 Betreuer finden die Seite unter **Verein › Plugins betreuen**, am Rechner in der Seitenleiste. Sie sehen nur ihre Plugins und sonst nichts von der Verwaltung. Wartet eine
 Fassung, bekommen alle Vereins-Admins eine Benachrichtigung. Was Betreuer tun, steht unter ihrem Namen im Protokoll.

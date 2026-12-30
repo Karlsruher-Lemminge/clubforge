@@ -2003,6 +2003,7 @@
     "anonymousLogs": "Zugriffsprotokolle des Webservers können zeigen, wann welche IP-Adresse einen Zugang geholt hat. Gegenüber dem Betrieb ist die Nutzung deshalb nicht sicher anonym.",
     "publicLate": "Schaltest du „Öffentlich“ wieder aus, gilt ein ausgegebener Zugang beim Dienst noch bis zu zwei Stunden, auch nach einer App-Sperre, und lässt sich so lange weitergeben.",
     "disableLate": "Abschalten wirkt in clubforge sofort. Ein ausgegebener Zugang gilt beim Dienst noch bis zu zwei Stunden, auch nach einer App-Sperre, und lässt sich so lange weitergeben.",
+    "disabledByAdmin": "Ein Vereins-Admin hat dieses Plugin abgeschaltet. Nur Vereins-Admins können es wieder einschalten.",
     "disableConfirm": "Jetzt abschalten",
     "rollback": "Zurück zu {version}",
     "rollbackConfirm": "Fassung zurückdrehen",

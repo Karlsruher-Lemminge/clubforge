@@ -2,8 +2,9 @@
 entfernen.
 
 Vereins-Admins und, mit engeren Rechten, wer Plugins betreut (Migration 0118). Betreuer aktualisieren ein Plugin,
-schalten es ab und stellen es ein. Was es darf, wer es nutzt, sein Dienst und das Entfernen bleiben bei den
-Vereins-Admins. Policies und Trigger in der Datenbank sichern das ein zweites Mal.
+schalten es ab und stellen es ein. Hat ein Vereins-Admin abgeschaltet, bleibt es für sie aus. Was es darf, wer es
+nutzt, sein Dienst und das Entfernen bleiben bei den Vereins-Admins. Policies und Trigger in der Datenbank sichern das
+ein zweites Mal.
 
 Nur online, nie als Command: Token, Webhook-Geheimnis und geheime Einstellungen stünden sonst in
 `command_log`. Geheimnisse zeigt die Antwort genau einmal; Audit und Ereignisse nennen nur, dass sich etwas änderte.
@@ -713,6 +714,9 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
     with _open_managed(p, slug) as (conn, row, full):
         if not full and body.model_fields_set - MANAGER_FIELDS:
             raise Problem(403, "forbidden", "Das dürfen nur Vereins-Admins")
+        if not full and row.disabled_by_admin and body.status == "enabled":
+            raise Problem(403, "disabled_by_admin",
+                          "Ein Vereins-Admin hat dieses Plugin abgeschaltet. Nur Vereins-Admins schalten es wieder ein")
         m = _active(conn, row)
         _check_seen(row, body.updated_at)
         before = _snapshot(conn, row.id)
@@ -753,8 +757,11 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
             conn.execute(text("UPDATE plugin SET assistant = :v WHERE id = :p"), {"v": body.assistant, "p": row.id})
         if body.public_forms is not None:
             _open_forms(conn, row.id, m, set(body.public_forms))
-        if body.status is not None and body.status != row.status:
-            conn.execute(text("UPDATE plugin SET status = :s WHERE id = :p"), {"s": body.status, "p": row.id})
+        # Schaltet ein Vereins-Admin ab, was ein Betreuer schon abgeschaltet hat, gilt ab dann die Sperre
+        locked = body.status == "disabled" and (full or row.disabled_by_admin)
+        if body.status is not None and (body.status, locked) != (row.status, row.disabled_by_admin):
+            conn.execute(text("UPDATE plugin SET status = :s, disabled_by_admin = :l WHERE id = :p"),
+                         {"s": body.status, "l": locked, "p": row.id})
             audit.write(conn, p.member_id, f"plugin.{'enable' if body.status == 'enabled' else 'disable'}", "plugin",
                         row.id, note=slug)
         conn.execute(text("UPDATE plugin SET updated_at = now() WHERE id = :p"), {"p": row.id})
@@ -1037,6 +1044,7 @@ def _out(conn: Connection, r, roles: dict) -> dict:
     service = active is not None and active.service is not None
     return {
         "id": str(r.id), "slug": r.slug, "name": m.name.model_dump(exclude_none=True), "status": r.status,
+        "disabled_by_admin": r.disabled_by_admin,
         "version": active.version if active else None, "previous_version": r.previous,
         "manifest": _public(active) if active else None,
         "pending": {"version": pending.version, "manifest": _public(pending),

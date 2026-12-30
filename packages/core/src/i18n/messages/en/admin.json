@@ -2003,6 +2003,7 @@
     "anonymousLogs": "The web server's access logs can show when which IP address fetched an access. Use is therefore not reliably anonymous towards the people running the server.",
     "publicLate": "If you turn “Public” off again, an issued access stays valid at the service for up to two hours, even after an app block, and can be passed on during that time.",
     "disableLate": "Turning it off takes effect in clubforge immediately. An issued access stays valid at the service for up to two hours, even after an app block, and can be passed on during that time.",
+    "disabledByAdmin": "A club admin turned this plugin off. Only club admins can turn it back on.",
     "disableConfirm": "Turn off now",
     "rollback": "Back to {version}",
     "rollbackConfirm": "Go back to this version",

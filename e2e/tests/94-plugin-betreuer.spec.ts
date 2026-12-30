@@ -73,6 +73,26 @@ test('Plugins betreuen: Ada vergibt es, Tom aktualisiert, freigeben kann nur Ada
   await expect(mine.getByTestId(`plugin-waiting-${slug}`)).toHaveCount(0);
   await expectLayout(page, 'Plugins betreuen');
 
+  // Eigenes Abschalten nimmt Tom zurück. Schaltet Ada ab, bleibt es für Tom aus, auch mit einer neuen Fassung
+  const toggle = mine.getByTestId(`plugin-toggle-${slug}`);
+  await toggle.click();
+  await expect(toggle).toHaveText('Einschalten');
+  await toggle.click();
+  await expect(toggle).toHaveText('Abschalten');
+  await ada.page.reload();
+  const adaToggle = card.getByTestId(`plugin-toggle-${slug}`);
+  if (!(await adaToggle.isVisible())) await card.getByTestId(`plugin-expand-${slug}`).click();
+  await adaToggle.click();
+  await expect(adaToggle).toHaveText('Einschalten');
+  await upload(page, manifest(slug, '1.0.2', ['events:read']));
+  await expect(mine).toContainText('1.0.2');
+  await expect(mine.getByTestId(`plugin-locked-${slug}`)).toContainText('Vereins-Admin');
+  await expect(toggle).toHaveCount(0);
+  await expectLayout(page, 'Vom Vereins-Admin abgeschaltet');
+  await page.screenshot({ path: 'reports/plugin-betreuer-gesperrt.png', fullPage: true });
+  await adaToggle.click();
+  await expect(adaToggle).toHaveText('Abschalten');
+
   // Mehr Rechte: wartet, freigeben kann Tom nicht
   await upload(page, manifest(slug, '1.1.0', ['events:read', 'groups:read']));
   await expect(mine.getByTestId(`plugin-waiting-${slug}`)).toContainText('Vereins-Admin');

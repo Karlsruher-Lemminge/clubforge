@@ -227,6 +227,7 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
   };
   const patch = (body: unknown) => send<{ token?: string; webhook_secret?: string }>('PATCH', `/${p.slug}`, body, tr('admin.plugins.saved')).then(keep);
   const [disabling, setDisabling] = useState(false);
+  const locked = !admin && p.disabled_by_admin === true;
   const reject = p.version && p.pending ? () => void send('DELETE', `/${p.slug}/pending?version=${encodeURIComponent(p.pending!.version)}`, undefined, tr('admin.plugins.rejected', { version: p.pending!.version })) : undefined;
   return (
     <View testID={`plugin-${p.slug}`} style={[styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
@@ -337,8 +338,9 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
                 </View>
               </View>
             ) : null}
+            {locked ? <Hint testID={`plugin-locked-${p.slug}`}>{tr('admin.plugins.disabledByAdmin')}</Hint> : null}
             <View style={styles.row}>
-              {p.version && !disabling ? (
+              {p.version && !disabling && !locked ? (
                 <Button
                   testID={`plugin-toggle-${p.slug}`}
                   kind="secondary"
