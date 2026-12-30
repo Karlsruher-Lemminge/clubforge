@@ -8,6 +8,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Neu
 
+- **Eigene Rollen:** Die Karte unter „Ich“ zeigt deine Vereinsrollen und ob du Vereins-Admin bist. Ein Tipp erklärt die Rolle.
 - **Neue Version:** Statt des grauen Streifens gibt es eine Karte mit „Aktualisieren“, „Später“ und „Was ist neu“, am Rechner in der
   Seitenleiste. Beim Öffnen und nach längerer Pause aktualisiert sich die Web-App selbst, ohne Eingaben zu verlieren. Installierte Apps melden
   sich, sobald der Verein eine neue Version einträgt.
@@ -69,6 +70,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Anmeldewege:** Ein abgelehntes Speichern leerte das Client-Geheimnis.
 - **Karte am Termin:** Hat ein einzelner Termin einer Serie einen anderen Ort, zeigt die Karte nicht mehr den Ort der Serie.
 - **Termin bearbeiten bei Störungen:** Kommt beim Speichern nur ein Teil an, steht das jetzt da. Die Eingaben bleiben, „Speichern“ holt den Rest nach.
+- **Mitgliederliste:** Rollen stehen unter dem Namen. Mit mehreren Rollen brach er vorher mitten im Wort um, und die Rollen liefen aus der Karte.
+- **Android, Zurück-Taste:** Wer die App über einen Link oder eine Mitteilung öffnete, landete mit der Zurück-Taste außerhalb der App. Jetzt
+  geht es auf die übergeordnete Seite, wie mit dem Pfeil oben.
+- **Android, Textfelder:** Nach dem Antippen klebte der Text am linken Rand des Feldes.
+- **Android quer:** Beim Tippen verdeckte ein Eingabefeld des Systems die ganze Seite, bei der Suche auch die Treffer.
+- **Protokoll auf Englisch:** Die Uhrzeit brach mitten in „AM“ um.
 
 ## [0.9.1] - 2026-12-29
 

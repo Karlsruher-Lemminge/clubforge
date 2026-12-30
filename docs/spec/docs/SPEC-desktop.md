@@ -18,8 +18,9 @@
 - Fenster mit der Web-Oberfläche (Desktop-Layout ab 900 px, SPEC-darstellung), Daten offline wie im Web (PowerSync, IndexedDB).
 - **Mehrere Vereine** wie in der Handy-App (SPEC-plattform § 5.2/5.3): Verein per Adresse oder Join-Link
   `org.clubforge.app://join?host=…` verbinden, wechseln, entfernen. Ohne aktiven Verein trägt die App die clubforge-Marke.
-- **Anmeldung wie in der Handy-App**: PKCE gegen den OIDC-Dienst des Vereins im **System-Browser**, Rückleitung auf
-  `org.clubforge.app:/oauth/<host>` (Deep Link), danach `POST /api/v1/auth/native/session` und Bearer-Tokens. Das
+- **Anmeldung wie in der Handy-App**: PKCE im **System-Browser**, Rückleitung auf `org.clubforge.app:/oauth/<host>` (Deep
+  Link), danach Bearer-Tokens. Stand 0.9.1: Seit 0.7.0 vermittelt die Instanz die Anmeldung, die App löst den Einmal-Code unter
+  `POST /api/v1/auth/native/redeem` ein ([SPEC-anmeldung](SPEC-anmeldung.md) § 4) statt über `/auth/native/session`. Das
   Refresh-Token liegt im Schlüsselbund des Systems (macOS Keychain, Windows Credential Manager), je Verein ein Eintrag.
 - **Systemmitteilungen** über das Push-Gateway, mit Vereinsname, Klick öffnet Verein und Ziel. Zahl der ungelesenen
   Nachrichten am Dock-Symbol (macOS) bzw. als Overlay in der Taskleiste (Windows).

@@ -88,6 +88,7 @@ genau diese Personen; ändert sich die Liste vorher, fragt die Seite neu.
 | darf diese Gruppe nicht lesen | Schritt 3; ist die Rolle auf bestimmte Gruppen begrenzt, muss diese dabei sein |
 | gibt es nicht | Adresse prüfen, nicht den Namen eintragen |
 | Untergruppe nicht lesbar | meist eine Gruppe aus einer fremden Domain: in Google entfernen |
+| zu groß | je Zuordnung höchstens 10.000 Personen und 100 Gruppen samt Untergruppen: kleinere Google-Gruppe nehmen |
 
 **Abschalten** oder Schlüssel löschen entfernt niemanden. Beim Entfernen einer Zuordnung fragt die Seite, ob die aus
 Google Aufgenommenen bleiben oder gehen. Wer bleibt, gilt danach als von Hand aufgenommen.

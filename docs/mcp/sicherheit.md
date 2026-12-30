@@ -65,12 +65,12 @@ getäuschter Assistent kann alles tun, was sein Zugang erlaubt, und Gelesenes an
   Assistenten gilt für Keys nicht.
 - **Programme auf dem eigenen Gerät** weisen sich nur dem Namen nach aus. Jedes Programm auf dem Gerät kann sich als ein zugelassenes ausgeben.
   Deshalb ist das am Anfang aus.
-- **Lesen steht nicht im Audit-Log,** nur Änderungen. Sichtbar ist, wann ein Zugang zuletzt benutzt wurde.
+- **Lesen steht nicht im Protokoll,** nur Änderungen. Sichtbar ist, wann ein Zugang zuletzt benutzt wurde.
 - **Ein Assistent kann sich irren.** Er kann einen Termin verwechseln oder Fehlendes erfinden. Weil Privates in seinen Antworten fehlt, ist eine
   Übersicht vom Assistenten nie sicher vollständig.
 
 ## Wenn etwas schiefgeht
 
 1. Unter **Ich › Zugriff für Programme** die Verbindung trennen oder den Key widerrufen. Das wirkt sofort.
-2. Den Vereins-Admins Bescheid geben. Sie sehen im Audit-Log, was über diesen Zugang geändert wurde, und können ihn ebenfalls beenden.
+2. Den Vereins-Admins Bescheid geben. Sie sehen unter **Verwaltung › Protokoll**, was über diesen Zugang geändert wurde, und können ihn ebenfalls beenden.
 3. Beim Anbieter des Assistenten Verlauf und Connector löschen, wenn dort nichts bleiben soll.

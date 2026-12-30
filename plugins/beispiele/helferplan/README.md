@@ -5,7 +5,7 @@ Wer hilft bei welcher Veranstaltung? Eine Gruppe plant ihr Jahr, trägt sich ein
 ## Einrichten
 
 1. `python3 scripts/plugin.py pack plugins/beispiele/helferplan/plugin -o helferplan.zip`, dann in clubforge unter Verwaltung › Plugins hochladen.
-2. Bei der Freigabe die Gruppe wählen, zu der der Plan gehört. Sie darf privat sein; du musst selbst Mitglied sein.
+2. Bei der Freigabe die Gruppe wählen, zu der der Plan gehört. Sie darf privat sein; dann musst du selbst Mitglied sein.
 3. Im Plan unter „Verwaltung“ die Veranstaltungen anlegen. Das können die Admins der Gruppe und die Vereins-Admins.
 
 Soll der Plan anders heißen, ändere `name` und den Titel der Seite im Manifest.

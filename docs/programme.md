@@ -5,7 +5,7 @@ Diese Seite ist umgezogen. Mitglieder können eigene Programme und Assistenten i
 
 | Du suchst … | Jetzt hier |
 |---|---|
-| Key anlegen, Rechte, wann ein Key endet | [Anmeldung und Rechte](api/anmeldung.md) |
+| Schlüssel anlegen, Rechte, wann ein Schlüssel endet | [Anmeldung und Rechte](api/anmeldung.md) |
 | Funktionen, Eingaben, Antworten, Ändern in zwei Schritten | [Persönliche API](api/persoenlich.md) |
 | Fehlercodes, Zeiten, Grenzen | [Gemeinsame Regeln](api/regeln.md) |
 | Claude und andere Assistenten verbinden | [MCP: Einrichten](mcp/einrichten.md) |

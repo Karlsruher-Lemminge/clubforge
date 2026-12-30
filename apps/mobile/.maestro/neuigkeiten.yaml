@@ -1,0 +1,69 @@
+# Neuigkeiten: lesen, reagieren, kommentieren; eine eigene für die erste Gruppe schreiben und wieder löschen. Nach kern.yaml,
+# als Person, die in einer Gruppe schreiben darf (Testverein: mia.mitglied@example.org).
+appId: ${APP_ID || "org.clubforge.app"}
+---
+- runFlow: bausteine/start.yaml
+- evalScript: ${output.id = Date.now()}
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://news"}}
+- extendedWaitUntil:
+    visible: {id: "news-[0-9a-f]{8}-.*"}
+    timeout: 20000
+- takeScreenshot: liste
+- tapOn: {id: news-new-btn}
+- extendedWaitUntil:
+    visible: {id: news-title}
+    timeout: 10000
+- tapOn: {id: "news-rudel-.*", index: 0}
+- tapOn: {id: news-title}
+- inputText: Neues ${output.id}
+# Auf dem Tablet quer bleibt über der Tastatur nur Platz für ein Feld
+- runFlow:
+    when: {notVisible: {id: news-body}}
+    commands: [hideKeyboard]
+- tapOn: {id: news-body}
+- inputText: Text der Neuigkeit
+- takeScreenshot: formular
+- hideKeyboard
+- tapOn: {id: news-submit}
+- runFlow:
+    when: {visible: {id: news-confirm-send}}
+    commands: [{tapOn: {id: news-confirm-send}}]
+- extendedWaitUntil:
+    visible: {text: ".*Neues ${output.id}.*"}
+    timeout: 20000
+- runFlow:
+    when: {notVisible: {id: news-detail}}
+    commands: [{tapOn: {text: ".*Neues ${output.id}.*"}}]
+- extendedWaitUntil:
+    visible: {id: news-detail}
+    timeout: 10000
+- scrollUntilVisible: {element: {id: "news-react-👏"}, centerElement: true}
+- tapOn: {id: "news-react-👏"}
+- extendedWaitUntil:
+    visible: {id: "news-react-👏", text: ".*1"}
+    timeout: 15000
+- scrollUntilVisible: {element: {id: news-comments}}
+- tapOn: {id: news-comments}
+- extendedWaitUntil:
+    visible: {id: composer}
+    timeout: 15000
+- tapOn: {id: composer}
+- inputText: Kommentar ${output.id}
+- tapOn: {id: send}
+- extendedWaitUntil:
+    visible: {text: ".*Kommentar ${output.id}.*"}
+    timeout: 20000
+- takeScreenshot: kommentar
+- hideKeyboard
+- tapOn: {id: back}
+- extendedWaitUntil:
+    visible: {id: news-comments}
+    timeout: 10000
+- assertVisible: {text: ".*Kommentar ${output.id}.*"}
+- scrollUntilVisible: {element: {id: news-delete}}
+- tapOn: {id: news-delete}
+- tapOn: {id: news-delete-confirm}
+- extendedWaitUntil:
+    visible: {id: "news-[0-9a-f]{8}-.*"}
+    timeout: 15000
+- assertNotVisible: {text: ".*Neues ${output.id}.*"}

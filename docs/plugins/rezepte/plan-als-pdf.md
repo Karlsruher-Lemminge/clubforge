@@ -7,6 +7,9 @@ Du übergibst Text und Tabellen, clubforge baut das PDF mit Logo, Stand und Seit
 **Verwaltung › Google Drive**. Dein Plugin kennt den Speicher nicht und bekommt keinen Zugang dazu. Ohne Google Drive funktioniert alles bis auf das
 Ablegen: Das PDF gibt es dann mit [`documents.read`](../referenz/bruecke.md#documentsread) zum Herunterladen.
 
+**Fassung:** Dokumente gibt es ab clubforge 0.9.2. Setze `min_clubforge` in deinem Plugin auf `0.9.2`, sobald euer Verein diese Fassung hat; im Beispiel steht der
+Entwicklungsstand davor.
+
 **Grundlage:** [Vorlage `web-app`](../../../plugins/vorlagen/web-app). Kopiere den Ordner und ersetze drei Dateien.
 
 Datei `clubforge-plugin.json`:

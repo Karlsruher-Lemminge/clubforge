@@ -1,0 +1,31 @@
+# Suche: Mitglied finden und öffnen, nach Gruppe filtern, Suchwort ohne Treffer. Nach kern.yaml.
+appId: ${APP_ID || "org.clubforge.app"}
+env:
+  PERSON: ${PERSON || "Tom"}
+---
+- runFlow: bausteine/start.yaml
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://search"}}
+- extendedWaitUntil:
+    visible: {id: search-input}
+    timeout: 15000
+- tapOn: {id: search-input}
+- inputText: ${PERSON}
+- extendedWaitUntil:
+    visible: {id: search-hit-person}
+    timeout: 20000
+- takeScreenshot: person
+- tapOn: {id: search-hit-person, index: 0}
+- extendedWaitUntil:
+    visible: {text: ".*${PERSON}.*"}
+    timeout: 15000
+- assertNotVisible: {id: search-input}
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://search"}}
+- extendedWaitUntil:
+    visible: {id: search-input}
+    timeout: 15000
+- tapOn: {id: search-input}
+- inputText: qzxqzxqzx
+- extendedWaitUntil:
+    visible: {id: search-empty}
+    timeout: 20000
+- takeScreenshot: nichts-gefunden

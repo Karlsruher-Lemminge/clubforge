@@ -15,8 +15,8 @@ Erster Schritt immer: `sudo -u clubforge /opt/clubforge/deploy/check.sh` und, wa
 | Installer/Update: „Image … nicht abrufbar“ | Version gibt es nicht, Registry nicht erreichbar oder Docker-Hub-Ratenlimit | Version prüfen (<https://hub.docker.com/r/clubforgeapp/clubforge/tags>); mit `--image ghcr.io/karlsruher-lemminge/clubforge` die andere Registry nehmen |
 | Web-App zeigt kurz Name/Farben von „Clubforge“ oder nie die des Vereins | Das Manifest `/.well-known/clubforge.json` fehlt oder die API läuft nicht | `check.sh` (Abschnitt Endpunkte); Name und Farben stehen in `.env` (`CLUB_*`), danach `docker compose up -d --force-recreate api` |
 | Logo oder Favicon fehlt | Die Datei liegt nicht in `deploy/branding/` oder `CLUB_LOGO`/`CLUB_FAVICON` zeigt auf einen anderen Namen | Datei nach `deploy/branding/` legen, `CLUB_LOGO=/branding/<datei>` setzen, API neu starten |
-| `api` startet nicht, Log nennt OIDC/Zitadel | Zitadel noch nicht fertig (erster Start dauert Minuten) oder Zertifikat fehlt | Warten, `check.sh --wait 600`; sonst Zertifikat-Abschnitt |
-| Anmeldung: „Kein aktives Mitglied mit dieser Adresse gefunden“ | Person ist nicht als Mitglied angelegt oder die E-Mail weicht ab | `admin.sh` bzw. `admin.sh --member` mit **derselben** Adresse (Groß-/Kleinschreibung egal) |
+| `api` startet nicht, Log nennt OIDC/Zitadel (nur mit Zitadel) | Zitadel noch nicht fertig (erster Start dauert Minuten) oder Zertifikat fehlt | Warten, `check.sh --wait 600`; sonst Zertifikat-Abschnitt |
+| Anmeldung: „Zu dieser Adresse gibt es kein aktives Mitglied“ | Person ist nicht als Mitglied angelegt oder die E-Mail weicht ab | `admin.sh` bzw. `admin.sh --member` mit **derselben** Adresse (Groß-/Kleinschreibung egal) |
 | Anmeldung: Zitadel zeigt „Benutzer nicht gefunden“ | Zitadel-Konto fehlt | `admin.sh` erneut aufrufen (legt es an, wenn nur die Datenbankzeile existiert) |
 | Handy verloren, zweiter Schritt nicht mehr möglich | – | Ersatzcode, anderer Vereins-Admin oder `admin.sh --reset-second-factor <adresse>` ([Anmeldung](anmeldung.md#zweiter-schritt-passkey-oder-code)) |
 | Passwort vergessen (nur mit Zitadel) | – | Zitadel-Verwaltung, Nutzer, „Passwort setzen“; oder Mail-Weg einrichten ([Mail](mail.md#mail-der-anmeldung-zitadel)) |
@@ -71,6 +71,9 @@ Sync-Adresse durchlassen, bei nginx mit `proxy_http_version 1.1;`, `proxy_set_he
 
 ## Hostnamen nachträglich ändern
 
+Passkeys gelten nur für die alte Adresse; danach helfen Authenticator-App oder Ersatzcodes
+([Anmeldung](anmeldung.md#zweiter-schritt-passkey-oder-code)). Was unten zu Zitadel und `LOGIN_*` steht, gilt nur mit Zitadel.
+
 Zitadel übernimmt einen neuen `LOGIN_HOST` beim nächsten Start (Setup-Schritt in `start-from-setup`). Danach gleicht
 `zitadel-bootstrap` ab, was Zitadel nur beim Anlegen setzt: Rückleitungen der Web- und der nativen App (die alten
 bleiben), den Aussteller in `oidc.json` und die Adresse der Anmeldeseite (Feature `loginV2`). Konten und Vereinsdaten
@@ -78,12 +81,12 @@ bleiben.
 
 1. Backup ziehen (`backup.sh`).
 2. DNS für die neuen Namen setzen; mit eigenem Reverse-Proxy dort die Namen und Zertifikate eintragen.
-3. Neue Namen in `.env` setzen: `APP_ORIGIN`, `SYNC_ORIGIN`, `LOGIN_ORIGIN`, `LOGIN_HOST`, mit Caddy als Zertifikatsstelle
-   auch `APP_HOST` und `SYNC_HOST`.
+3. Neue Namen in `.env` setzen: `PUBLIC_HOST` (wie der App-Name), `APP_ORIGIN`, `SYNC_ORIGIN`, `LOGIN_ORIGIN`,
+   `LOGIN_HOST`; holt Caddy die Zertifikate selbst, auch `APP_HOST` und `SYNC_HOST`.
 4. `docker compose up -d`. Im Log von `zitadel-bootstrap` stehen „Rückleitungen der App web ergänzt“, „Aussteller
    angepasst“ und „Anmeldeseite angepasst“.
-5. Prüfen: `curl https://<login-host>/.well-known/openid-configuration` nennt den neuen `issuer`, und die Anmeldung
-   über die App landet auf der neuen Anmeldeseite.
+5. Prüfen: anmelden, dazu `check.sh`. Mit Zitadel: `curl https://<login-host>/.well-known/openid-configuration` nennt den
+   neuen `issuer`, und die Anmeldung über die App landet auf der neuen Anmeldeseite.
 
 Alle melden sich danach neu an, weil die Sitzungen die alte Adresse tragen. Die native App erreicht den Verein unter der
 alten Adresse nur, solange diese auf die neue weiterleitet; sonst den Verein neu hinzufügen. Den alten App-Namen deshalb

@@ -534,7 +534,10 @@
     "subtitle": "Rollen, Zugang und Sitzungen.",
     "search": "Suchen",
     "searchPlaceholder": "Name oder E-Mail",
-    "hits": "{total} Treffer",
+    "hits": {
+      "one": "{count} Treffer",
+      "other": "{count} Treffer"
+    },
     "hitsMore": "{total} Treffer, die ersten {shown}",
     "lastLogin": "Zuletzt: {when}",
     "never": "noch nie angemeldet",

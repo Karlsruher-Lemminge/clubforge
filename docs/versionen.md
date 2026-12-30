@@ -9,8 +9,10 @@ Die Datei `VERSION` im Wurzelverzeichnis (`x.y.z`) ist die einzige Quelle. `scri
 | --- | --- |
 | `server/clubforge/_version.py` | `SERVER_VERSION`: Manifest (`server_version`), `GET /api/v1/version`, OpenAPI |
 | `server/pyproject.toml`, `server/uv.lock` | Paketversion |
-| `package.json`, `packages/core`, `apps/mobile` | Paketversionen |
+| `package.json`, `packages/core`, `apps/mobile`, `apps/desktop` | Paketversionen |
+| `apps/desktop/src-tauri/Cargo.toml`, `Cargo.lock` | Desktop-App (`tauri.conf.json` liest `apps/desktop/package.json`) |
 | `apps/mobile/app.json` | `version` der App (Anzeige „Über die App“, Stores) |
+| `README.md` | Badge und „Aktuelle Version“ |
 | `site/version.json` | Version auf der Projektwebseite (`site/publish.sh` schreibt sie beim Veröffentlichen neu aus `VERSION`) |
 
 **Im Container gibt es kein Repo.** Der Server liest die Version deshalb aus `_version.py`, das im Image steckt. Der
@@ -43,7 +45,7 @@ Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit;
 - Die App unterstützt den **Server der eigenen und der vorigen Hauptversion**. Ab 1.0 bedeutet das: App 2.x spricht mit
   Servern 1.x und 2.x. Server räumen alte Commands und Spalten erst eine Hauptversion nach ihrer Einführung ab.
 - Der Server nennt im Manifest (`/.well-known/clubforge.json`) und unter `/api/v1/version` die **`min_app_version`**
-  (`CF_MIN_APP_VERSION`, Standard 0.1.0). Ist die App älter, lehnt „Verein verbinden“ ab, und ein bereits verbundener Verein zeigt dauerhaft
+  (`CF_MIN_APP_VERSION`, mindestens aber 0.7.0 wegen der Anmeldung). Ist die App älter, lehnt „Verein verbinden“ ab, und ein bereits verbundener Verein zeigt dauerhaft
   „Bitte App aktualisieren“ (Banner, Vereinswechsel, Ich › Über die App).
 - `min_app_version` erhöht man nur, wenn der Server wirklich nicht mehr mit älteren Apps arbeiten kann, nicht bei jedem Release.
 - Eine neue App, die einen älteren Server der unterstützten Hauptversion trifft, muss mit fehlenden optionalen Feldern
@@ -91,7 +93,8 @@ Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC
 2. `scripts/set-version.sh 0.2.0` ausführen (setzt alle Stellen).
 3. `CHANGELOG.md`: den Abschnitt „Unveröffentlicht“ in `## [0.2.0] - JJJJ-MM-TT` umbenennen, einen neuen leeren
    „Unveröffentlicht“ darüber anlegen und die Vergleichslinks am Ende anpassen. Nur Nutzersicht, keine Interna.
-   Dazu oben in `server/clubforge/release_notes.json` höchstens drei kurze Sätze je Sprache für „Was ist neu“ in der App.
+   Dazu oben in `server/clubforge/release_notes.json` höchstens drei kurze Sätze je Sprache für „Was ist neu“ in der App
+   (`check-version.sh` verlangt dort einen Eintrag für die Version).
 4. `scripts/site-versionen.py` ausführen (Versionsseite und Feed der Projektwebseite unter `site/versionen/` aus dem
    CHANGELOG, eingecheckt), dann `scripts/check-version.sh` (prüft auch, dass die Versionsseite aktuell ist) und
    `scripts/changelog-section.sh 0.2.0` lokal prüfen.
@@ -103,10 +106,12 @@ Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC
 8. Der Workflow `release.yml` prüft Tag, `VERSION` und CHANGELOG, baut **ein Image** (Server, Web-App, Betriebsdateien) für
    `linux/amd64` und `linux/arm64` und schiebt es nach GHCR (`ghcr.io/karlsruher-lemminge/clubforge`) und Docker Hub
    (`docker.io/clubforgeapp/clubforge`) mit den Tags `0.2.0`, `0.2` und `latest` (`latest` nur für Releases, nicht für
-   Vorabversionen), prüft das veröffentlichte Image, aktualisiert die Beschreibung bei Docker Hub aus `deploy/DOCKERHUB.md` und legt das
+   Vorabversionen), dazu das Video-Image als `0.2.0-video`, signiert beide (cosign), prüft die veröffentlichten
+   Images, aktualisiert die Beschreibung bei Docker Hub aus `deploy/DOCKERHUB.md` und legt das
    GitHub-Release mit dem CHANGELOG-Abschnitt und `install.sh` samt Prüfsumme an.
-9. Webseite aktualisieren: `site/publish.sh` (legt auch `install.sh` und `install.sh.sha256` auf der Seite ab). Native Apps:
-   `eas build` (Profil siehe `apps/mobile/eas.json`) und Store-Einreichung ([App Store](app-store.md)).
+9. Webseite aktualisieren: `site/publish.sh` (legt auch `install.sh` und `install.sh.sha256` auf der Seite ab). iOS-App:
+   `apps/mobile/scripts/testflight.sh` und Store-Einreichung ([App Store](app-store.md)). `apps/mobile/eas.json` hat nur ein
+   Profil für interne Test-Builds. Windows-Installer: Artefakt aus `desktop.yml` von Hand ans Release hängen.
 10. Vereine aktualisieren ihren Server mit `deploy/update.sh` (siehe Betriebshandbuch, [Updates](betrieb/updates.md)).
 
 ### Testinstanz zwischen zwei Releases
@@ -122,8 +127,8 @@ das Image lokal (für die Architektur des Hosts, ohne Emulation, wenn sie gleich
   `clubforgeapp`, Benutzername über Secret oder Variable `DOCKERHUB_USERNAME`, Standard `clubforgeapp`)
   im Environment `release` des Repos, nicht als Repository-Secret: Das Environment nimmt nur Tags `v*` an, und die legt
   per Ruleset nur an, wer Admin ist. `main` ist durch Branch-Schutz gesichert.
-  Zum Pushen genügt „Read & Write“; die Beschreibung (README) zu ändern verlangt „Read, Write, Delete“. Das Token deshalb mit dieser
-  Berechtigung anlegen, oder der Job `dockerhub-readme` schlägt fehl (die Images sind dann trotzdem veröffentlicht).
+  Dafür genügt „Read & Write“. Die Beschreibung (README) zu ändern verlangt „Read, Write, Delete“: dafür ein zweites Token als
+  `DOCKERHUB_README_TOKEN` im selben Environment. Fehlt es, bleibt die Beschreibung unverändert, das Release läuft durch.
 - **GHCR**: Das Paket entsteht beim ersten Push und ist zunächst **privat**. Unter Pakete › clubforge › Paket-Einstellungen auf
   „öffentlich“ stellen (Oberfläche, nicht per Workflow möglich). Solange das Paket privat ist, können Vereinsserver nur von
   Docker Hub ziehen.

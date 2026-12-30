@@ -102,6 +102,8 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `upload_busy` | 503 | `offline` | „Das Hochladen hat zu lange gedauert, bitte noch einmal versuchen“, „Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen“ |
 <!-- Ende erzeugt -->
 
+[`documents.put`](bruecke.md#documentsput) meldet außerdem `rejected` mit `document_too_large` und `too_many_documents`.
+
 Nicht aufgeführt sind allgemeine Störungen: ohne Verbindung und bei Status 502 bis 504 kommt `offline`, bei 429 `rate_limited`.
 
 ## REST-API des Dienstes
@@ -166,7 +168,7 @@ Passt eine Anfrage schon in der Form nicht, etwa bei einer kaputten UUID, kommt 
 { "status": 422, "code": "invalid_record", "detail": "Der Baustein passt nicht zu seinem Schema", "issues": [{ "path": "/title", "message": "Dieses Feld ist Pflicht" }] }
 ```
 
-Im [Chat](dienst.md#im-kanal-einer-gruppe-schreiben) kommt außerdem `429 chat_limit`, wenn das Kontingent erschöpft ist.
+Im [Chat](dienst.md#im-kanal-einer-gruppe-schreiben) kommt außerdem `429 chat_limit`, wenn das Kontingent erschöpft ist, und `422 blocked_word`, wenn der Wortfilter anschlägt. `GET /attendance` und `GET /news` antworten mit `403 module_disabled`, wenn ihr Modul aus ist.
 
 Wiederhole nur bei `429` (nach `Retry-After`) und bei `5xx`; alles andere scheitert beim nächsten Mal genauso.
 

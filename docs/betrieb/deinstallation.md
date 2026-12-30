@@ -1,7 +1,8 @@
 # Deinstallation
 
-Vor dem Abbau entscheiden, **was bleiben muss**: Mitgliederdaten, Chats, Termine. Es gibt keinen Export-Knopf in der App; die
-Sicherung des Vereins ist ein Backup (verschlüsselt, mit dem Schlüssel aus dem Passwortmanager lesbar).
+Vor dem Abbau entscheiden, **was bleiben muss**: Mitgliederdaten, Chats, Termine. Die App exportiert nur die Daten
+einzelner Personen (Ich › Meine Daten herunterladen), nicht die des ganzen Vereins; dessen Sicherung ist ein Backup
+(verschlüsselt, mit dem Schlüssel aus dem Passwortmanager lesbar).
 
 ## 1. Letztes Backup und Aufbewahrung
 
@@ -18,12 +19,14 @@ Schlüssel gelöscht wird.
 
 ```bash
 cd /opt/clubforge/deploy
+./plugin.sh list                              # Dienste von Plugins laufen eigenständig, jeden zuerst entfernen:
+# ./plugin.sh remove <id> --delete-data
 docker compose down -v --remove-orphans       # stoppt alles und LÖSCHT die Volumes (Datenbank, Schlüssel, Zertifikate)
 docker image rm $(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '/clubforge:|^clubforge:') 2>/dev/null
 sudo systemctl disable --now clubforge-backup.timer
 sudo rm -f /etc/systemd/system/clubforge-backup.{service,timer} && sudo systemctl daemon-reload
 sudo rm -rf /opt/clubforge /var/backups/clubforge /root/clubforge-src /root/install.sh /root/install.sh.sha256 /root/clubforge-install.sh \
-  /root/clubforge-backup-key.txt /var/log/clubforge-install.log
+  /root/clubforge-backup-key.txt /root/clubforge-erste-anmeldung.txt /var/log/clubforge-install.log
 sudo userdel -r clubforge
 ```
 
@@ -38,7 +41,7 @@ Firewall und Automatik-Updates des Servers bleiben gesetzt; sie schaden nicht. W
 - **Von Hand angelegt**: Server in der Konsole löschen. Danach prüfen, ob **feste IP-Adressen**, **Volumes**, **Snapshots** und
   **Server-Backups** des Anbieters mit gelöscht sind (sie laufen sonst weiter und kosten).
 - **Backup-Kopien** im Objektspeicher löschen (Bucket leeren und löschen), wenn sie nicht mehr gebraucht werden.
-- **DNS-Einträge** `app.`, `sync.`, `login.` entfernen, damit sie nicht auf eine fremd vergebene IP zeigen.
+- **DNS-Einträge** `app.`, `sync.` und mit Zitadel `login.` entfernen, damit sie nicht auf eine fremd vergebene IP zeigen.
 - **Mailkonto/Zugang** für den Versand widerrufen, **Zugangsdaten** (Objektspeicher, API-Token) löschen.
 - **Domain/DNS**, **Überwachung** (Uptime-Check) und **Passwortmanager**-Einträge aufräumen.
 

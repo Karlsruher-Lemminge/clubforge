@@ -33,6 +33,8 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `invalid_url` | Adresse ohne `https`, mit anderem Port oder nicht öffentlich | öffentliche `https`-Adresse auf Port 443 |
 | `own_host` | der Dienst soll unter der Adresse von clubforge laufen | eigene Adresse nehmen, etwa `dienst.example.org`, oder `"mode": "proxied"` für einen [Container daneben](betrieb.md#dienst-neben-clubforge) |
 | `scope_required` | ein Pflichtrecht ist abgewählt | erteilen oder das Plugin nicht nutzen |
+| `private_group_required` | das Plugin gehört zu einer einzelnen Gruppe, und keine ist gewählt | unter **Für wen ist es?** wählen. Fehlt eine private Gruppe, bist du dort nicht Mitglied |
+| `private_group_used` | Wechsel der Gruppe, obwohl es dort schon Daten gibt | Gruppe behalten, oder das Plugin entfernen und neu installieren; die Daten sind dann weg |
 | `scope_conflict` | zwei Rechte dürfen nicht zusammen erteilt werden | eines weglassen |
 | `restriction_required` | ein erteiltes Recht gibt es nur mit Auswahl von Gruppen | **Nur für ausgewählte Gruppen** |
 | `form_restricted` | öffentliches Formular an einem Plugin, das nur für Gruppen gilt | **Im ganzen Verein** wählen |
@@ -73,6 +75,8 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `rejected` mit `blocked_word` | Wortfilter des Vereins | Text ändern lassen |
 | `rejected` mit `muted`, `rules_not_accepted` | Schreibsperre; Verhaltensregeln nicht bestätigt | die Person klärt das in clubforge |
 | `rejected` mit `limit_reached` | eine [Grenze](referenz/sammlungen.md#grenzen) der Sammlung ist erreicht; `details.limit` nennt sie | der Person sagen, dass nichts mehr frei ist. Kommt es sofort: Einstellung auf 0, oder der Datensatz mit der Zahl fehlt |
+| `rejected` mit `document_too_large`, `too_many_documents` | mehr als 300 KB je Dokument oder 200 Dokumente | Plan aufteilen; denselben `key` wiederverwenden, siehe [Plan als PDF ablegen](rezepte/plan-als-pdf.md#grenzen) |
+| `documents.put` liefert `state: "off"` | Modul Google Drive aus, kein Konto verbunden oder kein Ordner gewählt | **Verwaltung › Google Drive**; das PDF gibt es trotzdem mit `documents.read` |
 | `quota_exceeded` | Plugin, Person oder Besitzer hat zu viele Einträge | Altes löschen; ein Eintrag statt vieler kleiner |
 | `rate_limited`, `busy` | zu viele Aufrufe; schon ein Dialog offen | langsamer; Aufrufe nacheinander |
 | `invalid_params` | Parameter falsch, etwa Zeit ohne Zeitzone | `toISOString()`; Typen in [`clubforge-plugin.d.ts`](sdk/clubforge-plugin.d.ts) |

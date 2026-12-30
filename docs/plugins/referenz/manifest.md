@@ -72,9 +72,9 @@ Nimm die höchste Version aus dieser Tabelle, die du brauchst. Ältere Server le
 | `0.8.6` | Dateien (`files`), `public_forms` |
 | `0.8.7` | Formulare und Tabellen in der App, `stats:read`, `stats:pseudonymous`, `chat:write`, `mode: proxied` |
 | `0.8.9` | `members:sync`; `chat:mentions`, denn vorher kam `BotMentioned` nie an |
-| `0.8.19` | `private_group` |
-| `0.9.2` | `documents`, `documents:write` und die Methoden dazu |
+| `0.8.19` | `private_group` und `link` |
 | `0.9.0` | `checks` mit `members:checks` und `members.check`, `ui.share` |
+| `0.9.2` | `documents`, `documents:write` und die Methoden dazu |
 
 ## Text
 
@@ -166,7 +166,7 @@ Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App. Die Apps für iOS, Andro
 
 ### ExternalPage
 
-`kind: link` zeigt die Adresse als Knopf und öffnet sie im Browser. `kind: external_app` ist noch nicht verfügbar.
+`kind: link` öffnet die Adresse im Browser: aus dem Menü sofort, unter der eigenen Adresse der Seite über einen Knopf. `kind: external_app` ist noch nicht verfügbar.
 
 <!-- erzeugt: manifest ExternalPage -->
 | Feld | Pflicht | Wert | Bedeutung |
@@ -179,7 +179,7 @@ Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App. Die Apps für iOS, Andro
 
 ### BlocksPage
 
-Formulare, Tabellen und feste Karten untereinander, in allen Apps und auch offline. Eine Tabelle zeigt hier alles, was die Person lesen darf. Ein Formular, dessen Sammlung an einer Gruppe oder einem Termin hängt, erscheint nur mit [`?target=<ID>`](bruecke.md).
+Formulare, Tabellen und feste Karten untereinander, in allen Apps und auch offline. Eine Tabelle zeigt hier alles, was die Person lesen darf, mit `?target=<ID>` nur die Einträge an diesem Objekt. Ein Formular, dessen Sammlung an einer Gruppe oder einem Termin hängt, erscheint nur mit [`?target=<ID>`](bruecke.md).
 
 <!-- erzeugt: manifest BlocksPage -->
 | Feld | Pflicht | Wert | Bedeutung |
@@ -229,7 +229,7 @@ Für `settings` und Formularfelder mit Auswahl.
 | `egress_hosts` | nein | Liste aus Hostname, höchstens 10 | nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei |
 <!-- Ende erzeugt -->
 
-Adressen brauchen `https`, einen öffentlichen Namen und Port 443, ohne Zugangsdaten. IP-Adressen und Namen auf `.local`, `.internal` oder `.localhost` lehnt der Prüfer ab.
+Adressen brauchen `https` und Port 443, ohne Zugangsdaten. Bei `egress_hosts` und `connect_hosts` lehnt der Prüfer außerdem IP-Adressen und Namen auf `.local`, `.internal` oder `.localhost` ab. Die `url` des Dienstes prüft clubforge darauf erst bei der Freigabe: Sie muss öffentlich erreichbar sein, höchstens 500 Zeichen haben, kein `?` enthalten (`invalid_url`) und darf nicht die Adresse von clubforge selbst sein (`own_host`).
 
 ## AssistantTool
 
@@ -386,7 +386,7 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 **Namen**
 
 - `id`, Namen und Herausgeber dürfen nicht nach clubforge selbst klingen, auch nicht mit ähnlich aussehenden Zeichen.
-- Jede `id` einer Seite, eines Blocks, einer Rolle und jeder `key` einer Einstellung ist in ihrer Liste eindeutig.
+- Jede `id` ist in ihrer Liste eindeutig, ebenso jeder `key` einer Einstellung.
 - Vergeben und nicht erlaubt:
 
 <!-- erzeugt: reserviert -->
@@ -412,7 +412,18 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 **Dokumente**
 
 - `documents` und das Recht `documents:write` gehören zusammen und brauchen ein Web-Paket und `identity: required`.
-- Unter `read` und `write` stehen nur `viewers` und Rollen aus `roles`.
+- Unter `read` und `write` stehen nur `viewers`, Rollen aus `roles` und `role:club_admin`.
+
+**Bedingungen zu Alter und Geschlecht**
+
+- `checks` und das Recht `members:checks` gehören zusammen.
+- `min_age` liegt nicht über `max_age`.
+
+**`private_group`**
+
+- Nicht zusammen mit `identity: none`, `service`, `public_forms`, `tools` und `stats`.
+- Als Rechte gehen nur `identity:name`, `members:checks` und `documents:write`.
+- Jede Sammlung hat `owner: "rudel"` und kein `sync: true`.
 
 **`identity: none`**
 
@@ -429,7 +440,9 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 - `editors` gibt es nur bei `owner` `rudel`, `event` und `occurrence`.
 - `plugin` in `read` oder `write` braucht einen Dienst.
 - `sync: true` geht nur mit genau `"read": ["viewers"]` und ohne Dateien.
+- `files` steht genau dann da, wenn das Schema ein Feld mit `format: file` hat.
 - Felder in `limits` sind Pflichtfelder mit einem einzelnen Wert: [Grenzen](sammlungen.md#grenzen).
+- `link` geht nur mit `private_group`. Welche Felder es verlangt, steht unter [Verknüpfte Sammlungen](sammlungen.md#verknüpfte-sammlungen).
 
 **Werkzeuge**
 
@@ -443,12 +456,16 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 **Dienst und Hosts**
 
 - `webhooks` braucht einen Dienst und das Recht zum Ereignis, `schedule` braucht einen Dienst.
+- Im Zeitplan steht `weekday` genau bei `every: week` und `day` genau bei `every: month`.
 - `connect_hosts` braucht ein Web-Paket, also eine Seite mit `kind: app`.
 - `url` gibt es nur bei `mode: external`, `egress_hosts` nur bei `proxied`.
 
 **Blöcke und Stellen**
 
 - Ein Formular nennt alle Pflichtfelder der Sammlung, und jede Art passt zum Typ: `date` zu `format: date`, `member` zu `format: uuid`, `select` nur mit Werten, die das Schema erlaubt.
+- Eine Tabelle hat keine Spalten mit Dateien.
+- `nav.sidebar`, `nav.more` und `admin.page` nehmen eine Seite auf (`page`), alle anderen Stellen einen Block (`block`), `event.form` nur ein Formular.
+- Der Link einer Karte nennt genau eines von `page` und `url`.
 - Hängt ein Block an einer Stelle, muss `owner` seiner Sammlung zu dieser [Stelle](stellen-und-bloecke.md#stellen) passen.
 
 ## Aufbau des ZIP

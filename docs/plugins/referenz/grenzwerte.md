@@ -125,4 +125,28 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 - **„An derselben Stelle“** meint denselben Besitzer: Am selben Termin, an derselben Gruppe, an derselben Person oder am Verein liegen höchstens 50, alle Sammlungen mit `sync: true` und alle Karten des Plugins **zusammengezählt**, nicht 50 je Sammlung. Eine vereinsweite Liste mit `sync: true` ist also bei 50 Einträgen voll.
 - **„Gelöschtes zählt noch mit“** betrifft nur Datensätze mit `sync: true`, die Mitglieder gelöscht haben: Sie belegen 30 Tage lang weiter Platz je Plugin und je Person, an ihrem Besitzer aber nicht mehr. Bei `sync: false` ist der Platz sofort frei.
 
+### Dokumente
+
+| Was | Grenze |
+|---|---|
+| Dokumente je Plugin | 200 |
+| Größe von `content` als JSON | 300.000 Bytes |
+
+### Zusagen und Anwesenheit
+
+| Was | Grenze |
+|---|---|
+| Zeitraum je Anfrage | 62 Tage |
+| Einträge je Antwort | 500 |
+
+### Eigene Termine des Dienstes
+
+| Was | Grenze |
+|---|---|
+| Schreiben | 60 in einer Minute |
+| Neue Termine | 200 am Tag |
+| Künftige Termine | 500 |
+
+Was ein Dienst darüber hinaus beachten muss, steht unter [Eigene Termine pflegen](../../api/integration.md#eigene-termine-pflegen).
+
 Grenzen einzelner Felder stehen beim [Manifest](manifest.md), bei den Methoden der [Brücke](bruecke.md) und bei den [Bausteinen](stellen-und-bloecke.md#anzeige-bausteine-des-dienstes).

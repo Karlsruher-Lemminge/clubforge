@@ -35,7 +35,36 @@ test('Mitglieder: Ansprechpersonen, Zeichen, Rollenblatt und Filter', async ({ b
   await p.getByTestId('dir-filter-rolle-club_admin').click();
   await expect(p.getByTestId(`dir-member-${ada}`).getByTestId('dir-club-admin')).toBeVisible({ timeout: 30_000 });
   await expect(p.getByTestId(`dir-member-${tom}`)).toHaveCount(0);
+  // Rollen stehen unter dem Namen und lassen ihm die ganze Breite
+  const row = p.getByTestId(`dir-member-${ada}`);
+  const [name, roles] = [await row.getByTestId('dir-name').boundingBox(), await row.getByTestId('dir-roles').boundingBox()];
+  expect(roles!.y).toBeGreaterThanOrEqual(name!.y + name!.height);
   await expectLayout(p, 'Verzeichnis nach Vereins-Admins');
+  await mia.ctx.close();
+});
+
+test('Ich: eigene Rollen und Vereins-Admin auf der Karte', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const p = ada.page;
+  await p.goto('/profile');
+  const card = p.getByTestId('profile-card');
+  await expect(card.getByTestId('my-club-admin')).toHaveText('Vereins-Admin', { timeout: 60_000 });
+  await expectLayout(p, 'Ich mit Rollen');
+  await card.getByTestId('my-role').filter({ hasText: 'Vorstand' }).click();
+  await expect(p.getByTestId('role-sheet')).toBeVisible();
+  await p.getByTestId('role-sheet-close').click();
+  await expect(p.getByTestId('role-sheet')).toHaveCount(0);
+  await ada.ctx.close();
+
+  // ohne Rolle und Recht steht nichts da
+  const [none] = await ownerSql<{ n: string }>(
+    `SELECT count(*) AS n FROM member m WHERE m.email = $1 AND (m.is_club_admin OR EXISTS (SELECT 1 FROM member_role r WHERE r.member_id = m.id))`, [PERSONAS.mia]);
+  expect(Number(none.n)).toBe(0);
+  const mia = await openApp(browser, 'mia');
+  await mia.page.goto('/profile');
+  await expect(mia.page.getByTestId('profile-me-name')).not.toHaveText('', { timeout: 60_000 });
+  await expect(mia.page.getByTestId('my-role')).toHaveCount(0);
+  await expect(mia.page.getByTestId('my-club-admin')).toHaveCount(0);
   await mia.ctx.close();
 });
 

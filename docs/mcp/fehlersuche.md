@@ -29,8 +29,9 @@ curl -i https://verein.example.org/mcp \
 | **Assistent nicht erreichbar** | Der Server von clubforge konnte die Angaben des Assistenten nicht abrufen | später noch einmal; Betrieb: ausgehend `https` erlauben |
 | **Das hat nicht geklappt**, **Verbindung abgelehnt** | Die Anfrage des Assistenten ist fehlerhaft, oder er will an eine fremde Adresse zurück | beim Assistenten neu starten; bleibt es, liegt der Fehler dort |
 | **Zu viele Verbindungen** | Schon 10 Assistenten verbunden | einen trennen |
-| **Seite nicht mehr gültig**, **Schon bestätigt** | Die Seite ist älter als 10 Minuten, oder sie wurde schon benutzt | beim Assistenten neu starten |
+| **Seite nicht mehr gültig**, **Schon bestätigt** | Die Seite ist älter als 10 Minuten, deine Anmeldung hat sich geändert, oder sie wurde schon benutzt | beim Assistenten neu starten |
 | **Zu viele Versuche** | Zu oft in kurzer Zeit | ein paar Minuten warten |
+| **Fast geschafft** | Du bist angemeldet, aber die Anfrage des Assistenten ist inzwischen verfallen | beim Assistenten neu starten |
 | **Kein Zugang** | Dein App-Konto ist gesperrt oder gelöscht | Vereins-Admins fragen |
 
 **clubforge fragt immer wieder nach der Anmeldung:** Dein Anmeldeweg meldet, dass du dich dort schon vor längerer Zeit angemeldet hast. Melde
