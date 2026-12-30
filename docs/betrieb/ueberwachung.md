@@ -13,12 +13,16 @@ Prüft und bewertet mit `OK`, `WARNUNG` oder `FEHLER`:
 
 | Abschnitt | Prüft |
 |---|---|
-| Dienste | Laufen alle Container; waren `migrate` und `zitadel-bootstrap` erfolgreich |
+| Image und Version | Welches Image eingetragen ist und welches läuft |
+| Dienste | Laufen alle Container, auch die von Plugins; waren die einmaligen Läufe erfolgreich (`migrate`, mit Zitadel auch `prepare`, `zitadel-init`, `zitadel-bootstrap`) |
 | DNS | Zeigen alle Namen auf diesen Server (A und AAAA) |
 | Zertifikat | Gültig, vertrauenswürdig, Name passt, Restlaufzeit (Warnung unter 21, Fehler unter 7 Tagen) |
-| Endpunkte | App, `/api/v1/readyz`, Instanz-Manifest `/.well-known/clubforge.json`, Version, Sync, Anmeldung, OIDC-Aussteller; Port 80 leitet um |
-| Backup | Schlüssel eingetragen, letztes erfolgreiches Backup jünger als 36 Stunden, Schlüsseldatei vom Installer noch da |
-| Platte | Belegung des Wurzeldateisystems (Warnung ab 85 %, Fehler ab 95 %) |
+| Endpunkte | App, `/api/v1/readyz`, Instanz-Manifest `/.well-known/clubforge.json`, Version, Sync samt aktiver Sync-Konfiguration, mindestens ein nutzbarer Anmeldeweg; mit Zitadel Anmeldeseite und OIDC-Aussteller; Port 80 leitet um |
+| Backup | Schlüssel eingetragen, letztes erfolgreiches Backup jünger als 36 Stunden, Daten der Plugin-Dienste enthalten, Sync-Speicher in den letzten 72 Stunden verdichtet, Schlüsseldatei vom Installer noch da |
+| Anhänge | Testobjekt schreiben, lesen, löschen; `pdfrender` und, falls eingerichtet, `video` antworten |
+| Karten | Kacheldatei erreichbar, wenn eine Region geladen ist |
+| Semantische Suche | Dienst rechnet, Zahl der Einträge ohne Vektor, wenn eingerichtet |
+| Platte | Belegung des Wurzeldateisystems (Warnung ab 85 %, Fehler ab 95 %), Datenmenge der Plugin-Dienste |
 
 Der Exit-Code ist 0 bei Erfolg (Warnungen erlaubt) und 1 bei mindestens einem Fehler, taugt also für Skripte. Mit
 `--wait 300` wartet die Prüfung bis zu fünf Minuten auf die Erreichbarkeit (nach Start oder Neustart).
@@ -47,11 +51,12 @@ Der Exit-Code ist 0 bei Erfolg (Warnungen erlaubt) und 1 bei mindestens einem Fe
 ```bash
 cd /opt/clubforge/deploy
 docker compose ps                         # Zustand der Dienste
-docker compose logs -f --tail=100 api     # API (auch: worker, caddy, powersync, zitadel-api, zitadel-login)
+docker compose logs -f --tail=100 api     # API (auch: worker, caddy, powersync, mit Zitadel zitadel-api, zitadel-login)
 docker compose logs --since 1h caddy      # Zertifikate und Zugriffe
 ```
 
-Docker rotiert die Container-Logs (10 MB, 5 Dateien je Dienst; vom Installer eingestellt). Das System-Journal:
+Docker rotiert die Container-Logs (10 MB, 5 Dateien je Dienst), wenn der Installer Docker eingerichtet hat; sonst selbst in
+`/etc/docker/daemon.json` einstellen. Das System-Journal:
 `journalctl -u docker -u clubforge-backup.service`.
 
 ## Kapazität

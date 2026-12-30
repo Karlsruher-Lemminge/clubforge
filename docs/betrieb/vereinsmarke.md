@@ -2,8 +2,8 @@
 
 Dasselbe clubforge-Image passt für jeden Verein. Name, Logo, Farben und Begriffe stehen nicht im Image, sondern in
 `deploy/.env` und in `deploy/branding/`. Der Server veröffentlicht sie im Instanz-Manifest
-(`/.well-known/clubforge.json`); die Web-App und die native App lesen sie von dort, und die Anmeldeseite (Zitadel) bekommt
-dieselben Farben und Logos. Auch die Mails tragen Name, Logo und Farben des Vereins; das Logo steckt in der Mail, sie lädt
+(`/.well-known/clubforge.json`); die Web-App und die native App lesen sie von dort, und mit Zitadel bekommt dessen
+Anmeldeseite dieselben Farben und Logos. Auch die Mails tragen Name, Logo und Farben des Vereins; das Logo steckt in der Mail, sie lädt
 nichts nach. Ihr müsst nichts bauen.
 
 Ohne Angaben gilt der Name „Clubforge“ mit dem clubforge-Logo und den Standardfarben; Mails kommen von
@@ -60,23 +60,27 @@ sudo -u clubforge /opt/clubforge/deploy/branding.sh --club "Sportfreunde Muster"
   --logo ./neues-logo-weiss.svg --primary '#b3541e' --dark '#3a1d0b' --accent '#f2b27a'
 ```
 
-`branding.sh` schreibt `deploy/.env`, legt die Dateien unter `deploy/branding/` ab und startet nur API, Worker und die
-Anmeldeseite neu (dauert wenige Sekunden). Nur angegebene Werte ändern sich: ein neues Logo für dunklen Grund (`--logo`) lässt das für hellen Grund (`--logo-light`, Anmeldeseite im hellen Modus) unverändert, beide neu angeben, wenn der Verein wechselt. Mit `--no-apply` schreibt es nur, ohne
-neu zu starten. Geräte holen das Manifest beim nächsten Start; der Browser darf es bis zu 5 Minuten zwischenspeichern.
+`branding.sh` schreibt `deploy/.env`, legt die Dateien unter `deploy/branding/` ab und startet nur API, Worker und, falls
+vorhanden, die Anmeldeseite von Zitadel neu (dauert wenige Sekunden). Nur angegebene Werte ändern sich: Ein neues Logo
+für dunklen Grund (`--logo`) lässt das für hellen Grund (`--logo-light`) unverändert; wechselt der Verein, beide angeben.
+Mit `--no-apply` schreibt es nur, ohne neu zu starten. Geräte holen das Manifest beim nächsten Start; der
+Browser darf es bis zu 5 Minuten zwischenspeichern.
 Updates (`update.sh`) lassen `.env` und eigene Dateien in `deploy/branding/` unberührt.
 
-Von Hand geht es auch: die `CLUB_*`-Werte in `deploy/.env` ändern (`CLUB_NAME`, `CLUB_LOGO`, `CLUB_LOGO_LIGHT`,
-`CLUB_FAVICON`, `CLUB_PRIMARY`, `CLUB_DARK`, `CLUB_ACCENT`, `CLUB_SIGNAL`, `CLUB_GROUP_*`), dann
-`docker compose up -d --force-recreate api worker` und `docker compose run --rm zitadel-bootstrap && docker compose restart zitadel-login`.
+Von Hand geht es auch: die `CLUB_*`-Werte in `deploy/.env` ändern (`CLUB_NAME`, `CLUB_SHORT_NAME`, `CLUB_LOGO`, `CLUB_LOGO_LIGHT`,
+`CLUB_FAVICON`, `CLUB_PRIMARY`, `CLUB_PRIMARY_DARK`, `CLUB_DARK`, `CLUB_ACCENT`, `CLUB_SIGNAL`, `CLUB_GROUP_*`), dann
+`docker compose up -d --force-recreate api worker` und mit Zitadel
+`docker compose run --rm zitadel-bootstrap && docker compose restart zitadel-login`.
 Feinere Einstellungen der Anmeldeseite (`BRAND_*`, eigene Schrift) stehen als Kommentar in der `.env`; sie haben Vorrang vor den
-`CLUB_*`-Werten.
+`CLUB_*`-Werten. Schriftpaar, Farbschema und eine eigene Schrift der App (`CLUB_FONT`, `CLUB_SCHEME`, `CLUB_CUSTOM_FONT_*`)
+erklären die Kommentare in der `.env`.
 
 ## In der App ändern (Verwaltung)
 
-Vereins-Admins ändern Name, Kurzname, Farben, Logos (PNG, JPEG, WebP, ICO oder ein einfaches SVG, höchstens 512 KB) und
-die Begriffe auch in der App unter **Verwaltung › Verein** (im Web in der Seitenleiste, in der App unter Verein), auf den
-Reitern „Name und Farben“, „Logo und Schrift“ und „Begriffe“. Ein neues Logo gilt sofort, alles andere mit „Speichern“ unten. Die
-Werte liegen in der Datenbank und gehen der `.env` vor; „Zurücksetzen“ dort lässt wieder die `.env` gelten. Web und App
+Vereins-Admins ändern Name, Kurzname, Farben, Schrift, Farbschema, Logos (PNG, JPEG, WebP, ICO oder ein einfaches SVG,
+höchstens 512 KB) und die Begriffe auch in der App unter **Verwaltung › Verein und Marke** (Verwaltung: im Web in der Seitenleiste, in der App
+unter Verein), auf den Reitern „Name und Farben“, „Logo und Schrift“ und „Begriffe“. Ein neues Logo gilt
+sofort, alles andere mit „Speichern“ unten. Die Werte liegen in der Datenbank und gehen der `.env` vor; „Auf Startwerte zurücksetzen“ lässt wieder die `.env` gelten. Web und App
 übernehmen sie beim nächsten Laden des Manifests. Die Anmeldeseite setzt der Worker gleich mit (Farben, Logos, Icon;
 ein SVG oder ICO aus der Verwaltung nur in der App); was in der Verwaltung fehlt, kommt aus `CLUB_*` und `deploy/branding/`. Die Anmeldeseite
 hält ihre Gestaltung bis zu etwa einer Stunde zwischengespeichert; sofort sichtbar wird die
