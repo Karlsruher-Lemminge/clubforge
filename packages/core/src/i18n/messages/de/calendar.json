@@ -358,6 +358,8 @@
     "footer": "Vorschauen anderer {groups} stehen im Kalender mit „Vorschau“. Du kannst sie dort unter den Terminen ausblenden."
   },
   "form": {
+    "draftBack": "Weiter mit deinem Entwurf ({when})",
+    "draftRestart": "Neu beginnen",
     "what": "Was steht an?",
     "templates": "Wie ein früherer Termin von dir",
     "descriptionHint": "Was sollen alle wissen? Zum Beispiel Material oder Treffpunkt.",

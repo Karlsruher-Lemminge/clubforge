@@ -257,7 +257,7 @@ const conversation_participant = new Table(
 /** Eigene Blockaden (F-CHAT-06 AK3) */
 const member_block = new Table({ member_id: column.text, blocked_member_id: column.text, created_at: column.text }, { indexes: { blocked: ['blocked_member_id'] } });
 
-/** Lokal: Entwurf je Unterhaltung (F-CHAT-03 AK11); die ID ist die der Unterhaltung. */
+/** Lokal: Entwurf je Unterhaltung (F-CHAT-03 AK11); die ID ist die der Unterhaltung. Ein neuer Termin liegt unter `event-new`. */
 const draft = new Table({ body: column.text, updated_at: column.text }, { localOnly: true });
 
 const message = new Table(

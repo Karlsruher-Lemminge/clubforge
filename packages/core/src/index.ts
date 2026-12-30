@@ -22,6 +22,7 @@ export * from './connector';
 export * from './diag-events';
 export * from './diag-log';
 export * from './draft';
+export * from './event-draft';
 export * from './extensions';
 export * from './file-name';
 export * from './format';
