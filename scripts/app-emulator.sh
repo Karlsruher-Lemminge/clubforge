@@ -50,16 +50,26 @@ grep -qx "$avd" <<<"$(emulator -list-avds)" || echo no | avdmanager create avd -
 
 log="${TMPDIR:-/tmp}/$avd.log"
 start=$SECONDS
-# Ohne Snapshot: Jeder Start beginnt gleich. nohup, damit er das Schließen des Terminals überlebt. Deutsch, weil die App
-# beim ersten Anmelden die Gerätesprache übernimmt und die Testpersonen sonst danach auf Englisch stehen
+# Ohne Snapshot: Jeder Start beginnt gleich. nohup, damit er das Schließen des Terminals überlebt.
 nohup emulator -avd "$avd" -port "$port" -no-window -no-audio -no-boot-anim -no-snapshot -writable-system \
-	-gpu "$gpu" -memory 2048 -cores 2 -change-locale de-DE >"$log" 2>&1 </dev/null &
+	-gpu "$gpu" -memory 2048 -cores 2 >"$log" 2>&1 </dev/null &
 pid=$!
-until [ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
-	kill -0 "$pid" 2>/dev/null || { tail -n 20 "$log" >&2; die "Emulator beendet sich, Protokoll: $log"; }
-	[ $((SECONDS - start)) -lt 300 ] || die "Emulator nach 5 Minuten nicht bereit, Protokoll: $log"
-	sleep 2
-done
+booted() {
+	until [ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+		kill -0 "$pid" 2>/dev/null || { tail -n 20 "$log" >&2; die "Emulator beendet sich, Protokoll: $log"; }
+		[ $((SECONDS - start)) -lt 300 ] || die "Emulator nach 5 Minuten nicht bereit, Protokoll: $log"
+		sleep 2
+	done
+}
+booted
+# Deutsch, weil die App beim ersten Anmelden die Gerätesprache übernimmt und die Testpersonen sonst danach auf Englisch
+# stehen. Nicht über -change-locale: Das startet Android nach dem Hochfahren noch einmal neu, und niemand wartet darauf
+if [ "$(adb -s "$serial" shell getprop persist.sys.locale | tr -d '\r')" != de-DE ]; then
+	adb -s "$serial" root >/dev/null
+	adb -s "$serial" wait-for-device
+	adb -s "$serial" shell 'setprop persist.sys.locale de-DE; setprop sys.boot_completed 0; setprop ctl.restart zygote'
+	booted
+fi
 # Kurze Hänger auf langsamen Rechnern sollen keinen Dialog über die App legen; Animationen machen Abläufe wacklig
 # shellcheck disable=SC2016 # läuft im Emulator
 adb -s "$serial" shell 'settings put global hide_error_dialogs 1
