@@ -841,13 +841,13 @@ def test_export_lists_own_login_identities(owner):
 def test_export_lists_read_state_meetings_and_roles(owner):
     """Nur der eigene Lesestand und die eigene Rolle, nie die anderer."""
     mid, other = make_member(owner, "beteiligt"), make_member(owner, "andere")
-    oid, conv, seen = make_occurrence(owner, 48), uuid7(), uuid7()
+    oid, conv, seen, foreign = make_occurrence(owner, 48), uuid7(), uuid7(), uuid7()
     with owner.connect() as c:
         tx = c.begin()
         c.execute(text("INSERT INTO meet_room (code) VALUES ('abc-defg-hij')"))
         c.execute(text("INSERT INTO conversation (id, kind, rudel_id) VALUES (:c, 'topic', :r)"),
                   {"c": conv, "r": SCHWIMMEN})
-        for m, mail, read in ((mid, "paula@example.org", seen), (other, "otto@example.org", uuid7())):
+        for m, mail, read in ((mid, "paula@example.org", seen), (other, "otto@example.org", foreign)):
             p = {"m": m, "e": mail, "o": oid, "r": read, "c": conv, "s": SCHWIMMEN}
             for sql in ("""INSERT INTO meet_cohost (id, code, member_id, email)
                            VALUES (gen_random_uuid(), 'abc-defg-hij', :m, :e)""",
@@ -865,14 +865,15 @@ def test_export_lists_read_state_meetings_and_roles(owner):
         tx.rollback()
     assert [x["email"] for x in files["videotreffen.json"]["co_host"]] == ["paula@example.org"]
     assert len(files["videotreffen.json"]["angelegt"]) == 1
-    talk = files["einstellungen.json"]["unterhaltungen"]
-    assert [(x["conversation_id"], x["last_read_message_id"]) for x in talk] == [(conv, seen)]
+    # dazu der Kanal „Alle Mitglieder“, in den jede neue Person von selbst kommt
+    talk = {x["conversation_id"]: x["last_read_message_id"] for x in files["einstellungen.json"]["unterhaltungen"]}
+    assert talk == {conv: seen, stable("channel", stable("rudel", "alle")): None}
     assert len(files["beteiligung.json"]["verantwortlich"]) == 1
     me = files["profil.json"]
     assert [x["recht"] for x in me["rechte_in_rudeln"]] == ["EVENT_CREATE"]
     assert [x["reason"] for x in me["massnahmen"]] == ["paula@example.org"]
     everything = json.dumps(files, default=str)
-    assert "otto@example.org" not in everything and str(other) not in everything
+    assert not [x for x in ("otto@example.org", str(other), str(foreign)) if x in everything]
 
 
 def test_export_zip_builds_without_optional_tables(owner):
