@@ -68,6 +68,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Karte am Termin:** Hat ein einzelner Termin einer Serie einen anderen Ort, zeigt die Karte nicht mehr den Ort der Serie.
 - **Termin bearbeiten bei Störungen:** Kommt beim Speichern nur ein Teil an, steht das jetzt da. Die Eingaben bleiben, „Speichern“ holt den Rest nach.
 - **Mitgliederliste:** Rollen stehen unter dem Namen. Mit mehreren Rollen brach er vorher mitten im Wort um, und die Rollen liefen aus der Karte.
+- **Handy-App ohne Netz:** Brach das Netz weg, ohne dass das Handy es merkte (WLAN ohne Internet, Funkloch), stand minutenlang kein „Offline“ da,
+  und Zusagen und neue Termine blieben danach liegen. Jetzt erscheint der Hinweis nach gut einer Minute, und die App holt alles von selbst nach.
+- **Neuer Termin:** Beendet das Handy die App im Hintergrund, sind die Eingaben beim nächsten Öffnen wieder da. „Neu beginnen“ oder „Verwerfen“
+  löscht sie, nach sieben Tagen verfallen sie.
+- **Android, Chat:** Bei offener Tastatur wirkt schon der erste Tipp auf eine Nachricht.
 - **Android, Zurück-Taste:** Wer die App über einen Link oder eine Mitteilung öffnete, landete mit der Zurück-Taste außerhalb der App. Jetzt
   geht es auf die übergeordnete Seite, wie mit dem Pfeil oben.
 - **Android, Textfelder:** Nach dem Antippen klebte der Text am linken Rand des Feldes.

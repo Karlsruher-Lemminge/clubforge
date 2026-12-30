@@ -86,6 +86,7 @@ Hintergrund prüft nur ein echtes Gerät.
 |---|---|
 | `kern.yaml` | Verein verbinden, anmelden, absagen und zusagen, App neu starten, Chat-Nachricht senden |
 | `termin-anlegen.yaml` | Termin mit Uhrzeit, Ort, Gruppe und Gästen anlegen, zusagen, Gast eintragen, absagen |
+| `entwurf.yaml` | neuer Termin: Eingaben überleben das Beenden der App, „Neu beginnen“ und „Verwerfen“ löschen sie |
 | `kalender.yaml` | Woche blättern, Monat, Liste, Filter, Termin öffnen und zurück |
 | `chat.yaml` | senden, antworten, reagieren, Bild anhängen und ansehen, Umfrage anlegen und abstimmen |
 | `mitfahrt.yaml` | Mitfahrt anbieten und absagen |
@@ -94,6 +95,7 @@ Hintergrund prüft nur ein echtes Gerät.
 | `profil.yaml` | hell und dunkel, Sprache, Glocke, Benachrichtigungen |
 | `zurueck.yaml` | nur Android: Zurück-Taste nach Kaltstart über einen Link, Rückfrage bei Entwürfen |
 | `offline.yaml` | nur Android mit `--local`: Zusage ohne Netz, Platz inzwischen weg (mit und ohne Warteliste, App beendet), Termin abgesagt, Anmeldeschluss vorbei |
+| `netzabbruch.yaml` | nur Android mit `--local`: Netz bricht ohne Trennung weg, „Offline“ erscheint nach gut einer Minute, danach kommen Zusage und neue Termine von selbst nach |
 | `abmelden.yaml` | abmelden, falscher Code, wieder anmelden |
 | `verwaltung.yaml` | als Admin anmelden, Mitglieder, Module, System, Protokoll; ändert nichts |
 | `rundgang.yaml` | Bilder der Hauptseiten hochkant und quer, zum Ansehen |
@@ -117,10 +119,10 @@ Beim Schreiben neuer Abläufe:
   Aufruf übergebenen.
 - Eigene Einträge eindeutig benennen (`Date.now()`), sonst trifft der nächste Lauf die alten.
 - Was eine zweite Person tun muss, ruft `bausteine/steuern.js` bei `app-test-control.py` ab (Trainer:in, zweites Mitglied,
-  Netz trennen).
+  Netz trennen, auch still mit `/silent`).
 - `text` unterscheidet nicht zwischen Groß- und Kleinschreibung: „Dabei“ trifft auch „5 dabei“, `(?-i:Dabei)` nicht.
 - Auf ein Element warten (`extendedWaitUntil`), nie feste Pausen.
 - Die Tastatur offen lassen. Verdeckt sie einen Knopf, ist das ein Fehler der App.
 - Je Adresse schickt der Server höchstens drei Anmelde-Mails in 15 Minuten und zehn am Tag. `kern`, `abmelden` und
-  `verwaltung` brauchen je eine, `offline` je eine für die beiden anderen Personen.
+  `verwaltung` brauchen je eine, `offline` je eine für die beiden anderen Personen, `netzabbruch` eine.
 - E2E, pytest und diese Abläufe nie gleichzeitig: Sie benutzen dieselben Testpersonen.

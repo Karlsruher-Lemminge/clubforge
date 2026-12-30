@@ -1,0 +1,47 @@
+# Netz bricht still weg (WLAN ohne Internet): Verbindungen bleiben offen, es kommt nur nichts mehr. Die App muss „Offline“
+# zeigen und danach von selbst nachholen: die Zusage geht raus, neue Termine erscheinen. Nach kern.yaml, nur Android-Emulator
+# mit --local (scripts/app-test-control.py). Die Fristen sind die Zusage an die Person, nicht großzügiger machen.
+appId: ${APP_ID || "org.clubforge.app"}
+onFlowComplete:
+  - runScript: {file: bausteine/steuern.js, env: {PFAD: /online}}
+---
+# Neu verbinden: Der Abgleich muss durch die Gegenseite laufen
+- stopApp
+- runFlow: bausteine/start.yaml
+- runScript: {file: bausteine/steuern.js, env: {PFAD: "/event?waitlist=1"}}
+- evalScript: ${output.vorher = output.antwort}
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://events/${output.vorher.id}"}}
+- extendedWaitUntil:
+    visible: {id: rsvp-going}
+    timeout: 30000
+
+- runScript: {file: bausteine/steuern.js, env: {PFAD: /silent}}
+- evalScript: ${output.start = Date.now()}
+- tapOn: {id: rsvp-going}
+- extendedWaitUntil:
+    visible: {id: pending}
+    timeout: 10000
+- extendedWaitUntil:
+    visible: {id: offline-banner}
+    timeout: 75000
+- evalScript: ${console.log('Offline nach ' + Math.round((Date.now() - output.start) / 1000) + ' s')}
+- takeScreenshot: still
+
+- runScript: {file: bausteine/steuern.js, env: {PFAD: "/event?waitlist=1"}}
+- evalScript: ${output.neu = output.antwort}
+- runScript: {file: bausteine/steuern.js, env: {PFAD: /online}}
+- evalScript: ${output.start = Date.now()}
+- extendedWaitUntil:
+    notVisible: {id: pending}
+    timeout: 75000 # eine Anfrage wartet höchstens 60 s (REQUEST_TIMEOUT_MS), dann kommt die nächste
+- evalScript: ${console.log('Zusage nach ' + Math.round((Date.now() - output.start) / 1000) + ' s')}
+- assertVisible: {id: my-status, text: "Dabei|Going"}
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://events/${output.neu.id}"}}
+- extendedWaitUntil:
+    visible: {id: rsvp-going}
+    timeout: 30000
+- assertVisible: {text: ".*${output.neu.title}.*"}
+- evalScript: ${console.log('Neuer Termin nach ' + Math.round((Date.now() - output.start) / 1000) + ' s')}
+- extendedWaitUntil:
+    notVisible: {id: offline-banner}
+    timeout: 30000

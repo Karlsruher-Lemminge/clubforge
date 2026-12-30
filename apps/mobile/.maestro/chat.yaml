@@ -23,9 +23,11 @@ env:
 - extendedWaitUntil:
     visible: {id: message, text: "Frage ${output.id}.*"}
     timeout: 20000
-- hideKeyboard
 
-# Antworten über das Menü der Nachricht
+# Antworten über das Menü der Nachricht. Android: bei offener Tastatur, der erste Griff muss schon wirken
+- runFlow:
+    when: {platform: iOS}
+    commands: [hideKeyboard]
 - longPressOn: {id: message, text: "Frage ${output.id}.*"}
 - extendedWaitUntil:
     visible: {id: msg-sheet}
