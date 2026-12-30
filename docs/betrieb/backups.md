@@ -30,6 +30,9 @@ sie sich nicht lesen oder sind sie größer, meldet `backup.sh` das und sichert 
 Aufbewahrung: **30 Tage** rollierend (`BACKUP_KEEP_DAYS`). Selbstlöschende Nachrichten sind in Backups noch bis zu 30 Tage
 nach ihrem Ablauf enthalten (verschlüsselt); das gehört in die Datenschutzhinweise für die Mitglieder.
 
+Den Verlauf der Einstellungen und ihre eigene verschlüsselte Kopie beschreibt
+[Einstellungen sichern](einstellungen-sichern.md). Sie ersetzt kein Backup.
+
 ## Verschlüsselung und Schlüssel
 
 Verschlüsselt wird mit [age](https://age-encryption.org) für einen **öffentlichen** Schlüssel (`BACKUP_AGE_RECIPIENT=age1...`

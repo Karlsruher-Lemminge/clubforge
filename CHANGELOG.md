@@ -13,6 +13,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   sich, sobald der Verein eine neue Version einträgt.
 - **Versionen:** „Über die App“ zeigt, ob die App aktuell ist, und alle Plugins mit Version. Unter Verwaltung › System stehen Server, Apps und
   Plugins mit verfügbaren Updates zusammen.
+- **Änderungsverlauf der Einstellungen:** Unter Verwaltung › Änderungsverlauf steht, was sich wann geändert hat, mit vorher und nachher. Viele
+  Änderungen lassen sich nach einer Rückfrage zurücknehmen. Auf Wunsch geht jeder Stand verschlüsselt an einen Ort außerhalb des Servers
+  (Google Drive oder den Speicher für Sicherungen): [Einstellungen sichern](docs/betrieb/einstellungen-sichern.md).
 - **Google Drive (Modul, standardmäßig aus):** Pläne aus Plugins liegen als PDF in einem Ordner des Vereins und bleiben dort aktuell. Den Ordner
   wählt ein Vereins-Admin und sieht vorher, wer ihn öffnen kann. Einrichtung: [Google Drive](docs/betrieb/google-drive.md).
 - **Dateien einer Gruppe:** Ein Vereins-Admin kann einer Gruppe einen Ordner im Drive zuordnen. Sie sieht ihn im Reiter „Dateien“, sucht darin und
