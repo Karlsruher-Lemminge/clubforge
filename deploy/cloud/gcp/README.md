@@ -2,13 +2,13 @@
 
 | Was | Vorgabe | Kosten grob |
 |---|---|---|
-| VM | `e2-medium` (2 vCPU geteilt, 4 GB), Ubuntu 24.04 LTS (x86_64) | ca. 25 € / Monat |
-| Platte | 40 GB pd-balanced (standardmäßig verschlüsselt) | ca. 4 € / Monat |
-| Statische externe IP | `google_compute_address` | ca. 3 € / Monat (solange sie genutzt wird) |
+| VM | `e2-medium` (2 vCPU geteilt, 4 GB), Ubuntu 24.04 LTS (x86_64) | ca. 35 € / Monat |
+| Platte | 40 GB pd-balanced (standardmäßig verschlüsselt) | ca. 5 € / Monat |
+| Statische externe IP | `google_compute_address` | ca. 4 € / Monat (solange sie genutzt wird) |
 | Datenverkehr | gering | wenige € |
 | Region | `europe-west3` (Frankfurt) | |
 
-Gesamt grob 25 bis 35 € im Monat. `e2-small` (2 GB) reicht für den Betrieb nicht, deshalb `e2-medium` als Vorgabe.
+Gesamt grob 35 bis 45 € im Monat, mit 19 % Umsatzsteuer (Stand Dezember 2026). `e2-small` (2 GB) reicht für den Betrieb nicht, deshalb `e2-medium` als Vorgabe.
 
 Das Image ist **Ubuntu 24.04**, nicht Debian: Googles Debian-Images bringen kein cloud-init mit. Die Vorlage übergibt die
 Einrichtung als Metadatenfeld `user-data`, das die Ubuntu-Images lesen.
