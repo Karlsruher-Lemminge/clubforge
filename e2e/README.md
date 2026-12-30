@@ -23,7 +23,7 @@ docker compose build -q e2e && docker compose --profile tools run --rm -T e2e np
   Mitglied, Profil, Verwaltung): `groesse-360`, `groesse-320` (nur Darstellung), `tablet-768`, `tablet-1180`,
   `quer-844`, `schrift-200` (Basis-Schriftgröße 32 px) und `zoom-200` (1280×800 bei 200 %). Jede besuchte Seite wird auf
   waagerechtes Scrollen und Tippflächen unter 44 px geprüft (`expectLayout` in `helpers.ts`), z. B.
-  `npx playwright test 42 --project=tablet-768`.
+  `npx playwright test 44 --project=tablet-768`.
 
 ## Abschottung der Plugins
 
@@ -41,10 +41,9 @@ Start- und Sync-Zeiten), Screenshots und Traces fehlgeschlagener Tests, `auth/` 
 - `ownerSql` (helpers.ts) greift über `CF_E2E_DB_URL` als Eigentümer auf die Datenbank zu, nur für Tests, die Zeit
   überspringen müssen (z. B. Nachricht auf „abgelaufen“ setzen, `14-selbstloeschend.spec.ts`).
 - Anmeldung einmal je Persona in `tests/global-setup.ts`; die Tests starten mit leerer lokaler Datenbank.
-- Mit selbstsigniertem Zertifikat (lokaler Stack) übernimmt der Shared Worker von PowerSync `ignoreHTTPSErrors` nicht:
-  Der Sync auf dem Sync-Port scheitert mit `ERR_CERT_AUTHORITY_INVALID`, die App bleibt „offline“. Abhilfe lokal: eine
-  eigene Konfiguration, die `playwright.config.ts` um `launchOptions: { args: ['--ignore-certificate-errors'] }` ergänzt
-  (`npx playwright test -c <datei>`).
+- Mit selbstsigniertem Zertifikat (lokaler Stack) übernimmt der Shared Worker von PowerSync `ignoreHTTPSErrors` nicht.
+  Deshalb startet `playwright.config.ts` Chromium mit `--ignore-certificate-errors`; ohne das scheitert der Sync mit
+  `ERR_CERT_AUTHORITY_INVALID`, und die App bleibt „offline“.
 - Offline wird mit einem lokalen Proxy simuliert (`helpers.ts`, `openApp(..., offlineable)`), weil
   `context.setOffline` den Shared Worker der Synchronisation nicht erreicht.
 - Latenzwerte auf dem Raspberry Pi und im Docker-Netz sind nur Richtwerte; gemessen wird vom Klick auf A bis zur
