@@ -171,7 +171,7 @@ funktionierenden Mailversand. Nur für aktive, nicht gesperrte Mitglieder.
   sie `verify`; ist er Pflicht, fehlt er und ist die Frist vorbei, ist sie `setup`. Beide taugen nur für
   `/api/v1/auth/second-factor` und zum Abmelden (`auth.current`: 403 `second_factor_required` bzw. `second_factor_setup`), ihr
   Zugangstoken gilt nicht für den Sync. In der Frist ist sie `ask` und hält nichts auf. Das Feld steht in `TokenOut`.
-- Pflicht (`cf_second_factor_required`): Vereins-Admins immer, dazu `club_setting` `sign_in` (`second_factor_roles`,
+- Pflicht (`cf_second_factor_required`): Vereins-Admins und Plugin-Betreuer (`0118`) immer, dazu `club_setting` `sign_in` (`second_factor_roles`,
   `second_factor_all`). Frist: sieben Tage ab der ersten Nutzung mit Pflicht (`second_factor_grace`).
 - Codes nach RFC 6238 (SHA-1, 30 s, sechs Stellen, ein Schritt Abweichung, jeder nur einmal). Passkeys nach WebAuthn mit der Adresse
   der Instanz als RP ID. Zehn Ersatzcodes, nur gehasht. Fünf Versuche je 15 Minuten und Person, gezählt vor dem Vergleich

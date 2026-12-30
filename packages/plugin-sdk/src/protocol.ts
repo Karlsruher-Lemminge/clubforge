@@ -274,6 +274,7 @@ export const METHODS = {
   // `limited_to_groups`: Das Plugin ist nur für Gruppen freigegeben, am Verein schreibt dann niemand; ältere melden `forbidden`
   // `rejected` mit `limit_reached`: Eine Grenze der Sammlung (`limits`) ist erreicht, `details.limit` nennt ihre `id`
   'records.put': method(s.object({ collection: slug, owner: recordOwner, data: s.data() }, { id: uuid, key: s.string(64, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }), version: s.integer(1, 2_147_483_647) }), record),
+  // `rejected` mit `decline_closed`: Die Frist einer Eintragung ist vorbei, `details.days` nennt ihre Tage
   'records.delete': method(s.object({ collection: slug, id: uuid }, { version: s.integer(1, 2_147_483_647) }), none),
   // Datei hochladen, nur mit Zustimmung (`consent_required`: vorher `identity.token`). Danach die `id` in ein Feld mit
   // `format: file` schreiben und den Datensatz binnen 24 Stunden speichern, sonst ist sie weg. Sie hängt an genau einem

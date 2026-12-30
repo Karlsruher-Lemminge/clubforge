@@ -21,6 +21,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Links zu Google Drive und Google Meet** stehen in Chats, Neuigkeiten und Beschreibungen als Karte mit der Art der Datei. Dafür braucht es kein
   verbundenes Konto.
 - **Plugins:** Mit dem Recht `documents:write` übergibt ein Plugin einen Plan als Daten und bekommt ein PDF, auch ohne Google.
+- **Plugins betreuen:** Vereins-Admins geben Vereinsrollen oder einzelnen Personen das Recht, ein Plugin oder alle zu betreuen: aktualisieren,
+  abschalten, einstellen und mit dem Recht für alle auch neue hochladen. Was mehr darf als bisher, gibt weiter ein Vereins-Admin frei und bekommt
+  dazu eine Benachrichtigung. Hat ein Vereins-Admin ein Plugin abgeschaltet, schaltet nur ein Vereins-Admin es wieder ein. Betreuer brauchen einen
+  zweiten Schritt beim Anmelden.
 - **Feiertage und Wochenenden:** Feiertage sind im Kalender getönt und tragen ihren Namen, Wochenenden haben einen ruhigeren Grund.
 - **Google Meet:** Wer für einen Termin verantwortlich ist, wird im Treffen automatisch Co-Host, auch bei schon angelegten Treffen.
 - **Einzelner Termin einer Serie:** Unter „Nur diesen Termin“ lassen sich jetzt auch Ort, Verantwortliche, Plätze und Beschreibung ändern,
@@ -68,6 +72,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Umfrageoptionen, vorgemerkte späte Absagen und das Kalender-Abo (ohne den Link).
 - **Datenschutzseite:** Sie sagte, Push-Dienste bekämen einen Kurztext. Tatsächlich ist der Inhalt für sie verschlüsselt.
 - **Karten:** `CF_MAPS_ASSETS` aus der `.env` kommt jetzt bei der API an.
+- **Eigene Schlüssel beenden:** Schaltet der Verein „Zugriff für Programme“ aus, bleibt der Punkt unter „Ich“ für alle, die noch Schlüssel oder
+  verbundene Assistenten haben. Ansehen und beenden geht weiter, anlegen nicht.
+- **Integrationen:** Der Hinweis beim Geheimnis für Webhooks und der Verweis auf eine leere Doku-Seite sind berichtigt.
+- **Plugins:** Interne Adressen für Dienst und Updates (`.local`, private IP) meldet schon das Hochladen statt erst die Freigabe. Bei
+  `decline_closed` erfährt die Seite die Frist (`details.days`).
 - **Gäste bei einmaligen Terminen:** Eine Änderung unter „Weitere Angaben“ blieb ohne Wirkung, wenn sie vorher schon am Termin selbst eingestellt
   waren.
 - **Ganztägige Termine** wurden beim Bearbeiten in der App zu Terminen mit Uhrzeit.
@@ -77,6 +86,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Anmeldewege:** Ein abgelehntes Speichern leerte das Client-Geheimnis.
 - **Karte am Termin:** Hat ein einzelner Termin einer Serie einen anderen Ort, zeigt die Karte nicht mehr den Ort der Serie.
 - **Termin bearbeiten bei Störungen:** Kommt beim Speichern nur ein Teil an, steht das jetzt da. Die Eingaben bleiben, „Speichern“ holt den Rest nach.
+- **Mitgliederliste:** Rollen stehen unter dem Namen. Mit mehreren Rollen brach er vorher mitten im Wort um, und die Rollen liefen aus der Karte.
+- **Android, Zurück-Taste:** Wer die App über einen Link oder eine Mitteilung öffnete, landete mit der Zurück-Taste außerhalb der App. Jetzt
+  geht es auf die übergeordnete Seite, wie mit dem Pfeil oben.
+- **Android, Textfelder:** Nach dem Antippen klebte der Text am linken Rand des Feldes.
+- **Android quer:** Beim Tippen verdeckte ein Eingabefeld des Systems die ganze Seite, bei der Suche auch die Treffer.
+- **Protokoll auf Englisch:** Die Uhrzeit brach mitten in „AM“ um.
 
 ## [0.9.1] - 2026-12-29
 

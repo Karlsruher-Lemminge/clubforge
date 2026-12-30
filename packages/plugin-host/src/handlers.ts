@@ -77,12 +77,15 @@ const STATUS: Record<number, ErrorCode> = { 0: 'offline', 401: 'forbidden', 403:
 /** Fehler der API → Fehler der Brücke. Vom Text der API sieht das Plugin nichts, nur bei `rejected` deren Code. */
 export function toBridgeError(e: unknown): unknown {
   if (e instanceof BridgeError) return e;
-  const { status, code, problem: body } = (e ?? {}) as { status?: unknown; code?: unknown; problem?: { limit?: unknown } };
+  const { status, code, problem: body } = (e ?? {}) as { status?: unknown; code?: unknown; problem?: { limit?: unknown; days?: unknown } };
   if (typeof status !== 'number') return e;
   const problem = typeof code === 'string' ? code : undefined;
   // Name der Regel aus dem Manifest, damit die Seite „Schicht voll“ von „schon angemeldet“ unterscheiden kann
   const limit = body?.limit;
   if (problem === 'limit_reached' && typeof limit === 'string') return new BridgeError('rejected', undefined, { problem, limit });
+  // Frist aus dem Manifest, damit die Seite „bis 14 Tage vorher“ sagen kann
+  const days = body?.days;
+  if (problem === 'decline_closed' && typeof days === 'number') return new BridgeError('rejected', undefined, { problem, days });
   if (problem !== undefined && REJECTED.has(problem)) return new BridgeError('rejected', undefined, { problem });
   const known = (problem !== undefined && Object.hasOwn(CODES, problem) ? CODES[problem] : undefined) ?? STATUS[status];
   if (known) return new BridgeError(known);

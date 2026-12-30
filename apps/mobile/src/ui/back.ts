@@ -34,6 +34,22 @@ export const pressBack = () => {
   if (target) leave(target);
 };
 
+/**
+ * Zurück-Taste (Android) auf einer Seite ohne Verlauf: Wer über einen Link oder eine Mitteilung kommt, landet wie beim
+ * Zurück-Pfeil auf der Seite darüber, statt die App zu verlassen. Mit Verlauf entscheidet der Navigator.
+ */
+export function useBackKey(hasHistory: () => boolean): void {
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const key = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (hasHistory() || !canPressBack()) return false;
+      pressBack();
+      return true;
+    });
+    return () => key.remove();
+  }, [hasHistory]);
+}
+
 const drafts = new Set<object>();
 const listeners = new Set<() => void>();
 let pending: Go | null = null;

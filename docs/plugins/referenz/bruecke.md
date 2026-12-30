@@ -445,7 +445,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 **Ergebnis**: `{}`.
 <!-- Ende erzeugt -->
 
-Besondere Fehler: `not_found`, `forbidden`, `conflict`; `rejected` mit `decline_closed` bei einer [Eintragung](sammlungen.md#eintragung) nach der Frist.
+Besondere Fehler: `not_found`, `forbidden`, `conflict`; `rejected` mit `decline_closed` bei einer [Eintragung](sammlungen.md#eintragung) nach der Frist, `details.days` nennt ihre Tage (ab 0.9.2).
 
 ```js
 await bridge.call('records.delete', { collection: 'antworten', id: '01990000-0000-7000-8000-000000000001' });

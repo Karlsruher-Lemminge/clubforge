@@ -1,7 +1,7 @@
 /**
  * Verwaltung › Plugins (ADR 0004, Schnittstellen § 4): hochladen, freigeben, Rechte und Rollen ändern, Einstellungen,
- * Zugang des Dienstes, öffentlich schalten, zurückdrehen, abschalten, entfernen. Nur Vereins-Admins, nur online über
- * `/api/v1/admin/plugins`; nichts davon liegt im Sync. Token und Geheimnisse zeigt die Seite genau einmal.
+ * Zugang des Dienstes, öffentlich schalten, zurückdrehen, abschalten, entfernen. Für Vereins-Admins und, ohne alles, was nur
+ * sie entscheiden, für Betreuer (`data.admin === false`). Nur online über `/api/v1/admin/plugins`; nichts davon liegt im Sync. Token und Geheimnisse zeigt die Seite genau einmal.
  */
 import {
   type AdminPlugin,
@@ -42,7 +42,7 @@ import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useI18n } from '../i18n';
 import { useSession } from '../session';
-import { AccessPicker, Q_OPEN_GROUPS } from './access-picker';
+import { AccessPicker, ManagersTopic, Q_OPEN_GROUPS } from './access-picker';
 import { type AdminAction, Hint } from './admin';
 import { GroupPicker } from './admin-forms';
 import { MemberPicker } from './event-form';
@@ -52,7 +52,7 @@ import { Blocks, ChevronDown, Plus, TriangleAlert } from './icons';
 import { EventsBlocked, EventsFate } from './integrations-admin';
 import { SecretBox, whenText } from './integrations-admin';
 import { PluginData } from './plugin-data';
-import { Button, Chip, ConfirmButton, EmptyState, Section, Skeleton, SwitchRow, Tag, Text, TextField } from './kit';
+import { Button, Chip, ConfirmButton, EmptyState, Group, Section, Skeleton, SwitchRow, Tag, Text, TextField } from './kit';
 import { ChoiceGrid } from './profile-kit';
 import { CARD_RADIUS, useTheme } from './theme';
 
@@ -94,6 +94,8 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [secrets, setSecrets] = useState<Secrets | null>(null);
 
+  const admin = data?.admin !== false; // ältere Server lassen nur Vereins-Admins hierher
+
   const load = useCallback(async () => setData(await auth.apiGet<PluginOverview>(BASE)), [auth]);
   // `wrap` wechselt mit der Sprache; dann kommen auch die Texte der Rechte neu
   const { wrap } = a;
@@ -129,7 +131,7 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
           headers: { ...(await auth.headers()), 'Content-Type': zip ? 'application/zip' : 'application/json' },
           body: file,
         });
-        done = tr(r.state === 'review' ? 'admin.plugins.uploadedReview' : r.status === 'disabled' ? 'admin.plugins.activeOff' : 'admin.plugins.uploadedActive', { name: manifestText(r.manifest.name, locale), version: r.version });
+        done = tr(r.state === 'review' ? (admin ? 'admin.plugins.uploadedReview' : 'admin.plugins.waiting') : r.status === 'disabled' ? 'admin.plugins.activeOff' : 'admin.plugins.uploadedActive', { name: manifestText(r.manifest.name, locale), version: r.version });
       } catch (e) {
         if (e instanceof ApiError && Array.isArray(e.problem?.issues)) setIssues(e.problem.issues as Issue[]);
         throw e;
@@ -141,12 +143,12 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
 
   return (
     <View testID="plugins-panel" style={{ gap: 24 }}>
-      <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23, maxWidth: 820 }}>{tr('admin.plugins.intro')}</Text>
+      <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23, maxWidth: 820 }}>{tr(admin ? 'admin.plugins.intro' : 'admin.plugins.introManager')}</Text>
       <View style={{ gap: 8, alignItems: 'flex-start', maxWidth: 820 }}>
         {Platform.OS === 'web' ? (
-          <Button testID="plugin-upload" kind={data?.plugins.some((p) => p.pending) ? 'secondary' : 'primary'} icon={Plus} label={a.busy ? tr('admin.plugins.uploading') : tr('admin.plugins.upload')} disabled={a.busy} onPress={() => void upload()} />
+          <Button testID="plugin-upload" kind={admin && data?.plugins.some((p) => p.pending) ? 'secondary' : 'primary'} icon={Plus} label={a.busy ? tr('admin.plugins.uploading') : tr('admin.plugins.upload')} disabled={a.busy} onPress={() => void upload()} />
         ) : null}
-        <Hint>{tr(Platform.OS === 'web' ? 'admin.plugins.uploadHelp' : 'admin.plugins.uploadWeb')}</Hint>
+        <Hint>{tr(Platform.OS !== 'web' ? 'admin.plugins.uploadWeb' : admin ? 'admin.plugins.uploadHelp' : data?.all ? 'admin.plugins.uploadManagerAll' : 'admin.plugins.uploadManager')}</Hint>
         {issues.length ? (
           <View testID="plugin-issues" accessibilityRole="alert" style={{ gap: 4 }}>
             <Text style={{ fontSize: FS.sm + 1, fontWeight: '700', color: t.text }}>{tr('admin.plugins.issues')}</Text>
@@ -169,7 +171,13 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
         </Section>
       ) : a.error ? null : <Skeleton />}
 
-      {data?.removing.length ? (
+      {data?.managers ? (
+        <Group>
+          <ManagersTopic testID="plugins-managers" title={tr('admin.plugins.managersAll')} help={tr('admin.plugins.managersAllHelp')} stored={data.managers} busy={a.busy} onSave={(v) => send('PUT', '/managers', v, tr('admin.plugins.saved')).then((r) => r !== null)} />
+        </Group>
+      ) : null}
+
+      {admin && data?.removing.length ? (
         <Section title={tr('admin.plugins.removing')} testID="plugin-removing">
           <Hint>{tr('admin.plugins.removingHelp')}</Hint>
           {data.removing.map((r) => (
@@ -207,6 +215,7 @@ function Lines({ lines, testID }: { lines: string[]; testID?: string }) {
 function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: { p: AdminPlugin; a: AdminAction; data: PluginOverview; busy: boolean; send: Send; secrets: Secrets | null; onSecrets: (s: Secrets | null) => void; onRelease: (accountId: string) => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
+  const admin = data.admin !== false;
   const [open, setOpen] = useState(false);
   const [fate, setFate] = useState<'keep' | 'cancel'>('keep');
   const shown = p.manifest ?? p.pending!.manifest;
@@ -218,6 +227,8 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
   };
   const patch = (body: unknown) => send<{ token?: string; webhook_secret?: string }>('PATCH', `/${p.slug}`, body, tr('admin.plugins.saved')).then(keep);
   const [disabling, setDisabling] = useState(false);
+  const locked = !admin && p.disabled_by_admin === true;
+  const reject = p.version && p.pending ? () => void send('DELETE', `/${p.slug}/pending?version=${encodeURIComponent(p.pending!.version)}`, undefined, tr('admin.plugins.rejected', { version: p.pending!.version })) : undefined;
   return (
     <View testID={`plugin-${p.slug}`} style={[styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
       <Pressable
@@ -260,7 +271,8 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
           ) : null}
           <Text style={{ fontSize: FS.md, lineHeight: 23, color: t.text }}>{manifestText(shown.description, locale)}</Text>
 
-          {p.pending ? (
+          {p.pending && !admin ? <Waiting p={p} pending={p.pending} data={data} busy={busy} onReject={reject} /> : null}
+          {p.pending && admin ? (
             <Review
               // Neu beginnen nur bei anderer gespeicherter Auswahl: Ein Schalter daneben ändert auch `updated_at`
               key={`${p.pending.version}-${JSON.stringify(pluginChoice(p, p.pending.manifest))}`}
@@ -269,7 +281,7 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
               data={data}
               busy={busy}
               onApprove={(c) => void send<{ token?: string; webhook_secret?: string }>('POST', `/${p.slug}/approve`, { version: p.pending!.version, ...choiceBody(p, c, p.pending!.manifest, data.scopes) }, tr(p.status === 'disabled' ? 'admin.plugins.activeOff' : 'admin.plugins.approved', { name, version: p.pending!.version })).then(keep)}
-              onReject={p.version ? () => void send('DELETE', `/${p.slug}/pending?version=${encodeURIComponent(p.pending!.version)}`, undefined, tr('admin.plugins.rejected', { version: p.pending!.version })) : undefined}
+              onReject={reject}
             />
           ) : null}
 
@@ -282,25 +294,30 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
                 </View>
               ) : null}
               <SettingsForm p={p} busy={busy} send={send} />
-              {p.token ? <ServiceBox p={p} busy={busy} send={send} keep={keep} /> : <Deletions p={p} />}
-              {p.show_entries !== undefined && hasPluginEntries(p.manifest) ? (
+              {p.token ? <ServiceBox p={p} admin={admin} busy={busy} send={send} keep={keep} /> : <Deletions p={p} />}
+              {admin && p.show_entries !== undefined && hasPluginEntries(p.manifest) ? (
                 <SwitchRow testID={`plugin-entries-${p.slug}`} label={tr('admin.plugins.entries')} help={tr('admin.plugins.entriesHelp')} value={p.show_entries} onChange={(v) => (busy ? undefined : void patch({ show_entries: v }))} />
               ) : null}
-              {p.manifest.identity === 'none' ? <PublicSwitch p={p} busy={busy} onChange={(v) => void patch({ public: v })} /> : null}
-              {p.manifest.tools?.length ? (
+              {admin && p.manifest.identity === 'none' ? <PublicSwitch p={p} busy={busy} onChange={(v) => void patch({ public: v })} /> : null}
+              {admin && p.manifest.tools?.length ? (
                 <SwitchRow testID={`plugin-assistant-${p.slug}`} label={tr('admin.plugins.assistant')} help={tr('admin.plugins.assistantHelp')} value={!!p.assistant} onChange={(v) => (busy ? undefined : void patch({ assistant: v }))} />
               ) : null}
-              {p.manifest.public_forms?.length ? <PublicForms p={p} busy={busy} onChange={(ids) => void patch({ public_forms: ids })} /> : null}
-              <PluginData p={p} a={a} />
-              {p.updates ? <Updates p={p} busy={busy} send={send} onCheck={(v) => void patch({ update_check: v })} /> : null}
-              <Configure key={`active-${p.service_url}-${JSON.stringify(pluginChoice(p, p.manifest))}`} p={p} m={p.manifest} data={data} busy={busy} onSave={(c) => void patch(choiceBody(p, c, p.manifest!, data.scopes))} />
+              {admin && p.manifest.public_forms?.length ? <PublicForms p={p} busy={busy} onChange={(ids) => void patch({ public_forms: ids })} /> : null}
+              {admin ? <PluginData p={p} a={a} /> : null}
+              {p.updates ? <Updates p={p} admin={admin} busy={busy} send={send} onCheck={(v) => void patch({ update_check: v })} /> : null}
+              {admin ? <Configure key={`active-${p.service_url}-${JSON.stringify(pluginChoice(p, p.manifest))}`} p={p} m={p.manifest} data={data} busy={busy} onSave={(c) => void patch(choiceBody(p, c, p.manifest!, data.scopes))} /> : null}
+              {p.managers ? (
+                <Group>
+                  <ManagersTopic testID={`plugin-managers-${p.slug}`} title={tr('admin.plugins.managers')} help={tr('admin.plugins.managersHelp')} stored={p.managers} busy={busy} onSave={(v) => send('PUT', `/${p.slug}/managers`, v, tr('admin.plugins.saved')).then((r) => r !== null)} />
+                </Group>
+              ) : null}
             </>
           ) : null}
 
-          {p.events?.blocked_at ? (
+          {admin && p.events?.blocked_at ? (
             <EventsBlocked id={p.slug} busy={busy} onRelease={() => onRelease(p.events!.account_id)} />
           ) : null}
-          {p.version && p.events?.earlier && p.effective_scopes?.includes('events:write') ? (
+          {admin && p.version && p.events?.earlier && p.effective_scopes?.includes('events:write') ? (
             <View testID={`plugin-earlier-${p.slug}`} style={{ gap: 8 }}>
               <Hint>{tr('admin.plugins.earlierEvents', { count: p.events.earlier })}</Hint>
               <View style={{ alignSelf: 'flex-start' }}>
@@ -308,10 +325,10 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
               </View>
             </View>
           ) : null}
-          {p.events?.own ? <EventsFate id={p.slug} count={p.events.own} value={fate} onChange={setFate} /> : null}
+          {admin && p.events?.own ? <EventsFate id={p.slug} count={p.events.own} value={fate} onChange={setFate} /> : null}
 
           <View style={[styles.footer, { borderTopColor: t.divider }]}>
-            {Object.keys(p.manifest?.collections ?? {}).length && p.manifest?.identity !== 'none' ? <Hint>{tr('admin.plugins.dataRemoveHelp')}</Hint> : null}
+            {admin && Object.keys(p.manifest?.collections ?? {}).length && p.manifest?.identity !== 'none' ? <Hint>{tr('admin.plugins.dataRemoveHelp')}</Hint> : null}
             {disabling ? (
               <View testID={`plugin-disable-hint-${p.slug}`} style={{ gap: 8 }}>
                 <Hint>{tr('admin.plugins.disableLate')}</Hint>
@@ -321,8 +338,9 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
                 </View>
               </View>
             ) : null}
+            {locked ? <Hint testID={`plugin-locked-${p.slug}`}>{tr('admin.plugins.disabledByAdmin')}</Hint> : null}
             <View style={styles.row}>
-              {p.version && !disabling ? (
+              {p.version && !disabling && !locked ? (
                 <Button
                   testID={`plugin-toggle-${p.slug}`}
                   kind="secondary"
@@ -337,16 +355,16 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
                   label={tr('admin.plugins.rollback', { version: p.previous_version })}
                   confirm={tr('admin.plugins.rollbackConfirm')}
                   disabled={busy}
-                  onPress={() => void send<Uploaded>('POST', `/${p.slug}/rollback`, {}, (r) => tr(r.state === 'review' ? 'admin.plugins.rollbackReview' : r.status === 'disabled' ? 'admin.plugins.activeOff' : 'admin.plugins.rolledBack', { name, version: r.version }))}
+                  onPress={() => void send<Uploaded>('POST', `/${p.slug}/rollback`, {}, (r) => tr(r.state === 'review' ? (admin ? 'admin.plugins.rollbackReview' : 'admin.plugins.waiting') : r.status === 'disabled' ? 'admin.plugins.activeOff' : 'admin.plugins.rolledBack', { name, version: r.version }))}
                 />
               ) : null}
-              <ConfirmButton
+              {admin ? <ConfirmButton
                 testID={`plugin-remove-${p.slug}`}
                 label={tr('admin.plugins.remove')}
                 confirm={tr('admin.plugins.removeConfirm')}
                 disabled={busy}
                 onPress={() => void send('DELETE', `/${p.slug}${p.events?.own ? `?events=${fate}` : ''}`, undefined, tr(p.token ? 'admin.plugins.removed' : 'admin.plugins.removedNoService'))}
-              />
+              /> : null}
             </View>
           </View>
         </View>
@@ -404,6 +422,28 @@ function Review({ p, pending, data, busy, onApprove, onReject }: { p: AdminPlugi
         />
         {onReject ? <ConfirmButton testID={`plugin-reject-${p.slug}`} label={tr('admin.plugins.reject')} confirm={tr('admin.plugins.rejectConfirm')} disabled={busy} onPress={onReject} /> : null}
       </View>
+    </View>
+  );
+}
+
+/** Dieselbe wartende Fassung für Betreuer: was neu ist und dass ein Vereins-Admin entscheidet */
+function Waiting({ p, pending, data, busy, onReject }: { p: AdminPlugin; pending: NonNullable<AdminPlugin['pending']>; data: PluginOverview; busy: boolean; onReject?: () => void }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  return (
+    <View testID={`plugin-waiting-${p.slug}`} style={[styles.box, { borderColor: t.signal }]}>
+      <Text style={{ fontSize: FS.md, lineHeight: 23, color: t.text }}>{p.version ? tr('admin.plugins.waitingUpdate', { version: pending.version }) : tr('admin.plugins.waitingNew')}</Text>
+      {pending.widened.length ? (
+        <>
+          <Hint>{tr('admin.plugins.waitingWhy')}</Hint>
+          <Lines lines={pending.widened.map((w) => pluginWidened(w, pending.manifest, data, locale))} />
+        </>
+      ) : null}
+      {onReject ? (
+        <View style={styles.row}>
+          <ConfirmButton testID={`plugin-reject-${p.slug}`} label={tr('admin.plugins.reject')} confirm={tr('admin.plugins.rejectConfirm')} disabled={busy} onPress={onReject} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -718,7 +758,7 @@ function SettingsForm({ p, busy, send }: { p: AdminPlugin; busy: boolean; send: 
 }
 
 /** Neue Fassung beim Anbieter: suchen, täglich suchen lassen, holen. Geholt geht sie denselben Weg wie hochgeladen. */
-function Updates({ p, busy, send, onCheck }: { p: AdminPlugin; busy: boolean; send: Send; onCheck: (v: boolean) => void }) {
+function Updates({ p, admin, busy, send, onCheck }: { p: AdminPlugin; admin: boolean; busy: boolean; send: Send; onCheck: (v: boolean) => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const u = p.updates!;
@@ -737,7 +777,7 @@ function Updates({ p, busy, send, onCheck }: { p: AdminPlugin; busy: boolean; se
               kind="secondary"
               label={tr('admin.plugins.updateInstall', { version: found.version })}
               disabled={busy}
-              onPress={() => void send<Uploaded>('POST', `/${p.slug}/update`, { version: found.version }, (r) => tr(r.state === 'review' ? 'admin.plugins.updateReview' : 'admin.plugins.updateActive', { version: r.version }))}
+              onPress={() => void send<Uploaded>('POST', `/${p.slug}/update`, { version: found.version }, (r) => tr(r.state === 'review' ? (admin ? 'admin.plugins.updateReview' : 'admin.plugins.waiting') : 'admin.plugins.updateActive', { name: manifestText(p.name, locale), version: r.version }))}
             />
           ) : <Text style={{ ...text, color: t.signal }}>{tr('admin.plugins.updateTooOld', { version: found.min_clubforge ?? '' })}</Text>}
         </View>
@@ -764,7 +804,7 @@ function Deletions({ p }: { p: AdminPlugin }) {
   );
 }
 
-function ServiceBox({ p, busy, send, keep }: { p: AdminPlugin; busy: boolean; send: Send; keep: (r: { token?: string; webhook_secret?: string } | null) => unknown }) {
+function ServiceBox({ p, admin, busy, send, keep }: { p: AdminPlugin; admin: boolean; busy: boolean; send: Send; keep: (r: { token?: string; webhook_secret?: string } | null) => unknown }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const tok = p.token!;
@@ -787,12 +827,12 @@ function ServiceBox({ p, busy, send, keep }: { p: AdminPlugin; busy: boolean; se
         </View>
       ) : null}
       <Deletions p={p} />
-      <Hint>{tr('admin.plugins.tokenNewHelp')}</Hint>
-      <View style={styles.row}>
+      {admin ? <Hint>{tr('admin.plugins.tokenNewHelp')}</Hint> : null}
+      {admin ? <View style={styles.row}>
         <Button testID={`plugin-token-${p.slug}`} kind="secondary" label={tr('admin.plugins.tokenNew')} disabled={busy} onPress={() => void send<{ token: string }>('POST', `/${p.slug}/token`, {}).then(keep)} />
         <ConfirmButton testID={`plugin-token-revoke-${p.slug}`} label={tr('admin.plugins.tokenRevoke')} confirm={tr('admin.plugins.tokenRevokeConfirm')} disabled={busy} onPress={() => void send<{ token: string }>('POST', `/${p.slug}/token`, { revoke: true }).then(keep)} />
         <ConfirmButton testID={`plugin-secret-${p.slug}`} label={tr('admin.plugins.webhookNew')} confirm={tr('admin.plugins.webhookNewConfirm')} disabled={busy} onPress={() => void send<{ webhook_secret: string }>('POST', `/${p.slug}/webhook-secret`, {}).then(keep)} />
-      </View>
+      </View> : null}
     </View>
   );
 }

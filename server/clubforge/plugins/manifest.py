@@ -29,6 +29,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from .. import netguard
 from .record_schema import Issue, SchemaError, check_schema, has_files, split_type
 from .scopes import SCOPES, WEBHOOKS
 
@@ -984,6 +985,13 @@ def _names(m: Manifest) -> list[Issue]:
             if _sounds_like_app(v)]
 
 
+def _public_urls(m: Manifest) -> list[Issue]:
+    """Adressen, die der Server selbst aufruft, nach derselben Regel wie bei der Freigabe und der Suche nach Updates.
+    Nicht im Modell, wie `_names`: Ein schon installiertes Manifest muss lesbar bleiben."""
+    found = {"/service/url": m.service and m.service.url, "/update_url": m.update_url}
+    return [Issue(path, reason) for path, url in found.items() if url and (reason := netguard.url_problem(url))]
+
+
 def parse_manifest(raw: bytes) -> Manifest:
     """Rohdatei lesen und vollständig prüfen; wirft `ManifestError`."""
     if len(raw) > MAX_BYTES:
@@ -1004,7 +1012,7 @@ def parse_manifest(raw: bytes) -> Manifest:
                        else _PYDANTIC.get(err["type"], _FALLBACK))
             issues.append(Issue("".join(f"/{str(p)[:60]}" for p in err["loc"]), message))
         raise ManifestError(issues[:50]) from None
-    if issues := _names(m):
+    if issues := _names(m) + _public_urls(m):
         raise ManifestError(issues)
     return m
 

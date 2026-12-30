@@ -53,7 +53,7 @@ Gerät kann sich jedes Programm unter diesem Namen melden; die Zustimmungsseite 
 | Schalter | Wirkung |
 |---|---|
 | **Assistenten dürfen sich verbinden (MCP)** aus | Assistenten kommen nicht mehr hinein, auch nicht mit Key. Verbindungen ruhen. Keys gelten weiter für eigene Programme |
-| Modul **Zugriff für Programme** aus | Keys und Verbindungen ruhen alle, auch der Zugriff von [Apps](../betrieb/apps.md#apps-die-für-mitglieder-handeln) im Namen von Mitgliedern |
+| Modul **Zugriff für Programme** aus | Keys und Verbindungen ruhen alle, auch der Zugriff von [Apps](../betrieb/apps.md#apps-die-für-mitglieder-handeln) im Namen von Mitgliedern. Eigene Keys und Verbindungen beenden Mitglieder weiter unter „Ich“ |
 
 Beides beendet nichts endgültig. Nach dem Einschalten geht es weiter, solange Keys und Verbindungen nicht abgelaufen sind.
 

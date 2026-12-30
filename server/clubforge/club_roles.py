@@ -111,8 +111,8 @@ class RightGroup(BaseModel):
 class RoleRight(BaseModel):
     """Eine Zeile in „Was darf diese Rolle?“; `key` ist das Recht, das Ziel der Freigabe oder die Kennung."""
 
-    kind: Literal["important", "group", "app", "plugin", "personal"]
-    key: str
+    kind: Literal["important", "group", "app", "plugin", "plugin_manage", "personal"]
+    key: str  # bei `plugin_manage` der Kurzname oder „*“ für alle
     name: str | dict[str, Any] | None = None  # Plugins deutsch und, wenn vorhanden, englisch
     groups: list[RightGroup] = []
     use: bool = False  # darf App oder Plugin nutzen
@@ -162,7 +162,7 @@ def rights(conn: Connection) -> dict[UUID, list[RoleRight]]:
 
     items: dict[tuple[UUID, str, str], RoleRight] = {}
 
-    def add(rid: UUID, kind: Literal["app", "plugin"], key: str, name: Any, role: Any) -> None:
+    def add(rid: UUID, kind: Literal["app", "plugin", "plugin_manage"], key: str, name: Any, role: Any) -> None:
         right = items.setdefault((rid, kind, key), RoleRight(kind=kind, key=key, name=name))
         if role is None:
             right.use = True
@@ -188,6 +188,13 @@ def rights(conn: Connection) -> dict[UUID, list[RoleRight]]:
                 JOIN plugin_version v ON v.id = coalesce(p.active_version, p.pending_version)
                 ORDER BY p.slug, x.role""")):
             add(r.club_role, "plugin", r.slug, r.name, r.label or r.role)
+        for r in conn.execute(text("""
+                SELECT g.club_role, p.slug, v.manifest->'name' AS name FROM access_grant g
+                LEFT JOIN plugin p ON p.id = g.plugin_id
+                LEFT JOIN plugin_version v ON v.id = coalesce(p.active_version, p.pending_version)
+                WHERE g.target IN ('plugin_manage', 'plugins_manage') AND g.club_role IS NOT NULL
+                  AND p.status IS DISTINCT FROM 'removing' ORDER BY p.slug NULLS FIRST""")):
+            add(r.club_role, "plugin_manage", r.slug or "*", r.name, None)
     for (rid, _, _), right in items.items():
         out.setdefault(rid, []).append(right)
 

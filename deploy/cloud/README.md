@@ -7,8 +7,8 @@ aus. Die allgemeine Anleitung steht in [docs/betrieb/](../../docs/betrieb/README
 | Anbieter | Verzeichnis | Server (Vorgabe) | Kosten grob | Region (EU) |
 |---|---|---|---|---|
 | **Hetzner Cloud** (Hauptweg) | [hetzner/](hetzner/README.md) | CAX11 (arm64, 2 vCPU, 4 GB) | 7 bis 8 € / Monat | EU-Vorgabe: Falkenstein, Nürnberg, Helsinki (CAX11 nur dort). AMD-Cloud auch Ashburn, Hillsboro, Singapur |
-| AWS | [aws/](aws/README.md) | EC2 t4g.medium (arm64, 4 GB) + Elastic IP | 25 bis 35 € / Monat | Frankfurt (`eu-central-1`) |
-| Google Cloud | [gcp/](gcp/README.md) | Compute Engine e2-medium (4 GB) + statische IP | 25 bis 35 € / Monat | Frankfurt (`europe-west3`) |
+| AWS | [aws/](aws/README.md) | EC2 t4g.medium (arm64, 4 GB) + Elastic IP | 35 bis 45 € / Monat | Frankfurt (`eu-central-1`) |
+| Google Cloud | [gcp/](gcp/README.md) | Compute Engine e2-medium (4 GB) + statische IP | 35 bis 45 € / Monat | Frankfurt (`europe-west3`) |
 
 Kosten sind Richtwerte (Winter 2026), Preise vor der Bestellung beim Anbieter prüfen.
 

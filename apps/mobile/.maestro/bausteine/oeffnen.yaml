@@ -2,7 +2,10 @@
 appId: ${APP_ID || "org.clubforge.app"}
 ---
 - openLink: ${LINK}
-- tapOn:
-    text: "Öffnen|Open"
-    optional: true
-    waitToSettleTimeoutMs: 500
+- runFlow:
+    when: {platform: iOS}
+    commands:
+      - tapOn:
+          text: "Öffnen|Open"
+          optional: true
+          waitToSettleTimeoutMs: 500

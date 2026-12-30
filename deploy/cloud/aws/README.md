@@ -2,13 +2,13 @@
 
 | Was | Vorgabe | Kosten grob |
 |---|---|---|
-| Instanz | EC2 `t4g.medium` (arm64, 2 vCPU, 4 GB), Ubuntu 24.04 | ca. 25 € / Monat |
-| Platte | 40 GB gp3, verschlüsselt | ca. 3 € / Monat |
-| Elastic IP | feste IPv4 | ca. 3 € / Monat (öffentliche IPv4 wird berechnet) |
+| Instanz | EC2 `t4g.medium` (arm64, 2 vCPU, 4 GB), Ubuntu 24.04 | ca. 31 € / Monat |
+| Platte | 40 GB gp3, verschlüsselt | ca. 4 € / Monat |
+| Elastic IP | feste IPv4 | ca. 4 € / Monat (öffentliche IPv4 wird berechnet) |
 | Datenverkehr | gering | wenige € |
 | Region | `eu-central-1` (Frankfurt) | |
 
-Gesamt grob 25 bis 35 € im Monat. `t4g.small` (2 GB) reicht für den Betrieb nicht. Wer x86 will: `instance_type = "t3.medium"` und
+Gesamt grob 35 bis 45 € im Monat, mit 19 % Umsatzsteuer (Stand Dezember 2026). `t4g.small` (2 GB) reicht für den Betrieb nicht. Wer x86 will: `instance_type = "t3.medium"` und
 `architecture = "amd64"`.
 
 ## Schritt für Schritt

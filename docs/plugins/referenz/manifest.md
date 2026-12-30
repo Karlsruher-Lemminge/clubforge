@@ -229,7 +229,7 @@ Für `settings` und Formularfelder mit Auswahl.
 | `egress_hosts` | nein | Liste aus Hostname, höchstens 10 | nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei |
 <!-- Ende erzeugt -->
 
-Adressen brauchen `https` und Port 443, ohne Zugangsdaten. Bei `egress_hosts` und `connect_hosts` lehnt der Prüfer außerdem IP-Adressen und Namen auf `.local`, `.internal` oder `.localhost` ab. Die `url` des Dienstes prüft clubforge darauf erst bei der Freigabe: Sie muss öffentlich erreichbar sein, höchstens 500 Zeichen haben, kein `?` enthalten (`invalid_url`) und darf nicht die Adresse von clubforge selbst sein (`own_host`).
+Adressen brauchen `https` und Port 443, ohne Zugangsdaten. Namen auf `.local`, `.internal` oder `.localhost` und private IP-Adressen lehnt der Prüfer bei `url` und `update_url` ab, bei `egress_hosts` und `connect_hosts` jede IP-Adresse. Bei der Freigabe darf die `url` außerdem kein `?` enthalten (`invalid_url`) und nicht die Adresse von clubforge selbst sein (`own_host`).
 
 ## AssistantTool
 

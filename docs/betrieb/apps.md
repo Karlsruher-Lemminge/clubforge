@@ -18,7 +18,7 @@ Das Modul **Apps** ist am Anfang aus.
    | Name | meist nötig |
    | E-Mail-Adresse | geht nur hinaus, wenn sie bestätigt ist und niemand anderes sie nutzt. Bestätigt ist sie, sobald sich die Person damit angemeldet hat |
    | Rollen in dieser App | für Rechte wie „Kasse“ |
-   | Gruppen | ohne private und archivierte |
+   | Gruppen | ohne private, archivierte und „Alle Mitglieder“ |
    | Mitglieds-ID | verbindet die App mit eurer Mitgliederverwaltung. Nur für Apps, die damit abgleichen |
 
 4. **Geheimnis kopieren** und dem Betreiber der App sicher übergeben. Es ist nur einmal zu sehen. Geht es verloren oder

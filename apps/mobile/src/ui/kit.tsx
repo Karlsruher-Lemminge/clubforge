@@ -133,10 +133,18 @@ export function Text({ style, ...props }: TextProps) {
   );
 }
 
+/**
+ * Android: Kommt der Fokusring (`outline*`) erst mit dem Fokus dazu, tauscht React Native 0.86 den Hintergrund des Feldes
+ * aus und mit ihm den Innenabstand gegen den des Systems; der Text klebt dann am Rand. Von Anfang an vorhanden, bleibt er.
+ */
+const OUTLINED = Platform.OS === 'android' ? ({ outlineWidth: 0, outlineOffset: 2 } as object) : null;
+
 export function TextInput({ style, ...props }: TextInputProps & { ref?: Ref<RNTextInput> }) {
   const fonts = useTextFonts();
   const follow = useCaretEvents(props);
-  return <RNTextInput {...props} {...follow} style={fontStyle(style as StyleProp<TextStyle>, false, fonts, props.maxFontSizeMultiplier)} />;
+  const own = OUTLINED ? [OUTLINED, style] : style;
+  // Android legte im Querformat sonst ein eigenes Eingabefeld über die ganze Seite, bei der Suche auch über die Treffer
+  return <RNTextInput disableFullscreenUI {...props} {...follow} style={fontStyle(own as StyleProp<TextStyle>, false, fonts, props.maxFontSizeMultiplier)} />;
 }
 
 interface Caret {

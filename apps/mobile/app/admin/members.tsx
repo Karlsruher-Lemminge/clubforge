@@ -193,7 +193,7 @@ export default function AdminMembers() {
             <Hint>
               {list.total > list.members.length
                 ? tr('admin.members.hitsMore', { total: list.total, shown: list.members.length })
-                : tr('admin.members.hits', { total: list.total })}
+                : tr('admin.members.hits', { count: list.total })}
             </Hint>
             {pickable.length > 1 ? (
               <Button

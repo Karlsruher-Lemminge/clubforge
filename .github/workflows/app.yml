@@ -1,0 +1,128 @@
+name: app
+
+# Android-App bauen und mit den Maestro-Abläufen im Emulator gegen den Teststack prüfen (docs/app-tests.md). Nicht bei jedem
+# Push: Label `app-tests` am Pull Request setzen oder von Hand starten. Handy und Tablet laufen getrennt, je Runner ein
+# Emulator.
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+concurrency:
+  group: app-${{ github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: APK (x86_64, Debug-Signatur)
+    if: github.event_name != 'pull_request' || github.event.label.name == 'app-tests'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Gradle-Cache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-app-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/app.json') }}
+          restore-keys: gradle-app-
+
+      - name: Pakete
+        run: |
+          corepack enable && corepack prepare pnpm@10.18.0 --activate
+          pnpm install --frozen-lockfile
+
+      - name: APK bauen
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_MULTI_CLUB: "1"
+          NODE_ENV: production
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          npx expo prebuild -p android --no-install
+          cd android
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=4 -PreactNativeArchitectures=x86_64 \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -Pkotlin.compiler.execution.strategy=in-process
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  maestro:
+    name: Maestro (${{ matrix.geraet }})
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - geraet: handy
+            emulator: ""
+          - geraet: tablet
+            emulator: --tablet
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Stack hochfahren
+        uses: ./.github/actions/stack-up
+        with:
+          android: "true"
+
+      - name: Emulator und Maestro einrichten
+        env:
+          MAESTRO_SHA256: 54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7 # cli-2.12.1
+        run: |
+          set -euo pipefail
+          sudo chmod 666 /dev/kvm
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" >/dev/null
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" \
+            https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.12.1/maestro.zip
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: app-apk
+          path: ${{ runner.temp }}/apk
+
+      - name: Abläufe
+        env:
+          EMULATOR: ${{ matrix.emulator }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086 # leer oder eine Option
+          scripts/app-emulator.sh $EMULATOR
+          mailpit="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$($COMPOSE ps -q mailpit)")"
+          scripts/app-test.sh --apk "$RUNNER_TEMP/apk/app-release.apk" --host "$CF_HOST:8443" \
+            --ca "$RUNNER_TEMP/certs/cert.pem" --local --mailpit "http://$mailpit:8025" alle
+
+      - name: Logs bei Fehler
+        if: failure()
+        run: $COMPOSE logs --tail=200
+
+      - name: Berichte hochladen
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-reports-${{ matrix.geraet }}
+          path: reports/app
+          if-no-files-found: ignore
+          retention-days: 14

@@ -48,6 +48,8 @@ Einschalten kann ihn jede Person unter Ich › Anmeldewege. Beim ersten Mal gibt
 
 - **Vereins-Admins brauchen ihn immer.** Unter Verwaltung › Anmeldung legt ein Schalter je Vereinsrolle fest, wer ihn noch
   braucht, dazu einer für alle Mitglieder. Dort steht auch, wie viele ihn schon haben.
+- **Wer Plugins betreut, braucht ihn auch**, denn neue Fassungen können sofort laufen
+  ([Plugins betreiben](../plugins/betrieb.md#wer-darf-plugins-betreuen)).
 - **Niemand wird überrumpelt:** Wer ihn neu braucht, wird beim nächsten Öffnen gefragt und darf ihn sieben Tage lang
   verschieben. Danach geht es erst nach dem Einrichten weiter. Einrichten geht immer, auch nach der Frist.
 - Einrichten und Ändern verlangen eine frische Anmeldung. Jede Änderung meldet clubforge der Person per Mail.

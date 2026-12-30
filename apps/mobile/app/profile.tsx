@@ -198,6 +198,35 @@ const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 /** So lange wartet die Seite höchstens auf lokale Datenbank und Plugins. Danach zeigt sie, was da ist: „Abmelden“ ist dann der Ausweg. */
 const DB_WAIT_MS = 2500;
 
+/** Hat die Person Schlüssel oder verbundene Assistenten? Wie `hasPlugins`. */
+const hasKeys = new Map<string, boolean>();
+
+/** Ist „Zugriff für Programme“ aus, ruhen Schlüssel und Verbindungen nur. Wer welche hat, muss sie weiter beenden können;
+ * das weiß nur der Server. `undefined`: noch offen */
+function useKeysLeft(me: string, off: boolean): boolean | undefined {
+  const { auth } = useSession();
+  const [left, setLeft] = useState(() => hasKeys.get(me));
+  useEffect(() => {
+    if (!off) return;
+    let gone = false;
+    auth
+      .apiGet<{ keys: unknown[]; connections: unknown[] }>('/api/v1/me/personal-keys')
+      .then((d) => d.keys.length + d.connections.length > 0)
+      .then(
+        (any) => {
+          hasKeys.set(me, any);
+          // Eine schon gezeigte Zeile bleibt bis zum nächsten Öffnen, wie bei den Plugins
+          if (!gone) setLeft((was) => was || any);
+        },
+        () => !gone && setLeft((was) => was ?? false), // ohne Verbindung lässt sich ohnehin nichts beenden
+      );
+    return () => {
+      gone = true;
+    };
+  }, [auth, me, off]);
+  return left;
+}
+
 /** Hat die Person Plugins? Je Person bis zum Neustart gemerkt: Beim nächsten Öffnen wartet die Seite nicht mehr darauf. */
 const hasPlugins = new Map<string, boolean>();
 
@@ -222,7 +251,9 @@ export default function Profile() {
   const ical = useModule('ical');
   const terms = useAllTerms();
   const integrations = useModule('integrations');
-  const programs = useModule('personal_api');
+  const programsOn = useModule('personal_api');
+  const keysLeft = useKeysLeft(me, !programsOn);
+  const programs = programsOn || keysLeft;
   const { active } = useClubs();
   const privacyUrl = active?.manifest?.legal?.privacy ?? null;
   const brand = useBranding();
@@ -248,7 +279,7 @@ export default function Profile() {
 
   // Erst zeigen, wenn alles da ist: Kämen Gruppen, Menü oder „Plugins“ nach, rutschte eine Zeile zwischen Drücken und
   // Loslassen unter dem Finger weg, und der Browser meldet dann keinen Klick auf ihr
-  if (!waited && (member.isLoading || profile.isLoading || menu.isLoading || notifications.isLoading || pluginsPending))
+  if (!waited && (member.isLoading || profile.isLoading || menu.isLoading || notifications.isLoading || pluginsPending || (!programsOn && keysLeft === undefined)))
     return (
       <Screen testID="profile">
         <ScreenHeader title={tr('nav.me')} />
