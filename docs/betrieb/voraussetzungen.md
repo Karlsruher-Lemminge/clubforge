@@ -32,9 +32,9 @@ hier sind Größenordnungen, keine Zusagen.
 | Hetzner: Server-Backups (optional, +20 %) | ca. 1 € im Monat |
 | Hetzner Object Storage für Backup-Kopien (optional) | ab ca. 8 € im Monat (Grundpreis) |
 | Hetzner Object Storage für Anhänge (optional) | Grundpreis wie oben, Speicher und Datenverkehr nach Verbrauch (Preisliste des Anbieters) |
-| **AWS** EC2 t4g.medium mit Elastic IP und 40 GB Platte | ca. 25 bis 35 € im Monat |
-| **Google Cloud** e2-medium mit statischer IP und 40 GB Platte | ca. 25 bis 35 € im Monat |
-| Domain | ca. 10 bis 15 € im Jahr |
+| **AWS** EC2 t4g.medium mit Elastic IP und 40 GB Platte | ca. 35 bis 45 € im Monat |
+| **Google Cloud** e2-medium mit statischer IP und 40 GB Platte | ca. 35 bis 45 € im Monat |
+| Domain | ca. 5 bis 16 € im Jahr |
 | Zertifikat (Let's Encrypt) | 0 € |
 | Software (clubforge, Zitadel, PostgreSQL, Caddy) | 0 € (Open Source) |
 
