@@ -27,7 +27,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Personen ohne Foto** haben in Listen einen ruhigen Ton in der Farbe des Vereins. In Chats bleiben die Farben.
 - **Termin:** Datum und Uhrzeit sind besser zu lesen, und bei Serien steht der Wochentag, zum Beispiel „Jeden Samstag“. Beim Anlegen kommt der
   Hinweis auf den fehlenden Titel erst, wenn du auf „Anlegen“ tippst.
-- **Kalender:** Mehrere Absagen an einem Tag stehen in einer Zeile, ein Tipp klappt sie auf.
+- **Kalender:** Mehrere Absagen an einem Tag stehen in einer Zeile, ein Tipp klappt sie auf. Hattest du zugesagt, bleibt die Absage einzeln
+  stehen.
 - **Mitglieder verwalten:** Volle Namen und am Handy kurze Zeilen; Gruppen und Rollen nach dem Aufklappen, Kästchen nach „Auswählen“.
 - **Mitgliedsseite:** „Person blockieren“ und „Profil melden“ stehen im Menü mit den drei Punkten.
 - **Mein Profil:** Der Nachweis deiner Freigaben hat eine eigene Seite.

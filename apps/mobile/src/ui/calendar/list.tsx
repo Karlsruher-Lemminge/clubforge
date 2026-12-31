@@ -1,5 +1,5 @@
 /** Terminliste nach Tagen (F-EVT-01, Entwurf 0.8.3): Tagesüberschrift, Zeile eines Termins. */
-import { seats, dateLocale, type DayEntry, fmtDayLong, fmtTime, listDays, localDate, placeLabel } from '@clubforge/core';
+import { seats, dateLocale, type DayEntry, fmtDayLong, fmtTime, foldedCancelled, listDays, localDate, placeLabel } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -117,11 +117,9 @@ export function DaySection({
   const { t: tr, locale } = useI18n();
   const opened = useSelectedOccurrence();
   const holiday = useHoliday()(dayKey);
-  // Ab zwei Absagen am Tag eine Zeile: Sie drängen sonst das, was stattfindet, aus dem Bild
   const [open, setOpen] = useState(false);
-  const gone = entries.filter((e) => e.row.cancelled_at);
-  const off = gone.length > 1 ? gone : [];
-  const rows = off.length && !open ? entries.filter((e) => !e.row.cancelled_at) : entries;
+  const off = foldedCancelled(entries);
+  const rows = open ? entries : entries.filter((e) => !off.includes(e));
   const long = fmtDayLong(`${dayKey}T12:00:00.000Z`, dateLocale(locale), 'other');
   const diff = daysBetween(localDate(now), dayKey);
   const head = diff === 0 ? tr('calendar.todayWithWeekday', { weekday: long }) : diff === 1 ? tr('calendar.home.tomorrowWithDay', { day: long }) : long;

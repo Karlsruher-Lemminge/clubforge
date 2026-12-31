@@ -265,7 +265,14 @@ export async function fromHeader(page: Page, testId: 'nav-suche' | 'nav-glocke')
 
 export async function openOccurrence(page: Page, id: string) {
   if (!(await page.getByTestId('calendar').isVisible().catch(() => false))) await gotoCalendar(page);
-  await page.getByTestId(`occ-${id}`).click();
+  const row = page.getByTestId(`occ-${id}`);
+  const folded = page.locator('[data-testid^="cancelled-"][aria-expanded="false"]');
+  // Mehrere Absagen an einem Tag stehen in einer Zeile
+  await expect(async () => {
+    if (!(await row.count()) && (await folded.count())) await folded.first().click({ timeout: 2000 });
+    await expect(row).toHaveCount(1, { timeout: 2000 });
+  }).toPass({ timeout: 60_000 });
+  await row.click();
   await expect(page.getByTestId('occurrence')).toBeVisible();
 }
 
