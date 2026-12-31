@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.9.4] - 2026-12-31
+
 ### Neu
 
 - **Direkt zur Mitgliederverwaltung:** Der Verein kann ihre E-Mail oder eine Seite zur Selbstbedienung hinterlegen (Verwaltung › Standardwerte ›
@@ -1892,7 +1894,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.3...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.4...HEAD
+[0.9.4]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.0...v0.9.1
