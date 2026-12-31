@@ -6,6 +6,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Direkt zur Mitgliederverwaltung:** Der Verein kann ihre E-Mail oder eine Seite zur Selbstbedienung hinterlegen (Verwaltung › Standardwerte ›
+  Mitglieder), etwa das Mitgliederportal der Vereinssoftware. Wo die App an sie verweist, etwa im Profil, ist das Wort dann
+  ein Link. Zu sehen ist er nur nach der Anmeldung.
+
 ### Geändert
 
 - **Lesebestätigung:** Neben der Uhrzeit deiner letzten Nachricht stehen ein Doppelhaken und die Namen, zum Beispiel „Mia und Ole“, statt

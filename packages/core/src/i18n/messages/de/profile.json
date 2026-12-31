@@ -105,6 +105,7 @@
     "departments": "{^department.other}: {list}",
     "memberSince": "{^member.one} seit {year}",
     "sourceHint": "Änderungen bitte an die Mitgliederverwaltung.",
+    "sourceSelf": "Änderungen machst du selbst in der Mitgliederverwaltung.",
     "displayName": "Anzeigename",
     "nameError": "Der Anzeigename braucht 2 bis 40 Zeichen.",
     "day": "Tag",
