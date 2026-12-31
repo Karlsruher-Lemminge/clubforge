@@ -1,32 +1,48 @@
 /** Lesebestätigung: Zeile unter der letzten eigenen Nachricht, Blatt mit den Namen, eigener Schalter im Profil. */
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useI18n } from '../i18n';
-import { useMyReceipts, useReaders, useReceiptsAvailable } from '../receipts';
+import { type Readers, useMyReceipts, useReaders, useReceiptsAvailable } from '../receipts';
 import { FS } from './fonts';
-import { MessageCircle } from './icons';
+import { CheckCheck, MessageCircle } from './icons';
 import { Avatar, Group, ListRow, Switch, Text } from './kit';
 import { MenuRow } from './profile-kit';
 import { Sheet } from './sheet';
-import { focusRing, useTheme } from './theme';
+import { accentText, focusRing, RADIUS, useTheme } from './theme';
 
-/** Erst zu sehen, wenn jemand gelesen hat: „noch niemand“ hieße in der Direktnachricht „ungelesen oder ausgeschaltet“. */
-export function ReceiptLine({ messageId, dm, onOpen }: { messageId: string; dm: boolean; onOpen: () => void }) {
+/** In der Direktnachricht zu zweit genügt „Gelesen“, das Blatt brächte nichts Neues. */
+const isPair = (r: Readers, dm: boolean): boolean => dm && (r.names?.length ?? 0) + (r.others ?? 0) === 1;
+
+/** Haken und Namen neben der Uhrzeit. Nur mit mindestens einer Person zeichnen: „noch niemand“ hieße in der Direktnachricht „ungelesen oder ausgeschaltet“. */
+export function ReceiptLine({ readers, dm, onOpen }: { readers: Readers; dm: boolean; onOpen: () => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const { readers } = useReaders(messageId);
-  const n = readers?.names?.length ?? 0;
-  if (!n) return null;
-  const pair = dm && n + (readers?.others ?? 0) === 1;
-  if (pair) return <Text testID="msg-read" style={{ fontSize: FS.sm, color: t.muted }}>{tr('chat.receipts.read')}</Text>;
+  const names = readers.names ?? [];
+  if (!names.length) return null;
+  const pair = isPair(readers, dm);
+  const first = names[0]!.name;
+  const second = names[1]?.name;
+  let who = first;
+  if (pair) who = tr('chat.receipts.read');
+  else if (second && names.length === 2) who = tr('chat.receipts.two', { first, second });
+  else if (second) who = tr('chat.receipts.more', { first, second, count: names.length - 2 });
+  const row = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 18, maxWidth: '100%' }}>
+      <CheckCheck size={15} color={accentText(t)} />
+      <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: FS.xs, color: t.muted }}>{who}</Text>
+    </View>
+  );
+  if (pair) return <View testID="msg-read" style={{ flexShrink: 1 }}>{row}</View>;
   return (
+    // Tippfläche 44 px (NF-A11Y-01): ragt nach unten über die Zeile hinaus, ohne die nächste Nachricht wegzuschieben
     <Pressable
       testID="msg-read"
       accessibilityRole="button"
+      accessibilityLabel={`${tr('chat.receipts.readBy', { count: names.length })}: ${names.map((p) => p.name).join(', ')}`}
       onPress={onOpen}
-      style={({ pressed, ...st }) => [{ minHeight: 44, justifyContent: 'center' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
+      style={({ pressed, ...st }) => [{ minHeight: 44, minWidth: 44, marginBottom: -26, alignItems: 'flex-end', flexShrink: 1, borderRadius: RADIUS }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
     >
-      <Text style={{ fontSize: FS.sm, color: t.muted, textDecorationLine: 'underline' }}>{tr('chat.receipts.readBy', { count: n })}</Text>
+      {row}
     </Pressable>
   );
 }

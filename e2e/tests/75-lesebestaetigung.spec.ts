@@ -27,7 +27,9 @@ test('Namen erscheinen, der Schalter wirkt in beide Richtungen', async ({ browse
   await expect(bubble(mia.page, text)).toBeVisible({ timeout: 60_000 });
   await expect(bubble(mia.page, text).getByTestId('msg-read')).toHaveCount(0); // fremde Nachricht
   const line = bubble(tom.page, text).getByTestId('msg-read');
-  await expect(line).toHaveText('Gelesen von 1', { timeout: 60_000 });
+  await expect(line).toHaveText('Mia', { timeout: 60_000 });
+  await expect(line).toHaveAccessibleName('Gelesen von 1: Mia');
+  await expect(bubble(tom.page, text)).toContainText(/\d\d:\d\d/); // Uhrzeit bleibt daneben
   await line.click();
   await expect(tom.page.getByTestId('reader')).toHaveCount(1);
   await expect(tom.page.getByTestId('reader')).toContainText('Mia');

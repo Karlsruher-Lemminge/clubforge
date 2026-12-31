@@ -286,6 +286,8 @@
   "receipts": {
     "read": "Gelesen",
     "readBy": "Gelesen von {count}",
+    "two": "{first} und {second}",
+    "more": "{first}, {second} +{count}",
     "title": "Lesebestätigung",
     "menu": "Gelesen von …",
     "others": "{count} weitere: noch nicht gelesen oder ohne Angabe",
