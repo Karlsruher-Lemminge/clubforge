@@ -78,7 +78,7 @@ import { MessageText } from './markdown';
 import { MessageMenu, type MessageMenuProps } from './message-menu';
 import { PollCard } from './poll';
 import { BlockDialog, type BlockRequest } from './block';
-import { ReadersSheet, ReceiptLine } from './receipts';
+import { type Anchor, ReadersSheet, ReceiptLine } from './receipts';
 import { ReplyDragArea, ReplyDragRow } from './reply-drag';
 import { ReportDialog, type ReportTarget } from './report';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, type Theme, useTheme } from './theme';
@@ -283,7 +283,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   const [picking, setPicking] = useState(false);
   const attachments = useConversationAttachments(conversationId);
   const receipts = useReceiptsAvailable();
-  const [readersOf, setReadersOf] = useState<string | null>(null);
+  const [readersOf, setReadersOf] = useState<{ id: string; at?: Anchor } | null>(null);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const [blocking, setBlocking] = useState<BlockRequest | null>(null);
   const reported = useReportedTargets('message');
@@ -766,8 +766,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
         setOlder((cur) => cur.map((x) => (x.id === m.id ? { ...x, link_preview: null } : x))); // nachgeladene liegen nicht in der Datenbank
         void removeLinkPreview(db, m.id, url);
       },
-      readers: (m) => {
-        setReadersOf(m.id);
+      readers: (m, at) => {
+        setReadersOf({ id: m.id, at });
       },
       report: (m) => {
         setReporting({ type: 'message', id: m.id, authorId: m.author_id, authorName: m.display_name, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) });
@@ -928,7 +928,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
       ) : null}
       {chosen ? <MessageMenu {...menuFor(chosen)} /> : null}
       {blocking ? <BlockDialog request={blocking} onClose={() => setBlocking(null)} /> : null}
-      {readersOf ? <ReadersSheet messageId={readersOf} onClose={() => setReadersOf(null)} /> : null}
+      {readersOf ? <ReadersSheet messageId={readersOf.id} at={readersOf.at} onClose={() => setReadersOf(null)} /> : null}
       {reporting ? <ReportDialog target={reporting} onClose={() => setReporting(null)} /> : null}
       {blockedReason ? (
         <View style={[styles.note, { borderTopColor: t.divider }]}>
@@ -1145,7 +1145,7 @@ interface ItemActions {
   removePreview: (m: Msg, url: string) => void;
   block: (m: Msg, alreadyBlocked: boolean) => void;
   report: (m: Msg) => void;
-  readers: (m: Msg) => void;
+  readers: (m: Msg, at?: Anchor) => void;
 }
 
 interface ItemCtx {
@@ -1379,7 +1379,7 @@ const MessageItem = memo(
               // Eigene Zeile statt in der Blase: Ein Knopf im Knopf ginge im Web nicht. Bei Umfragen steht die Zeit schon oben
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, maxWidth: '100%', zIndex: 1 }}>
                 {poll ? null : <View style={{ minHeight: 18, justifyContent: 'center' }}>{meta}</View>}
-                <ReceiptLine readers={readers} dm={ctx.dm} onOpen={() => a.readers(m)} />
+                <ReceiptLine readers={readers} dm={ctx.dm} onOpen={(at) => a.readers(m, at)} />
               </View>
             ) : null}
             {counts.size > 0 ? (
