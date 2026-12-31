@@ -12,6 +12,7 @@ export const Bell = i(L.Bell);
 export const CalendarDays = i(L.CalendarDays);
 export const Car = i(L.Car);
 export const Check = i(L.Check);
+export const CheckCheck = i(L.CheckCheck);
 export const ChevronLeft = i(L.ChevronLeft);
 export const ChevronRight = i(L.ChevronRight);
 export const CirclePlay = i(L.CirclePlay);

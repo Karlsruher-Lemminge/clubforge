@@ -37,7 +37,7 @@ test('Adresse: einschalten, eintragen, freigeben, übernommen nur lesbar, abscha
     await expect(card.getByTestId('pf-address-error')).toContainText('Ort');
     await card.getByTestId('pf-address-city').fill('Musterstadt');
     await card.getByTestId('pf-address-save').click();
-    await expect(card.getByTestId('pf-address-vis-tag')).toHaveText('nur für dich');
+    await expect(card.getByTestId('pf-address-vis-tag')).toHaveText('Nur ich');
     await expect(card.getByTestId('pf-address-value')).toHaveText('Musterweg 1, 12345 Musterstadt');
     await expectLayout(mia.page, 'Adresse eintragen');
 
