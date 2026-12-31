@@ -6,7 +6,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
-## [0.9.2] - 2026-12-30
+## [0.9.2] - 2026-12-31
 
 ### Neu
 
