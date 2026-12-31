@@ -41,6 +41,7 @@ import { ApiError, fetchJson } from '../auth/types';
 import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useI18n } from '../i18n';
+import { pluginsChanged } from '../plugins-off';
 import { useSession } from '../session';
 import { AccessPicker, ManagersTopic, Q_OPEN_GROUPS } from './access-picker';
 import { type AdminAction, Hint } from './admin';
@@ -110,6 +111,7 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
         if (e instanceof ApiError && e.status === 409) await load().catch(() => undefined);
         throw e;
       });
+      pluginsChanged();
       await load().catch(() => undefined); // die Änderung ist durch: Ein Geheimnis in `r` darf daran nicht verloren gehen
       return r;
     }, typeof ok === 'string' ? ok : undefined);
@@ -136,6 +138,7 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
         if (e instanceof ApiError && Array.isArray(e.problem?.issues)) setIssues(e.problem.issues as Issue[]);
         throw e;
       }
+      pluginsChanged();
       await load();
     });
     if (done) await say(done);
