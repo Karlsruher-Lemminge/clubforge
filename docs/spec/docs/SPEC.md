@@ -744,7 +744,7 @@ beantwortet: Was steht als Nächstes an, und wo fehlt meine Antwort? Leere Absch
 lokalen Datenbank.
 
 - AK1: **Hinweise** ganz oben: Verhaltensregeln, eine wichtige Neuigkeit (bis zu ihrem Ende, F-NEWS-01 AK2, oder bis sie auf diesem
-  Gerät gelesen oder ausgeblendet ist, danach als Zeile unter „Neu im Verein“) und einmalig, wo Kalender, Gruppen und Mitglieder stehen.
+  Gerät gelesen oder ausgeblendet ist, danach als Zeile unter „Aus dem Verein“) und einmalig, wo Kalender, Gruppen und Mitglieder stehen.
 - AK2: **Tage**: Heute, Morgen, diese und nächste Woche der Reihe nach, zugesagte und offene Termine gemeinsam, höchstens acht;
   eigene von heute und morgen fallen nie weg. Nur der nächste Termin trägt die große Uhrzeit, nur der nächste offene das
   große Antwortfeld. Abgesagte Termine mit meiner Zusage bleiben durchgestrichen an ihrer Stelle.
@@ -754,7 +754,12 @@ lokalen Datenbank.
   Sekunden lang, auch ohne Netz. Geht die App vorher in den Hintergrund, wird die Seite verborgen oder gewechselt, gilt die
   Antwort sofort, ebenso beim Vereinswechsel und beim Abmelden. Abmelden sendet zuerst; geht das nicht, fragt die App nach,
   bevor sie Ungesendetes verwirft. Ist der Termin voll und hat eine Warteliste, heißt der Knopf „Warteliste“. „Alle offenen“ öffnet den Kalender mit dem Filter „Ohne Antwort“.
-- AK4: **Neu im Verein**: höchstens drei Neuigkeiten als Zeilen, angeheftete zuerst, sonst aus den letzten 30 Tagen.
+- AK4: **Aus dem Verein**: höchstens drei Zeilen, angeheftete und wichtige Neuigkeiten zuerst, sonst das Neueste der letzten 30 Tage: neue
+  Termine, Gespräche an Terminen (die letzten zwei Kommentare, je zwei Zeilen) und Neuigkeiten. „Alle“ öffnet `/activity`, dort
+  auch neue Umfragen. Je Termin eine Zeile, eine Serie zählt einmal, ab vier neuen Terminen derselben Person, Gruppe und desselben Tages
+  steht eine Zeile mit der Anzahl. Nie dabei: private Nachrichten, Gruppenchats, einzelne Zu- und Absagen, stumme Gespräche,
+  Termine und Kommentare blockierter Personen und Gruppen, in denen ich nicht bin, auch nicht für Vereins-Admins. Keine Zahl, keine Mitteilung. Termine
+  anderer Gruppen mit Terminvorschau zeigt die Seite nur auf Wunsch (je Gerät, Standard aus).
 - AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe, unter den Antworten; „Umfragen“ führt zu allen (F-POLL-04).
 - AK6: **Apps**: höchstens drei Karten aus Integrationen, und nur solche mit Knopf oder an mich persönlich; die übrigen unter „Verein“ › Apps.
 - AK7: Am Desktop (ab 1200 px Fensterbreite) zwei Spalten unter den Hinweisen: links AK2, AK3 und AK5, rechts AK4 und AK6; der Titel grüßt mit dem

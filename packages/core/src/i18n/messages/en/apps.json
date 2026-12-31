@@ -1,6 +1,5 @@
 {
   "title": "Apps",
-  "hint": "Open club apps with your account",
   "subtitle": "You sign in there with your club account, without a separate password.",
   "none": "No app is currently available to you",
   "open": "Open",
@@ -104,5 +103,7 @@
     "forgottenHelp": "These identifiers no longer belong to anyone. Delete whatever the app still stores for them. Entries disappear after 90 days.",
     "noneHelp": "For example a till or file storage that supports OpenID Connect.",
     "unsaved": "Not saved yet"
-  }
+  },
+  "accountTitle": "Apps with your club account",
+  "forRoles": "For {roles}"
 }

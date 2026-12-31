@@ -16,7 +16,7 @@ import { fetchReviews } from '../reviews';
 import { useSession } from '../session';
 import { leave } from './back';
 import { FAMILY, FS } from './fonts';
-import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, Folder, Globe, type IconType, KeyRound, LayoutDashboard, Lock, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, ShieldCheck, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UsersRound, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
+import { AppWindow, Blocks, CalendarDays, CalendarSync, ChevronDown, ChevronUp, CodeXml, Contact, FileText, Flag, Folder, Globe, History, type IconType, KeyRound, LayoutDashboard, Lock, MapPin, Monitor, NetworkIcon, Palette, Plug, RefreshCw, ScrollText, Search, ServerIcon, Shield, ShieldCheck, SlidersHorizontal, ToggleRight, TriangleAlert, Users, UsersRound, UserX, VideoIcon, WebhookIcon, Wrench } from './icons';
 import { DetailScreen, EmptyState, Skeleton, Text, TextInput } from './kit';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, useTheme } from './theme';
 
@@ -246,6 +246,7 @@ export function useAdminAreas(open: AdminCounts = {}): AdminGroup[] {
         area('problem-reports', 'admin-problem-reports', TriangleAlert, tr('diag.admin.title'), tr('diag.admin.help')),
         area('search', 'admin-suche', Search, tr('nav.search'), tr('admin.home.searchSub')),
         area('audit-log', 'admin-audit', ScrollText, tr('admin.home.audit'), tr('admin.home.auditSub')),
+        area('config-history', 'admin-config-history', History, tr('admin.home.history'), tr('admin.home.historySub')),
       ],
     },
   ];

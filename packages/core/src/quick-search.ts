@@ -40,6 +40,7 @@ export const QUICK_PAGES: QuickPage[] = [
   { id: 'groups', href: '/groups', term: 'group' },
   { id: 'members', href: '/members', term: 'member', module: 'directory' },
   { id: 'contacts', href: '/contacts', label: 'directory.contacts.title', hint: 'directory.contacts.words' },
+  { id: 'activity', href: '/activity', label: 'home.feed.title' },
   { id: 'news', href: '/news', label: 'news.title', module: 'news' },
   { id: 'bell', href: '/notifications', label: 'nav.notifications' },
   { id: 'profile', href: '/profile', label: 'nav.profile' },

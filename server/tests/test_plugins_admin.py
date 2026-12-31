@@ -909,6 +909,22 @@ def test_app_sieht_nur_ihre_stellen(client, owner, slug):
     assert ok(client.get("/api/v1/plugins", headers={"Authorization": f"Bearer {token_for(MIA)}"})) == []
 
 
+def test_untertitel_und_fuer_wen(client, owner, slug):
+    doc = example("trikotgroesse", slug)
+    page = {"id": "hilfe", "kind": "link", "url": "https://example.org/hilfe", "title": {"de": "Hilfe"}}
+    entry_ = {"slot": "nav.more", "page": "hilfe", "hint": {"de": "Was wohin gehört"}, "visible_to": ["wart"]}
+    install(client, {**doc, "roles": [{"id": "wart", "label": {"de": "Zeugwart"}}], "pages": [*doc["pages"], page],
+                     "slots": [entry_]}, roles={"wart": {"member_ids": [str(TOM)]}})
+
+    def slots(who: UUID) -> list[dict]:
+        r = client.get("/api/v1/plugins", headers={"Authorization": f"Bearer {token_for(who)}"})
+        return next(p for p in ok(r) if p["slug"] == slug)["slots"]
+
+    assert slots(TOM) == [{"slot": "nav.more", "page": "hilfe", "hint": {"de": "Was wohin gehört"},
+                           "for_roles": [{"de": "Zeugwart"}]}]
+    assert slots(MIA) == []
+
+
 def test_eintraege_ausblenden(client, owner, slug):
     """Weg sind nur Menü und Karten; die Seite bleibt über ihre Adresse erreichbar."""
     doc = example("trikotgroesse", slug)

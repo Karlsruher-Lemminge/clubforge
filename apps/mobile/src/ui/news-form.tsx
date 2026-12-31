@@ -30,6 +30,7 @@ import { Button, Chip, Group, ScreenFooter, Segmented, SwitchRow, Text, TextFiel
 import { useFormColumns } from './layout';
 import { Markdown } from './markdown';
 import { FoldRow } from './occurrence/rows';
+import { ChoiceGrid } from './profile-kit';
 import { CARD_RADIUS, type Theme, useTheme } from './theme';
 
 export interface NewsValues {
@@ -258,8 +259,7 @@ export function NewsForm({
             <View style={{ gap: 8 }}>
               {label(tr('news.form.audience'))}
               {targets.club ? (
-                <Segmented
-                  radio
+                <ChoiceGrid
                   label={tr('news.form.audience')}
                   value={v.audience}
                   onChange={(k) => set('audience', k)}
@@ -393,7 +393,8 @@ export function NewsForm({
           {!published ? (
             <View style={{ gap: 8 }}>
               {label(tr('news.form.publish'))}
-              <Segmented
+              <ChoiceGrid
+                label={tr('news.form.publish')}
                 value={v.publish}
                 onChange={(k) => {
                   if (k !== 'scheduled') return set('publish', k);

@@ -21,7 +21,7 @@ import { FS } from './fonts';
 import { Contact, type IconType, Newspaper, Plug, Settings, Users } from './icons';
 import { GroupAvatar } from './group-icon';
 import { Groups, listGroups, SortButton } from './group-list';
-import { Button, Group, ListRow, Screen, ScreenHeader, Section, Text, useTextScale } from './kit';
+import { Group, ListRow, Screen, ScreenHeader, Section, Text, useTextScale } from './kit';
 import { useWidthClass } from './layout';
 import { CARD_RADIUS, focusRing, useTheme } from './theme';
 
@@ -29,6 +29,9 @@ import { CARD_RADIUS, focusRing, useTheme } from './theme';
 const ROWS: ClubBlock[] = ['members', 'news', 'admin'];
 /** Davon Kacheln nebeneinander */
 const TILES: ClubBlock[] = ['members', 'news'];
+
+/** So viele eigene Gruppen stehen hier, der Rest hinter „Alle …“ */
+const SHOWN_GROUPS = 6;
 
 export function ClubPage() {
   const { t: tr, locale } = useI18n();
@@ -58,11 +61,15 @@ export function ClubPage() {
       <Tile testID="club-news" icon={Newspaper} title={tr('home.club.news')} subtitle={counts ? news : ' '} onPress={() => router.navigate('/news')} />
     ) : null,
     apps:
-      modules.integrations && apps ? (
+      apps ? (
         <Section testID="club-apps" title={tr('home.apps.title')}>
           <ExtMenu />
-          <ExtCards />
-          <HomeBlocks />
+          {modules.integrations ? (
+            <>
+              <ExtCards />
+              <HomeBlocks />
+            </>
+          ) : null}
         </Section>
       ) : null,
     pages: <ClubLinks variant="profile" />,
@@ -140,15 +147,18 @@ function MyGroups({ navId }: { navId: string | undefined }) {
   const M = useAllTerms().member;
   const mine = useMyRudel();
   const rows = listGroups(mine.data.filter((r) => !r.hidden && !r.archived_at), next);
+  const more = rows.length - SHOWN_GROUPS;
+  const all = <ListRow testID={navId} icon={Users} title={tr('home.club.allGroups', { groups: g.other })} subtitle={more > 0 ? tr('home.club.moreMine', { count: more }) : undefined} onPress={() => router.navigate('/groups')} />;
   return (
     <Section
       testID="club-groups"
       title={tr('home.club.mine', { groups: g.other })}
-      action={<Button testID={navId} kind="ghost" label={tr('home.club.allGroups', { groups: g.other })} onPress={() => router.navigate('/groups')} />}
+      action={<SortButton testID="club-sort" rows={rows} compact />}
     >
-      <SortButton testID="club-sort" rows={rows} />
       <Groups
         rows={rows}
+        limit={SHOWN_GROUPS}
+        footer={all}
         render={(r) => (
           <ListRow
             key={r.id}

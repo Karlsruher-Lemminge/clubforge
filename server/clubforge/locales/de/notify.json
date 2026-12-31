@@ -184,5 +184,7 @@
   "second_factor_added": "Zweiter Schritt eingerichtet",
   "second_factor_removed": "Zweiter Schritt entfernt",
   "second_factor_added_body": "Zu deinem Konto gehört jetzt {way}. Warst du das nicht? Dann sag dem Verein sofort Bescheid.",
-  "second_factor_removed_body": "Von deinem Konto wurde {way} entfernt. Warst du das nicht? Dann sag dem Verein sofort Bescheid."
+  "second_factor_removed_body": "Von deinem Konto wurde {way} entfernt. Warst du das nicht? Dann sag dem Verein sofort Bescheid.",
+  "config_backup": "Kopie der Einstellungen gelingt nicht",
+  "config_backup_body": "Seit {when} kam keine Kopie an. Der Grund steht in der Verwaltung unter Änderungsverlauf."
 }

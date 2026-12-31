@@ -482,6 +482,7 @@ def access_count(body: access.Access, p: CurrentPrincipal) -> dict[str, int]:
 class AdminMember(BaseModel):
     id: str
     display_name: str
+    full_name: str
     email: str | None
     status: str
     is_club_admin: bool
@@ -537,7 +538,9 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
             FROM member m""")).mappings().one()
         rows = conn.execute(
             text(f"""{cte}
-                    SELECT m.id, m.display_name, pv.email, m.status, m.is_club_admin, m.app_blocked_at,
+                    SELECT m.id, m.display_name,
+                           concat_ws(' ', nullif(m.first_name, ''), nullif(m.last_name, '')) AS full_name,
+                           pv.email, m.status, m.is_club_admin, m.app_blocked_at,
                            m.app_deletion_at,
                            m.first_login_at, m.listed,
                            pv.app_blocked_reason,
@@ -594,12 +597,14 @@ def admin_setup(p: CurrentPrincipal) -> dict:
             SELECT EXISTS (SELECT 1 FROM drive_account WHERE last_error IS NOT NULL) OR EXISTS (
               SELECT 1 FROM drive_account, document JOIN document_target USING (plugin_id, kind)
               WHERE document.error IS NOT NULL)""")).scalar()
+        # erst, wenn auch die Glocke es gemeldet hat: Eine kurze Störung ist nichts zu erledigen
+        backup = conn.execute(text("SELECT noticed_at IS NULL FROM config_backup")).scalar()
     legal = club_config.legal(cfg)
     # eine eigene Datenschutzseite ersetzt den Standardtext samt Platzhaltern
     missing = [] if legal["privacy_url"] else [k for k in ("address", "contact", "hosting") if not legal[k].strip()]
     brand, start = cfg.get("brand") or {}, settings.club.logo
     logo = bool(brand.get("logo") or brand.get("logo_light") or (start and not start.endswith("/clubforge-logo.svg")))
-    return {"second_admin": admins > 1, "logo": logo, "drive": not stuck,
+    return {"second_admin": admins > 1, "logo": logo, "drive": not stuck, "config_backup": backup,
             "mail": bool(settings.smtp_host), "legal": not missing, "legal_missing": missing}
 
 

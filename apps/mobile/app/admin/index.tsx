@@ -15,7 +15,7 @@ import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { type AdminArea, AdminPage, AreaSearch, findAreas, Hint, NAV_MIN_WIDTH, OpenBadge, useAdminAreas, useAdminCounts } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Flag, Folder, type IconType, ImageIcon, Mail, Plug, RefreshCw, Shield, Users, UserX } from '../../src/ui/icons';
+import { Flag, Folder, History, type IconType, ImageIcon, Mail, Plug, RefreshCw, Shield, Users, UserX } from '../../src/ui/icons';
 import { Button, Group, ListRow, SearchToTop, Section, Skeleton, Text, useTextScale } from '../../src/ui/kit';
 import { useTheme } from '../../src/ui/theme';
 
@@ -27,6 +27,7 @@ interface Setup {
   legal: boolean;
   /** Fehlt auf älteren Servern */
   drive?: boolean;
+  config_backup?: boolean;
 }
 /** Reihenfolge in „Zu erledigen“ und wohin es führt; Mail richtet ein, wer den Server betreibt */
 const SETUP: { key: keyof Setup; icon: IconType; href?: string }[] = [
@@ -35,6 +36,7 @@ const SETUP: { key: keyof Setup; icon: IconType; href?: string }[] = [
   { key: 'logo', icon: ImageIcon, href: '/admin/club' },
   { key: 'mail', icon: Mail },
   { key: 'drive', icon: Folder, href: '/admin/drive' },
+  { key: 'config_backup', icon: History, href: '/admin/config-history' },
 ];
 
 interface AuditEntry {

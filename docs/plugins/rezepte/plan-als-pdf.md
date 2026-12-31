@@ -150,11 +150,12 @@ run(async () => {
 
 ```js
 const content = {
+  headline: 'Zwei Plätze sind noch frei', // das Ergebnis als Satz, steht groß oben
   subtitle: 'Alle Veranstaltungen mit Helfern',
   landscape: true, // Querformat
   sections: [
     { heading: 'Hinweise', text: 'Treffpunkt ist eine Stunde vor Beginn.', items: ['Warnweste mitbringen'] },
-    { heading: 'Mai', table: { head: ['Tag', 'Helfer'], widths: [1, 4], rows: [['01.05.2027', [{ person }, 'Gast']]] } },
+    { heading: 'Mai', table: { head: ['Tag', 'Helfer'], widths: [1, 4], rows: [['01.05.2027', [{ person, look: 'full' }, { text: 'frei', look: 'open' }]]] } },
   ],
 };
 ```
@@ -164,6 +165,9 @@ const content = {
 - Ein Abschnitt hat `heading`, `text`, `items` (Aufzählung) und `table`, alles freiwillig. HTML und Bilder gibt es nicht; `<b>` erscheint als Text.
 - Ein Feld in `items` und `rows` ist ein Text, `{ person }` oder eine Liste daraus. Nimm für Mitglieder immer `{ person }` mit der Kennung aus
   deinem Plugin: Den Namen setzt clubforge ein, und wer den Verein verlässt und gelöscht wird, verschwindet auch aus dem PDF.
+- `look` macht aus einem Feld einen Platz im Plan, mit `{ person, look }` oder `{ text, look }`: `full` ist vergeben (Vereinsfarbe), `light`
+  vorläufig (hell), `open` noch frei (orange umrandet). Mehrere in einer Liste stehen untereinander. `headline` und `look` kennt clubforge ab
+  0.9.3; ältere Fassungen lehnen sie mit `rejected` ab.
 - Höchstens 60 Abschnitte, 12 Spalten, 500 Zeilen je Tabelle, 500 Zeichen je Feld und 300 KB je Dokument, 200 Dokumente je Plugin. Darüber kommt
   `rejected` mit `document_too_large` oder `too_many_documents`.
 - Abgelegt wird zehn Minuten nach der letzten Änderung, spätestens nach einer Stunde. `final: true` legt sofort ab und dazu eine zweite Datei mit

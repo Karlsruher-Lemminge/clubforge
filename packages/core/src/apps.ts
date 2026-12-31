@@ -1,5 +1,8 @@
 /** Apps, bei denen man sich mit clubforge anmeldet (Server `clubforge/oidc`). Geprüft wird nur auf dem Server. */
+import type { AbstractPowerSyncDatabase } from '@powersync/common';
+
 import type { Access, PersonalRight } from './access';
+import { storeAnswer } from './extensions';
 
 /** Was eine App über die Person erfahren kann, je einzeln vom Admin zugeschaltet; Texte unter `apps.claim`. */
 export const APP_CLAIMS = ['name', 'email', 'roles', 'groups', 'external_id'] as const;
@@ -20,6 +23,21 @@ export interface MyApp {
   last_login: string | null;
   /** was die Person ihr erlaubt hat, in ihrem Namen zu tun */
   api_rights: PersonalRight[];
+}
+
+/** Schlüssel in `server_answer`: Namen der freigegebenen Apps, damit das Menü weiß, ob es welche gibt */
+export const MY_APPS = '/api/v1/me/apps';
+export const Q_MY_APPS = `SELECT body FROM server_answer WHERE id = '${MY_APPS}'`;
+export async function storeMyApps(db: AbstractPowerSyncDatabase, answer: unknown): Promise<void> {
+  if (Array.isArray(answer)) await storeAnswer(db, MY_APPS, JSON.stringify(answer.flatMap((a: Partial<MyApp> | null) => (typeof a?.name === 'string' ? [a.name] : []))));
+}
+export function readMyApps(body: string | null | undefined): string[] {
+  try {
+    const v: unknown = JSON.parse(body ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Was der Admin eingibt */

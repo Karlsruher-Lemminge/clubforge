@@ -70,7 +70,7 @@ export function ChatPicture({ c, title, size = 44 }: { c: ChatRow; title: string
         <Faces people={others(c.dm_people)} size={size} />
       ) : (
         <Marked icon={User}>
-          <Avatar id={people.find((id) => id !== me) ?? null} color={c.dm_color} name={c.dm_names ?? title} size={size} />
+          <Avatar vivid id={people.find((id) => id !== me) ?? null} color={c.dm_color} name={c.dm_names ?? title} size={size} />
         </Marked>
       )}
     </View>
@@ -93,9 +93,9 @@ function Faces({ people, size }: { people: Face[]; size: number }) {
   const small = Math.round(size * 0.66);
   return (
     <View testID="chat-faces" style={{ width: size, height: size }}>
-      <Avatar id={a.id} name={a.name} color={a.color} size={small} />
+      <Avatar vivid id={a.id} name={a.name} color={a.color} size={small} />
       <View style={{ position: 'absolute', right: -2, bottom: -2, borderRadius: small, borderWidth: 2, borderColor: t.bg }}>
-        <Avatar id={b.id} name={b.name} color={b.color} size={small} />
+        <Avatar vivid id={b.id} name={b.name} color={b.color} size={small} />
       </View>
     </View>
   );

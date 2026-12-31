@@ -142,6 +142,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Meldungen | 12 Monate nach Abschluss; der Text entfernter Inhalte darin 30 Tage nach der Entscheidung | `moderation.housekeeping` (mit der Moderation) |
 | Schreibsperren und Verwarnungen | 12 Monate nach Ablauf | `moderation.housekeeping` (mit der Moderation) |
 | Protokoll der Verwaltung (`audit_log`) | 2 Jahre | `moderation.housekeeping` (mit der Moderation) |
+| Verlauf der Einstellungen (`config_snapshot`: Stand aller Einstellungen, Personen nur als ID, keine Geheimnisse; lesbar nur für Vereins-Admins) | 2 Jahre, der neueste Stand bleibt | `config_history.snapshot_once`. Kopien außerhalb des Servers löscht clubforge nicht, die Frist dort legt der Verein fest |
 | Löschanfragen | 2 Jahre nach Erledigung | `lifecycle.retention` |
 | Fehlerberichte (`problem_report`: Beschreibung der Person, Versionen, Sync-Zustand, Fehlercodes, auf Wunsch das technische Protokoll; lesbar für die Person im Export und für Vereins-Admins) | 90 Tage, auch wenn offen; bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
 | Datenexporte | Download 48 Stunden, Eintrag 30 Tage | `lifecycle.retention` |

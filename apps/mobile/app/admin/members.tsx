@@ -25,6 +25,8 @@ import { CARD_RADIUS, focusRing, useTheme } from '../../src/ui/theme';
 interface AdminMember {
   id: string;
   display_name: string;
+  /** fehlt bei älteren Servern */
+  full_name?: string;
   email: string | null;
   status: string;
   is_club_admin: boolean;
@@ -170,6 +172,9 @@ export default function AdminMembers() {
   const groupsOf = (m: AdminMember) => m.rudel.join(', ') || (m.grouped ? tr('admin.members.privateGroup', { one: terms.group.one }) : tr('admin.members.noGroup', { none: terms.group.none.nom }));
 
   const wide = useAdminWide(900);
+  // Am Handy erst nach „Auswählen“: Kästchen und Leiste nähmen sonst jeder Zeile den Platz
+  const [pickMode, setPickMode] = useState(false);
+  const choosing = wide || pickMode;
   const hidden = hiddenUntilLogin(useClubConfig());
   // Eine Spalte, die im Reiter überall dasselbe sagt, fällt weg; die Suche geht über alle und zeigt sie
   const showGroups = !!query || tab !== 'ungrouped';
@@ -202,7 +207,8 @@ export default function AdminMembers() {
                   : tr('admin.members.hits', { count: list.total })}
               </Hint>
             ) : null}
-            {pickable.length > 1 ? (
+            {wide || !pickable.length ? null : <Button testID="members-choose" kind="ghost" label={tr(choosing ? 'admin.members.chooseEnd' : 'admin.members.choose')} onPress={() => (setPickMode(!pickMode), setSel([]))} />}
+            {choosing && pickable.length > 1 ? (
               <Button
                 testID="members-pick-all"
                 kind="ghost"
@@ -241,28 +247,26 @@ export default function AdminMembers() {
               m.app_deletion_at ? <Tag key="deletion" tone="muted" label={tr('appAccount.admin.pending')} /> : null,
             ].filter(Boolean);
             const roleText = [m.is_club_admin ? tr('admin.members.clubAdmin') : '', ...m.role_ids.map((id) => roleName.get(id))].filter(Boolean).join(', ');
+            const name = m.full_name || m.display_name;
             const Fold = open === m.id ? ChevronUp : ChevronDown;
             return (
               <View key={m.id} testID={`member-${m.id}`} style={[{ borderTopWidth: wide || i > 0 ? 1 : 0, borderTopColor: t.divider }, open === m.id && { backgroundColor: t.surface2 }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
-                  <PickBox testID={`pick-${m.id}`} label={tr('admin.members.pick', { name: m.display_name })} checked={sel.includes(m.id)} disabled={!pickable.includes(m)} onPress={() => flip(m.id)} />
+                  {choosing ? <PickBox testID={`pick-${m.id}`} label={tr('admin.members.pick', { name: m.display_name })} checked={sel.includes(m.id)} disabled={!pickable.includes(m)} onPress={() => flip(m.id)} /> : null}
                   <Pressable
                     onPress={() => leave(() => show(open === m.id ? null : m.id))}
                     accessibilityRole="button"
                     accessibilityState={{ expanded: open === m.id }} aria-expanded={open === m.id}
                     style={(st) => [
-                      { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingRight: 14, minHeight: 56, opacity: st.pressed ? 0.8 : 1 },
+                      { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingRight: 14, paddingLeft: choosing ? 0 : 14, minHeight: 56, opacity: st.pressed ? 0.8 : 1 },
                       (st as { focused?: boolean }).focused ? focusRing(t) : null,
                     ]}
                   >
                     <View style={{ flexGrow: wide ? 2.4 : 1, flexShrink: 1, flexBasis: 0, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                      <Avatar id={m.id} name={m.display_name} size={36} />
+                      <Avatar id={m.id} name={name} size={36} />
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{m.display_name}</Text>
+                        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{name}</Text>
                         <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>{m.email || tr('admin.ms.noEmail')}</Text>
-                        {wide ? null : (
-                          <Text testID={`groups-${m.id}`} numberOfLines={2} style={{ fontSize: FS.sm, color: t.muted }}>{[showGroups ? groupsOf(m) : '', roleText, showLogin ? login : ''].filter(Boolean).join(' · ')}</Text>
-                        )}
                         {tags.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>{tags}</View> : null}
                       </View>
                     </View>
@@ -272,15 +276,16 @@ export default function AdminMembers() {
                         {roleText || '–'}
                       </Text>
                     ) : null}
-                    {wide && showLogin ? (
-                      <Text style={{ width: 108, fontSize: FS.sm, color: t.muted, fontVariant: ['tabular-nums'] }}>{seen ? fmtNear(seen, dl) : tr('admin.members.neverShort')}</Text>
+                    {showLogin ? (
+                      <Text accessibilityLabel={login} numberOfLines={1} style={{ width: wide ? 108 : undefined, fontSize: FS.sm, color: t.muted, fontVariant: ['tabular-nums'] }}>{seen ? fmtNear(seen, dl) : tr('admin.members.neverShort')}</Text>
                     ) : null}
                     <Fold size={18} color={t.muted} />
                   </Pressable>
                 </View>
                 {open === m.id ? (
                   <View style={{ gap: 12, paddingHorizontal: 14, paddingBottom: 16, paddingTop: 4 }}>
-                    <Text style={{ fontSize: FS.sm, color: t.muted }}>
+                    {wide || !roleText ? null : <Text style={{ fontSize: FS.sm, color: t.text }}>{roleText}</Text>}
+                    <Text testID={wide ? undefined : `groups-${m.id}`} style={{ fontSize: FS.sm, color: t.muted }}>
                       {tr('admin.members.statusLine', { status, groups: terms.group.other, rudel: groupsOf(m) })}
                       {m.status === 'active' && !m.listed && !m.app_deletion_at ? `. ${cap(tr('admin.members.hidden'))}` : ''}
                     </Text>
@@ -459,7 +464,7 @@ export default function AdminMembers() {
           <Button testID="members-more" kind="secondary" label={tr('admin.audit.more')} disabled={a.busy} onPress={more} />
         </View>
       ) : null}
-      <SelectionBar testID="members-bar" text={sel.length ? tr('admin.form.selected', { count: sel.length }) : tr('admin.members.pickFirst')}>
+      {choosing ? <SelectionBar testID="members-bar" text={sel.length ? tr('admin.form.selected', { count: sel.length }) : tr('admin.members.pickFirst')}>
         <View style={{ flexDirection: 'row', flexShrink: 1, gap: 10, marginLeft: 'auto' }}>
           <Button
             testID="members-group"
@@ -471,7 +476,7 @@ export default function AdminMembers() {
           />
           <Button testID="members-add" label={tr('admin.members.add')} disabled={!sel.length || !target || a.busy} onPress={() => void add()} />
         </View>
-      </SelectionBar>
+      </SelectionBar> : null}
       <Sheet testID="members-group-sheet" visible={picking} title={tr('admin.members.chooseGroup', { one: cap(terms.group.one) })} onClose={() => setPicking(false)}>
         <GroupPicker
           testID="members-group-picker"

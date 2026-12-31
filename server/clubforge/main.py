@@ -19,6 +19,7 @@ from . import (
     club_font,
     club_roles,
     commands,
+    config_history,
     diagnose,
     drive,
     event_history,
@@ -207,6 +208,7 @@ app.include_router(live_location.router)  # Modul-Schalter je Route: Beenden geh
 app.include_router(poll_results.router, dependencies=[club_config.module_gate("polls")])
 app.include_router(google_groups.router)
 app.include_router(gcal.router, dependencies=[club_config.module_gate("gcal")])
+app.include_router(config_history.router)
 app.include_router(drive.router, dependencies=[club_config.module_gate("drive")])
 app.include_router(group_files.router, dependencies=[club_config.module_gate("drive")])
 app.include_router(news.router, dependencies=[club_config.module_gate("news")])

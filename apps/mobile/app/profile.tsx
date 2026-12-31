@@ -21,18 +21,15 @@ import { useMyPlugins } from '../src/plugins/data';
 import { pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
 import { LogoImage } from '../src/ui/brand';
-import { openLink } from '../src/ui/club-links';
 import { DiscardDialog } from '../src/ui/confirm';
 import { ClubSwitcher } from '../src/ui/club-switcher';
 import { ProfilePlugins, useMenuItems } from '../src/ui/extensions';
 import { FAMILY, FS } from '../src/ui/fonts';
 import {
-  AppWindow,
   Bell,
   CalendarDays,
   ChevronRight,
   Download,
-  ExternalLink,
   FileText,
   Flag,
   Info,
@@ -121,42 +118,33 @@ function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<t
   );
 }
 
-/** Alles vom Verein in einer Fläche: wer er ist, dann Apps, Einträge von Plugins, Info-Seiten und Links. */
+/** Erst alle Apps, dann der Verein: wer er ist, Info-Seiten und Links. */
 function ClubSection({ menu }: { menu: ReturnType<typeof useMenuItems>['items'] }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const brand = useBranding();
   const { active } = useClubs();
-  const cfg = useClubConfig();
-  const pages = cfg.info_pages?.pages ?? [];
-  const links = cfg.menu_links?.links ?? [];
-  const apps = useModule('apps');
   return (
-    <MenuSection title={tr('profile.yourClub')} testID="club-links">
-      <View testID="profile-club-head" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.divider }}>
-        <View style={{ width: 44, height: 44, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-          {brand.logo ? <LogoImage uri={brand.logo} size={38} /> : <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.onNavy }}>{brand.name.slice(0, 1)}</Text>}
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{brand.name}</Text>
-          {active?.host ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{active.host}</Text> : null}
-        </View>
-      </View>
-      {apps ? <MenuRow testID="profile-apps-open" icon={AppWindow} title={tr('apps.title')} hint={tr('apps.hint')} onPress={() => router.push('/profile/apps' as never)} /> : null}
+    <>
       {menu.length ? (
-        <View testID="ext-menu">
+        <MenuSection title={tr('apps.title')} testID="ext-menu">
           {menu.map((m) => (
             <MenuRow key={m.key} testID={`ext-menu-${m.key}`} icon={m.icon} title={m.title} hint={m.subtitle} onPress={m.open} />
           ))}
-        </View>
+        </MenuSection>
       ) : null}
-      {pages.map((p) => (
-        <MenuRow key={`info-${p.id}`} testID={`info-${p.id}`} icon={FileText} title={p.title} onPress={() => router.navigate(`/info/${p.id}` as never)} />
-      ))}
-      {links.map((l, i) => (
-        <MenuRow key={`link-${i}`} testID={`link-${i}`} icon={ExternalLink} title={l.title} onPress={() => openLink(l.url)} />
-      ))}
-    </MenuSection>
+      <MenuSection title={tr('profile.yourClub')} testID="club-links">
+        <View testID="profile-club-head" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.divider }}>
+          <View style={{ width: 44, height: 44, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+            {brand.logo ? <LogoImage uri={brand.logo} size={38} /> : <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.onNavy }}>{brand.name.slice(0, 1)}</Text>}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{brand.name}</Text>
+            {active?.host ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{active.host}</Text> : null}
+          </View>
+        </View>
+      </MenuSection>
+    </>
   );
 }
 
@@ -287,7 +275,7 @@ export default function Profile() {
       </Screen>
     );
 
-  const club = <ClubSection menu={integrations ? menu.items : []} />;
+  const club = <ClubSection menu={menu.items} />;
   return (
     <Screen testID="profile">
       <ScreenHeader title={tr('nav.me')} />

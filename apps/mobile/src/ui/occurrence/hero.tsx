@@ -11,10 +11,25 @@ import { useTheme } from '../theme';
 export function HeaderWhen({ children, struck, testID }: { children: string; struck?: boolean; testID?: string }) {
   const t = useTheme();
   return (
-    <Text testID={testID} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, color: t.mutedOnNavy, fontVariant: ['tabular-nums'], textDecorationLine: struck ? 'line-through' : 'none' }}>
+    <Text testID={testID} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md, fontWeight: '700', color: t.onNavy, fontVariant: ['tabular-nums'], textDecorationLine: struck ? 'line-through' : 'none' }}>
       {children}
     </Text>
   );
+}
+
+const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+
+/** „Jeden Dienstag und Donnerstag“; alles andere als wöchentlich bleibt „Teil einer Terminserie“. */
+export function useSeriesText(o: OccurrenceRow): string {
+  const { t: tr, locale } = useI18n();
+  const p = Object.fromEntries((o.rrule ?? '').split(';').map((x) => x.split('=') as [string, string]));
+  if (p.FREQ !== 'WEEKLY' || Number(p.INTERVAL ?? 1) !== 1) return tr('calendar.seriesPart');
+  const name = (at: string) => new Intl.DateTimeFormat(dateLocale(locale), { weekday: 'long', timeZone: 'Europe/Berlin' }).format(new Date(at));
+  // 5. Januar 2026 ist ein Montag
+  const days = (p.BYDAY ?? '').split(',').map((d) => BYDAY.indexOf(d)).filter((i) => i >= 0).sort((a, b) => a - b).map((i) => name(`2026-01-${String(5 + i).padStart(2, '0')}T12:00:00.000Z`));
+  const list = days.length ? days : [name(o.start_at)];
+  if (list.length === 7) return tr('calendar.seriesDaily');
+  return tr('calendar.seriesWeekly', { days: list.length > 1 ? tr('calendar.seriesAnd', { first: list.slice(0, -1).join(', '), last: list[list.length - 1] }) : list[0] });
 }
 
 export function OccurrenceWhen({ o }: { o: OccurrenceRow }) {

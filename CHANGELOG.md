@@ -6,6 +6,37 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.9.3] - 2026-12-31
+
+### Neu
+
+- **Aus dem Verein:** „Heute“ zeigt neue Termine deiner Gruppen, Gespräche an Terminen und Neuigkeiten zusammen, „Alle“ die letzten 30 Tage samt
+  Umfragen. Private Nachrichten, Gruppenchats und einzelne Zusagen stehen dort nie. Termine anderer Gruppen lassen sich einschalten.
+- **Apps in einer Liste:** Unter „Ich“ und „Verein“ stehen alle Apps zusammen, jede mit einem Satz dazu und, wenn sie nur für bestimmte Rollen
+  da ist, für wen. „Apps mit Vereinskonto“ erscheint nur, wenn für dich eine freigegeben ist.
+- **Untertitel in der Seitenleiste:** Am Rechner stehen die Sätze zu Apps, Info-Seiten und Links jetzt auch im Menü.
+- **Info-Seiten und Links** können einen Untertitel haben, Links auch ein Symbol (Verwaltung › Info-Seiten und Links).
+- **Plugins:** Menüeinträge nehmen im Manifest einen Untertitel (`hint`).
+- **Pläne als PDF** sind neu gestaltet, in der Farbe des Vereins und mit „Seite 1 von 3“. Plugins können oben einen Ergebnissatz zeigen und Plätze
+  als vergeben, vorläufig oder frei kennzeichnen ([Rezept](docs/plugins/rezepte/plan-als-pdf.md)).
+
+### Geändert
+
+- **Heute:** Einzelne Termine für den ganzen Verein, etwa eine Versammlung, stehen dort, bis du geantwortet hast. Dasselbe gilt für Programme,
+  die deine offenen Antworten lesen.
+- **Kanal einer Gruppe:** Neuigkeit und nächster Termin stehen zusammen in einem Kasten, klar getrennt von den Nachrichten.
+- **Verein:** Die ersten sechs deiner Gruppen, darunter alle anderen. Kontakt und Infos stehen am Ende und unter „Ich“ nicht noch einmal.
+- **Personen ohne Foto** haben in Listen einen ruhigen Ton in der Farbe des Vereins. In Chats bleiben die Farben.
+- **Termin:** Datum und Uhrzeit sind besser zu lesen, und bei Serien steht der Wochentag, zum Beispiel „Jeden Samstag“. Beim Anlegen kommt der
+  Hinweis auf den fehlenden Titel erst, wenn du auf „Anlegen“ tippst.
+- **Kalender:** Mehrere Absagen an einem Tag stehen in einer Zeile, ein Tipp klappt sie auf. Hattest du zugesagt, bleibt die Absage einzeln
+  stehen.
+- **Mitglieder verwalten:** Volle Namen und am Handy kurze Zeilen; Gruppen und Rollen nach dem Aufklappen, Kästchen nach „Auswählen“.
+- **Mitgliedsseite:** „Person blockieren“ und „Profil melden“ stehen im Menü mit den drei Punkten.
+- **Mein Profil:** Der Nachweis deiner Freigaben hat eine eigene Seite.
+- **Kleinigkeiten:** gleiche Knöpfe für gleiche Auswahl, ruhigere Suchergebnisse, Vorschau von Neuigkeiten ohne angehängte Listen, Rollen sortieren
+  erst nach „Reihenfolge ändern“.
+
 ## [0.9.2] - 2026-12-31
 
 ### Neu
@@ -18,6 +49,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   sich, sobald der Verein eine neue Version einträgt.
 - **Versionen:** „Über die App“ zeigt, ob die App aktuell ist, und alle Plugins mit Version. Unter Verwaltung › System stehen Server, Apps und
   Plugins mit verfügbaren Updates zusammen.
+- **Änderungsverlauf der Einstellungen:** Unter Verwaltung › Änderungsverlauf steht, was sich wann geändert hat, mit vorher und nachher. Viele
+  Änderungen lassen sich nach einer Rückfrage zurücknehmen. Auf Wunsch geht jeder Stand verschlüsselt an einen Ort außerhalb des Servers
+  (Google Drive oder den Speicher für Sicherungen): [Einstellungen sichern](docs/betrieb/einstellungen-sichern.md).
 - **Google Drive (Modul, standardmäßig aus):** Pläne aus Plugins liegen als PDF in einem Ordner des Vereins und bleiben dort aktuell. Den Ordner
   wählt ein Vereins-Admin und sieht vorher, wer ihn öffnen kann. Einrichtung: [Google Drive](docs/betrieb/google-drive.md).
 - **Dateien einer Gruppe:** Ein Vereins-Admin kann einer Gruppe einen Ordner im Drive zuordnen. Sie sieht ihn im Reiter „Dateien“, sucht darin und
@@ -1845,7 +1879,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.2...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.12...v0.9.0

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { answerWord, dayEntries, listDays, weekBlocks } from './calendar-list';
+import { answerWord, dayEntries, listDays, weekBlocks, foldedCancelled } from './calendar-list';
 
 const o = (id: string, start_at: string) => ({ id, start_at });
 const p = (id: string, start_at: string, all_day = 0) => ({ id, start_at, all_day });
@@ -86,5 +86,20 @@ describe('answerWord', () => {
     expect(word({ cancelled_at: now })).toBe('none');
     expect(word({ capacity: 2, going: 2 })).toBe('none');
     expect(word({ capacity: 2, going: 2, waitlist_on: 1 })).toBe('open');
+  });
+});
+
+describe('Absagen eines Tages', () => {
+  const e = (id: string, cancelled: boolean, my_status: string | null = null) => ({ row: { id, cancelled_at: cancelled ? '2026-06-10T10:00:00.000Z' : null, my_status } });
+  const ids = (xs: { row: { id: string } }[]) => xs.map((x) => x.row.id);
+
+  it('erst ab zwei zusammen, was stattfindet nie', () => {
+    expect(foldedCancelled([e('a', true), e('b', false)])).toEqual([]);
+    expect(ids(foldedCancelled([e('a', true), e('b', false), e('c', true, 'declined')]))).toEqual(['a', 'c']);
+  });
+
+  it('Absagen mit eigener Zusage bleiben einzeln', () => {
+    for (const s of ['going', 'maybe', 'waitlist']) expect(ids(foldedCancelled([e('a', true, s), e('b', true), e('c', true)]))).toEqual(['b', 'c']);
+    expect(foldedCancelled([e('a', true, 'going'), e('b', true)])).toEqual([]);
   });
 });

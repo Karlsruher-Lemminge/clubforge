@@ -584,5 +584,9 @@
     "none": "Nobody found.",
     "startSearch": "Search for a name.",
     "answerOf": "Reply of {name}"
-  }
+  },
+  "seriesWeekly": "Every {days}",
+  "seriesDaily": "Every day",
+  "seriesAnd": "{first} and {last}",
+  "cancelledMany": "{count} cancelled: {titles}"
 }

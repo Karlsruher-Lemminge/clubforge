@@ -40,10 +40,10 @@ describe('Offene Antworten (§ 4)', () => {
     expect(counts(o, { series })).toBe(c.open);
   });
 
-  it('Einzeltermin zählt nur in einer eigenen Gruppe', () => {
+  it('Einzeltermin zählt in einer eigenen Gruppe und für den ganzen Verein', () => {
     expect(counts({})).toBe(true);
     expect(counts({ groups: JSON.stringify([{ id: 'fremd' }]) })).toBe(false);
-    expect(counts({ groups: '[]', visibility: 'club' })).toBe(false);
+    expect(counts({ groups: '[]', visibility: 'club' })).toBe(true);
     expect(counts({ groups: 'kaputt' })).toBe(false);
   });
 

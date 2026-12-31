@@ -281,7 +281,8 @@ UNANSWERED = f"""(c.status IS NULL AND o.cancelled_at IS NULL
   AND (o.rsvp_opens_at IS NULL OR o.rsvp_opens_at <= now())
   AND (coalesce(o.capacity_override, e.capacity) IS NULL OR e.waitlist
        OR coalesce(s.going, 0) + coalesce(s.guests, 0) < coalesce(o.capacity_override, e.capacity))
-  AND (e.visibility = 'private' OR {RESPONSIBLE} OR CASE WHEN e.rrule IS NOT NULL
+  AND (e.visibility = 'private' OR {RESPONSIBLE} OR (e.visibility = 'club' AND e.rrule IS NULL)
+       OR CASE WHEN e.rrule IS NOT NULL
     THEN EXISTS (SELECT 1 FROM commitment x JOIN occurrence y ON y.id = x.occurrence_id
                  WHERE y.event_id = e.id AND x.member_id = cf_member() AND x.status IN ('going', 'waitlist')
                    AND y.start_at >= now() - interval '{SERIES_WEEKS} weeks')

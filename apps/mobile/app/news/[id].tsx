@@ -45,7 +45,7 @@ export default function NewsDetail() {
   const [reporting, setReporting] = useState(false);
   const reported = useReportedTargets('news_post').has(id);
   const loc = dateLocale(locale);
-  // Gelesen: „Wichtig“ steht auf „Heute“ dann nicht mehr oben, sondern unter „Neu im Verein“
+  // Gelesen: „Wichtig“ steht auf „Heute“ dann nicht mehr oben, sondern unter „Aus dem Verein“
   const db = usePowerSync();
   const read = !!post?.important && !!post.published && (!post.blocked || revealed);
   useEffect(() => {
@@ -131,7 +131,7 @@ export default function NewsDetail() {
               </Text>
             ) : (
               <View key={m.id} style={{ flexDirection: 'row', gap: 10 }}>
-                <Avatar id={m.author_id} name={m.display_name} color={m.avatar_color} size={32} />
+                <Avatar vivid id={m.author_id} name={m.display_name} color={m.avatar_color} size={32} />
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Text style={{ fontSize: FS.sm }}>
                     <Text style={{ fontWeight: '700', color: t.text }}>{m.display_name ?? ''}</Text>

@@ -1,6 +1,5 @@
 {
   "title": "Apps",
-  "hint": "Vereins-Apps mit deinem Konto öffnen",
   "subtitle": "Du meldest dich dort mit deinem Vereinskonto an, ohne eigenes Passwort.",
   "none": "Für dich ist gerade keine App freigegeben",
   "open": "Öffnen",
@@ -104,5 +103,7 @@
     "forgottenHelp": "Diese Kennungen gehören niemandem mehr. Lösche in der App, was noch zu ihnen gespeichert ist. Einträge verschwinden nach 90 Tagen.",
     "noneHelp": "Zum Beispiel eine Kasse oder Dateiablage, die OpenID Connect kann.",
     "unsaved": "Noch nicht gespeichert"
-  }
+  },
+  "accountTitle": "Apps mit Vereinskonto",
+  "forRoles": "Für {roles}"
 }

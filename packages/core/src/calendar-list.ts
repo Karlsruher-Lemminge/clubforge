@@ -47,6 +47,15 @@ export function listDays<O extends Timed, P extends Timed & { all_day?: number }
   return [...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([key, d]) => ({ key, entries: dayEntries(d.items, d.previews) }));
 }
 
+/**
+ * Absagen eines Tages, die zusammen in einer Zeile stehen: ab zweien, sonst drängen sie das, was stattfindet, aus dem Bild.
+ * Wer zugesagt hatte, sieht seine Absage weiter als eigene Zeile.
+ */
+export function foldedCancelled<E extends { row: { cancelled_at?: string | null; my_status?: string | null } }>(entries: readonly E[]): E[] {
+  const off = entries.filter(({ row }) => row.cancelled_at && !['going', 'maybe', 'waitlist'].includes(row.my_status ?? ''));
+  return off.length > 1 ? off : [];
+}
+
 /** Die gezeigten Wochen untereinander, je sieben Tage ab Montag. */
 export const weekBlocks = (monday: string, count: number): string[][] =>
   Array.from({ length: count }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(monday, w * 7 + d)));

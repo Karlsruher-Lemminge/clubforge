@@ -73,6 +73,9 @@ test('Nächster Termin über den Nachrichten öffnet den Termin; die Gruppenlist
   await openFromChats(page);
   const bar = page.getByTestId('channel-next');
   await expect(bar).toBeVisible({ timeout: 30_000 });
+  // Der Kasten hat Abstand zur Linie darunter, sonst wirkt er wie eine Nachricht
+  const [box, head] = [(await bar.boundingBox())!, (await page.getByTestId('channel-head').boundingBox())!];
+  expect(head.y + head.height - box.y - box.height).toBeGreaterThanOrEqual(8);
   await bar.click();
   await expect(page.getByTestId('occurrence')).toBeVisible();
   await viaClub(page, 'nav-rudel');

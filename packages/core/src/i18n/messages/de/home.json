@@ -28,8 +28,21 @@
     "full": "Alle Plätze belegt",
     "saidWaitlist": "Du kommst auf die Warteliste"
   },
+  "feed": {
+    "title": "Aus dem Verein",
+    "allA11y": "Alles aus dem Verein",
+    "period": "Die letzten 30 Tage",
+    "newEvent": "Neu",
+    "newSeries": "Neue Serie",
+    "events": "{count} neue {events}",
+    "poll": "Neue Umfrage",
+    "empty": "Gerade ist es ruhig",
+    "emptyHelp": "Hier stehen neue Termine, Gespräche an Terminen, Umfragen und Neuigkeiten.",
+    "others": "Demnächst in anderen {groups}",
+    "othersHelp": "Nur Titel und Zeit, gilt für dieses Gerät.",
+    "othersEmpty": "Zurzeit zeigt niemand eine Vorschau."
+  },
   "news": {
-    "title": "Neu im Verein",
     "all": "Alle",
     "allA11y": "Alle Neuigkeiten",
     "dismiss": "Hinweis ausblenden: {title}"
@@ -64,7 +77,12 @@
     "unread": "{count} ungelesen",
     "lastNews": "zuletzt: {day}",
     "noNews": "noch keine",
-    "next": "Nächster Termin: {when}"
+    "next": "Nächster Termin: {when}",
+    "moreMine": {
+      "one": "Noch {count} von dir und alle anderen",
+      "other": "Noch {count} von dir und alle anderen"
+    },
+    "info": "Kontakt und Infos"
   },
   "hello": "Hallo {name}",
   "live": {

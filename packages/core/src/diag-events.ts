@@ -112,7 +112,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'too_many_routes', 'unauthenticated', 'unknown_command', 'unreachable', 'unsupported_schema', 'unsupported_type', 'upload_aborted', 'upload_busy',
   'upload_quota', 'value_missing', 'video_not_ready', 'video_too_large', 'wrong_member',
   // Keys für Programme
-  'document_not_found', 'document_too_large', 'too_many_documents', 'drive_not_connected', 'drive_unreachable', 'invalid_subfolder', 'drive_read_only', 'no_group_folder', 'group_folder_failed', 'drive_file_too_large', 'drive_not_openable',
+  'document_not_found', 'document_too_large', 'too_many_documents', 'drive_not_connected', 'drive_folder_missing', 'secret_key_given', 'invalid_recipient', 'no_backup_storage', 'not_revertable', 'drive_unreachable', 'invalid_subfolder', 'drive_read_only', 'no_group_folder', 'group_folder_failed', 'drive_file_too_large', 'drive_not_openable',
   'app_not_found', 'app_role_exists', 'app_role_not_found', 'key_not_found', 'login_required', 'right_not_granted', 'too_many_roles', 'too_many_apps', 'too_many_keys',
   // Plugins
   'access_required', 'app_required', 'clubforge_too_old', 'collection_not_found', 'consent_required', 'foreign_context', 'foreign_return', 'identity_none',
@@ -125,12 +125,12 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
 
 /** Routen als Vorlage, nie mit IDs (`/events/[id]`); diag-log.test.ts vergleicht sie mit den Dateien unter app/. */
 export const ROUTES: ReadonlySet<string> = new Set([
-  '/', '/admin', '/admin/sign-in', '/admin/privacy', '/admin/problem-reports', '/admin/google-calendar', '/admin/google-groups', '/admin/content',
+  '/', '/activity', '/admin', '/admin/sign-in', '/admin/privacy', '/admin/problem-reports', '/admin/google-calendar', '/admin/google-groups', '/admin/content',
   '/admin/integrations', '/admin/deletion-requests', '/admin/reports', '/admin/members', '/admin/member-source', '/admin/modules',
-  '/admin/screens', '/admin/places', '/admin/plugins', '/admin/profile', '/admin/apps', '/admin/programs', '/admin/audit-log', '/admin/roles', '/admin/roles/[id]', '/admin/roles/club-admin', '/admin/defaults', '/admin/structure', '/admin/search', '/admin/system', '/admin/video-meetings', '/admin/drive',
+  '/admin/screens', '/admin/places', '/admin/plugins', '/admin/profile', '/admin/apps', '/admin/programs', '/admin/audit-log', '/admin/config-history', '/admin/roles', '/admin/roles/[id]', '/admin/roles/club-admin', '/admin/defaults', '/admin/structure', '/admin/search', '/admin/system', '/admin/video-meetings', '/admin/drive',
   '/admin/club', '/admin/maintenance', '/admin/web-calendar', '/login', '/chats', '/chats/[id]', '/chats/archive', '/chats/new', '/chats/poll', '/chats/polls', '/contacts', '/submissions/[slug]', '/plugin/[slug]/[seite]', '/notifications', '/info/[id]',
   '/join', '/calendar', '/reports/[id]', '/news', '/news/[id]', '/news/edit/[id]', '/news/new', '/profile',
-  '/profile/sign-in', '/profile/edit', '/profile/notifications', '/profile/appearance', '/profile/data', '/profile/calendar',
+  '/profile/sign-in', '/profile/edit', '/profile/consents', '/profile/notifications', '/profile/appearance', '/profile/data', '/profile/calendar',
   '/profile/report-problem', '/profile/devices', '/profile/delete-account', '/profile/reports', '/profile/plugins', '/profile/apps', '/profile/programs', '/profile/rules', '/profile/about', '/groups',
   '/groups/[id]', '/groups/new', '/search', '/share', '/events/[id]', '/events/edit/[id]', '/events/new', '/club', '/members', '/members/[id]',
   '/preview/[id]', '/welcome',
