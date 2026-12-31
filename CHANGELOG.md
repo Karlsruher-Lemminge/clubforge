@@ -21,6 +21,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Mein Profil:** Rechts neben jeder Angabe steht, wer sie sieht: „Nur ich“, „Meine Gruppen“ oder „Alle Mitglieder“. Beim Bearbeiten steht
   darüber „Wer sieht das?“, und „Speichern“ hebt sich ab, sobald etwas geändert ist.
 
+### Behoben
+
+- **Personen ohne Foto:** Ihre Initialen sind bei jeder Vereinsfarbe zu lesen. Bei manchen Farben waren sie im hellen Modus weiß auf blass.
+
 ## [0.9.3] - 2026-12-31
 
 ### Neu

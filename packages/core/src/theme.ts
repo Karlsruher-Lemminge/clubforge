@@ -45,6 +45,9 @@ export interface Theme {
   holiday: string;
   holidayLine: string;
   onHoliday: string;
+  /** Kreis einer Person ohne Foto, Ton des Vereins, und ihre Initialen darauf (AA). */
+  person: string;
+  onPerson: string;
   weekend: string;
   accent: string;
   /** Kopfleisten der Detailseiten, Seitenleiste. */
@@ -71,7 +74,7 @@ export interface Theme {
   shadow: object;
 }
 
-type Controls = Pick<Theme, 'goingInk' | 'maybeInk' | 'tint' | 'onTint' | 'rail' | 'onRail' | 'thumb' | 'thumbShadow' | 'switchOn' | 'switchOff' | 'switchThumb' | 'holiday' | 'holidayLine' | 'onHoliday' | 'weekend'>;
+type Controls = Pick<Theme, 'goingInk' | 'maybeInk' | 'tint' | 'onTint' | 'rail' | 'onRail' | 'thumb' | 'thumbShadow' | 'switchOn' | 'switchOff' | 'switchThumb' | 'holiday' | 'holidayLine' | 'onHoliday' | 'weekend' | 'person' | 'onPerson'>;
 
 /**
  * Farben der Bedienelemente aus den Flächen: getönte Aktion, Schiene, Schalter. `min`: Kontrast der Schrift (bei „Gut
@@ -83,6 +86,8 @@ function controls(t: Omit<Theme, keyof Controls>, min = 4.5): Controls {
   const tint = mixHex(t.surface, t.primary, t.dark ? 0.2 : 0.11);
   // Fester warmer Ton in der Fläche des Vereins; Tag und Name müssen darauf lesbar bleiben
   const holiday = ensureContrast(mixHex(t.surface, t.dark ? '#ff2d3a' : '#e0552f', t.dark ? 0.165 : 0.1), [t.text, t.muted], min, t.dark ? -1 : 1);
+  // Dunkel trägt der Kreis weiße Schrift und weicht bei blassen Vereinsfarben selbst aus
+  const person = t.dark ? ensureContrast(mixHex(t.surface, t.primary, 0.42), '#ffffff', min, -1) : mixHex(t.surface, t.primary, 0.24);
   const rail = t.dark ? t.surface2 : mixHex(t.surface2, t.text, 0.05);
   return {
     goingInk: ensureContrast(t.going, grounds, min, dir),
@@ -100,6 +105,9 @@ function controls(t: Omit<Theme, keyof Controls>, min = 4.5): Controls {
     holidayLine: mixHex(holiday, t.dark ? '#ff8a80' : '#c0391b', 0.25),
     onHoliday: ensureContrast(t.dark ? '#ffc2b5' : '#8f2a17', [holiday, ...grounds], min, dir),
     weekend: t.dark ? mixHex(t.bg, t.surface, 0.2) : t.surface2,
+    person,
+    // Hell muss die Schrift dunkler werden: Aufgehellt endet sie bei Weiß auf Hellblau
+    onPerson: t.dark ? '#ffffff' : ensureContrast(t.primary, person, min, dir),
   };
 }
 
@@ -257,6 +265,7 @@ export function themePairs(t: Theme): [name: string, fg: string, bg: string, min
     ['onHoliday/bg', t.onHoliday, t.bg, 4.5],
     ['text/weekend', t.text, t.weekend, 4.5],
     ['muted/weekend', t.muted, t.weekend, 4.5],
+    ['onPerson/person', t.onPerson, t.person, 4.5],
     // Antwort in Worten („Dabei“ grün mit Haken) auf Seite und Karte
     ...grounds.map(([n, g]): [string, string, string, number] => [`goingInk/${n}`, t.goingInk, g, 4.5]),
     ...grounds.map(([n, g]): [string, string, string, number] => [`maybeInk/${n}`, t.maybeInk, g, 4.5]),
