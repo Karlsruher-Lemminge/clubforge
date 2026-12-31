@@ -80,7 +80,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
 
     // Menü: Ich › Apps, öffnet in einem neuen Tab
     await m.page.goto('/profile');
-    await m.page.getByTestId('profile-apps-open').click();
+    await m.page.getByTestId('ext-menu-accounts').click();
     await expect(m.page.getByTestId(`app-${id}`)).toContainText('Auslagen einreichen');
     await expect(m.page.getByTestId(`app-${id}-learns`)).toHaveText('Erfährt über dich: Name, Rollen in dieser App');
     await expectLayout(m.page, 'Ich › Apps');

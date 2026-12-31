@@ -6,7 +6,7 @@
  * Dazu, was ein Plugin im Manifest an Stellen setzt (`slots`): Seiten als Einträge, feste Karten mit einem Link auf eine
  * Seite. Sie kommen aus der gemerkten Antwort von `GET /plugins` (`plugins-off.ts`).
  */
-import { type BlockSlot, blockOwner, type ExtBlock, extAction, extBlocks, extCardsNow, extMenus, type ExtRecordRow, type Locale, manifestText, markdownToPlain, type PluginBlocks, type PluginCard, type PluginEntry, type PluginIcon, pluginPagePath, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS, Q_PLUGIN_ENTRIES, Q_PLUGIN_OWNER, readPluginEntries } from '@clubforge/core';
+import { type BlockSlot, blockOwner, dateLocale, type ExtBlock, extAction, extBlocks, extCardsNow, extMenus, type ExtRecordRow, type Locale, manifestText, markdownToPlain, type PluginBlocks, type PluginCard, type PluginEntry, type PluginIcon, pluginPagePath, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS, Q_PLUGIN_ENTRIES, Q_PLUGIN_OWNER, readPluginEntries } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -14,11 +14,13 @@ import { Linking, Pressable, View } from 'react-native';
 
 import { useI18n } from '../i18n';
 import { PluginForm, PluginTable } from '../plugin-data';
+import { useModule } from '../club-config';
+import { useMyApps } from '../my-apps';
 import { usePluginsOff } from '../plugins-off';
 import { useMe } from '../session';
 import { leave } from './back';
 import { FAMILY, FS } from './fonts';
-import { CalendarDays, ChartColumn, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Clock, FileText, Flag, type IconType, ImageIcon, Info, KeyRound, ListIcon, Mail, MapPin, MessageCircle, Plug, Receipt, Settings, Shield, Users, Wrench } from './icons';
+import { AppWindow, CalendarDays, ChartColumn, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Clock, FileText, Flag, type IconType, ImageIcon, Info, KeyRound, ListIcon, Mail, MapPin, MessageCircle, Plug, Receipt, Settings, Shield, Users, Wrench } from './icons';
 import { Button, Card, Group, ListRow, Section, Text } from './kit';
 import { Markdown } from './markdown';
 import { focusRing, RADIUS, useTheme } from './theme';
@@ -310,13 +312,16 @@ function FixedSection({ c, type, id }: { c: PluginCard; type: 'occurrence' | 'ru
 /** Formulare und Tabellen unter „Verein“ › Apps; auf „Heute“ stehen sie nicht */
 export const HomeBlocks = () => <SlotBlocks slots={['home.card']} at={{}} />;
 
-/** Hat der Verein Karten oder Menüeinträge aus Integrationen oder Plugins? */
+/** Gibt es für die Person Karten, Einträge von Plugins oder Integrationen, oder Webseiten mit Vereinskonto? */
 export function useHasApps(): boolean {
   const me = useMe();
   usePluginsOff();
   const plugins = usePluginEntries();
   const cards = useQuery<ExtRecordRow>(Q_EXT_HOME_CARDS, [me]).data;
   const menu = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]).data;
+  const integrations = useModule('integrations');
+  if (useMyApps().names.length) return true;
+  if (!integrations) return false;
   return extBlocks(cards, 'ui.card').length + extMenus(menu).length + plugins.entries.length + plugins.cards.filter((c) => c.slot === 'home.card').length + plugins.plugins.flatMap((p) => p.slots).filter((s) => s.slot === 'home.card').length > 0;
 }
 
@@ -328,27 +333,37 @@ interface MenuItem {
   open: () => void;
 }
 
-/** Menüeinträge aus Integrationen (öffnen einen Link) und Seiten von Plugins (öffnen in der App) */
-/** `isLoading` für Seiten, die warten, bevor sie etwas zeigen: Kämen die Einträge nach, rutschte alles darunter. */
+/**
+ * Alle Apps in einer Liste, nach Namen: Seiten von Plugins, Links aus Integrationen und zuletzt der Weg zu Webseiten, bei denen
+ * man sich mit dem Vereinskonto anmeldet. Den gibt es nur, wenn für die Person eine freigegeben ist.
+ * `isLoading` für Seiten, die warten, bevor sie etwas zeigen: Kämen die Einträge nach, rutschte alles darunter.
+ */
 export function useMenuItems(): { items: MenuItem[]; isLoading: boolean } {
   const me = useMe();
   const { t: tr, locale } = useI18n();
   usePluginsOff();
   const { data, isLoading } = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]);
   const { entries, isLoading: waiting } = usePluginEntries();
-  const items = useMemo(() => {
+  const integrations = useModule('integrations');
+  const accounts = useMyApps();
+  const items = useMemo((): MenuItem[] => {
     const link = (source: string, url: string) => tr('profile.ext.menu', { source, host: hostOf(url) });
-    return [
+    const own: MenuItem[] = [
       ...entries.map((e) => {
         const name = manifestText(e.name, locale);
         const title = manifestText(e.title, locale);
+        const roles = e.forRoles?.length ? tr('apps.forRoles', { roles: e.forRoles.map((r) => manifestText(r, locale)).join(', ') }) : '';
         // Heißt die Seite wie das Plugin, stünde sonst zweimal dasselbe da
-        return { key: `${e.slug}-${e.submissions ? 'einsendungen' : e.page}`, title, subtitle: e.url ? link(name, e.url) : name === title ? undefined : name, icon: (e.icon && PLUGIN_ICON[e.icon]) || Plug, open: () => openEntry(e) };
+        return { key: `${e.slug}-${e.submissions ? 'einsendungen' : e.page}`, title, subtitle: [e.hint ? manifestText(e.hint, locale) + (e.url ? ` (${hostOf(e.url)})` : '') : e.url ? link(name, e.url) : name === title ? '' : name, roles].filter(Boolean).join('\n') || undefined, icon: (e.icon && PLUGIN_ICON[e.icon]) || Plug, open: () => openEntry(e) };
       }),
       ...extMenus(data).map((m) => ({ key: m.id, title: m.title, subtitle: link(m.source, m.url), icon: Plug, open: () => void Linking.openURL(m.url) })),
+    ].sort((a, b) => a.title.localeCompare(b.title, dateLocale(locale)));
+    return [
+      ...(integrations ? own : []),
+      ...(accounts.names.length ? [{ key: 'accounts', title: tr('apps.accountTitle'), subtitle: accounts.names.join(', '), icon: AppWindow, open: () => leave(() => router.push('/profile/apps' as never)) }] : []),
     ];
-  }, [entries, data, tr, locale]);
-  return { items, isLoading: isLoading || waiting };
+  }, [entries, data, tr, locale, integrations, accounts.names]);
+  return { items, isLoading: isLoading || waiting || accounts.isLoading };
 }
 
 /** Menüeinträge als „Apps“ in der Seitenleiste (Desktop). */

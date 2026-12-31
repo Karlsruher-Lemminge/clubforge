@@ -1849,12 +1849,13 @@ def admin_fixture() -> None:
     values = {
         "profile": {"disciplines": [{"id": i, "label": label} for i, label in SEED_DISCIPLINES]},
         "info_pages": {"pages": [
-            {"id": "verein", "title": "Über den Verein",
+            {"id": "verein", "title": "Über den Verein", "hint": "Wer wir sind und was wir anbieten",
              "body": "Wir sind ein **fiktiver** Testverein. Training gibt es fast jeden Tag, Gäste sind willkommen.\n\n"
                      "- Training: siehe Termine\n- Fragen: an den Vorstand"},
             {"id": "hallenordnung", "title": "Hallenordnung",
              "body": "Bitte nur mit sauberen Hallenschuhen. Das Licht macht aus, wer zuletzt geht."}]},
-        "menu_links": {"links": [{"title": "Satzung (Beispiel)", "url": "https://example.org/satzung"}]},
+        "menu_links": {"links": [{"title": "Satzung (Beispiel)", "url": "https://example.org/satzung",
+                                  "hint": "Was für alle Mitglieder gilt", "icon": "book"}]},
         "search": {"synonyms": [["rad", "fahrrad", "radsport"], ["schwimmen", "schwimmtraining", "bahnen"]]},
     }
     if THEME == "triathlon":

@@ -330,7 +330,19 @@
       "list": "List",
       "link": "Link"
     },
-    "noPagesHelp": "For example the statutes, venue hours or contacts."
+    "noPagesHelp": "For example the statutes, venue hours or contacts.",
+    "hint": "Subtitle (optional)",
+    "icon": "Icon",
+    "iconNone": "Default",
+    "icons": {
+      "book": "Book",
+      "calendar": "Calendar",
+      "heart": "Heart",
+      "info": "Info",
+      "mail": "Letter",
+      "message": "Message",
+      "users": "People"
+    }
   },
   "places": {
     "filterActive": "Offered",

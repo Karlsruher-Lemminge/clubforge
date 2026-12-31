@@ -2,7 +2,7 @@
  * Verwaltung › Info-Seiten und Links (SPEC-plattform § 4.2): Seiten in Markdown (fett, kursiv, Links, Listen,
  * Überschriften) und Links mit https-Adresse. Beides erscheint im Profil und in der Seitenleiste.
  */
-import { type InfoPage, isHttpsUrl, type MenuLink, slugify } from '@clubforge/core';
+import { type InfoPage, isHttpsUrl, LINK_ICONS, type MenuLink, slugify } from '@clubforge/core';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -12,7 +12,7 @@ import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { UnsavedBar, useDraft } from '../../src/ui/admin-forms';
 import { FS } from '../../src/ui/fonts';
 import { FileText, Plus, X } from '../../src/ui/icons';
-import { Button, EmptyState, IconButton, Section, Text, TextField } from '../../src/ui/kit';
+import { Button, Chip, EmptyState, IconButton, Section, Text, TextField } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
 import { MarkdownField } from '../../src/ui/markdown-field';
 import { CARD_RADIUS, choiceLook, focusRing, FONT, useTheme } from '../../src/ui/theme';
@@ -53,7 +53,7 @@ export default function AdminContent() {
       let id = known.has(p.id) ? p.id : slugify(p.title);
       for (let n = 2; used.has(id); n++) id = `${slugify(p.title)}-${n}`;
       used.add(id);
-      return { id, title: p.title.trim(), body: p.body };
+      return { id, title: p.title.trim(), ...(p.hint?.trim() ? { hint: p.hint.trim() } : {}), body: p.body };
     });
     return a.save('info_pages', { pages: clean }, tr('admin.content.savedPages'));
   };
@@ -66,7 +66,7 @@ export default function AdminContent() {
       if (!(await savePages())) return;
       pageDraft.reset();
     }
-    if (linkDraft.dirty && (await a.save('menu_links', { links: links.map((l) => ({ title: l.title.trim(), url: l.url.trim() })) }, tr('admin.content.savedLinks')))) linkDraft.reset();
+    if (linkDraft.dirty && (await a.save('menu_links', { links: links.map((l) => ({ title: l.title.trim(), url: l.url.trim(), ...(l.hint?.trim() ? { hint: l.hint.trim() } : {}), ...(l.icon ? { icon: l.icon } : {}) })) }, tr('admin.content.savedLinks')))) linkDraft.reset();
   };
   const words = (b: string) => b.split(/\s+/).filter(Boolean).length;
 
@@ -115,6 +115,7 @@ export default function AdminContent() {
                       maxLength={80}
                       error={page.title.trim() ? null : tr('admin.content.titleMissing')}
                     />
+                    <TextField testID={`info-hint-${cur}`} label={tr('admin.content.hint')} value={page.hint ?? ''} onChangeText={(v) => patchPage(cur, { hint: v })} maxLength={100} />
                     <MarkdownField
                       key={cur}
                       testID={`info-body-${cur}`}
@@ -153,7 +154,7 @@ export default function AdminContent() {
                 <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 }}>
                   <TextField testID={`link-title-${i}`} label={tr('admin.title')} value={l.title} onChangeText={(v) => patchLink(i, { title: v })} maxLength={60} />
                 </View>
-                <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: 280, minWidth: 0 }}>
+                <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: 220, minWidth: 0 }}>
                   <TextField
                     testID={`link-url-${i}`}
                     label={tr('admin.address')}
@@ -175,6 +176,16 @@ export default function AdminContent() {
                     label={tr('admin.content.removeLinkNamed', { name: l.title.trim() || tr('admin.content.untitled') })}
                     onPress={() => setLinks(links.filter((_, j) => j !== i))}
                   />
+                </View>
+                <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: '100%', minWidth: 0, gap: 8 }}>
+                  <TextField testID={`link-hint-${i}`} label={tr('admin.content.hint')} value={l.hint ?? ''} onChangeText={(v) => patchLink(i, { hint: v })} maxLength={100} />
+                  <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.content.icon')}</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <Chip testID={`link-icon-${i}-none`} label={tr('admin.content.iconNone')} selected={!l.icon} onPress={() => patchLink(i, { icon: null })} />
+                    {LINK_ICONS.map((k) => (
+                      <Chip key={k} testID={`link-icon-${i}-${k}`} label={tr(`admin.content.icons.${k}`)} selected={l.icon === k} onPress={() => patchLink(i, { icon: k })} />
+                    ))}
+                  </View>
                 </View>
               </View>
             ))}

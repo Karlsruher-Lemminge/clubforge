@@ -150,7 +150,7 @@ function Frame({ children }: { children: ReactNode }) {
           <SideScroll t={t}>
             <View accessibilityRole="menu" style={{ gap: 2, paddingHorizontal: 12 }}>
               {main.map(side)}
-              {modules.integrations ? <SidebarApps /> : null}
+              <SidebarApps />
               <View style={{ height: 10 }} />
               {own.map(side)}
             </View>

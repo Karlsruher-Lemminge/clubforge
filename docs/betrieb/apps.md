@@ -27,7 +27,8 @@ Das Modul **Apps** ist am Anfang aus.
    hinein.
 6. Bei Bedarf **Rollen** anlegen und festlegen, wer sie hat. Den Schlüssel, z. B. `kasse`, gibt die App vor.
 
-Freigegebene Apps finden Mitglieder unter **Ich › Apps** und am Computer in der Seitenleiste. Sie öffnen sich im Browser. Vom
+Freigegebene Apps finden Mitglieder unter **Ich › Apps › Apps mit Vereinskonto** und am Computer in der Seitenleiste. Ist für jemanden keine
+freigegeben, fehlt der Eintrag. Sie öffnen sich im Browser. Vom
 Handy aus meldet man sich dort beim ersten Mal noch einmal an, denn der Browser kennt die Sitzung der App nicht. Beim
 ersten Öffnen sieht jede Person, was hinausgeht, und erneut, wenn eine Angabe dazukommt.
 

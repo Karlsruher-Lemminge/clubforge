@@ -100,11 +100,17 @@ export interface Discipline {
 export interface InfoPage {
   id: string;
   title: string;
+  hint?: string | null;
   body: string;
 }
+/** Symbole für Links des Vereins, Server `club_config.LinkIcon`; ohne Angabe das für „öffnet außerhalb“ */
+export const LINK_ICONS = ['book', 'calendar', 'heart', 'info', 'mail', 'message', 'users'] as const;
+export type LinkIcon = (typeof LINK_ICONS)[number];
 export interface MenuLink {
   title: string;
   url: string;
+  hint?: string | null;
+  icon?: LinkIcon | null;
 }
 export interface EventDefaults {
   rsvp_deadline_min?: number | null;

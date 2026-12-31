@@ -330,7 +330,19 @@
       "list": "Liste",
       "link": "Link"
     },
-    "noPagesHelp": "Zum Beispiel die Satzung, Hallenzeiten oder Ansprechpersonen."
+    "noPagesHelp": "Zum Beispiel die Satzung, Hallenzeiten oder Ansprechpersonen.",
+    "hint": "Untertitel (freiwillig)",
+    "icon": "Symbol",
+    "iconNone": "Standard",
+    "icons": {
+      "book": "Buch",
+      "calendar": "Kalender",
+      "heart": "Herz",
+      "info": "Info",
+      "mail": "Brief",
+      "message": "Nachricht",
+      "users": "Personen"
+    }
   },
   "places": {
     "filterActive": "Angeboten",

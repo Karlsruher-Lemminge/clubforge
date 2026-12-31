@@ -194,6 +194,7 @@ class ProfileFields(_Strict):
 class InfoPage(_Strict):
     id: Slug
     title: Name
+    hint: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)] | None = None
     body: Annotated[str, StringConstraints(max_length=20000)]
 
 
@@ -212,9 +213,15 @@ HttpsUrl = Annotated[str, StringConstraints(strip_whitespace=True, max_length=50
                                            pattern=r"^https://[^\s/]+\.[^\s]+$")]
 
 
+# Wie `LINK_ICONS` in core
+LinkIcon = Literal["book", "calendar", "heart", "info", "mail", "message", "users"]
+
+
 class MenuLink(_Strict):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
     url: HttpsUrl
+    hint: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)] | None = None
+    icon: LinkIcon | None = None
 
 
 class MenuLinks(_Strict):

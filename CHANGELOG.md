@@ -6,6 +6,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Apps in einer Liste:** Unter „Ich“ und „Verein“ stehen alle Apps zusammen, jede mit einem Satz dazu und, wenn sie nur für bestimmte Rollen
+  da ist, für wen. „Apps mit Vereinskonto“ erscheint nur, wenn für dich eine freigegeben ist.
+- **Info-Seiten und Links** können einen Untertitel haben, Links auch ein Symbol (Verwaltung › Info-Seiten und Links).
+- **Plugins:** Menüeinträge nehmen im Manifest einen Untertitel (`hint`).
+
 ## [0.9.2] - 2026-12-31
 
 ### Neu
