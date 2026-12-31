@@ -34,7 +34,6 @@ import {
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
-import * as L from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Pressable, type TextInputProps, View } from 'react-native';
 
@@ -45,14 +44,12 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { useLeaveGuard } from '../../src/ui/back';
 import { FS } from '../../src/ui/fonts';
-import { ChevronUp, History, type IconType, Pencil } from '../../src/ui/icons';
+import { ChevronUp, Globe, History, type IconType, Lock, Pencil, Users } from '../../src/ui/icons';
 import { DateField } from '../../src/ui/date-field';
 import { Button, Chip, DetailScreen, Group, ListRow, Section, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
 import { ProfilePhoto } from '../../src/ui/profile-photo';
 import { ChoiceGrid, Panel } from '../../src/ui/profile-kit';
 import { focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
-
-const Lock = L.Lock as unknown as IconType;
 
 /** Von eng nach weit, wie im Entwurf. */
 const VIS_ORDER: ProfileVisibility[] = ['nobody', 'my_rudel', 'members'];
@@ -91,6 +88,22 @@ export function visibilityLabel(tr: Tr, visibility: string, g: GroupTerms): stri
   return fmtTerms(tr(`profile.visibility.${visibility}`, undefined, visibility), g);
 }
 
+const VIS_ICON: Record<ProfileVisibility, IconType> = { nobody: Lock, my_rudel: Users, members: Globe };
+
+/** Wer die Angabe sieht, rechts neben der Bezeichnung: dieselben Worte wie in der Auswahl darunter. */
+function VisibilityTag({ testID, visibility }: { testID: string; visibility: ProfileVisibility }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const g = useTerms();
+  const Icon = VIS_ICON[visibility] ?? Lock;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+      <Icon size={14} color={t.muted} strokeWidth={2} />
+      <Text testID={testID} style={{ fontSize: FS.sm, color: t.muted }}>{visibilityLabel(tr, visibility, g)}</Text>
+    </View>
+  );
+}
+
 function placeholderFor(tr: Tr, field: AnyProfileField): string | undefined {
   if (field === 'city') return tr('profile.field.cityPlaceholder');
   return PLACEHOLDER[field];
@@ -114,7 +127,7 @@ function rowValue(field: AnyProfileField, row: MyFieldRow | undefined, own: OwnF
 }
 
 /** Zeile mit Bezeichnung, Wert und Freigabe; ein Tipp klappt die Eingabe darunter auf. Zugeklappt bleibt Getipptes stehen. */
-function EditRow({ testID, label, value, note, unsaved, start = false, onClose, children }: { testID: string; label: string; value: string; note?: string; /** Getipptes wartet noch auf „Speichern“ */ unsaved?: boolean; /** gleich offen */ start?: boolean; onClose?: () => void; children: ReactNode }) {
+function EditRow({ testID, label, value, visibility, unsaved, start = false, onClose, children }: { testID: string; label: string; value: string; visibility?: ProfileVisibility; /** Getipptes wartet noch auf „Speichern“ */ unsaved?: boolean; /** gleich offen */ start?: boolean; onClose?: () => void; children: ReactNode }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const [open, setOpen] = useState(start);
@@ -135,13 +148,12 @@ function EditRow({ testID, label, value, note, unsaved, start = false, onClose, 
         style={(s) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, paddingHorizontal: 14 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
       >
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{label}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
+            <Text style={{ flexGrow: 1, flexShrink: 1, fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{label}</Text>
+            {visibility ? <VisibilityTag testID={`${testID}-vis-tag`} visibility={visibility} /> : null}
+          </View>
           {value ? (
-            <Text style={muted}>
-              <Text testID={`${testID}-value`} style={muted}>{open || value.length <= VALUE_MAX ? value : `${value.slice(0, VALUE_MAX).trimEnd()} …`}</Text>
-              {note ? ', ' : null}
-              {note ? <Text testID={`${testID}-vis-tag`} style={muted}>{note}</Text> : null}
-            </Text>
+            <Text testID={`${testID}-value`} style={muted}>{open || value.length <= VALUE_MAX ? value : `${value.slice(0, VALUE_MAX).trimEnd()} …`}</Text>
           ) : null}
           {unsaved && !open ? <Text testID={`${testID}-unsaved`} style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{tr('profile.unsaved')}</Text> : null}
         </View>
@@ -165,7 +177,7 @@ function FieldRow({ field: { key, own, label, row }, me, start, onGone }: { fiel
       testID={`pf-${key}`}
       label={label}
       value={rowValue(key, row, own, disciplines, dateLocale(locale))}
-      note={row ? fmtTerms(tr(`profile.visibilityShort.${row.visibility}`), g) : undefined}
+      visibility={row?.visibility as ProfileVisibility | undefined}
       unsaved={unsaved}
       start={start}
       onClose={row || unsaved ? undefined : onGone}
@@ -352,15 +364,18 @@ function FieldCard({ field, own, row, me, focus, onDirty, onCleared }: { field: 
           {field === 'about' ? <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{`${text.length} / ${ABOUT_MAX}`}</Text> : null}
         </View>
       )}
+      <View style={{ gap: 8, paddingTop: 4 }}>
+      <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>{tr('profile.edit.who')}</Text>
       <ChoiceGrid
         label={tr('profile.edit.who')}
         value={visibility}
         onChange={chooseVisibility}
         options={VIS_ORDER.map((v) => ({ key: v, label: visibilityLabel(tr, v, g), testID: `pf-${field}-vis-${v}` }))}
       />
+      </View>
       {error ? <Text testID={`pf-${field}-error`} style={{ fontSize: FS.sm, color: t.danger }}>{tr(error.key, error.vars)}</Text> : null}
       {fixed ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-        <Button testID={`pf-${field}-save`} kind="secondary" label={tr('common.save')} onPress={() => void save()} />
+        <Button testID={`pf-${field}-save`} kind={dirty ? 'primary' : 'secondary'} label={tr('common.save')} onPress={() => void save()} />
         {row ? (
           <Button
             kind="ghost"
@@ -429,7 +444,7 @@ export default function EditProfile() {
 
         <Section title={tr('profile.edit.share')}>
           <Group>
-        <EditRow testID="pf-display-name" label={tr('profile.edit.displayName')} value={row?.display_name ?? ''} unsaved={nameDirty}>
+        <EditRow testID="pf-display-name" label={tr('profile.edit.displayName')} value={row?.display_name ?? ''} visibility="members" unsaved={nameDirty}>
           {fixed ? <Text testID="pf-display-name-fixed" style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr('profile.edit.nameFixed')}</Text> : (
           <>
           <TextField
