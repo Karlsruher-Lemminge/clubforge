@@ -77,9 +77,9 @@
     "address": "Adresse"
   },
   "visibility": {
-    "nobody": "Niemand",
+    "nobody": "Nur ich",
     "members": "Alle Mitglieder",
-    "my_rudel": "Nur meine {other}"
+    "my_rudel": "Meine {other}"
   },
   "fieldError": {
     "phone": "Bitte eine Telefonnummer eingeben (Ziffern, Leerzeichen, + ( ) / . -).",
@@ -100,11 +100,12 @@
   },
   "edit": {
     "title": "Mein Profil",
-    "subtitle": "Deinen Namen, {department.other} und Rollen sehen alle Mitglieder. Bei allem anderen entscheidest du je Feld.",
+    "subtitle": "Deinen Namen, {department.other} und Rollen sehen alle Mitglieder. Alles andere bestimmst du selbst.",
     "fromSource": "Aus der Mitgliederverwaltung",
     "departments": "{^department.other}: {list}",
     "memberSince": "{^member.one} seit {year}",
     "sourceHint": "Änderungen bitte an die Mitgliederverwaltung.",
+    "sourceSelf": "Änderungen machst du selbst in der Mitgliederverwaltung.",
     "displayName": "Anzeigename",
     "nameError": "Der Anzeigename braucht 2 bis 40 Zeichen.",
     "day": "Tag",
@@ -113,12 +114,12 @@
     "optional": "Optional",
     "dayMonthOnly": "Andere sehen nur Tag und Monat",
     "savedValue": "Gespeichert: {value}",
-    "who": "Wer darf das sehen?",
+    "who": "Wer sieht das?",
     "consent": "Nachweis deiner Freigaben",
     "consentHint": "Jede Änderung einer Freigabe wird mit Zeitpunkt festgehalten.",
     "consentEmpty": "Noch keine Änderungen.",
     "nameHelp": "2 bis 40 Zeichen, so erscheinst du in Chats und Listen.",
-    "share": "Das sehen andere",
+    "share": "Deine Angaben",
     "removedField": "Entferntes Feld",
     "noChoice": "Noch nichts ausgewählt",
     "moreTitle": "Noch etwas angeben?",
@@ -372,11 +373,6 @@
     "choiceBody": "Zwei Darstellungen stehen zur Wahl. Die Wahl gilt nur auf diesem Gerät.",
     "choiceConfirm": "Weiter",
     "choiceLater": "Ändern kannst du das jederzeit unter Ich › Darstellung."
-  },
-  "visibilityShort": {
-    "nobody": "nur für dich",
-    "my_rudel": "für deine {other}",
-    "members": "für alle Mitglieder"
   },
   "identities": {
     "title": "Anmeldewege",

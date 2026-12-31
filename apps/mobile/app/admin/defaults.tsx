@@ -3,7 +3,7 @@
  * Benachrichtigungen für diesen Verein. Was eine Person selbst eingestellt hat, geht weiter vor. Je Thema eine Zeile;
  * Schalter und Auswahlen gelten sofort, Zahlen speichert die Leiste am unteren Rand.
  */
-import { type Channels, DEFAULT_EVENT, dmHistoryForNew, readReceiptsOn, realNamesOn, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, parsePersonGb, PERSON_GB, personGb, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS, parseWithin, VIDEO_PARALLEL, VIDEO_SECONDS, videoParallel, videoSeconds } from '@clubforge/core';
+import { type Channels, DEFAULT_EVENT, dmHistoryForNew, isOfficeEmail, isHttpsUrl, officeEmail, officeUrl, readReceiptsOn, realNamesOn, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, parsePersonGb, PERSON_GB, personGb, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS, parseWithin, VIDEO_PARALLEL, VIDEO_SECONDS, videoParallel, videoSeconds } from '@clubforge/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -45,6 +45,11 @@ export default function AdminDefaults() {
   const video = useDraft({ seconds: String(videoSeconds(cfg)), parallel: String(videoParallel(cfg)) });
   const seconds = parseWithin(video.value.seconds, VIDEO_SECONDS);
   const parallel = parseWithin(video.value.parallel, VIDEO_PARALLEL);
+  const office = useDraft({ email: officeEmail(cfg), url: officeUrl(cfg) });
+  const mail = office.value.email.trim();
+  const portal = office.value.url.trim();
+  const mailOk = !mail || isOfficeEmail(mail);
+  const portalOk = !portal || isHttpsUrl(portal);
   const [rules, changeRules] = useInstant<Record<string, Channels>>(cfg.notify_defaults?.rules ?? {}, (v) => a.save('notify_defaults', { rules: v }, tr('admin.defaults.channelsSaved')));
 
   const rows = matrixWithDefaults(NOTIFICATION_MATRIX, { notify_defaults: { rules } });
@@ -58,6 +63,13 @@ export default function AdminDefaults() {
       return Object.keys(next).length ? { ...rest, [key]: next } : rest;
     });
   const save = async () => {
+    if (office.dirty && mailOk && portalOk) {
+      const done = mail || portal
+        ? await a.save('member_office', { ...(mail && { email: mail }), ...(portal && { url: portal }) }, tr('admin.defaults.officeSaved'))
+        : (await a.run('config.unset', { key: 'member_office' }, tr('admin.defaults.officeRemoved'))) !== null;
+      if (!done) return;
+      office.reset();
+    }
     if (gb.dirty && newGb !== null) {
       if (!(await a.save('files', { person_gb: newGb }, tr('admin.defaults.personGbSaved', { count: newGb })))) return;
       gb.reset();
@@ -76,7 +88,7 @@ export default function AdminDefaults() {
   const evOff = (['waitlist', 'allow_guests', 'rsvp_deadline_min', 'reminder_min'] as const).filter((k) => ev[k] !== DEFAULT_EVENT[k]).length;
   const evText = tr('admin.defaults.eventsShort', { waitlist: yes(ev.waitlist), guests: yes(ev.allow_guests), deadline: deadlineLabel(ev.rsvp_deadline_min, tr), reminder: tr(`notify.reminders.${ev.reminder_min}`) });
   const half = { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 0, gap: 8 } as const;
-  const numbers = open === 'files' || open === 'videos' || gb.dirty || video.dirty;
+  const numbers = open === 'files' || open === 'videos' || gb.dirty || video.dirty || office.dirty;
 
   return (
     <AdminPage testID="admin-defaults" title={tr('admin.home.defaults')} subtitle={tr('admin.defaults.subtitle', { events: terms.event.other })} action={a}>
@@ -166,6 +178,35 @@ export default function AdminDefaults() {
                 void a.save('members', { hidden_until_login: hiddenUntilLogin(cfg), no_mail_until_login: on }, on ? tr('admin.defaults.membersNoMailOn') : tr('admin.defaults.membersNoMailOff'))
               }
             />
+            <View style={{ maxWidth: 480, paddingTop: 12, gap: 14 }}>
+              <TextField
+                testID="def-office"
+                errorTestID="def-office-error"
+                label={tr('admin.defaults.office')}
+                help={tr('admin.defaults.officeHelp')}
+                value={office.value.email}
+                onChangeText={(v) => office.set((cur) => ({ ...cur, email: v }))}
+                maxLength={254}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                error={mailOk ? null : tr('admin.defaults.officeInvalid')}
+              />
+              <TextField
+                testID="def-office-url"
+                errorTestID="def-office-url-error"
+                label={tr('admin.defaults.officeUrl')}
+                help={tr('admin.defaults.officeUrlHelp')}
+                value={office.value.url}
+                onChangeText={(v) => office.set((cur) => ({ ...cur, url: v }))}
+                placeholder="https://"
+                maxLength={500}
+                keyboardType="url"
+                autoCapitalize="none"
+                autoCorrect={false}
+                error={portalOk ? null : tr('admin.content.https')}
+              />
+            </View>
           </View>
         </Topic>
 
@@ -248,12 +289,12 @@ export default function AdminDefaults() {
       </Section>
       {numbers ? (
         <UnsavedBar
-          testID={open === 'videos' ? 'def-video-save' : 'def-person-gb-save'}
-          dirty={gb.dirty || video.dirty}
-          invalid={(gb.dirty && newGb === null) || (video.dirty && (seconds === null || parallel === null))}
+          testID={open === 'members' ? 'def-office-save' : open === 'videos' ? 'def-video-save' : 'def-person-gb-save'}
+          dirty={gb.dirty || video.dirty || office.dirty}
+          invalid={!mailOk || !portalOk || (gb.dirty && newGb === null) || (video.dirty && (seconds === null || parallel === null))}
           busy={a.busy}
           onSave={() => void save()}
-          onDiscard={() => (gb.reset(), video.reset())}
+          onDiscard={() => (gb.reset(), video.reset(), office.reset())}
         />
       ) : null}
     </AdminPage>

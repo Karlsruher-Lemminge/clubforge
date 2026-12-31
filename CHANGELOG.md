@@ -6,6 +6,21 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.9.4] - 2026-12-31
+
+### Neu
+
+- **Direkt zur Mitgliederverwaltung:** Der Verein kann ihre E-Mail oder eine Seite zur Selbstbedienung hinterlegen (Verwaltung › Standardwerte ›
+  Mitglieder), etwa das Mitgliederportal der Vereinssoftware. Wo die App an sie verweist, etwa im Profil, ist das Wort dann
+  ein Link. Zu sehen ist er nur nach der Anmeldung.
+
+### Geändert
+
+- **Lesebestätigung:** Neben der Uhrzeit deiner letzten Nachricht stehen ein Doppelhaken und die Namen, zum Beispiel „Mia und Ole“, statt
+  „Gelesen von 2“ in einer eigenen Zeile. Ein Tipp zeigt weiter alle.
+- **Mein Profil:** Rechts neben jeder Angabe steht, wer sie sieht: „Nur ich“, „Meine Gruppen“ oder „Alle Mitglieder“. Beim Bearbeiten steht
+  darüber „Wer sieht das?“, und „Speichern“ hebt sich ab, sobald etwas geändert ist.
+
 ## [0.9.3] - 2026-12-31
 
 ### Neu
@@ -1507,7 +1522,7 @@ Nicht einzeln veröffentlicht, enthalten in 0.8.8.
 
 Eine große Erweiterung für den Vereinsalltag: Mitfahrten, Umfragen, Neuigkeiten, Anhänge und Karten, Moderation, eine
 Verwaltung für Vereins-Admins, der Abgleich mit easyVerein, Datenschutz-Funktionen und Integrationen. Vor dem Update
-bitte [Von 0.1.x auf 0.2.0](docs/betrieb/updates.md#von-01x-auf-020) lesen.
+bitte [Von 0.1.x auf 0.2.0](docs/betrieb/updates.md) lesen.
 
 ### Hinzugefügt
 
@@ -1766,7 +1781,7 @@ Im Web in der Seitenleiste, in der App unter Profil › Verwaltung:
 
 - **Update von 0.1.x:** normales `update.sh --version 0.2.0` (mit `--announce 10m` bekommen die Geräte zehn Minuten
   Vorlauf). Die Datenbank geht von Migration `0013` auf `0030`. Alles Weitere in [Von 0.1.x auf
-  0.2.0](docs/betrieb/updates.md#von-01x-auf-020).
+  0.2.0](docs/betrieb/updates.md).
 - **Neuer Dienst `pdfrender`** für die PDF-Vorschau (dasselbe Image, ohne Netz, ohne Geheimnisse, schreibgeschützt,
   eigener Benutzer, Speicher- und Prozessgrenze). Läuft er nicht, gibt es keine Vorschau, sonst läuft alles weiter.
   `update.sh` startet ihn mit, `check.sh` prüft ihn.
@@ -1879,7 +1894,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.3...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.4...HEAD
+[0.9.4]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.0...v0.9.1

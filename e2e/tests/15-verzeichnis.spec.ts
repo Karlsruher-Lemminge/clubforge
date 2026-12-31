@@ -70,11 +70,11 @@ test('Freigabe pro Feld: Mia gibt Telefon und Strava frei, Tom und Pia sehen gen
   await m.page.getByTestId('nav-profil').click();
   await m.page.getByTestId('profile-edit-open').click();
   await m.page.getByTestId('consent-open').click();
-  await expect(m.page.getByTestId('consent-entry').filter({ hasText: 'Strava: Niemand → Nur meine Gruppen' }).first()).toBeVisible({ timeout: 30_000 });
-  await expect(m.page.getByTestId('consent-entry').filter({ hasText: 'Telefon: Niemand → Alle Mitglieder' }).first()).toBeVisible();
+  await expect(m.page.getByTestId('consent-entry').filter({ hasText: 'Strava: Nur ich → Meine Gruppen' }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(m.page.getByTestId('consent-entry').filter({ hasText: 'Telefon: Nur ich → Alle Mitglieder' }).first()).toBeVisible();
   await m.page.goBack();
 
-  // Zurück auf „Niemand“: beide Felder verschwinden bei Tom, ohne dass er neu lädt
+  // Zurück auf „Nur ich“: beide Felder verschwinden bei Tom, ohne dass er neu lädt
   await setVisibility(m.page, 'strava', 'nobody');
   await expect(tom.page.getByTestId('profile-field-strava')).toHaveCount(0, { timeout: 60_000 });
   await expect(tom.page.getByTestId('profile-field-phone-value')).toHaveText(phone);

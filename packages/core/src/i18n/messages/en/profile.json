@@ -77,9 +77,9 @@
     "address": "Address"
   },
   "visibility": {
-    "nobody": "Nobody",
+    "nobody": "Only me",
     "members": "All members",
-    "my_rudel": "Only my {other}"
+    "my_rudel": "My {other}"
   },
   "fieldError": {
     "phone": "Please enter a phone number (digits, spaces, + ( ) / . -).",
@@ -100,11 +100,12 @@
   },
   "edit": {
     "title": "My profile",
-    "subtitle": "All members see your name, {department.other} and roles. For everything else you decide field by field.",
+    "subtitle": "All members see your name, {department.other} and roles. Everything else is up to you.",
     "fromSource": "From the membership records",
     "departments": "{^department.other}: {list}",
     "memberSince": "{^member.one} since {year}",
     "sourceHint": "Please send changes to the membership office.",
+    "sourceSelf": "You can make changes yourself through the membership office.",
     "displayName": "Display name",
     "nameError": "The display name needs 2 to 40 characters.",
     "day": "Day",
@@ -113,23 +114,23 @@
     "optional": "Optional",
     "dayMonthOnly": "Other people only see the day and month",
     "savedValue": "Saved: {value}",
-    "who": "Who can see this?",
+    "who": "Who sees this?",
     "consent": "Record of what you shared",
     "consentHint": "Every change to who can see a field is stored with the time.",
     "consentEmpty": "No changes yet.",
     "nameHelp": "2 to 40 characters; this is how you appear in chats and lists.",
-    "share": "What others see",
+    "share": "Your details",
     "removedField": "Removed field",
     "noChoice": "Nothing selected yet",
     "moreTitle": "Anything to add?",
-    "nameFixed": "Your club uses real names. The name comes from the member records. If something is wrong, please contact the office.",
+    "nameFixed": "Your club uses real names. The name comes from the member records. If something is wrong, please contact the membership office.",
     "street": "Street and house number",
     "zip": "Postal code",
     "town": "City",
     "country": "Country",
-    "birthdayFixed": "Comes from the member records. If something is wrong, please contact the office. Only you decide who sees your birthday.",
-    "phoneFixed": "Comes from the member records. If something is wrong, please contact the office. Only you decide who sees the number.",
-    "addressFixed": "Comes from the member records. If something is wrong, please contact the office. Only you decide who sees the address."
+    "birthdayFixed": "Comes from the member records. If something is wrong, please contact the membership office. Only you decide who sees your birthday.",
+    "phoneFixed": "Comes from the member records. If something is wrong, please contact the membership office. Only you decide who sees the number.",
+    "addressFixed": "Comes from the member records. If something is wrong, please contact the membership office. Only you decide who sees the address."
   },
   "photo": {
     "title": "Profile photo",
@@ -373,11 +374,6 @@
     "choiceConfirm": "Continue",
     "choiceLater": "You can change this any time under Me › Display."
   },
-  "visibilityShort": {
-    "nobody": "only for you",
-    "my_rudel": "for your {other}",
-    "members": "for all members"
-  },
   "identities": {
     "title": "Sign-in methods",
     "hint": "How you sign in",
@@ -386,7 +382,7 @@
     "emailNone": "The club has no address on file for you.",
     "lastUsed": "Last used: {day}",
     "neverUsed": "Not used yet",
-    "fromSource": "Assigned by the club; only the member administration can change it.",
+    "fromSource": "Assigned by the club; only the membership office can change it.",
     "unlink": "Unlink",
     "unlinkConfirm": "Really unlink?",
     "add": "Link an account",

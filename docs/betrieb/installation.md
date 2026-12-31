@@ -16,8 +16,8 @@ Der Server **baut nichts und braucht kein Git**. Der Installer holt ein fertiges
 (`docker.io/clubforgeapp/clubforge`, alternativ `ghcr.io/karlsruher-lemminge/clubforge`; `--image` wählt) und entpackt daraus die
 Betriebsdateien nach `/opt/clubforge/deploy`. Es braucht keinen Zugang zum GitHub-Repository.
 
-Versionen sind Image-Tags (`0.1.0`, `0.2.0`, ...). Ohne `--version` nimmt der Installer die neueste (`latest`) und trägt die
-**konkrete Nummer** in die `.env` ein, nie „latest“. Für den Vereinsbetrieb die Version festlegen: `--version 0.9.3`.
+Versionen sind Image-Tags (`1.0.0`, `1.1.0`, ...). Ohne `--version` nimmt der Installer die neueste (`latest`) und trägt die
+**konkrete Nummer** in die `.env` ein, nie „latest“. Für den Vereinsbetrieb die Version festlegen: `--version 0.9.4`.
 Verfügbare Versionen: <https://hub.docker.com/r/clubforgeapp/clubforge/tags>.
 
 Das **Installationsskript** selbst liegt auf der Projektseite (und hängt am GitHub-Release). Erst laden und prüfen, dann
@@ -33,7 +33,7 @@ less install.sh               # wer will: lesen, es ist ein Shell-Skript
 Beide Dateien kommen von derselben Adresse; die Prüfsumme erkennt Übertragungsfehler, schützt aber nicht vor einer
 manipulierten Webseite. Wer mehr Sicherheit will, nimmt die Prüfsumme aus dem GitHub-Release oder liest das Skript.
 
-Die **Images** sind (ab der Version nach 0.5.2) mit cosign signiert, ohne eigenen Schlüssel über Sigstore; die Identität ist
+Die **Images** sind mit cosign signiert, ohne eigenen Schlüssel über Sigstore; die Identität ist
 der Release-Workflow des Repositorys. Ist `cosign` auf dem Server installiert
 ([Anleitung](https://docs.sigstore.dev/cosign/system_config/installation/)), prüfen `install.sh` und `update.sh` jede
 Version vor dem Start und brechen ohne gültige Signatur ab. Von Hand:
@@ -54,7 +54,7 @@ Per SSH als root (oder mit `sudo`) auf dem frischen Server, nachdem `install.sh`
 ```bash
 sudo bash install.sh \
   --app app.mein-verein.example --sync sync.mein-verein.example \
-  --email vorstand@mein-verein.example --club "Mein Verein" --smtp-host smtp.example.org --version 0.9.3
+  --email vorstand@mein-verein.example --club "Mein Verein" --smtp-host smtp.example.org --version 0.9.4
 ```
 
 Angemeldet wird ab Werk per **Link aus der Mail** (dafür `--smtp-host` und die übrigen `--smtp-*`, siehe [Mail](mail.md));
@@ -186,12 +186,12 @@ Wer Docker schon hat oder jeden Schritt selbst machen will (Docker Compose **ab 
 
 ```bash
 # Docker Engine mit Compose-Plugin: https://docs.docker.com/engine/install/
-docker pull docker.io/clubforgeapp/clubforge:0.9.3
-cid=$(docker create docker.io/clubforgeapp/clubforge:0.9.3)
+docker pull docker.io/clubforgeapp/clubforge:0.9.4
+cid=$(docker create docker.io/clubforgeapp/clubforge:0.9.4)
 mkdir -p /opt/clubforge && docker cp "$cid:/opt/clubforge/deploy" /opt/clubforge/deploy && docker rm "$cid"
 
 cd /opt/clubforge/deploy
-CLUBFORGE_VERSION=0.9.3 ./gen-env.sh --public --app app.mein-verein.example --sync sync.mein-verein.example \
+CLUBFORGE_VERSION=0.9.4 ./gen-env.sh --public --app app.mein-verein.example --sync sync.mein-verein.example \
   --email vorstand@mein-verein.example --club "Mein Verein" --age-recipient age1...      # mit Zitadel: --login login.mein-verein.example
 docker compose up -d                   # liest COMPOSE_FILE=compose.yaml:compose.public.yaml:compose.registry.yaml aus .env
 ./check.sh --wait 600
@@ -199,11 +199,11 @@ docker compose up -d                   # liest COMPOSE_FILE=compose.yaml:compose
 ```
 
 Für Entwickler (Image aus dem Quelltext bauen): Repository klonen, Tag auswählen und
-ohne `CLUBFORGE_VERSION` arbeiten; Compose baut dann das Image selbst. `install.sh --ref v0.9.3 [--repo URL]` macht das
+ohne `CLUBFORGE_VERSION` arbeiten; Compose baut dann das Image selbst. `install.sh --ref v0.9.4 [--repo URL]` macht das
 auf einem frischen Server.
 
 ```bash
-git clone https://github.com/Karlsruher-Lemminge/clubforge.git /opt/clubforge && cd /opt/clubforge && git checkout v0.9.3
+git clone https://github.com/Karlsruher-Lemminge/clubforge.git /opt/clubforge && cd /opt/clubforge && git checkout v0.9.4
 deploy/gen-env.sh --public --app app.mein-verein.example --sync sync.mein-verein.example \
   --email vorstand@mein-verein.example --club "Mein Verein" --age-recipient age1...
 cd deploy && docker compose up -d --build

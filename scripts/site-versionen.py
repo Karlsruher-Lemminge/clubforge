@@ -1,189 +1,108 @@
 #!/usr/bin/env python3
-"""Erzeugt die Versionsseite der Projektwebseite und ihren Atom-Feed aus CHANGELOG.md.
+"""Füllt die Versionsseiten der Projektwebseite (Deutsch und Englisch) und ihre Atom-Feeds.
 
 Aufruf: scripts/site-versionen.py [--check] [Zielverzeichnis]   (Standard: site/)
-Schreibt <Ziel>/versionen/index.html und <Ziel>/versionen/feed.xml (eingecheckt). Mit --check wird nichts geschrieben,
-sondern nur geprüft, ob die Dateien zum CHANGELOG passen (scripts/check-version.sh, CI, site/publish.sh).
+Schreibt <Ziel>/versionen/ und <Ziel>/en/versionen/ (index.html ab dem Einleitungssatz bis </main>, feed.xml ganz;
+eingecheckt). Mit --check wird nichts geschrieben, sondern nur geprüft, ob die Dateien passen (scripts/check-version.sh,
+CI, site/publish.sh).
 
-Nur Nutzersicht: „Unveröffentlicht“ und die Abschnitte für den Serverbetrieb („Betrieb“, „Erprobt“) fallen weg; Verweise
-in das Repository werden zu reinem Text. Nur die Standardbibliothek, damit es überall läuft.
+Bewusst kurz: je Version die Sätze aus „Was ist neu“ der App (server/clubforge/release_notes.json), das Datum aus dem
+CHANGELOG, alles vor 0.9 als Rückblick. Einzelheiten stehen im CHANGELOG. Nur die Standardbibliothek, damit es überall läuft.
 """
 
 import html
+import json
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE_URL = "https://karlsruher-lemminge.github.io/clubforge-site/"
-SKIP_SECTIONS = {"Betrieb", "Erprobt"}
-SHOW_RELEASES = 10
+
+# 0.9.0 ist älter als release_notes.json
+FIRST = {
+    "version": "0.9.0",
+    "de": [
+        "Ein zweiter Schritt schützt die Anmeldung, mit Passkey oder Authenticator-App.",
+        "Die Seite eines Termins ist deutlich ruhiger.",
+        "Apps des Vereins lassen sich im Chat teilen.",
+    ],
+    "en": [
+        "A second step protects sign-in, with a passkey or an authenticator app.",
+        "The event page is much calmer.",
+        "Club apps can be shared in chats.",
+    ],
+}
+
+TEXT = {
+    "de": {
+        "dir": "versionen",
+        "lead": "Das Wichtigste aus jeder Version. Bis 1.0 ist clubforge in der Pilotphase.",
+        "changelog": "Alle Einzelheiten im Changelog",
+        "feed": "Feed abonnieren (Atom)",
+        "pilot": "Davor",
+        "before": [
+            ("0.5 bis 0.8", "Startseite „Heute“, Anmeldung ohne Passwort, Anwesenheit, Videos im Chat und Plugins."),
+            ("0.3 und 0.4", "Suche mit Filtern und nach Bedeutung, Monatsansicht, Tablet-Ansicht und installierbare Web-App."),
+            ("0.2", "Mitfahrten, Umfragen, Neuigkeiten, Anhänge, Karten, Moderation und Verwaltung."),
+            ("0.1", "Termine, Zusagen, Gruppen, Chats, Benachrichtigungen und Arbeiten ohne Netz."),
+        ],
+        "feed_title": "clubforge: neue Versionen",
+        "feed_sub": "Das Wichtigste aus jeder Version der Vereins-App clubforge",
+    },
+    "en": {
+        "dir": "en/versionen",
+        "lead": "The highlights of each version. Until 1.0, clubforge is in its pilot phase.",
+        "changelog": "All details in the changelog (in German)",
+        "feed": "Subscribe to the feed (Atom)",
+        "pilot": "Before that",
+        "before": [
+            ("0.5 to 0.8", "The “Today” home screen, sign-in without a password, attendance, videos in chats, and plugins."),
+            ("0.3 and 0.4", "Search with filters and by meaning, a month view, a tablet layout, and an installable web app."),
+            ("0.2", "Rides, polls, news, attachments, maps, moderation, and admin."),
+            ("0.1", "Events, responses, groups, chats, notifications, and working offline."),
+        ],
+        "feed_title": "clubforge: new versions",
+        "feed_sub": "The highlights of each version of the club app clubforge",
+    },
+}
+
+MONTHS_EN = "January February March April May June July August September October November December".split()
 
 
-def inline(text: str) -> str:
-    """Markdown-Inline (Code, fett, Links) nach HTML. Nur absolute https-Links bleiben Links."""
-    parts = re.split(r"(`[^`]+`)", text)
-    out = []
-    for p in parts:
-        if p.startswith("`") and p.endswith("`") and len(p) > 1:
-            out.append("<code>" + html.escape(p[1:-1]) + "</code>")
-            continue
-        s = html.escape(p, quote=False)
-        s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
-
-        def link(m: re.Match) -> str:
-            label, href = m.group(1), m.group(2)
-            if href.startswith("https://"):
-                return f'<a href="{href}">{label}</a>'  # schon maskiert
-            return label
-
-        s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", link, s)
-        out.append(s)
-    return "".join(out)
+def releases() -> list[dict]:
+    """Versionen mit Kurztexten, neueste zuerst; ohne Datum im CHANGELOG gibt es sie nicht."""
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    dates = dict(re.findall(r"^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})", changelog, re.M))
+    notes = json.loads((ROOT / "server/clubforge/release_notes.json").read_text(encoding="utf-8"))
+    rows = [r for r in notes if r["version"] != FIRST["version"]] + [FIRST]
+    missing = [r["version"] for r in rows if r["version"] not in dates]
+    if missing:
+        sys.exit(f"Ohne Abschnitt mit Datum in CHANGELOG.md: {', '.join(missing)}")
+    return [{**r, "date": dates[r["version"]]} for r in rows]
 
 
-def blocks_to_html(lines: list[str]) -> str:
-    """Absätze und Listen (Folgezeilen mit zwei Leerzeichen eingerückt) eines Abschnitts."""
-    out, para, items = [], [], []
-
-    def flush_para():
-        if para:
-            out.append("<p>" + inline(" ".join(para)) + "</p>")
-            para.clear()
-
-    def flush_list():
-        if items:
-            out.append("<ul>\n" + "\n".join("<li>" + inline(" ".join(i)) + "</li>" for i in items) + "\n</ul>")
-            items.clear()
-
-    for raw in lines:
-        line = raw.rstrip()
-        if not line:
-            flush_para()
-            flush_list()
-        elif line.startswith("- "):
-            flush_para()
-            items.append([line[2:].strip()])
-        elif line.startswith("  ") and items:
-            items[-1].append(line.strip())
-        else:
-            flush_list()
-            para.append(line.strip())
-    flush_para()
-    flush_list()
-    return "\n".join(out)
+def date_text(iso: str, lang: str) -> str:
+    y, m, d = (int(x) for x in iso.split("-"))
+    return f"{d}.{m}.{y}" if lang == "de" else f"{d} {MONTHS_EN[m - 1]} {y}"
 
 
-def parse(changelog: str) -> list[dict]:
-    """Versionen mit Datum, Einleitung und Abschnitten (### und ####)."""
-    releases, cur, sec = [], None, None
-    for line in changelog.splitlines():
-        m = re.match(r"^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})", line)
-        if m:
-            cur = {"version": m.group(1), "date": m.group(2), "intro": [], "sections": []}
-            releases.append(cur)
-            sec = None
-            continue
-        if line.startswith("## ") or re.match(r"^\[[^\]]+\]: ", line):
-            cur, sec = None, None
-            continue
-        if cur is None:
-            continue
-        m = re.match(r"^### (.+)", line)
-        if m:
-            sec = {"title": m.group(1).strip(), "parts": [{"title": None, "lines": []}]}
-            cur["sections"].append(sec)
-            continue
-        m = re.match(r"^#### (.+)", line)
-        if m and sec:
-            sec["parts"].append({"title": m.group(1).strip(), "lines": []})
-            continue
-        (sec["parts"][-1]["lines"] if sec else cur["intro"]).append(line)
-    return releases
+def points(r: dict, lang: str) -> str:
+    return "<ul>\n" + "\n".join(f"<li>{html.escape(x, quote=False)}</li>" for x in r[lang]) + "\n</ul>"
 
 
-def release_html(r: dict, level: int = 3) -> str:
-    body = []
-    intro = blocks_to_html(r["intro"])
-    if intro:
-        body.append(intro)
-    for s in r["sections"]:
-        if s["title"] in SKIP_SECTIONS:
-            continue
-        body.append(f"<h{level}>{html.escape(s['title'])}</h{level}>")
-        for part in s["parts"]:
-            if part["title"]:
-                body.append(f"<h{level + 1}>{html.escape(part['title'])}</h{level + 1}>")
-            content = blocks_to_html(part["lines"])
-            if content:
-                body.append(content)
-    return "\n".join(body)
-
-
-def date_de(iso: str) -> str:
-    y, m, d = iso.split("-")
-    return f"{int(d)}.{int(m)}.{y}"
-
-
-def page(releases: list[dict]) -> str:
-    toc = " · ".join(f'<a href="#v{r["version"]}">{r["version"]}</a>' for r in releases)
-    articles = []
-    for r in releases:
-        articles.append(
-            f'<article class="release" id="v{r["version"]}">\n'
-            f'<h2>Version {r["version"]} <small>{date_de(r["date"])}</small></h2>\n'
-            f"{release_html(r)}\n</article>"
-        )
-    return f"""<!doctype html>
-<html lang="de">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Versionen – clubforge</title>
-<meta name="description" content="Was sich in clubforge mit jeder Version geändert hat: neue Funktionen, Änderungen, Fehlerbehebungen und bekannte Einschränkungen.">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#161412" media="(prefers-color-scheme: dark)">
-<link rel="canonical" href="{SITE_URL}versionen/">
-<link rel="alternate" type="application/atom+xml" title="clubforge: neue Versionen" href="feed.xml">
-<link rel="alternate" hreflang="de" href="{SITE_URL}versionen/">
-<link rel="alternate" hreflang="en" href="{SITE_URL}en/versionen/">
-<link rel="alternate" hreflang="x-default" href="{SITE_URL}versionen/">
-<script src="../lang.js"></script>
-<link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css">
-<script src="../config.js" defer></script>
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="clubforge">
-<meta property="og:locale" content="de_DE">
-<meta property="og:title" content="clubforge: Versionen">
-<meta property="og:description" content="Neue Funktionen, Änderungen und Fehlerbehebungen je Version.">
-<meta property="og:image" content="{SITE_URL}og.png">
-<meta property="og:url" content="{SITE_URL}versionen/">
-</head>
-<body>
-<a class="skip" href="#inhalt">Zum Inhalt</a>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="../"><img src="../favicon.svg" alt="" width="28" height="28">clubforge</a>
-    <nav class="main" aria-label="Hauptnavigation">
-      <a class="hide-s" href="../#funktionen">Funktionen</a>
-      <a class="hide-s" href="../fragen/">Fragen</a>
-      <a class="hide-s" href="../umstieg/">Umstieg</a>
-      <a class="hide-s" href="../betrieb/">Betrieb</a>
-      <a class="show-s" href="#seiten">Menü</a>
-      <a class="nav-cta" href="../#anfangen">Loslegen</a>
-      <span class="lang" role="group" aria-label="Sprache"><span aria-current="page" lang="de">DE</span> <a href="../en/versionen/" hreflang="en" lang="en">EN</a></span>
-    </nav>
-  </div>
-</header>
-
-<main id="inhalt">
-<section class="hero page-head">
-  <div class="wrap">
-    <h1>Versionen</h1>
-    <p class="lead">Was sich mit jeder Version geändert hat, aus Sicht der Mitglieder und Admins. Hinweise für die Server-Betreuung stehen bei jedem Update in der Betriebsanleitung; welche App zu welchem Server passt, steht unter <a href="../betrieb/#versionen">Betrieb</a>.</p>
-    <p class="meta-row">{toc} · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
+def page(shell: str, rows: list[dict], lang: str) -> str:
+    """Kopf und Fuß der Seite bleiben, wie sie sind; ersetzt wird vom Einleitungssatz bis </main>."""
+    t = TEXT[lang]
+    articles = [
+        f'<article class="release" id="v{r["version"]}">\n'
+        f'<h2>Version {r["version"]} <small>{date_text(r["date"], lang)}</small></h2>\n{points(r, lang)}\n</article>'
+        for r in rows
+    ]
+    before = "\n".join(f"<li><strong>{v}:</strong> {html.escape(x, quote=False)}</li>" for v, x in t["before"])
+    articles.append(f'<article class="release" id="pilot">\n<h2>{t["pilot"]}</h2>\n<ul>\n{before}\n</ul>\n</article>')
+    body = f"""    <p class="lead">{t["lead"]}</p>
+    <p class="meta-row"><span data-repo="/blob/main/CHANGELOG.md" data-label="{t["changelog"]}">{t["changelog"]}</span> · <a href="feed.xml">{t["feed"]}</a></p>
   </div>
 </section>
 <section class="prose-sec">
@@ -191,72 +110,58 @@ def page(releases: list[dict]) -> str:
 {chr(10).join(articles)}
   </div>
 </section>
-</main>
-
-<footer>
-  <div class="wrap">
-    <nav class="foot" id="seiten" aria-label="Alle Seiten">
-      <div><p class="foot-h">Kennenlernen</p><ul><li><a href="../">Übersicht</a></li><li><a href="../#woche">Ansehen</a></li><li><a href="../#funktionen">Funktionen</a></li><li><a href="../#stand">Stand</a></li></ul></div>
-      <div><p class="foot-h">Entscheiden</p><ul><li><a href="../fragen/">Fragen</a></li><li><a href="../umstieg/">Umstieg</a></li><li><a href="../vergleich/">Vergleich</a></li><li><a href="../datenschutz-hilfe/">Datenschutz-Hilfen</a></li></ul></div>
-      <div><p class="foot-h">Betreiben</p><ul><li><a href="../#anfangen">Loslegen</a></li><li><a href="../betrieb/">Betrieb</a></li><li><a href="../anleitung/">Anleitung</a></li><li><a href="../einrichten/">Assistent</a></li><li><a href="../programme/">Programme und Plugins</a></li><li><a href="../versionen/" aria-current="page">Versionen</a></li><li><span data-repo="" data-label="Quellcode">Quellcode folgt</span></li></ul></div>
-      <div><p class="foot-h">Für Mitglieder</p><ul><li><a href="../join/">Einladungsseite</a></li><li><a href="../konto-loeschen/">Konto löschen</a></li></ul></div>
-    </nav>
-    <span class="foot-meta">clubforge · AGPL-3.0-or-later · Seite erzeugt aus CHANGELOG.md</span>
-  </div>
-</footer>
-</body>
-</html>
-"""
+</main>"""
+    out, n = re.subn(r'    <p class="lead">.*?</main>', lambda _: body, shell, count=1, flags=re.S)
+    if n != 1:
+        sys.exit(f"{t['dir']}/index.html: Einleitungssatz oder </main> nicht gefunden")
+    return out
 
 
-def feed(releases: list[dict]) -> str:
-    entries = []
-    for r in releases:
-        url = f"{SITE_URL}versionen/#v{r['version']}"
-        entries.append(
-            f"""  <entry>
+def feed(rows: list[dict], lang: str) -> str:
+    t = TEXT[lang]
+    base = f"{SITE_URL}{t['dir']}/"
+    entries = "\n".join(
+        f"""  <entry>
     <title>clubforge {r['version']}</title>
-    <id>{url}</id>
-    <link rel="alternate" type="text/html" href="{url}"/>
+    <id>{base}#v{r['version']}</id>
+    <link rel="alternate" type="text/html" href="{base}#v{r['version']}"/>
     <updated>{r['date']}T12:00:00Z</updated>
-    <content type="html">{html.escape(release_html(r, level=2))}</content>
+    <content type="html">{html.escape(points(r, lang))}</content>
   </entry>"""
-        )
-    updated = releases[0]["date"] if releases else "1970-01-01"
+        for r in rows
+    )
     return f"""<?xml version="1.0" encoding="utf-8"?>
-<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="de">
-  <title>clubforge: neue Versionen</title>
-  <subtitle>Neue Funktionen, Änderungen und Fehlerbehebungen der Vereins-App clubforge</subtitle>
-  <id>{SITE_URL}versionen/feed.xml</id>
-  <link rel="self" type="application/atom+xml" href="{SITE_URL}versionen/feed.xml"/>
-  <link rel="alternate" type="text/html" href="{SITE_URL}versionen/"/>
-  <updated>{updated}T12:00:00Z</updated>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="{lang}">
+  <title>{t['feed_title']}</title>
+  <subtitle>{t['feed_sub']}</subtitle>
+  <id>{base}feed.xml</id>
+  <link rel="self" type="application/atom+xml" href="{base}feed.xml"/>
+  <link rel="alternate" type="text/html" href="{base}"/>
+  <updated>{rows[0]['date']}T12:00:00Z</updated>
   <author><name>clubforge</name></author>
-{chr(10).join(entries)}
+{entries}
 </feed>
 """
 
 
 def main() -> None:
-    args = sys.argv[1:]
-    check = "--check" in args
-    args = [a for a in args if a != "--check"]
+    args = [a for a in sys.argv[1:] if a != "--check"]
     target = Path(args[0]) if args else ROOT / "site"
-    releases = parse((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))[:SHOW_RELEASES]
-    if not releases:
-        sys.exit("Keine Versionen in CHANGELOG.md gefunden.")
-    out = target / "versionen"
-    files = {"index.html": page(releases), "feed.xml": feed(releases)}
-    if check:
-        stale = [n for n, c in files.items() if not (out / n).is_file() or (out / n).read_text(encoding="utf-8") != c]
+    rows = releases()
+    files = {}
+    for lang, t in TEXT.items():
+        out = target / t["dir"]
+        files[out / "index.html"] = page((out / "index.html").read_text(encoding="utf-8"), rows, lang)
+        files[out / "feed.xml"] = feed(rows, lang)
+    if "--check" in sys.argv[1:]:
+        stale = [str(p.relative_to(target)) for p, c in files.items() if not p.is_file() or p.read_text(encoding="utf-8") != c]
         if stale:
-            sys.exit(f"site/versionen/ passt nicht zu CHANGELOG.md ({', '.join(stale)}): scripts/site-versionen.py ausführen.")
+            sys.exit(f"Versionsseiten veraltet ({', '.join(stale)}): scripts/site-versionen.py ausführen.")
         print("Versionsseite aktuell")
         return
-    out.mkdir(parents=True, exist_ok=True)
-    for name, content in files.items():
-        (out / name).write_text(content, encoding="utf-8")
-    print(f"{out}: {len(releases)} Versionen ({', '.join(r['version'] for r in releases)})")
+    for p, content in files.items():
+        p.write_text(content, encoding="utf-8")
+    print(f"{target}: {len(rows)} Versionen ({', '.join(r['version'] for r in rows)})")
 
 
 if __name__ == "__main__":

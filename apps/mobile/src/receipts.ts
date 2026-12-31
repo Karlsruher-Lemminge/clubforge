@@ -39,7 +39,12 @@ export function useReaders(messageId: string | null): { readers: Readers | null;
       if (AppState.currentState === 'background') return;
       auth
         .apiGet<Readers>(`/api/v1/messages/${messageId}/readers`)
-        .then((readers) => live && setState({ id: messageId, readers, failed: false }))
+        .then(
+          (readers) =>
+            live &&
+            // Gleiche Antwort, gleiches Objekt: sonst zeichnet jede Nachfrage die Unterhaltung neu
+            setState((s) => (s?.id === messageId && !s.failed && JSON.stringify(s.readers) === JSON.stringify(readers) ? s : { id: messageId, readers, failed: false })),
+        )
         .catch(() => live && setState({ id: messageId, readers: null, failed: true }));
     };
     load();

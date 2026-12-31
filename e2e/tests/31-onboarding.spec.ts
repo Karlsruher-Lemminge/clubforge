@@ -196,3 +196,51 @@ test('Klarnamen: der Name kommt aus der Mitgliederverwaltung und ist in Einführ
     await ole.ctx.close();
   }
 });
+
+test('Mitgliederverwaltung: Mit hinterlegter Adresse wird das Wort zum Mail-Link', async ({ browser }) => {
+  const admin = await openApp(browser, 'ada');
+  const ole = await openApp(browser, 'ole');
+  const link = ole.page.getByTestId('profile-ev-hint').getByTestId('office-link');
+  const field = admin.page.getByTestId('def-office');
+  try {
+    await ole.page.goto('/profile/edit');
+    await expect(ole.page.getByTestId('profile-ev-hint')).toBeVisible();
+    await expect(link).toHaveCount(0);
+
+    await admin.page.goto('/admin/defaults');
+    await admin.page.getByTestId('def-topic-members').click();
+    await field.fill('mitglieder');
+    await expect(admin.page.getByTestId('def-office-error')).toBeVisible();
+    await field.fill('mitglieder@example.org');
+    await admin.page.getByTestId('def-office-save').click();
+    await expect(link).toHaveAttribute('href', 'mailto:mitglieder@example.org', { timeout: 30_000 });
+    await expect(ole.page.getByTestId('profile-ev-hint')).toHaveText('Änderungen bitte an die Mitgliederverwaltung.');
+
+    // Vor der Anmeldung bleibt es beim Wort, und auch das Manifest verrät die Adresse nicht
+    const guest = await browser.newContext();
+    const page = await guest.newPage();
+    await page.goto('/login?error=not_member');
+    await expect(page.getByTestId('login-error')).toContainText('Mitgliederverwaltung');
+    await expect(page.getByTestId('office-link')).toHaveCount(0);
+    await page.waitForTimeout(6_000); // der Server hält die Konfiguration 5 s im Speicher
+    const manifest = await page.request.get('/.well-known/clubforge.json');
+    expect(manifest.ok()).toBe(true);
+    expect(await manifest.text()).not.toContain('mitglieder@example.org');
+    await guest.close();
+
+    // Mit einer Seite zur Selbstbedienung führt der Link dorthin
+    await admin.page.getByTestId('def-office-url').fill('https://portal.example.org/ich');
+    await admin.page.getByTestId('def-office-save').click();
+    await expect(link).toHaveAttribute('href', 'https://portal.example.org/ich', { timeout: 30_000 });
+    await expect(ole.page.getByTestId('profile-ev-hint')).toHaveText('Änderungen machst du selbst in der Mitgliederverwaltung.');
+
+    await admin.page.getByTestId('def-office-url').fill('');
+    await field.fill('');
+    await admin.page.getByTestId('def-office-save').click();
+    await expect(link).toHaveCount(0, { timeout: 30_000 });
+  } finally {
+    await ownerSql(`DELETE FROM club_setting WHERE key = 'member_office'`);
+    await admin.ctx.close();
+    await ole.ctx.close();
+  }
+});

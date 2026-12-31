@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { translate } from './i18n';
 import { DEFAULT_GROUP, forAll } from './terms';
 import {
   type ClubConfig,
   keepUnchanged,
+  officeEmail,
+  officeUrl,
+  splitAtWord,
   assistants,
   allTermsOf,
   cleanLegal,
@@ -85,6 +89,27 @@ describe('Begriffe', () => {
     expect(allTermsOf(manifest({ 'group.one': 'Rudel', 'group.other': 'Rudel', 'group.gender': 'n' }, []), {}, DEFAULT_GROUP, 'en').group.one).toBe('group');
     expect(allTermsOf(null, {}, { one: 'Rudel', other: 'Rudel', gender: 'n' }, 'en').group.one).toBe('Rudel');
     expect(allTermsOf(null, { terms: { group: { one: 'Rudel', other: 'Rudel', gender: 'n' } } }, DEFAULT_GROUP, 'en').group.the.nom).toBe('the Rudel');
+  });
+});
+
+describe('Mitgliederverwaltung', () => {
+  it('Adresse nur, wenn sie gültig ist', () => {
+    expect(officeEmail({})).toBe('');
+    expect(officeEmail({ member_office: { email: 'mitglieder@example.org' } })).toBe('mitglieder@example.org');
+    expect(officeEmail({ member_office: { email: 'a@example.org?cc=b@example.org' } })).toBe('');
+  });
+
+  it('Selbstbedienung nur über https', () => {
+    expect(officeUrl({ member_office: { url: 'https://portal.example.org/ich' } })).toBe('https://portal.example.org/ich');
+    expect(officeUrl({ member_office: { url: 'http://portal.example.org' } })).toBe('');
+    expect(officeUrl({ member_office: { email: 'mitglieder@example.org' } })).toBe('');
+  });
+
+  it.each(['de', 'en'] as const)('jeder Hinweis nennt das Wort, das zum Link wird (%s)', (l) => {
+    const word = translate(l, 'common.memberOffice');
+    for (const key of ['profile.edit.sourceHint', 'profile.edit.sourceSelf', 'profile.edit.nameFixed', 'profile.edit.birthdayFixed', 'profile.edit.phoneFixed', 'profile.edit.addressFixed',
+      'profile.identities.fromSource', 'onboarding.hello.nameFixed'])
+      expect(splitAtWord(translate(l, key), word), key).not.toBeNull();
   });
 });
 

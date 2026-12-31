@@ -5,7 +5,7 @@
     "title": "Welcome, {name}!",
     "body": "This is how others in the club see you.",
     "nameLabel": "Your name in the app",
-    "nameFixed": "Comes from the member records. If something is wrong, please contact the office.",
+    "nameFixed": "Comes from the member records. If something is wrong, please contact the membership office.",
     "take": "Take photo",
     "choose": "Choose photo",
     "optional": "A photo is optional. Without one, your initials are shown."

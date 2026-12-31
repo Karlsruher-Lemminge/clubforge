@@ -154,6 +154,8 @@ export interface ClubConfig {
   /** Lesebestätigung im Verein (Standard: an); durchgesetzt vom Server */
   read_receipts?: { enabled?: boolean };
   real_names?: { enabled?: boolean };
+  /** Mitgliederverwaltung: Mail-Adresse und Seite zur Selbstbedienung (Standard: keine, dann ohne Link) */
+  member_office?: { email?: string; url?: string };
   /** Zweiter Schritt beim Anmelden: wer ihn außer den Vereins-Admins (immer) braucht (Migration 0113) */
   sign_in?: { second_factor_all?: boolean; second_factor_roles?: string[] };
   /** Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen, ohne Mails (Standard: beides aus) */
@@ -174,7 +176,7 @@ export interface ClubConfig {
 export type ConfigKey = keyof ClubConfig;
 // Als Record, damit der Compiler einen fehlenden Schlüssel meldet: Ein vergessener käme nie in der App an
 const KNOWN: Record<ConfigKey, true> = {
-  terms: true, brand: true, modules: true, profile: true, info_pages: true, menu_links: true, event_defaults: true, notify_defaults: true, search: true, legal: true, chats: true, members: true, moderation: true, files: true, videos: true, personal_api: true, profile_fields: true, calendar: true, read_receipts: true, real_names: true, sign_in: true, app_releases: true,
+  terms: true, brand: true, modules: true, profile: true, info_pages: true, menu_links: true, event_defaults: true, notify_defaults: true, search: true, legal: true, chats: true, members: true, moderation: true, files: true, videos: true, personal_api: true, profile_fields: true, calendar: true, read_receipts: true, real_names: true, sign_in: true, app_releases: true, member_office: true,
 };
 export const CONFIG_KEYS = Object.keys(KNOWN) as ConfigKey[];
 
@@ -343,6 +345,19 @@ export const realNamesOn = (cfg: ClubConfig): boolean => cfg.real_names?.enabled
 /** Steht mein Name fest? Ohne Vor- oder Nachnamen bleibt er auch bei Klarnamen wählbar (`profile_set_display_name`). */
 export const nameIsFixed = (cfg: ClubConfig, m: { first_name?: string | null; last_name?: string | null } | undefined): boolean =>
   realNamesOn(cfg) && !!m?.first_name?.trim() && !!m.last_name?.trim();
+
+// Wie `MemberOffice` auf dem Server: nur Zeichen, die in `mailto:` nichts anhängen
+const OFFICE_EMAIL = /^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+export const isOfficeEmail = (v: unknown): v is string => typeof v === 'string' && v.length <= 254 && OFFICE_EMAIL.test(v);
+/** Adresse der Mitgliederverwaltung; leer = nicht hinterlegt */
+export const officeEmail = (cfg: ClubConfig): string => (isOfficeEmail(cfg.member_office?.email) ? cfg.member_office.email : '');
+/** Seite, auf der Mitglieder ihre Daten selbst ändern; leer = nicht hinterlegt */
+export const officeUrl = (cfg: ClubConfig): string => (cfg.member_office?.url && isHttpsUrl(cfg.member_office.url) ? cfg.member_office.url : '');
+/** Satz am ersten Vorkommen von `word` teilen; null, wenn es fehlt */
+export function splitAtWord(text: string, word: string): [string, string, string] | null {
+  const i = word ? text.indexOf(word) : -1;
+  return i < 0 ? null : [text.slice(0, i), word, text.slice(i + word.length)];
+}
 
 /** Gruppen-DM: Sehen Hinzukommende die bisherigen Nachrichten? (Server: `cf_dm_history_for_new`, Standard nein) */
 export const dmHistoryForNew = (cfg: ClubConfig): boolean => cfg.chats?.dm_history_for_new === true;

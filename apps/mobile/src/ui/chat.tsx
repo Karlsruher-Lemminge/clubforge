@@ -58,7 +58,7 @@ import { useMentionPlugins } from '../mention-plugins';
 import { copyToClipboard } from '../clipboard';
 import { READABLE_SCALE } from '../display';
 import { useI18n } from '../i18n';
-import { useReceiptsAvailable } from '../receipts';
+import { type Readers, useReaders, useReceiptsAvailable } from '../receipts';
 import { useOwnOrigin } from '../own-origin';
 import { dropHandover, takeHandover } from '../share';
 import { useSession, useMe } from '../session';
@@ -791,6 +791,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
 
   // Lesebestätigung nur unter der letzten eigenen Nachricht, ältere über ihr Menü
   const lastMine = useMemo(() => (receipts ? visible.find((m) => m.author_id === me && !m.deleted_at && !m.system_type && m.pending === 0)?.id : undefined), [receipts, visible, me]);
+  const lastReaders = useReaders(lastMine ?? null).readers;
   const renderItem = useCallback(
     ({ item: m, index }: { item: Msg; index: number }) => {
       const mine = m.author_id === me;
@@ -811,12 +812,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
           revealed={!!shown[m.id]}
           atts={attachmentsOf(m.id)}
           focused={focused === m.id}
-          receipt={lastMine === m.id}
+          readers={lastMine === m.id && lastReaders?.names?.length ? lastReaders : null}
           ctx={ctx}
         />
       );
     },
-    [visible, me, shown, ctx, attachmentsOf, focused, lastMine],
+    [visible, me, shown, ctx, attachmentsOf, focused, lastMine, lastReaders],
   );
 
   // Verschwindet die Nachricht oder wird sie gelöscht, geht ihr Menü mit
@@ -1176,8 +1177,8 @@ interface ItemProps {
   atts?: AttachmentRow[];
   /** angesprungen aus der Suche: kurz hervorgehoben */
   focused: boolean;
-  /** letzte eigene Nachricht: „Gelesen von n“ darunter */
-  receipt: boolean;
+  /** letzte eigene Nachricht, sobald jemand sie gelesen hat: Haken und Namen neben der Uhrzeit */
+  readers: Readers | null;
   ctx: ItemCtx;
 }
 
@@ -1192,7 +1193,7 @@ const WATCHED: (keyof Msg)[] = [
  * nur, was sich im Inhalt geändert hat (gemessen: das Neuzeichnen aller Zeilen war der größte Teil der Latenz im Chat).
  */
 const MessageItem = memo(
-  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, revealed, atts, focused, receipt, ctx }: ItemProps) {
+  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, revealed, atts, focused, readers, ctx }: ItemProps) {
     const { t, me, actions: a } = ctx;
     const { t: tr, locale } = useI18n();
     const onMine = mine;
@@ -1371,10 +1372,16 @@ const MessageItem = memo(
                     <AttachmentBlock rows={atts} compact testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route', video: 'msg-video' }} />
                   ) : null}
                 </View>
-                {meta}
+                {readers ? null : meta}
               </Pressable>
             )}
-            {receipt ? <ReceiptLine messageId={m.id} dm={ctx.dm} onOpen={() => a.readers(m)} /> : null}
+            {readers ? (
+              // Eigene Zeile statt in der Blase: Ein Knopf im Knopf ginge im Web nicht. Bei Umfragen steht die Zeit schon oben
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, maxWidth: '100%', zIndex: 1 }}>
+                {poll ? null : <View style={{ minHeight: 18, justifyContent: 'center' }}>{meta}</View>}
+                <ReceiptLine readers={readers} dm={ctx.dm} onOpen={() => a.readers(m)} />
+              </View>
+            ) : null}
             {counts.size > 0 ? (
               <Row style={{ flexWrap: 'wrap', gap: 6 }}>
                 {[...counts.entries()].map(([emoji, c]) => (
@@ -1404,7 +1411,7 @@ const MessageItem = memo(
   },
   (p, n) =>
     p.ctx === n.ctx && p.mine === n.mine && p.grouped === n.grouped && p.dayBreak === n.dayBreak && p.firstUnread === n.firstUnread &&
-    p.revealed === n.revealed && p.atts === n.atts && p.focused === n.focused && p.receipt === n.receipt && WATCHED.every((k) => p.m[k] === n.m[k]),
+    p.revealed === n.revealed && p.atts === n.atts && p.focused === n.focused && p.readers === n.readers && WATCHED.every((k) => p.m[k] === n.m[k]),
 );
 
 const styles = StyleSheet.create({
