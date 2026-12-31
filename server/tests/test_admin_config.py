@@ -145,14 +145,22 @@ def test_holidays_are_off_until_the_club_picks_a_state(client, owner):
     assert code(setc(client, MIA, "calendar", {"holidays": None})) == "forbidden"
 
 
-def test_member_office_address(client, owner):
+def test_member_office_address(client, owner, monkeypatch):
     ok(setc(client, ADA, "member_office", {"email": " mitglieder@example.org "}))
     try:
         assert one(owner, "SELECT value FROM club_setting WHERE key = 'member_office'").value == {
             "email": "mitglieder@example.org"}
+        # Ohne Anmeldung ist die Adresse nirgends zu lesen; der Zwischenspeicher zählt dabei nicht
+        for path in ("/.well-known/clubforge.json", "/api/v1/auth/config", "/privacy", "/delete-account"):
+            monkeypatch.setattr(club_config, "_cache", (-1e9, {}))
+            r = client.get(path)
+            assert r.status_code == 200 and "mitglieder@example.org" not in r.text, path
         assert code(setc(client, MIA, "member_office", {"email": "mia@example.org"})) == "forbidden"
         for bad in ("mitglieder", "a@example.org?bcc=b@example.org", "a b@example.org", ""):
             assert code(setc(client, ADA, "member_office", {"email": bad})) == "invalid_config"
+        assert code(setc(client, ADA, "member_office", {"url": "http://portal.example.org"})) == "invalid_config"
+        portal = {"email": "mitglieder@example.org", "url": "https://portal.example.org/ich"}
+        assert ok(setc(client, ADA, "member_office", portal))["value"] == portal
     finally:
         ok(cmd(client, ADA, "config.unset", {"key": "member_office"}))
 

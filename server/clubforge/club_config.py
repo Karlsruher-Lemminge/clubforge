@@ -328,11 +328,13 @@ class RealNames(_Strict):
 
 
 class MemberOffice(_Strict):
-    """Adresse der Mitgliederverwaltung: Wo die App an sie verweist, wird das Wort zum Mail-Link. Steht auch im
-    öffentlichen Manifest, weil die Hinweise der Anmeldung sie brauchen. Nur Zeichen, die in `mailto:` nichts
-    anhängen."""
+    """Weg zur Mitgliederverwaltung: Wo die App an sie verweist, wird das Wort zum Link, auf die Seite zur
+    Selbstbedienung (`url`, z. B. das Mitgliederportal der Vereinssoftware), sonst als Mail. Nur für angemeldete
+    Mitglieder, nie im öffentlichen Manifest. In `email` nur Zeichen, die in `mailto:` nichts anhängen."""
     email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=254,
-                                            pattern=r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")]
+                                            pattern=r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
+                     ] | None = None
+    url: HttpsUrl | None = None
 
 
 class SignIn(_Strict):

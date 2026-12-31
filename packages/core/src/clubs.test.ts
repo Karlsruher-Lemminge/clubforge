@@ -311,15 +311,9 @@ describe('parseManifest', () => {
 
   it('gibt unbekannte Felder nicht weiter', () => {
     const m = parseManifest({ ...raw(), extra: 1, legal: { privacy: {}, extra: 'x' } }, '0.1.0');
-    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'face_check', 'group_images', 'legal', 'maps', 'member_office', 'min_app_version', 'modules',
+    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'face_check', 'group_images', 'legal', 'maps', 'min_app_version', 'modules',
       'push_gateway_transports', 'read_receipts', 'schema', 'semantic_search', 'server_version', 'terms', 'theme', 'unavailable']);
     expect(m.legal).toEqual({ privacy: null, imprint: null, account_deletion: null });
-  });
-
-  it('nimmt als Mitgliederverwaltung nur eine reine Mail-Adresse', () => {
-    expect(parseManifest(raw(), '0.1.0').member_office).toBeNull();
-    expect(parseManifest({ ...raw(), member_office: 'mitglieder@example.org' }, '0.1.0').member_office).toBe('mitglieder@example.org');
-    expect(parseManifest({ ...raw(), member_office: 'a@example.org?bcc=b@example.org' }, '0.1.0').member_office).toBeNull();
   });
 
   it('meldet die semantische Suche nur bei true', () => {

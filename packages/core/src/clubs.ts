@@ -3,7 +3,6 @@
  * der verbundenen Vereine führen. Reine Funktionen ohne Speicher und Netz; die App legt Liste und Manifeste ab.
  */
 
-import { isOfficeEmail } from './club-config';
 import { CLUBFORGE_COLORS } from './theme';
 
 /** Fehlercodes, auf die die Oberfläche mit einem verständlichen Text antwortet. */
@@ -92,8 +91,6 @@ export interface ClubManifest {
   attachments: boolean;
   /** Server kennt die Lesebestätigung (`/messages/{id}/readers`); fehlt bei älteren Servern. */
   read_receipts?: boolean;
-  /** Adresse der Mitgliederverwaltung, für die Hinweise vor der Anmeldung */
-  member_office?: string | null;
   /** Module, die der Server technisch nicht anbieten kann (z. B. Anhänge ohne S3); die Verwaltung zeigt den Grund. */
   unavailable?: string[];
   /** Kartenkacheln vom Vereinsserver (SPEC.md § 8.8); `false` = Strecken ohne Hintergrundkarte. */
@@ -426,7 +423,6 @@ export function parseManifest(raw: unknown, appVersion: string, host?: string): 
     modules: Array.isArray(raw.modules) ? raw.modules.filter((m): m is string => typeof m === 'string') : [],
     attachments: raw.attachments === true,
     read_receipts: raw.read_receipts === true,
-    member_office: isOfficeEmail(raw.member_office) ? raw.member_office : null,
     unavailable: Array.isArray(raw.unavailable) ? raw.unavailable.filter((m): m is string => typeof m === 'string') : [],
     maps: maps(raw.maps),
     semantic_search: raw.semantic_search === true,

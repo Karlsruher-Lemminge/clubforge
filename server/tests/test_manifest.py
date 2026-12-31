@@ -196,7 +196,7 @@ def test_manifest_has_no_member_data_or_secrets(http):
         assert forbidden not in text
     assert set(json.loads(text)) == {"schema", "server_version", "min_app_version", "club", "theme", "terms", "auth",
                                      "endpoints", "modules", "unavailable", "attachments", "group_images", "face_check",
-                                     "read_receipts", "member_office", "maps", "semantic_search", "legal"}
+                                     "read_receipts", "maps", "semantic_search", "legal"}
 
 
 def test_auth_config_uses_configured_native_redirect(http, cfg, monkeypatch):

@@ -107,7 +107,7 @@ export default function Identities() {
               {i.last_used_at ? tr('profile.identities.lastUsed', { day: fmtNear(i.last_used_at, dateLocale(locale)) }) : tr('profile.identities.neverUsed')}
             </Text>
             {i.origin === 'source' ? (
-              <OfficeText style={muted}>{tr('profile.identities.fromSource')}</OfficeText>
+              <OfficeText mailOnly style={muted}>{tr('profile.identities.fromSource')}</OfficeText>
             ) : (
               <View style={{ alignSelf: 'flex-start' }}>
                 <ConfirmButton

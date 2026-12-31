@@ -31,6 +31,7 @@ import {
   fmtTerms,
   fmtWhen,
   type GroupTerms,
+  officeUrl,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
@@ -490,7 +491,7 @@ export default function EditProfile() {
           <Text testID="profile-ev-name" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{row ? `${row.first_name} ${row.last_name}` : ''}</Text>
           {row?.departments ? <Text style={{ fontSize: FS.md - 1, color: t.text }}>{fmtTerms(tr('profile.edit.departments', { list: row.departments }), g, terms)}</Text> : null}
           {row?.joined_year ? <Text style={{ fontSize: FS.md - 1, color: t.text }}>{fmtTerms(tr('profile.edit.memberSince', { year: row.joined_year }), g, terms)}</Text> : null}
-          <OfficeText testID="profile-ev-hint" style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.sourceHint')}</OfficeText>
+          <OfficeText testID="profile-ev-hint" style={{ fontSize: FS.sm, color: t.muted }}>{tr(officeUrl(cfg) ? 'profile.edit.sourceSelf' : 'profile.edit.sourceHint')}</OfficeText>
         </Panel>
 
         <Group>

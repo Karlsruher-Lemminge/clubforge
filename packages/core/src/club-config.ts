@@ -154,8 +154,8 @@ export interface ClubConfig {
   /** Lesebestätigung im Verein (Standard: an); durchgesetzt vom Server */
   read_receipts?: { enabled?: boolean };
   real_names?: { enabled?: boolean };
-  /** Adresse der Mitgliederverwaltung (Standard: keine, dann ohne Link) */
-  member_office?: { email?: string };
+  /** Mitgliederverwaltung: Mail-Adresse und Seite zur Selbstbedienung (Standard: keine, dann ohne Link) */
+  member_office?: { email?: string; url?: string };
   /** Zweiter Schritt beim Anmelden: wer ihn außer den Vereins-Admins (immer) braucht (Migration 0113) */
   sign_in?: { second_factor_all?: boolean; second_factor_roles?: string[] };
   /** Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen, ohne Mails (Standard: beides aus) */
@@ -351,6 +351,8 @@ const OFFICE_EMAIL = /^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 export const isOfficeEmail = (v: unknown): v is string => typeof v === 'string' && v.length <= 254 && OFFICE_EMAIL.test(v);
 /** Adresse der Mitgliederverwaltung; leer = nicht hinterlegt */
 export const officeEmail = (cfg: ClubConfig): string => (isOfficeEmail(cfg.member_office?.email) ? cfg.member_office.email : '');
+/** Seite, auf der Mitglieder ihre Daten selbst ändern; leer = nicht hinterlegt */
+export const officeUrl = (cfg: ClubConfig): string => (cfg.member_office?.url && isHttpsUrl(cfg.member_office.url) ? cfg.member_office.url : '');
 /** Satz am ersten Vorkommen von `word` teilen; null, wenn es fehlt */
 export function splitAtWord(text: string, word: string): [string, string, string] | null {
   const i = word ? text.indexOf(word) : -1;

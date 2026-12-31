@@ -8,8 +8,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Neu
 
-- **Mitgliederverwaltung per E-Mail erreichen:** Der Verein kann ihre Adresse hinterlegen (Verwaltung › Standardwerte › Mitglieder). Wo die App
-  an die Mitgliederverwaltung verweist, etwa im Profil und auf der Anmeldeseite, ist das Wort dann ein E-Mail-Link.
+- **Direkt zur Mitgliederverwaltung:** Der Verein kann ihre E-Mail oder eine Seite zur Selbstbedienung hinterlegen (Verwaltung › Standardwerte ›
+  Mitglieder), etwa das Mitgliederportal der Vereinssoftware. Wo die App an sie verweist, etwa im Profil, ist das Wort dann
+  ein Link. Zu sehen ist er nur nach der Anmeldung.
 
 ### Geändert
 

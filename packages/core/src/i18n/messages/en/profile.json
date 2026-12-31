@@ -105,6 +105,7 @@
     "departments": "{^department.other}: {list}",
     "memberSince": "{^member.one} since {year}",
     "sourceHint": "Please send changes to the membership office.",
+    "sourceSelf": "You can make changes yourself through the membership office.",
     "displayName": "Display name",
     "nameError": "The display name needs 2 to 40 characters.",
     "day": "Day",
