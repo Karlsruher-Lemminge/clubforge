@@ -75,6 +75,7 @@ Nimm die höchste Version aus dieser Tabelle, die du brauchst. Ältere Server le
 | `0.8.19` | `private_group` und `link` |
 | `0.9.0` | `checks` mit `members:checks` und `members.check`, `ui.share` |
 | `0.9.2` | `documents`, `documents:write` und die Methoden dazu |
+| `0.9.3` | `hint` am Menüeintrag; `headline` und `look` in Dokumenten |
 
 ## Text
 
