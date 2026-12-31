@@ -658,7 +658,7 @@ test('Heute: der Hinweis zur neuen Aufteilung bleibt weggeklickt, auch auf einem
   }
 });
 
-test('Neu im Verein: Neuigkeit einer blockierten Person zugeklappt, „Wichtig“ bleibt', async ({ browser }) => {
+test('Aus dem Verein: Neuigkeit einer blockierten Person zugeklappt, „Wichtig“ bleibt', async ({ browser }) => {
   const [mia, tom] = [await memberId(PERSONAS.mia), await memberId(PERSONAS.tom)];
   const stamp = Date.now();
   const rows = await ownerSql<{ id: string }>(
@@ -675,7 +675,7 @@ test('Neu im Verein: Neuigkeit einer blockierten Person zugeklappt, „Wichtig�
     await expect(page.getByTestId(`news-${rows[0].id}`)).toHaveText('Neuigkeit einer blockierten Person');
     await expect(page.getByTestId('home')).not.toContainText(`E2E still ${stamp}`);
 
-    // Gelesen (hier erst auf „anzeigen“, Tom ist blockiert): steht nicht mehr oben, sondern unter „Neu im Verein“
+    // Gelesen (hier erst auf „anzeigen“, Tom ist blockiert): steht nicht mehr oben, sondern unter „Aus dem Verein“
     await expect(page.getByTestId('news-home').getByTestId(`news-${rows[1].id}`)).toHaveCount(0);
     await page.getByTestId(`news-${rows[1].id}`).click();
     await expect(page.getByTestId('news-detail')).toBeVisible();
@@ -717,5 +717,43 @@ test('„Wichtig“ mit Ende: bis dahin oben auf „Heute“, danach eine Zeile 
     await ctx.close();
     await ownerSql('DELETE FROM news_post WHERE id = $1', [post.id]);
     await ownerSql('UPDATE news_post SET important = true WHERE id = ANY($1)', [others.map((o) => o.id)]);
+  }
+});
+
+test('Aus dem Verein: neuer Termin mit Kommentar steht auf „Heute“ und unter „Alle“, andere Gruppen erst auf Wunsch', async ({ browser }) => {
+  const f = await makeEvent(3 * 24 * 60);
+  const tom = await memberId(PERSONAS.tom);
+  // Das Anlagedatum steckt in der UUIDv7 des Termins
+  const hex = Date.now().toString(16).padStart(12, '0');
+  const event = `${hex.slice(0, 8)}-${hex.slice(8)}-7${crypto.randomUUID().slice(15)}`;
+  const [old] = await ownerSql<{ local_start: string }>('SELECT local_start::text FROM event WHERE id = $1', [f.event]);
+  await ownerSql(`INSERT INTO event (id, title, local_start, duration_min, visibility, created_by) VALUES ($1, $2, $3, 60, 'rudel', $4)`, [event, f.title, old.local_start, tom]);
+  await ownerSql('INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (gen_random_uuid(), $1, $2)', [event, f.rudel]);
+  await ownerSql('UPDATE occurrence SET event_id = $1 WHERE id = $2', [event, f.occ]);
+  await ownerSql('DELETE FROM event_rudel WHERE event_id = $1', [f.event]);
+  await ownerSql('DELETE FROM event WHERE id = $1', [f.event]);
+  f.event = event;
+  const text = `Fiktiver Kommentar ${Date.now()}`;
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    await gotoHome(page);
+    const row = page.getByTestId('news-home').getByTestId(`feed-event-${event}`);
+    await expect(row).toContainText(f.title, { timeout: 60_000 });
+    const [conv] = await ownerSql<{ id: string }>(`INSERT INTO conversation (id, kind, occurrence_id) VALUES (gen_random_uuid(), 'event', $1) RETURNING id`, [f.occ]);
+    await ownerSql('INSERT INTO message (id, conversation_id, author_id, body, created_at, in_window) VALUES (gen_random_uuid(), $1, $2, $3, now(), true)', [conv.id, tom, text]);
+    await expect(row).toContainText(text, { timeout: 30_000 });
+
+    await page.getByTestId('feed-all').click();
+    await expect(page.getByTestId('activity')).toBeVisible();
+    await expect(page.getByTestId('activity-list').getByTestId(`feed-event-${event}`)).toContainText(text);
+    await expect(page.getByTestId('activity-other-groups')).toHaveCount(0);
+    await page.getByTestId('activity-others').click();
+    await expect(page.getByTestId('activity-other-groups')).toBeVisible();
+    await page.getByTestId(`feed-event-${event}`).filter({ visible: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/events/${f.occ}`));
+  } finally {
+    await ctx.close();
+    await ownerSql('DELETE FROM message WHERE conversation_id IN (SELECT id FROM conversation WHERE occurrence_id = $1)', [f.occ]);
+    await ownerSql('DELETE FROM conversation WHERE occurrence_id = $1', [f.occ]);
   }
 });

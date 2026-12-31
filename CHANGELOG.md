@@ -8,6 +8,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Neu
 
+- **Aus dem Verein:** „Heute“ zeigt neue Termine deiner Gruppen, Gespräche an Terminen und Neuigkeiten zusammen, „Alle“ die letzten 30 Tage samt
+  Umfragen. Private Nachrichten, Gruppenchats und einzelne Zusagen stehen dort nie. Termine anderer Gruppen lassen sich einschalten.
 - **Apps in einer Liste:** Unter „Ich“ und „Verein“ stehen alle Apps zusammen, jede mit einem Satz dazu und, wenn sie nur für bestimmte Rollen
   da ist, für wen. „Apps mit Vereinskonto“ erscheint nur, wenn für dich eine freigegeben ist.
 - **Untertitel in der Seitenleiste:** Am Rechner stehen die Sätze zu Apps, Info-Seiten und Links jetzt auch im Menü.
