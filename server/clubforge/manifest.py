@@ -130,6 +130,8 @@ def build_manifest(s: Settings, methods: list[dict], cfg: dict | None = None,
         # Gesicht im Profilbild finden (F-MEM-04): ohne schlägt die App keinen Ausschnitt vor und gibt keinen Hinweis
         "face_check": s.s3.enabled and faces.available(),
         "read_receipts": True,  # der Server kennt sie (ab 0.8.15); ob sie an sind, steht in der Konfiguration
+        # Adresse der Mitgliederverwaltung für die Hinweise vor der Anmeldung
+        "member_office": (cfg.get("member_office") or {}).get("email"),
         "maps": _maps(s),
         # Semantische Suche (F-SRCH-02): Der Server hat einen Embedding-Dienst; ob der Verein ihn nutzt, steht in
         # der Vereinskonfiguration (`search.semantic`)

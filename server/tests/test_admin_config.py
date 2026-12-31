@@ -145,6 +145,18 @@ def test_holidays_are_off_until_the_club_picks_a_state(client, owner):
     assert code(setc(client, MIA, "calendar", {"holidays": None})) == "forbidden"
 
 
+def test_member_office_address(client, owner):
+    ok(setc(client, ADA, "member_office", {"email": " mitglieder@example.org "}))
+    try:
+        assert one(owner, "SELECT value FROM club_setting WHERE key = 'member_office'").value == {
+            "email": "mitglieder@example.org"}
+        assert code(setc(client, MIA, "member_office", {"email": "mia@example.org"})) == "forbidden"
+        for bad in ("mitglieder", "a@example.org?bcc=b@example.org", "a b@example.org", ""):
+            assert code(setc(client, ADA, "member_office", {"email": bad})) == "invalid_config"
+    finally:
+        ok(cmd(client, ADA, "config.unset", {"key": "member_office"}))
+
+
 def test_unknown_key_is_rejected(client):
     r = setc(client, ADA, "geheim", {"x": 1})
     assert r.status_code == 422 and code(r) == "invalid_command"

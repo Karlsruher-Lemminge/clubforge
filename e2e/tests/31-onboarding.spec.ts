@@ -196,3 +196,41 @@ test('Klarnamen: der Name kommt aus der Mitgliederverwaltung und ist in Einführ
     await ole.ctx.close();
   }
 });
+
+test('Mitgliederverwaltung: Mit hinterlegter Adresse wird das Wort zum Mail-Link', async ({ browser }) => {
+  const admin = await openApp(browser, 'ada');
+  const ole = await openApp(browser, 'ole');
+  const link = ole.page.getByTestId('profile-ev-hint').getByTestId('office-mail');
+  const field = admin.page.getByTestId('def-office');
+  try {
+    await ole.page.goto('/profile/edit');
+    await expect(ole.page.getByTestId('profile-ev-hint')).toBeVisible();
+    await expect(link).toHaveCount(0);
+
+    await admin.page.goto('/admin/defaults');
+    await admin.page.getByTestId('def-topic-members').click();
+    await field.fill('mitglieder');
+    await expect(admin.page.getByTestId('def-office-error')).toBeVisible();
+    await field.fill('mitglieder@example.org');
+    await admin.page.getByTestId('def-office-save').click();
+    await expect(link).toHaveAttribute('href', 'mailto:mitglieder@example.org', { timeout: 30_000 });
+    await expect(ole.page.getByTestId('profile-ev-hint')).toHaveText('Änderungen bitte an die Mitgliederverwaltung.');
+
+    // Vor der Anmeldung kommt die Adresse aus dem Manifest
+    const guest = await browser.newContext();
+    const page = await guest.newPage();
+    await expect(async () => {
+      await page.goto('/login?error=not_member');
+      await expect(page.getByTestId('login-error').getByTestId('office-mail')).toHaveAttribute('href', 'mailto:mitglieder@example.org', { timeout: 4_000 });
+    }).toPass({ timeout: 40_000 });
+    await guest.close();
+
+    await field.fill('');
+    await admin.page.getByTestId('def-office-save').click();
+    await expect(link).toHaveCount(0, { timeout: 30_000 });
+  } finally {
+    await ownerSql(`DELETE FROM club_setting WHERE key = 'member_office'`);
+    await admin.ctx.close();
+    await ole.ctx.close();
+  }
+});

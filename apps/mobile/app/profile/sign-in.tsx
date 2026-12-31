@@ -13,6 +13,7 @@ import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { KeyRound, Mail } from '../../src/ui/icons';
 import { Button, ConfirmButton, DetailScreen, Skeleton, Text } from '../../src/ui/kit';
+import { OfficeText } from '../../src/ui/office-text';
 import { IconTile, Panel } from '../../src/ui/profile-kit';
 import { SecondStepPanel } from '../../src/ui/second-step';
 import { SignInAgain } from '../../src/ui/sign-in-again';
@@ -106,7 +107,7 @@ export default function Identities() {
               {i.last_used_at ? tr('profile.identities.lastUsed', { day: fmtNear(i.last_used_at, dateLocale(locale)) }) : tr('profile.identities.neverUsed')}
             </Text>
             {i.origin === 'source' ? (
-              <Text style={muted}>{tr('profile.identities.fromSource')}</Text>
+              <OfficeText style={muted}>{tr('profile.identities.fromSource')}</OfficeText>
             ) : (
               <View style={{ alignSelf: 'flex-start' }}>
                 <ConfirmButton

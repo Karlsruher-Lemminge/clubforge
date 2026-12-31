@@ -47,6 +47,7 @@ import { FS } from '../../src/ui/fonts';
 import { ChevronUp, Globe, History, type IconType, Lock, Pencil, Users } from '../../src/ui/icons';
 import { DateField } from '../../src/ui/date-field';
 import { Button, Chip, DetailScreen, Group, ListRow, Section, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
+import { OfficeText } from '../../src/ui/office-text';
 import { ProfilePhoto } from '../../src/ui/profile-photo';
 import { ChoiceGrid, Panel } from '../../src/ui/profile-kit';
 import { focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
@@ -275,7 +276,7 @@ function FieldCard({ field, own, row, me, focus, onDirty, onCleared }: { field: 
         </View>
       ) : fixed ? (
         <View style={{ gap: 8 }}>
-          <Text testID={`pf-${field}-fixed`} style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr(field === 'address' ? 'profile.edit.addressFixed' : field === 'birthday' ? 'profile.edit.birthdayFixed' : 'profile.edit.phoneFixed')}</Text>
+          <OfficeText testID={`pf-${field}-fixed`} style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr(field === 'address' ? 'profile.edit.addressFixed' : field === 'birthday' ? 'profile.edit.birthdayFixed' : 'profile.edit.phoneFixed')}</OfficeText>
           {field === 'birthday' ? (
             <>
               <Text testID="pf-birthday-value" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{formatBirthday({ ...(JSON.parse(row!.value) as Birthday), day_month_only: false }, dateLocale(locale))}</Text>
@@ -445,7 +446,7 @@ export default function EditProfile() {
         <Section title={tr('profile.edit.share')}>
           <Group>
         <EditRow testID="pf-display-name" label={tr('profile.edit.displayName')} value={row?.display_name ?? ''} visibility="members" unsaved={nameDirty}>
-          {fixed ? <Text testID="pf-display-name-fixed" style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr('profile.edit.nameFixed')}</Text> : (
+          {fixed ? <OfficeText testID="pf-display-name-fixed" style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr('profile.edit.nameFixed')}</OfficeText> : (
           <>
           <TextField
             testID="pf-display-name-input"
@@ -489,7 +490,7 @@ export default function EditProfile() {
           <Text testID="profile-ev-name" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{row ? `${row.first_name} ${row.last_name}` : ''}</Text>
           {row?.departments ? <Text style={{ fontSize: FS.md - 1, color: t.text }}>{fmtTerms(tr('profile.edit.departments', { list: row.departments }), g, terms)}</Text> : null}
           {row?.joined_year ? <Text style={{ fontSize: FS.md - 1, color: t.text }}>{fmtTerms(tr('profile.edit.memberSince', { year: row.joined_year }), g, terms)}</Text> : null}
-          <Text testID="profile-ev-hint" style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.sourceHint')}</Text>
+          <OfficeText testID="profile-ev-hint" style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.sourceHint')}</OfficeText>
         </Panel>
 
         <Group>

@@ -28,6 +28,7 @@ import { IcalCard } from '../src/ui/ical-card';
 import { ChevronLeft, CalendarDays, Camera, Check, Lock } from '../src/ui/icons';
 import { Avatar, Button, CONTROL_TEXT_MAX, FormScroll, Group, IconButton, ListRow, Tag, Text, TextField } from '../src/ui/kit';
 import { Markdown } from '../src/ui/markdown';
+import { OfficeText } from '../src/ui/office-text';
 import { ProfilePhotoStatus, useProfilePhoto } from '../src/ui/profile-photo';
 import { RadioRow } from '../src/ui/radio-row';
 import { Sheet } from '../src/ui/sheet';
@@ -222,7 +223,7 @@ function Hello({ next, frame, typed, onTyped }: PageProps & { typed: string | nu
       </View>
       {fixed ? (
         <Group testID="onboarding-name-fixed">
-          <ListRow title={value} subtitle={tr('onboarding.hello.nameFixed')} trailing={<Lock size={16} color={t.muted} />} />
+          <ListRow title={value} subtitle={<OfficeText style={{ fontSize: FS.sm, color: t.muted }}>{tr('onboarding.hello.nameFixed')}</OfficeText>} trailing={<Lock size={16} color={t.muted} />} />
         </Group>
       ) : (
         <TextField

@@ -14,6 +14,7 @@ import { ClubSwitcher } from './club-switcher';
 import { TriangleAlert } from './icons';
 import { Button, KeyboardFormScroll, Text } from './kit';
 import { LoginMethods, useLoginMethods } from './login-methods';
+import { OfficeLine } from './office-text';
 import { accentText, CARD_RADIUS, FONT, headerBg, useTheme } from './theme';
 
 /** Web: Der Server leitet bei Login-Fehlern auf /login?error=<code> (server/clubforge/auth.py); nur der Code steht in der URL. */
@@ -34,6 +35,7 @@ export function LoginScreen({ reason, lost }: { reason?: Msg; lost?: boolean }) 
   const t = useTheme();
   const { t: tr } = useI18n();
   const { multi, active } = useClubs();
+  const office = (club.manifest ?? active?.manifest)?.member_office;
   // Im Web liefert dieselbe Herkunft die Seite immer, auch bevor ein Verein gespeichert ist (erster Besuch)
   const privacyUrl = active?.manifest?.legal?.privacy ?? (Platform.OS === 'web' ? '/privacy' : null);
   const [switching, setSwitching] = useState(false);
@@ -66,14 +68,14 @@ export function LoginScreen({ reason, lost }: { reason?: Msg; lost?: boolean }) 
             <TriangleAlert size={22} color={t.signal} strokeWidth={2} />
             <View style={{ flex: 1, gap: 6 }}>
               <Text style={[styles.problemTitle, { color: fg }]}>{fromUrl.title}</Text>
-              <Text style={[styles.problemHint, { color: muted }]}>{fromUrl.hint}</Text>
+              <OfficeLine email={office} linkColor={fg} style={[styles.problemHint, { color: muted }]}>{fromUrl.hint}</OfficeLine>
             </View>
           </View>
         ) : null}
         {error ? (
           <View accessibilityRole="alert" style={alertBox}>
             <TriangleAlert size={22} color={t.signal} strokeWidth={2} />
-            <Text style={[styles.problemHint, { color: fg, flex: 1 }]}>{error}</Text>
+            <OfficeLine email={office} linkColor={fg} style={[styles.problemHint, { color: fg, flex: 1 }]}>{error}</OfficeLine>
           </View>
         ) : null}
         {methods === null ? null : methods.length ? (

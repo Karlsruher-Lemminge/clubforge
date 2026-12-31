@@ -1160,6 +1160,11 @@
     "membersNoMailHelp": "People who have never signed in get no notifications and no digest by email, not even for important news. Everyone can still request a sign-in link.",
     "membersNoMailOn": "Members who never signed in now get no emails.",
     "membersNoMailOff": "Members who never signed in get emails again.",
+    "office": "Membership office email",
+    "officeHelp": "Wherever the app refers to the membership office, those words become an email link, also in hints on the sign-in page. The address is public there. Empty: no link.",
+    "officeInvalid": "Please enter an email address, for example members@example.org.",
+    "officeSaved": "Membership office address saved.",
+    "officeRemoved": "Membership office address removed.",
     "files": "Files",
     "personGb": "Storage per person in GB",
     "personGbHelp": "Covers everything a person has uploaded: images, originals, files, routes and the profile picture. Deleted files count until they are finally removed. With a smaller value, existing files stay; new uploads work again once the person is below the limit.",
@@ -2564,6 +2569,7 @@
       "read_receipts": "Read receipts",
       "real_names": "Real names",
       "sign_in": "Second step at sign-in",
+      "member_office": "Membership office address",
       "app_releases": "App versions"
     },
     "field": {

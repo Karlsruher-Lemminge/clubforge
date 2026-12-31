@@ -30,7 +30,8 @@ from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
               "search", "legal", "chats", "members", "moderation", "files", "videos", "personal_api",
-              "profile_fields", "calendar", "read_receipts", "real_names", "sign_in", "app_releases"]
+              "profile_fields", "calendar", "read_receipts", "real_names", "sign_in", "app_releases",
+              "member_office"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -326,6 +327,14 @@ class RealNames(_Strict):
     enabled: bool
 
 
+class MemberOffice(_Strict):
+    """Adresse der Mitgliederverwaltung: Wo die App an sie verweist, wird das Wort zum Mail-Link. Steht auch im
+    öffentlichen Manifest, weil die Hinweise der Anmeldung sie brauchen. Nur Zeichen, die in `mailto:` nichts
+    anhängen."""
+    email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=254,
+                                            pattern=r"^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")]
+
+
 class SignIn(_Strict):
     """Wer außer den Vereins-Admins (immer) einen zweiten Schritt beim Anmelden braucht (Migration 0113)"""
     second_factor_all: bool | None = None
@@ -422,6 +431,7 @@ CATALOG: dict[str, type[BaseModel]] = {
     "personal_api": PersonalApi,
     "videos": Videos, "profile_fields": ProfileFields, "calendar": Calendar,
     "read_receipts": ReadReceipts, "real_names": RealNames, "sign_in": SignIn, "app_releases": AppReleases,
+    "member_office": MemberOffice,
 }
 
 

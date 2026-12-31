@@ -6,6 +6,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Mitgliederverwaltung per E-Mail erreichen:** Der Verein kann ihre Adresse hinterlegen (Verwaltung › Standardwerte › Mitglieder). Wo die App
+  an die Mitgliederverwaltung verweist, etwa im Profil und auf der Anmeldeseite, ist das Wort dann ein E-Mail-Link.
+
 ### Geändert
 
 - **Lesebestätigung:** Neben der Uhrzeit deiner letzten Nachricht stehen ein Doppelhaken und die Namen, zum Beispiel „Mia und Ole“, statt
