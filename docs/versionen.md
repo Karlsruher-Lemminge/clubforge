@@ -83,7 +83,7 @@ Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC
    „Unveröffentlicht“ darüber anlegen und die Vergleichslinks am Ende anpassen. Nur Nutzersicht, keine Interna.
    Dazu oben in `server/clubforge/release_notes.json` höchstens drei kurze Sätze je Sprache für „Was ist neu“ in der App
    (`check-version.sh` verlangt dort einen Eintrag für die Version).
-4. `scripts/site-versionen.py` ausführen (Versionsseite und Feed der Projektwebseite unter `site/versionen/` aus dem
+4. `scripts/site-versionen.py` ausführen (Versionsseiten und Feeds der Projektwebseite, Deutsch und Englisch, aus den Kurztexten und dem
    CHANGELOG, eingecheckt), dann `scripts/check-version.sh` (prüft auch, dass die Versionsseite aktuell ist) und
    `scripts/changelog-section.sh 0.2.0` lokal prüfen.
 5. Commit „release: 0.2.0“, auf `main` bringen.
