@@ -1507,7 +1507,7 @@ Nicht einzeln veröffentlicht, enthalten in 0.8.8.
 
 Eine große Erweiterung für den Vereinsalltag: Mitfahrten, Umfragen, Neuigkeiten, Anhänge und Karten, Moderation, eine
 Verwaltung für Vereins-Admins, der Abgleich mit easyVerein, Datenschutz-Funktionen und Integrationen. Vor dem Update
-bitte [Von 0.1.x auf 0.2.0](docs/betrieb/updates.md#von-01x-auf-020) lesen.
+bitte [Von 0.1.x auf 0.2.0](docs/betrieb/updates.md) lesen.
 
 ### Hinzugefügt
 
@@ -1766,7 +1766,7 @@ Im Web in der Seitenleiste, in der App unter Profil › Verwaltung:
 
 - **Update von 0.1.x:** normales `update.sh --version 0.2.0` (mit `--announce 10m` bekommen die Geräte zehn Minuten
   Vorlauf). Die Datenbank geht von Migration `0013` auf `0030`. Alles Weitere in [Von 0.1.x auf
-  0.2.0](docs/betrieb/updates.md#von-01x-auf-020).
+  0.2.0](docs/betrieb/updates.md).
 - **Neuer Dienst `pdfrender`** für die PDF-Vorschau (dasselbe Image, ohne Netz, ohne Geheimnisse, schreibgeschützt,
   eigener Benutzer, Speicher- und Prozessgrenze). Läuft er nicht, gibt es keine Vorschau, sonst läuft alles weiter.
   `update.sh` startet ihn mit, `check.sh` prüft ihn.

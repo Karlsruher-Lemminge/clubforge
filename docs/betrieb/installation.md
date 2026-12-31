@@ -16,7 +16,7 @@ Der Server **baut nichts und braucht kein Git**. Der Installer holt ein fertiges
 (`docker.io/clubforgeapp/clubforge`, alternativ `ghcr.io/karlsruher-lemminge/clubforge`; `--image` wählt) und entpackt daraus die
 Betriebsdateien nach `/opt/clubforge/deploy`. Es braucht keinen Zugang zum GitHub-Repository.
 
-Versionen sind Image-Tags (`0.1.0`, `0.2.0`, ...). Ohne `--version` nimmt der Installer die neueste (`latest`) und trägt die
+Versionen sind Image-Tags (`1.0.0`, `1.1.0`, ...). Ohne `--version` nimmt der Installer die neueste (`latest`) und trägt die
 **konkrete Nummer** in die `.env` ein, nie „latest“. Für den Vereinsbetrieb die Version festlegen: `--version 0.9.3`.
 Verfügbare Versionen: <https://hub.docker.com/r/clubforgeapp/clubforge/tags>.
 
@@ -33,7 +33,7 @@ less install.sh               # wer will: lesen, es ist ein Shell-Skript
 Beide Dateien kommen von derselben Adresse; die Prüfsumme erkennt Übertragungsfehler, schützt aber nicht vor einer
 manipulierten Webseite. Wer mehr Sicherheit will, nimmt die Prüfsumme aus dem GitHub-Release oder liest das Skript.
 
-Die **Images** sind (ab der Version nach 0.5.2) mit cosign signiert, ohne eigenen Schlüssel über Sigstore; die Identität ist
+Die **Images** sind mit cosign signiert, ohne eigenen Schlüssel über Sigstore; die Identität ist
 der Release-Workflow des Repositorys. Ist `cosign` auf dem Server installiert
 ([Anleitung](https://docs.sigstore.dev/cosign/system_config/installation/)), prüfen `install.sh` und `update.sh` jede
 Version vor dem Start und brechen ohne gültige Signatur ab. Von Hand:

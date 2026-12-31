@@ -32,7 +32,8 @@ für einen Store ist damit nicht vorgesehen: dann den Patch erhöhen. EAS-`autoI
 
 ## SemVer
 
-`MAJOR.MINOR.PATCH`, solange `MAJOR` 0 ist, darf sich in `MINOR` noch Inkompatibles ändern (Pilotphase).
+`MAJOR.MINOR.PATCH`. Die erste Version für den allgemeinen Einsatz wird 1.0.0; bis dahin darf sich in `MINOR` noch
+Inkompatibles ändern (Pilotphase).
 
 - **PATCH**: Fehlerbehebungen, keine neuen Funktionen, keine Schemaänderung, die Ältere brechen würde.
 - **MINOR**: neue Funktionen, neue Migrationen, die abwärtskompatibel bleiben; neue optionale Felder in API und Manifest.
@@ -45,28 +46,13 @@ Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit;
 - Die App unterstützt den **Server der eigenen und der vorigen Hauptversion**. Ab 1.0 bedeutet das: App 2.x spricht mit
   Servern 1.x und 2.x. Server räumen alte Commands und Spalten erst eine Hauptversion nach ihrer Einführung ab.
 - Der Server nennt im Manifest (`/.well-known/clubforge.json`) und unter `/api/v1/version` die **`min_app_version`**
-  (`CF_MIN_APP_VERSION`, mindestens aber 0.7.0 wegen der Anmeldung). Ist die App älter, lehnt „Verein verbinden“ ab, und ein bereits verbundener Verein zeigt dauerhaft
+  (`CF_MIN_APP_VERSION`). Ist die App älter, lehnt „Verein verbinden“ ab, und ein bereits verbundener Verein zeigt dauerhaft
   „Bitte App aktualisieren“ (Banner, Vereinswechsel, Ich › Über die App).
 - `min_app_version` erhöht man nur, wenn der Server wirklich nicht mehr mit älteren Apps arbeiten kann, nicht bei jedem Release.
 - Eine neue App, die einen älteren Server der unterstützten Hauptversion trifft, muss mit fehlenden optionalen Feldern
   zurechtkommen (Manifest-Felder haben Standardwerte in `parseManifest`).
 - Migrationen laufen beim Start des Servers vorwärts; ein Zurück auf ältere Versionen ist nur über die Downgrade-Skripte
   der Migrationen möglich und gehört in die Release-Notes, wenn es nötig ist.
-- **Von 0.8 zurück auf 0.7** (`update.sh --rollback --downgrade` oder `--with-backup`, [Rückweg](betrieb/updates.md#rückweg)): Das Sitzungs-Cookie der Web-App heißt seit 0.8 `__Host-cf_session`,
-  0.7 kennt es nicht. Wer die Web-App unter 0.8 benutzt hat, muss sich dort neu anmelden, und **noch nicht gesendete
-  Änderungen in diesem Browser gehen verloren**. Die nativen Apps und die Desktop-App betrifft das nicht. `update.sh` warnt
-  davor.
-  Seit 0.9.2 gilt das alte Cookie `cf_session` auch umgekehrt nicht mehr: Wer die Web-App zuletzt unter 0.7
-  geöffnet hatte, meldet sich dort neu an.
-  0.7 löscht das neue Cookie auch nicht. Damit es nach einem zweiten Update niemanden wieder anmeldet, der sich unter 0.7
-  abgemeldet hat, beendet `--rollback` alle Web-Sitzungen, die seit dem Update benutzt wurden. Meldet das Skript, dass das nicht
-  ging, oder wird danach ein Backup von vor dem Update eingespielt (es bringt die Sitzungen zurück), bleibt diese Lücke: Auf
-  geteilten Geräten dann nach dem zweiten Update abmelden oder die Website-Daten löschen.
-  **Das zweite Update auf 0.8 meldet noch einmal ab:** Wer schon unter 0.8 im Web war und sich danach unter 0.7 wieder angemeldet
-  hat, muss sich erneut anmelden, auch als dieselbe Person, und verliert dabei nicht gesendete Änderungen in diesem Browser. Das
-  neue Cookie hat Vorrang vor dem alten, auch wenn seine Sitzung beendet ist; das schützt vor untergeschobenen Cookies. Deshalb
-  **vor dem zweiten Update im Web alles senden lassen** (online öffnen, bis nichts mehr wartet). `--rollback` erinnert daran; das
-  zweite Update selbst kann es nicht, es läuft mit dem Skript von 0.7.
 
 ## Hinweis auf eine neue Version
 
