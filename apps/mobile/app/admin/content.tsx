@@ -154,7 +154,7 @@ export default function AdminContent() {
                 <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 }}>
                   <TextField testID={`link-title-${i}`} label={tr('admin.title')} value={l.title} onChangeText={(v) => patchLink(i, { title: v })} maxLength={60} />
                 </View>
-                <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: 280, minWidth: 0 }}>
+                <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: 220, minWidth: 0 }}>
                   <TextField
                     testID={`link-url-${i}`}
                     label={tr('admin.address')}
@@ -169,6 +169,14 @@ export default function AdminContent() {
                     error={l.url && !isHttpsUrl(l.url) ? tr('admin.content.https') : null}
                   />
                 </View>
+                <View style={{ paddingTop: 26 }}>
+                  <IconButton
+                    testID={`link-remove-${i}`}
+                    icon={X}
+                    label={tr('admin.content.removeLinkNamed', { name: l.title.trim() || tr('admin.content.untitled') })}
+                    onPress={() => setLinks(links.filter((_, j) => j !== i))}
+                  />
+                </View>
                 <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: '100%', minWidth: 0, gap: 8 }}>
                   <TextField testID={`link-hint-${i}`} label={tr('admin.content.hint')} value={l.hint ?? ''} onChangeText={(v) => patchLink(i, { hint: v })} maxLength={100} />
                   <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.content.icon')}</Text>
@@ -178,14 +186,6 @@ export default function AdminContent() {
                       <Chip key={k} testID={`link-icon-${i}-${k}`} label={tr(`admin.content.icons.${k}`)} selected={l.icon === k} onPress={() => patchLink(i, { icon: k })} />
                     ))}
                   </View>
-                </View>
-                <View style={{ paddingTop: 26 }}>
-                  <IconButton
-                    testID={`link-remove-${i}`}
-                    icon={X}
-                    label={tr('admin.content.removeLinkNamed', { name: l.title.trim() || tr('admin.content.untitled') })}
-                    onPress={() => setLinks(links.filter((_, j) => j !== i))}
-                  />
                 </View>
               </View>
             ))}
