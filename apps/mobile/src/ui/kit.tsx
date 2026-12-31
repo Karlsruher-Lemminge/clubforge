@@ -1622,8 +1622,8 @@ export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5
     .toUpperCase();
   // In Listen tragen nur Gruppen (Quadrat) kräftige Farben; Personen ohne Foto stehen ruhig im Ton des Vereins
   const person = !square && !Icon && !vivid;
-  const bg = person ? mixHex(t.surface, t.primary, t.dark ? 0.42 : 0.24) : id || color ? avatarColor(id, color) : t.divider;
-  const ink = person ? ensureContrast(t.dark ? '#ffffff' : t.primary, bg, 4.5) : readableOn(bg, t);
+  const bg = person ? t.person : id || color ? avatarColor(id, color) : t.divider;
+  const ink = person ? t.onPerson : readableOn(bg, t);
   // Selbst gewählte Farben können dem Seitenhintergrund gleichen: dann trägt das Quadrat einen Rahmen
   const framed = !person && contrast(bg, t.bg) < 1.4;
   return (
