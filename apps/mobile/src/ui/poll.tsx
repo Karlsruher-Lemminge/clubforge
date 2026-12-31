@@ -362,7 +362,7 @@ function ChoiceOption({
       {shown && who.length ? (
         <Row style={{ gap: 2 }}>
           {who.slice(0, 6).map((v) => (
-            <Avatar key={v.id} name={v.display_name} color={v.avatar_color} size={20} id={v.member_id} />
+            <Avatar vivid key={v.id} name={v.display_name} color={v.avatar_color} size={20} id={v.member_id} />
           ))}
           {who.length > 6 ? <Muted>+{who.length - 6}</Muted> : null}
         </Row>

@@ -56,7 +56,7 @@ import {
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { leave, leaveFromSheet } from '../../src/ui/back';
-import { NextEventBar } from '../../src/ui/channel-bar';
+import { ChannelHead } from '../../src/ui/channel-bar';
 import { Chat } from '../../src/ui/chat';
 import { ChatDetails, type DetailsView } from '../../src/ui/chat-details';
 import { FAMILY, FS } from '../../src/ui/fonts';
@@ -65,7 +65,7 @@ import { Eye, EyeOff, Hash, type IconType, LogOut, MoreHorizontal, Timer, Users 
 import { GroupFiles, useFolderGroups } from '../../src/ui/group-files';
 import { ReportGroupImage, useSaveGroupImage } from '../../src/ui/group-image';
 import { Avatar, Badge, Button, Chip, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, FormScroll, Group, IconButton, ListRow, Loading, NavyHeader, SearchToTop, SwitchFace, SwitchRow, Tabs, Tag, Text, TextField, useTightForKeyboard } from '../../src/ui/kit';
-import { ChannelNews, RudelNews } from '../../src/ui/news';
+import { RudelNews } from '../../src/ui/news';
 import { GroupPlugins } from '../../src/ui/extensions';
 import { ImageApprovals } from '../../src/ui/image-approvals';
 import { LAST_OPENED, useStored } from '../../src/ui/remember';
@@ -151,8 +151,7 @@ export function RudelView({ id, home, focusId, resting }: { id: string; home: '/
         options={tabs}
       />
 
-      {active === 'kanal' && member && !tight ? <ChannelNews rudelId={rudel.id} /> : null}
-      {active === 'kanal' && member && !tight ? <NextEventBar rudelId={rudel.id} /> : null}
+      {active === 'kanal' && member && !tight ? <ChannelHead rudelId={rudel.id} /> : null}
       {active === 'kanal' && member ? <Chat conversationId={rudel.conversation_id} focusId={focus} resting={resting} /> : null}
       {active === 'themen' && member ? <TopicsTab rudel={rudel} archived={archived} /> : null}
       {active === 'dateien' ? (

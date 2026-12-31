@@ -983,7 +983,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
                   onPress={() => pickMention(o)}
                   style={({ pressed, ...st }) => [styles.option, (st as { focused?: boolean }).focused && focusRing(t), pressed && { backgroundColor: t.surface2 }]}
                 >
-                  <Avatar name={o.display_name} color={o.avatar_color} size={28} icon={'plugin' in o ? Plug : undefined} />
+                  <Avatar vivid name={o.display_name} color={o.avatar_color} size={28} icon={'plugin' in o ? Plug : undefined} />
                   <Text style={{ color: t.text, fontSize: FS.md }}>{o.id === '*' ? fmtTerms(tr('chat.composer.mentionAll'), g, terms) : o.display_name}</Text>
                   {'plugin' in o ? <Muted>{tr('chat.message.plugin')}</Muted> : null}
                 </Pressable>
@@ -1310,7 +1310,7 @@ const MessageItem = memo(
         ) : null}
         <ReplyDragRow enabled={draggable} onReply={() => a.reply(m)}>
         <View testID="msg-row" style={[styles.msgRow, mine && { flexDirection: 'row-reverse' }]}>
-          {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} icon={m.source_name ? Plug : undefined} />}</View> : null}
+          {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar vivid name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} icon={m.source_name ? Plug : undefined} />}</View> : null}
           <View style={{ maxWidth: poll ? '92%' : `${BUBBLE_MAX * 100}%`, flexShrink: 1, gap: 3, alignItems: mine ? 'flex-end' : 'flex-start' }}>
             {!mine && (!grouped || mentionsMe) ? (
               <Text style={{ color: mentionsMe ? accentText(t) : t.text, fontWeight: '700', fontSize: FS.xs + 1, paddingHorizontal: 2 }}>

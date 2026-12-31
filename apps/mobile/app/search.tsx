@@ -227,13 +227,12 @@ function Answer({ o }: { o: SearchOccurrenceRow }) {
   );
 }
 
-/** Bester Treffer: der nächste Termin zum Suchwort, als Zeile wie die übrigen mit der Antwort darunter. */
+/** Bester Treffer: der nächste Termin zum Suchwort, als erste Zeile. */
 function BestHit({ h, o, words, nowIso }: { h: Hit; o: SearchOccurrenceRow; words: string[]; nowIso: string }) {
   const t = useTheme();
   return (
-    <View testID="search-best" style={{ borderBottomWidth: 1, borderBottomColor: t.divider, paddingBottom: 12 }}>
+    <View testID="search-best" style={{ borderBottomWidth: 1, borderBottomColor: t.divider }}>
       <EventHit h={h} o={o} words={marksOf(h, words)} nowIso={nowIso} plain />
-      <Answer o={o} />
     </View>
   );
 }
@@ -423,7 +422,7 @@ function MessageHit({ h, c, author, words, pending }: { h: Hit; c?: SearchConver
   const head = [h.at ? fmtNear(h.at, dl) : '', place].filter(Boolean).join(', ');
   return (
     <HitRow testID="search-hit" to={hitTarget(h)}>
-      <Avatar id={h.author_id} name={author?.display_name} color={author?.avatar_color} size={40} icon={author ? undefined : h.source_name ? Plug : MessageCircle} />
+      <Avatar vivid id={h.author_id} name={author?.display_name} color={author?.avatar_color} size={40} icon={author ? undefined : h.source_name ? Plug : MessageCircle} />
       <View style={styles.main}>
         {pending && !author && !h.source_name ? (
           <View style={{ height: 19, justifyContent: 'center' }}>
@@ -1095,7 +1094,7 @@ export default function Search() {
           {label[g.k]}
         </Text>
         {tab === 'all' && count(g.k) > g.items.length ? (
-          <Pressable testID={`search-more-${g.k}`} accessibilityRole="button" onPress={() => setTab(g.k)} hitSlop={8} style={(s) => [s.pressed && { opacity: 0.7 }]}>
+          <Pressable testID={`search-more-${g.k}`} accessibilityRole="button" onPress={() => setTab(g.k)} style={(s) => [{ minHeight: 44, paddingLeft: 12, justifyContent: 'center' }, s.pressed && { opacity: 0.7 }]}>
             <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: accentText(t) }}>{tr('search.more', { count: countText(g.k) })}</Text>
           </Pressable>
         ) : null}
@@ -1337,11 +1336,11 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   suggestRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 22, maxWidth: 320 },
   shead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, marginTop: 18 },
-  ghead: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 12, marginBottom: 4 },
+  ghead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, minHeight: 36 },
   widen: { marginTop: 16, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1, gap: 10 },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 24, marginTop: 8 },
   preview: { borderLeftWidth: 1, paddingLeft: 24, gap: 12 },
-  hit: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 11, paddingHorizontal: 4, borderBottomWidth: 1, borderRadius: CARD_RADIUS },
+  hit: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 11, paddingHorizontal: 4, borderBottomWidth: 1 },
   main: { flex: 1, minWidth: 0, gap: 3 },
   iconBox: { width: 40, height: 40, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   thumb: { width: 48, height: 48, borderRadius: RADIUS, overflow: 'hidden', flexShrink: 0 },

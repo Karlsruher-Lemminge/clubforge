@@ -218,6 +218,7 @@ test('Blockieren im Profil mit Meldung; Neuigkeiten der Person sind zugeklappt',
   try {
     await resetReportLimit('mia');
     await mia.page.goto(`/members/${tom}`);
+    await mia.page.getByTestId('profile-menu').click();
     await mia.page.getByTestId('profile-block').click();
     await mia.page.getByTestId('block-report').click(); // Melden ist eine eigene Wahl, nicht voreingestellt
     await mia.page.getByTestId('block-submit').click();
@@ -225,6 +226,7 @@ test('Blockieren im Profil mit Meldung; Neuigkeiten der Person sind zugeklappt',
     await mia.page.getByTestId('report-submit').click();
     await expect(mia.page.getByTestId('report-thanks')).toBeVisible({ timeout: 30_000 });
     await mia.page.getByTestId('report-done').click();
+    await mia.page.getByTestId('profile-menu').click();
     await expect(mia.page.getByTestId('profile-block')).toContainText('Blockade aufheben');
     await mia.page.goto(`/news/${news}`);
     await expect(mia.page.getByTestId('news-blocked-show')).toBeVisible({ timeout: 60_000 });
@@ -246,6 +248,7 @@ test('Meldung gegen die einzige Vereins-Admin: ehrliche Auskunft mit Kontakt, au
   try {
     await resetReportLimit('mia');
     await mia.page.goto(`/members/${ada}`);
+    await mia.page.getByTestId('profile-menu').click();
     await mia.page.getByTestId('profile-report').click();
     await mia.page.getByTestId('report-reason-other').click();
     await mia.page.getByTestId('report-submit').click();

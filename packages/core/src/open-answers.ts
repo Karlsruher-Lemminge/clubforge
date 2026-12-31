@@ -74,6 +74,8 @@ function concernsMe(o: AnswerRow, c: AnswerContext): boolean {
     const last = c.series.get(o.event_id);
     return !!last && Date.parse(last) >= Date.parse(c.now) - SERIES_WEEKS * 7 * DAY;
   }
+  // Einmaliges für den ganzen Verein (Versammlung, Vereinsfest) geht alle an
+  if (o.visibility === 'club') return true;
   return list(o.groups).some((g) => c.myGroups.has((g as { id?: string } | null)?.id ?? ''));
 }
 

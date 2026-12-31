@@ -109,6 +109,7 @@ test('Verwaltung: Rolle anlegen, ordnen, zuweisen, verbergen, löschen', async (
 
     // eins nach oben, sofort hier, nach dem Abgleich bei Mia
     await p.goto('/admin/roles');
+    await p.getByTestId('roles-sort').click();
     await p.getByTestId(`role-up-${id}`).click();
     await expect(p.getByTestId('admin-done')).toBeVisible();
     await expect.poll(async () => (await ownerSql<{ id: string }>('SELECT id FROM club_role ORDER BY sort DESC LIMIT 1'))[0].id).not.toBe(id);

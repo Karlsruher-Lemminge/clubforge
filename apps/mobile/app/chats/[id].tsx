@@ -16,7 +16,7 @@ import { useI18n } from '../../src/i18n';
 import { useLive } from '../../src/live-location';
 import { useMe } from '../../src/session';
 import { useBackTarget } from '../../src/ui/back';
-import { ChannelBar } from '../../src/ui/channel-bar';
+import { ChannelBar, ChannelFrame } from '../../src/ui/channel-bar';
 import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { ChatDetails, type DetailsView } from '../../src/ui/chat-details';
 import { FS } from '../../src/ui/fonts';
@@ -178,7 +178,7 @@ function Talk({ id, occ, ride, news, m, resting }: ConversationParams & { restin
   if (c?.kind === 'topic') mark = <Avatar icon={Hash} color={groupColor} size={40} />;
   else if ((c?.kind === 'event' || c?.kind === 'ride') && c.event_start) mark = <DateSquare iso={c.event_start} size={40} onNavy />;
   else if (c?.kind === 'news') mark = <Avatar icon={Newspaper} size={40} />;
-  else if (other) mark = <Avatar name={title} id={other} color={c?.dm_color} size={40} />;
+  else if (other) mark = <Avatar vivid name={title} id={other} color={c?.dm_color} size={40} />;
   else if (group) {
     mark = (
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 46, height: 40 }}>
@@ -238,6 +238,7 @@ function Talk({ id, occ, ride, news, m, resting }: ConversationParams & { restin
       </View>
       </PatchTheme>
       {c?.kind === 'topic' && rudel ? (
+        <ChannelFrame>
         <ChannelBar
           testID="topic-group"
           leading={<GroupAvatar id={rudel.id} name={rudel.name} color={groupColor} size={28} />}
@@ -246,6 +247,7 @@ function Talk({ id, occ, ride, news, m, resting }: ConversationParams & { restin
           // Der Kanal unter `/chats` ist die Gruppenseite: Man bleibt im Bereich und behält links die Chats
           onPress={() => router.push(rudel.conversation_id ? `/chats/${rudel.conversation_id}` : `/groups/${rudel.id}`)}
         />
+        </ChannelFrame>
       ) : null}
       {details && c ? <ChatDetails c={c} title={title} people={people} group={group} other={other} view={details} setView={setDetails} onClose={() => setDetails(null)} onLeave={back} /> : null}
       {live ? <LiveArea live={live} onShare={() => setSharing(true)} /> : null}

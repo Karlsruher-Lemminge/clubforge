@@ -12,7 +12,7 @@ import { useI18n } from '../../../src/i18n';
 import { useSession } from '../../../src/session';
 import { AdminPage, Hint, SingleAdminWarning, useAdminAction } from '../../../src/ui/admin';
 import { AddPanel, Topic } from '../../../src/ui/admin-forms';
-import { ChevronDown, ChevronUp, ShieldCheck } from '../../../src/ui/icons';
+import { ArrowUpDown, ChevronDown, ChevronUp, ShieldCheck } from '../../../src/ui/icons';
 import { Button, Group, IconButton, Section, TextField } from '../../../src/ui/kit';
 import { type ClubRole, Q_ADMIN_ROLES, type RoleOverview, useUntilSynced } from '../../../src/ui/role-admin';
 import { useTheme } from '../../../src/ui/theme';
@@ -25,6 +25,7 @@ export default function AdminRoles() {
   const { data: roles } = useQuery<ClubRole>(Q_ADMIN_ROLES);
   const [info, setInfo] = useState<RoleOverview | null>(null);
   const [adding, setAdding] = useState(false);
+  const [sorting, setSorting] = useState(false);
   const [name, setName] = useState('');
   useFocusEffect(
     useCallback(() => {
@@ -76,7 +77,7 @@ export default function AdminRoles() {
                   leads
                   open={false}
                   onToggle={() => router.push(`/admin/roles/${r.id}`)}
-                  trailing={
+                  trailing={!sorting ? undefined :
                     <View style={{ flexDirection: 'row' }}>
                       <IconButton testID={`role-up-${r.id}`} icon={ChevronUp} label={tr('admin.up', { name: r.name })} disabled={i === 0 || a.busy} onPress={() => move(i, -1)} />
                       <IconButton testID={`role-down-${r.id}`} icon={ChevronDown} label={tr('admin.down', { name: r.name })} disabled={i === shown.length - 1 || a.busy} onPress={() => move(i, 1)} />
@@ -86,7 +87,8 @@ export default function AdminRoles() {
               ))}
             </Group>
           ) : null}
-          <Hint>{tr('admin.roles.orderHint')}</Hint>
+          {shown.length > 1 ? <View style={{ alignSelf: 'flex-start', marginLeft: -9 }}><Button testID="roles-sort" kind="ghost" icon={ArrowUpDown} label={tr(sorting ? 'admin.roles.orderDone' : 'admin.roles.orderChange')} onPress={() => setSorting(!sorting)} /></View> : null}
+          {sorting ? <Hint>{tr('admin.roles.orderHint')}</Hint> : null}
           <AddPanel testID="role-add-open" label={tr('admin.structure.addRole')} open={adding} onOpen={(v) => (setAdding(v), setName(''))}>
             <TextField testID="role-new" label={tr('admin.structure.newRole')} value={name} onChangeText={setName} maxLength={80} placeholder={tr('admin.structure.rolePlaceholder')} />
             <View style={{ alignSelf: 'flex-start' }}>
