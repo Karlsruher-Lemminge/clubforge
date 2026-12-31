@@ -4,12 +4,14 @@ Geprüft wird vor allem, was Betreuer nicht dürfen, über die Schnittstelle und
 in Python, halten Policies und Trigger."""
 
 import json
+import os
 from contextlib import contextmanager
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
+from clubforge.config import settings
 from clubforge.ids import uuid7
 
 from .conftest import token_for
@@ -432,3 +434,21 @@ def test_neues_plugin_nie_gleich_mit_rechten(client, owner, slug, tx):  # noqa: 
         c.execute(text("INSERT INTO service_account (id, name, scopes, created_by) "
                        "VALUES (:i, :n, '{members:read}', :m)"), {"i": uuid7(), "n": slug, "m": TOM})
     assert plugin(owner, slug) is None
+
+
+@pytest.mark.parametrize("sql", [
+    "UPDATE plugin SET update_checked_at = now() WHERE account_id = :a",
+    "UPDATE service_account SET changes_dropped = changes_dropped WHERE id = :a",
+    "UPDATE webhook_subscription SET failures = failures + 1 WHERE account_id = :a",
+])
+def test_waechter_halten_den_worker_nicht_auf(client, owner, slug, sql):  # noqa: F811
+    """Der Worker zählt gescheiterte Webhooks und vermerkt die Suche nach Updates; Rechte wie im Betrieb (0119)"""
+    install(client, calendar(slug))
+    worker = create_engine(settings.db_url.replace(f"{settings.db_user}:", "cf_worker:", 1).replace(
+        settings.db_password, os.environ["CF_WORKER_DB_PASSWORD"], 1))
+    try:
+        with worker.connect() as c:
+            assert c.execute(text(sql), {"a": plugin(owner, slug).account_id}).rowcount == 1
+            c.rollback()
+    finally:
+        worker.dispose()
