@@ -25,8 +25,9 @@ import { OnboardingGate } from '../onboarding';
 import { OpenPolls } from '../poll';
 import { dayStartIso } from '../week-nav';
 import { HomeDays, useAnswered } from './days';
+import { HomeFeed } from './feed';
 import { HomeHints } from './hints';
-import { HomeNews, useHomeNews } from './news';
+import { useHomeNews } from './news';
 
 /** So viele Karten von Apps; alle stehen unter „Verein“ › Apps. */
 const APP_CARDS = 3;
@@ -85,7 +86,7 @@ function Blocks({ today }: { today: string }) {
     hints: <HomeHints lead={modules.news ? news.lead : undefined} />,
     days: loading ? null : nothing ? <Nothing /> : <HomeDays list={list} held={held} nowIso={now} />,
     polls: !loading && modules.polls ? <OpenPolls /> : null,
-    news: modules.news ? <HomeNews rows={news.rows} /> : null,
+    news: <HomeFeed rows={news.rows} />,
     apps: modules.integrations ? <ExtCards now limit={APP_CARDS} title={tr('home.apps.title')} /> : null,
   };
   const show = (ids: HomeBlock[]) => ids.map((id) => <Fragment key={id}>{blocks[id]}</Fragment>);

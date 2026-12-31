@@ -28,8 +28,21 @@
     "full": "All places taken",
     "saidWaitlist": "You’ll be put on the waiting list"
   },
+  "feed": {
+    "title": "Around the club",
+    "allA11y": "Everything around the club",
+    "period": "The last 30 days",
+    "newEvent": "New",
+    "newSeries": "New series",
+    "events": "{count} new {events}",
+    "poll": "New poll",
+    "empty": "All quiet right now",
+    "emptyHelp": "New events, conversations about events, polls and news appear here.",
+    "others": "Coming up in other {groups}",
+    "othersHelp": "Title and time only, applies to this device.",
+    "othersEmpty": "Nobody is sharing a preview right now."
+  },
   "news": {
-    "title": "New in the club",
     "all": "All",
     "allA11y": "All news",
     "dismiss": "Hide notice: {title}"

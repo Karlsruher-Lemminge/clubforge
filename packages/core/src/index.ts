@@ -33,6 +33,7 @@ export * from './chat-gestures';
 export * from './seats';
 export * from './guests';
 export * from './holidays';
+export * from './club-feed';
 export * from './home-blocks';
 export * from './i18n';
 export * from './ics';
