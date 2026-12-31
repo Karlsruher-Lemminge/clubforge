@@ -126,6 +126,19 @@ class S3:
         return bool(self.endpoint and self.bucket and self.access_key and self.secret_key)
 
 
+def backup_s3() -> S3:
+    """Speicher für die Kopie der Einstellungen (config_history.py): der von `deploy/backup.sh`, eigenes Präfix"""
+    env = lambda k: os.environ.get(f"CF_BACKUP_S3_{k}", "")  # noqa: E731
+    return S3(endpoint=env("ENDPOINT").rstrip("/"), region=env("REGION") or "us-east-1", bucket=env("BUCKET"),
+              access_key=env("ACCESS_KEY"), secret_key=env("SECRET_KEY"), prefix=env("PREFIX").strip("/"),
+              presign=False)
+
+
+def backup_s3_on() -> bool:
+    """Für die API: Sie erfährt nur, dass es den Speicher gibt, die Zugangsdaten hat allein der Worker"""
+    return backup_s3().enabled or os.environ.get("CF_BACKUP_S3") == "true"
+
+
 @dataclass(frozen=True)
 class Embeddings:
     """Semantische Suche (F-SRCH-02, SPEC-v2 § 6): Vektoren von einem Dienst im eigenen Netz (Compose-Dienst

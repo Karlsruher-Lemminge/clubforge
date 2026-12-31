@@ -47,5 +47,6 @@
   "plugin_submission": "Submission from a public form that I should review",
   "personal_key_created": "New key for access by programs",
   "identity_changed": "Sign-in method linked or removed",
-  "assistant_connected": "New assistant or app with access"
+  "assistant_connected": "New assistant or app with access",
+  "config_backup_failing": "The copy of the settings is failing (club admins)"
 }

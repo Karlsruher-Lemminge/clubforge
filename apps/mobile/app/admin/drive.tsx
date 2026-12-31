@@ -11,19 +11,14 @@ import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
+import { type Access, FolderSheet, type Target, useAccessText } from '../../src/ui/drive-folder';
 import { GoogleAccountResult, GoogleAccountSection, type GoogleAccountStatus } from '../../src/ui/google-account';
-import { ExternalLink, Folder } from '../../src/ui/icons';
-import { Button, Card, ConfirmButton, Group, ListRow, Section, Skeleton, Text, TextField } from '../../src/ui/kit';
+import { ExternalLink } from '../../src/ui/icons';
+import { Button, Card, ConfirmButton, Group, ListRow, Section, Skeleton, Text } from '../../src/ui/kit';
 import { linkProps } from '../../src/ui/link-card';
 import { Sheet } from '../../src/ui/sheet';
 import { focusRing, useTheme } from '../../src/ui/theme';
 
-interface Access {
-  anyone: boolean;
-  domains: string[];
-  groups: string[];
-  people: number;
-}
 interface Kind {
   plugin: string;
   plugin_name: ManifestText;
@@ -52,41 +47,11 @@ interface FolderGroup {
   folder_name: string | null;
   access: Access | null;
 }
-/** Wofür ein Ordner gewählt wird */
-interface Target {
-  title: string;
-  path: string;
-  /** Unterordner, wenn hier abgelegt wird; ohne ihn liest clubforge nur */
-  subfolder?: string;
-  hint?: string;
-}
 interface DriveStatus extends GoogleAccountStatus {
   kinds: Kind[];
 }
-interface Level {
-  id?: string;
-  name?: string;
-  access?: Access | null;
-  writable?: boolean;
-  folders: { id: string; name: string | null; drive: boolean }[];
-}
-
 const BASE = '/api/v1/admin/drive';
 const ERRORS = ['invalid_state', 'drive_denied', 'drive_scope_missing', 'drive_refused', 'forbidden', 'drive_unreachable'];
-
-function useAccessText() {
-  const { t: tr } = useI18n();
-  return (a: Access | null | undefined) => {
-    if (!a) return tr('admin.drive.accessUnknown');
-    const who = [
-      ...(a.anyone ? [tr('admin.drive.accessAnyone')] : []),
-      ...a.domains.map((name) => tr('admin.drive.accessDomain', { name })),
-      ...a.groups,
-      ...(a.people ? [tr('admin.drive.accessPeople', { count: a.people })] : []),
-    ];
-    return tr('admin.drive.access', { who: who.join(', ') || tr('admin.drive.accessNobody') });
-  };
-}
 
 export default function DriveAdmin() {
   const t = useTheme();
@@ -99,7 +64,7 @@ export default function DriveAdmin() {
   const g = useTerms();
   const [groups, setGroups] = useState<FolderGroup[]>([]);
   const [adding, setAdding] = useState(false);
-  const [picking, setPicking] = useState<Target | null>(null);
+  const [picking, setPicking] = useState<(Target & { path: string }) | null>(null);
 
   const load = useCallback(async () => {
     const next = await wrap(() => auth.apiGet<DriveStatus>(BASE));
@@ -210,7 +175,10 @@ export default function DriveAdmin() {
         <FolderSheet
           target={picking}
           onClose={() => setPicking(null)}
-          onSaved={() => {
+          onTake={async (folder, subfolder) => {
+            const { path } = picking;
+            const body = { folder_id: folder.id, ...(subfolder === undefined ? {} : { subfolder }) };
+            await auth.apiSend('PUT', `${BASE}/${path}`, body);
             setPicking(null);
             void load();
           }}
@@ -243,75 +211,5 @@ function DocumentRow({ doc: d, on }: { doc: Document; on: boolean }) {
     <Pressable accessibilityRole="link" accessibilityLabel={d.title} {...linkProps(d.url)} style={({ pressed, ...st }) => [row, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}>
       {body}
     </Pressable>
-  );
-}
-
-/** Ordner für Ordner nach unten; genommen wird der offene Ordner */
-function FolderSheet({ target, onClose, onSaved }: { target: Target; onClose: () => void; onSaved: () => void }) {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  const { auth } = useSession();
-  const accessText = useAccessText();
-  const a = useAdminAction();
-  const { wrap } = a;
-  const files = target.subfolder !== undefined;
-  const [path, setPath] = useState<{ id: string; name: string }[]>([]);
-  const [level, setLevel] = useState<Level | null>(null);
-  const [sub, setSub] = useState(target.subfolder ?? '');
-  const here = path.at(-1);
-
-  useEffect(() => {
-    let gone = false;
-    setLevel(null);
-    void wrap(() => auth.apiGet<Level>(`${BASE}/folders${here ? `?parent=${encodeURIComponent(here.id)}` : ''}`)).then((l) => {
-      if (!gone && l) setLevel(l);
-    });
-    return () => {
-      gone = true;
-    };
-  }, [auth, wrap, here]);
-
-  const save = async () => {
-    if (!level?.id) return;
-    const body = { folder_id: level.id, ...(files ? { subfolder: sub.trim() } : {}) };
-    if (await wrap(async () => (await auth.apiSend('PUT', `${BASE}/${target.path}`, body), true))) onSaved();
-  };
-
-  return (
-    <Sheet
-      testID="drive-sheet"
-      title={target.title}
-      onClose={onClose}
-      dirty={files && sub !== target.subfolder}
-      footer={here ? <Button testID="drive-take" label={tr('admin.drive.take', { name: here.name })} disabled={a.busy || !level?.id || (files && !level.writable)} onPress={() => void save()} /> : null}
-    >
-      <View style={{ gap: 14 }}>
-        {here ? (
-          <View style={{ gap: 6 }}>
-            <Button testID="drive-up" kind="ghost" label={tr('admin.drive.up', { name: path.at(-2)?.name ?? tr('admin.drive.allDrives') })} onPress={() => setPath(path.slice(0, -1))} />
-            <Text testID="drive-here" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{path.map((p) => p.name).join(' / ')}</Text>
-            {level?.id ? <Hint testID="drive-here-access">{accessText(level.access)}</Hint> : null}
-            {target.hint ? <Hint testID="drive-private">{target.hint}</Hint> : null}
-            {files && level?.id && !level.writable ? <Text accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>{tr('admin.drive.readOnly')}</Text> : null}
-          </View>
-        ) : (
-          <Hint>{files ? tr('admin.drive.pickHelp') : target.hint}</Hint>
-        )}
-        {a.error ? <Text testID="drive-sheet-error" accessibilityRole="alert" style={{ fontSize: FS.md, color: t.danger }}>{a.error}</Text> : null}
-        {!level ? (
-          a.error ? null : <Skeleton rows={3} />
-        ) : level.folders.length ? (
-          <Group>
-            {level.folders.map((f) => {
-              const name = f.name ?? tr('admin.drive.myDrive');
-              return <ListRow key={f.id} testID={`drive-folder-${f.id}`} icon={Folder} title={name} onPress={() => setPath([...path, { id: f.id, name }])} />;
-            })}
-          </Group>
-        ) : (
-          <Hint>{tr('admin.drive.noFolders')}</Hint>
-        )}
-        {here && files ? <TextField testID="drive-subfolder" label={tr('admin.drive.subfolder')} help={tr('admin.drive.subfolderHelp', { year: `{${tr('admin.drive.subfolderYear')}}`, group: `{${tr('admin.drive.subfolderGroup')}}` })} value={sub} onChangeText={setSub} autoCorrect={false} maxLength={200} /> : null}
-      </View>
-    </Sheet>
   );
 }

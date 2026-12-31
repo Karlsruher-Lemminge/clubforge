@@ -594,12 +594,14 @@ def admin_setup(p: CurrentPrincipal) -> dict:
             SELECT EXISTS (SELECT 1 FROM drive_account WHERE last_error IS NOT NULL) OR EXISTS (
               SELECT 1 FROM drive_account, document JOIN document_target USING (plugin_id, kind)
               WHERE document.error IS NOT NULL)""")).scalar()
+        # erst, wenn auch die Glocke es gemeldet hat: Eine kurze Störung ist nichts zu erledigen
+        backup = conn.execute(text("SELECT noticed_at IS NULL FROM config_backup")).scalar()
     legal = club_config.legal(cfg)
     # eine eigene Datenschutzseite ersetzt den Standardtext samt Platzhaltern
     missing = [] if legal["privacy_url"] else [k for k in ("address", "contact", "hosting") if not legal[k].strip()]
     brand, start = cfg.get("brand") or {}, settings.club.logo
     logo = bool(brand.get("logo") or brand.get("logo_light") or (start and not start.endswith("/clubforge-logo.svg")))
-    return {"second_admin": admins > 1, "logo": logo, "drive": not stuck,
+    return {"second_admin": admins > 1, "logo": logo, "drive": not stuck, "config_backup": backup,
             "mail": bool(settings.smtp_host), "legal": not missing, "legal_missing": missing}
 
 

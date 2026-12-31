@@ -29,6 +29,7 @@ export const BELL_DECISIONS: Record<string, { hours?: number }> = {
   sync_conflict: {},
   plugin_token_expiring: {},
   plugin_review: {},
+  config_backup_failing: {},
   plugin_submission: {},
   news_not_published: {},
   // kommt 24 Stunden vor dem Termin

@@ -35,8 +35,9 @@ FROM ghcr.io/astral-sh/uv:0.8.22@sha256:9874eb7afe5ca16c363fe80b294fe700e460df29
 FROM python:3.13.8-slim-trixie@sha256:087a9f3b880e8b2c7688debb9df2a5106e060225ebd18c264d5f1d7a73399db0 AS server
 
 COPY --from=uv /uv /uvx /bin/
-# pdftoppm (poppler-utils) für die PDF-Vorschau im Worker; nur das Programm, ohne empfohlene Pakete
-RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils && rm -rf /var/lib/apt/lists/*
+# pdftoppm (poppler-utils) für die PDF-Vorschau im Worker, age für die Kopie der Einstellungen (config_history.py);
+# nur die Programme, ohne empfohlene Pakete
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils age && rm -rf /var/lib/apt/lists/*
 # Ohne uv-Cache: er bliebe sonst als ungenutzter Ballast im Layer (rund 300 MB)
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/venv PATH="/venv/bin:$PATH" UV_NO_CACHE=1 \
     PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

@@ -543,6 +543,19 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Welche Termine auf Antwort warten, steht zweimal (`UNANSWERED`, `packages/core/src/open-answers.ts`); beide prüfen
   `server/tests/data/open_answers.json`.
 
+### Verlauf der Einstellungen (Migration `0119`)
+
+- `config_history.py`: Der Worker (Faden `config-history`) hält nachts ab 3 Uhr Ortszeit alle Einstellungen als eine Zeile in `config_snapshot`
+  fest, nur bei Änderung. „Jetzt festhalten“ setzt `config_backup.requested_at`; die API sieht unter RLS nicht alles und schreibt nie selbst.
+- Neue Tabelle oder Spalte: `test_config_history.py` verlangt eine Entscheidung, entweder in `SECTIONS` oder in
+  `tests/config_history_tables.py`. Personen nur als ID, private Gruppen ohne Namen, Geheimnisse nur über `_mark` (gesetzt und Prüfmarke).
+  `Section.logged` nur setzen, wenn wirklich jede Änderung im Audit-Log steht; daran hängt „ohne Eintrag im Protokoll“.
+- Zurücknehmen (`_apply`) geht nur über vorhandene Command-Handler und nur mit dem `confirm` der Vorschau (HMAC über Person, Änderung, Stand
+  jetzt und Ziel; sonst 409 `stale`). Anmeldung und Geheimnisse nie.
+- Die Kopie verschlüsselt das Programm `age` (Debian-Paket im Image), nur für öffentliche X25519-Schlüssel. `drive.Drive.add` legt immer eine neue
+  Datei an. Die S3-Zugangsdaten (`BACKUP_S3_*`) hat nur der Worker, die API kennt bloß `CF_BACKUP_S3`.
+- Neue Felder brauchen eine Beschriftung unter `admin.history.field` (oder `admin.audit.field`), neue Abschnitte unter `admin.history.section`.
+
 ### Google Drive (Migrationen `0116`, `0117`)
 
 - Modul `drive`, standardmäßig aus. Das Google-Konto des Vereins verbindet `google_account.py` (auch für Meet), `drive.py` spricht mit Google,

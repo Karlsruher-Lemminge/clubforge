@@ -29,6 +29,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Feiertage im Kalender](feiertage.md) | Optional: gesetzliche Feiertage eines Bundeslands, Sonderfälle |
 | [Google-Gruppen](google-gruppen.md) | Optional: Mitglieder von Google-Gruppen automatisch in Gruppen der App aufnehmen |
 | [Google-Kalender](google-kalender.md) | Optional: Termine automatisch in die Google-Kalender des Vereins |
+| [Einstellungen sichern](einstellungen-sichern.md) | Änderungsverlauf der Einstellungen und ihre verschlüsselte Kopie |
 | [Google Drive](google-drive.md) | Optional: Pläne aus Plugins als PDF in einem Ordner des Vereins |
 | [Videotreffen](videotreffen.md) | Optional: Google Meet direkt am Termin erstellen, mit einem Workspace-Konto des Vereins |
 | [Zugriff für Programme](../mcp/verwalten.md) | Optional: Mitglieder verbinden eigene Programme und Assistenten, mit persönlichen Keys oder über eine Anmeldeseite |
