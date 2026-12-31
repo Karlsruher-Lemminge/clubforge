@@ -21,7 +21,6 @@ import { useMyPlugins } from '../src/plugins/data';
 import { pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
 import { LogoImage } from '../src/ui/brand';
-import { linkIcon, openLink } from '../src/ui/club-links';
 import { DiscardDialog } from '../src/ui/confirm';
 import { ClubSwitcher } from '../src/ui/club-switcher';
 import { ProfilePlugins, useMenuItems } from '../src/ui/extensions';
@@ -125,9 +124,6 @@ function ClubSection({ menu }: { menu: ReturnType<typeof useMenuItems>['items'] 
   const { t: tr } = useI18n();
   const brand = useBranding();
   const { active } = useClubs();
-  const cfg = useClubConfig();
-  const pages = cfg.info_pages?.pages ?? [];
-  const links = cfg.menu_links?.links ?? [];
   return (
     <>
       {menu.length ? (
@@ -147,12 +143,6 @@ function ClubSection({ menu }: { menu: ReturnType<typeof useMenuItems>['items'] 
             {active?.host ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{active.host}</Text> : null}
           </View>
         </View>
-        {pages.map((p) => (
-          <MenuRow key={`info-${p.id}`} testID={`info-${p.id}`} icon={FileText} title={p.title} hint={p.hint ?? undefined} onPress={() => router.navigate(`/info/${p.id}` as never)} />
-        ))}
-        {links.map((l, i) => (
-          <MenuRow key={`link-${i}`} testID={`link-${i}`} icon={linkIcon(l)} title={l.title} hint={l.hint ?? undefined} onPress={() => openLink(l.url)} />
-        ))}
       </MenuSection>
     </>
   );

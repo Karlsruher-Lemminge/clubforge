@@ -69,8 +69,10 @@ test('Freigabe pro Feld: Mia gibt Telefon und Strava frei, Tom und Pia sehen gen
   // Mias Nachweis (F-MEM-03 AK4)
   await m.page.getByTestId('nav-profil').click();
   await m.page.getByTestId('profile-edit-open').click();
+  await m.page.getByTestId('consent-open').click();
   await expect(m.page.getByTestId('consent-entry').filter({ hasText: 'Strava: Niemand → Nur meine Gruppen' }).first()).toBeVisible({ timeout: 30_000 });
   await expect(m.page.getByTestId('consent-entry').filter({ hasText: 'Telefon: Niemand → Alle Mitglieder' }).first()).toBeVisible();
+  await m.page.goBack();
 
   // Zurück auf „Niemand“: beide Felder verschwinden bei Tom, ohne dass er neu lädt
   await setVisibility(m.page, 'strava', 'nobody');

@@ -47,7 +47,7 @@ import { ShareOccurrence } from '../../src/ui/export';
 import { ExtSections } from '../../src/ui/extensions';
 import { MyGuests, useMyGuests } from '../../src/ui/guests';
 import { OccurrenceAnswer, useStickyAnswer } from '../../src/ui/occurrence/answer';
-import { OccurrenceWhen } from '../../src/ui/occurrence/hero';
+import { OccurrenceWhen, useSeriesText } from '../../src/ui/occurrence/hero';
 import { OccurrenceMenu } from '../../src/ui/occurrence/menu';
 import { PeopleSection, responsibleIds } from '../../src/ui/occurrence/people';
 import { CardRow, hasMeeting, hasPlace, MeetingRow, PlaceRow } from '../../src/ui/occurrence/rows';
@@ -190,6 +190,7 @@ function Detail({ o, canEdit, files }: { o: OccurrenceRow; canEdit: boolean; fil
 function Meta({ o }: { o: OccurrenceRow }) {
   const t = useTheme();
   const { t: tr } = useI18n();
+  const series = useSeriesText(o);
   const groups = eventGroups(o);
   if (!groups.length && !o.rrule && !o.cancelled_at) return null;
   return (
@@ -204,7 +205,7 @@ function Meta({ o }: { o: OccurrenceRow }) {
         {o.rrule ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Repeat size={15} color={t.muted} strokeWidth={2} />
-            <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.seriesPart')}</Text>
+            <Text style={{ fontSize: FS.sm, color: t.muted }}>{series}</Text>
           </View>
         ) : null}
         {o.source_name ? <Text testID="occ-source" style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.viaSource', { name: o.source_name })}</Text> : null}

@@ -130,7 +130,7 @@ export const ROUTES: ReadonlySet<string> = new Set([
   '/admin/screens', '/admin/places', '/admin/plugins', '/admin/profile', '/admin/apps', '/admin/programs', '/admin/audit-log', '/admin/config-history', '/admin/roles', '/admin/roles/[id]', '/admin/roles/club-admin', '/admin/defaults', '/admin/structure', '/admin/search', '/admin/system', '/admin/video-meetings', '/admin/drive',
   '/admin/club', '/admin/maintenance', '/admin/web-calendar', '/login', '/chats', '/chats/[id]', '/chats/archive', '/chats/new', '/chats/poll', '/chats/polls', '/contacts', '/submissions/[slug]', '/plugin/[slug]/[seite]', '/notifications', '/info/[id]',
   '/join', '/calendar', '/reports/[id]', '/news', '/news/[id]', '/news/edit/[id]', '/news/new', '/profile',
-  '/profile/sign-in', '/profile/edit', '/profile/notifications', '/profile/appearance', '/profile/data', '/profile/calendar',
+  '/profile/sign-in', '/profile/edit', '/profile/consents', '/profile/notifications', '/profile/appearance', '/profile/data', '/profile/calendar',
   '/profile/report-problem', '/profile/devices', '/profile/delete-account', '/profile/reports', '/profile/plugins', '/profile/apps', '/profile/programs', '/profile/rules', '/profile/about', '/groups',
   '/groups/[id]', '/groups/new', '/search', '/share', '/events/[id]', '/events/edit/[id]', '/events/new', '/club', '/members', '/members/[id]',
   '/preview/[id]', '/welcome',

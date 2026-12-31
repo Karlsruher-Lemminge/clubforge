@@ -1,7 +1,7 @@
 /** Terminliste nach Tagen (F-EVT-01, Entwurf 0.8.3): Tagesüberschrift, Zeile eines Termins. */
-import { seats, dateLocale, type DayEntry, fmtDayLong, fmtTime, listDays, localDate, placeLabel } from '@clubforge/core';
+import { seats, dateLocale, type DayEntry, fmtDayLong, fmtTime, foldedCancelled, listDays, localDate, placeLabel } from '@clubforge/core';
 import { router } from 'expo-router';
-import { type ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { SeatsLine } from '../seats';
@@ -13,7 +13,7 @@ import { useI18n } from '../../i18n';
 import { daysBetween } from '../dates';
 import { type PreviewRow } from '../event-preview';
 import { FAMILY, FS } from '../fonts';
-import { CalendarDays, Check } from '../icons';
+import { CalendarDays, Check, ChevronDown, ChevronUp } from '../icons';
 import { CHROME_TEXT_MAX, CONTROL_TEXT_MAX, EmptyState, ScreenScroll, Text, useTextScale } from '../kit';
 import { useWidthClass } from '../layout';
 import { ListPlaceholders } from '../list-placeholders';
@@ -117,6 +117,9 @@ export function DaySection({
   const { t: tr, locale } = useI18n();
   const opened = useSelectedOccurrence();
   const holiday = useHoliday()(dayKey);
+  const [open, setOpen] = useState(false);
+  const off = foldedCancelled(entries);
+  const rows = open ? entries : entries.filter((e) => !off.includes(e));
   const long = fmtDayLong(`${dayKey}T12:00:00.000Z`, dateLocale(locale), 'other');
   const diff = daysBetween(localDate(now), dayKey);
   const head = diff === 0 ? tr('calendar.todayWithWeekday', { weekday: long }) : diff === 1 ? tr('calendar.home.tomorrowWithDay', { day: long }) : long;
@@ -131,7 +134,13 @@ export function DaySection({
           {tr('calendar.weekNav.free')}
         </Text>
       )}
-      {entries.map((e) => (e.kind === 'occurrence' ? <OccurrenceRow key={e.row.id} o={e.row} now={now} opened={opened === e.row.id} /> : <PreviewLine key={e.row.id} p={e.row} opened={opened === e.row.id} />))}
+      {rows.map((e) => (e.kind === 'occurrence' ? <OccurrenceRow key={e.row.id} o={e.row} now={now} opened={opened === e.row.id} /> : <PreviewLine key={e.row.id} p={e.row} opened={opened === e.row.id} />))}
+      {off.length ? (
+        <Pressable testID={`cancelled-${dayKey}`} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => setOpen(!open)} style={(s) => [{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: t.divider }, ...pressed(t)(s as never)]}>
+          <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>{tr('calendar.cancelledMany', { count: off.length, titles: off.map((e) => e.row.title).join(', ') })}</Text>
+          {open ? <ChevronUp size={18} color={t.muted} /> : <ChevronDown size={18} color={t.muted} />}
+        </Pressable>
+      ) : null}
     </View>
   );
 }

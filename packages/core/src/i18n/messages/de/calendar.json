@@ -584,5 +584,9 @@
     "none": "Niemand gefunden.",
     "startSearch": "Such nach einem Namen.",
     "answerOf": "Antwort von {name}"
-  }
+  },
+  "seriesWeekly": "Jeden {days}",
+  "seriesDaily": "Jeden Tag",
+  "seriesAnd": "{first} und {last}",
+  "cancelledMany": "{count} abgesagt: {titles}"
 }

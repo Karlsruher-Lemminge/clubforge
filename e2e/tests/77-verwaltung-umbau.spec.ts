@@ -15,6 +15,8 @@ test('Mitglieder: „Ohne Gruppe“, zwei Personen in einem Schritt hinzufügen'
   try {
     await page.goto('/admin/members');
     await expect(page.getByTestId('member-ungrouped')).toHaveAttribute('aria-selected', 'true', { timeout: 60_000 });
+    await expect(page.locator('[data-testid^="pick-"]')).toHaveCount(0); // am Handy erst nach „Auswählen“
+    await page.getByTestId('members-choose').click();
     for (const n of names) await page.locator('[data-testid^="pick-"]').and(page.getByRole('checkbox', { name: new RegExp(n) })).click();
     await page.getByTestId('members-group').click();
     await page.getByTestId('members-group-picker').getByRole('radio', { name: /Schwimmen Frühgruppe/ }).click();
@@ -29,6 +31,7 @@ test('Mitglieder: „Ohne Gruppe“, zwei Personen in einem Schritt hinzufügen'
     await expect(page.getByText(names[0])).toHaveCount(0);
     // Die Suche geht über alle Mitglieder, auch wenn der Reiter sie nicht zeigt
     await page.getByTestId('member-search').fill(names[0]);
+    await page.locator('[data-testid^="member-"]').getByRole('button', { name: new RegExp(names[0]) }).click();
     await expect(page.locator('[data-testid^="groups-"]').first()).toContainText('Schwimmen Frühgruppe');
   } finally {
     await ownerSql(`DELETE FROM rudel_membership WHERE member_id IN (SELECT id FROM member WHERE display_name LIKE $1)`, [`${tag}%`]);

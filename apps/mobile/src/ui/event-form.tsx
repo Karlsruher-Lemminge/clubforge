@@ -262,9 +262,9 @@ export function Pick({
           minHeight: 44,
           minWidth: 44,
           maxWidth: '100%',
-          borderRadius: 10,
+          borderRadius: 22,
           borderWidth: 1,
-          paddingHorizontal: 10,
+          paddingHorizontal: 12,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
@@ -280,7 +280,7 @@ export function Pick({
       {square ? <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: square }} /> : null}
       {children ?? (
         // Kacheln im Raster (Uhrzeiten, Fristen): große Schrift nur begrenzt, sonst würde „18:30“ zu „18:…“
-        <Text numberOfLines={1} maxFontSizeMultiplier={cols ? CHROME_TEXT_MAX : CONTROL_TEXT_MAX} style={{ flexShrink: 1, fontSize: FS.md, fontWeight: look.weight === '400' ? '700' : look.weight, color: look.ink, fontVariant: ['tabular-nums'] }}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={cols ? CHROME_TEXT_MAX : CONTROL_TEXT_MAX} style={{ flexShrink: 1, fontSize: FS.md - 1, fontWeight: selected ? look.weight : '400', color: look.ink, fontVariant: ['tabular-nums'] }}>
           {label}
         </Text>
       )}
@@ -690,6 +690,9 @@ export function EventForm({
   // „Andere Zahl“ gewählt, aber keine eingetragen: sonst entstünde der Termin wortlos ohne Grenze
   if (!blockReason && otherSeats && !Number(v.capacity)) blockReason = tr('calendar.form.needSeats');
   const valid = blockReason == null;
+  // Ein leeres neues Formular beginnt nicht mit einer Mahnung
+  const [tried, setTried] = useState(false);
+  const untitled = !v.title.trim();
 
   const single = !!once || !!series;
   useEffect(() => {
@@ -840,19 +843,19 @@ export function EventForm({
   const footer = (
     <>
       {error ? <Text testID="ev-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
-      {blockReason ? (
+      {blockReason && (tried || !untitled) ? (
         <Text testID="ev-block" style={{ fontSize: FS.sm, color: endError || untilError || opensError ? t.danger : t.muted }}>
           {blockReason}
         </Text>
       ) : null}
-      <Button testID="ev-submit" label={submitLabel} disabled={!valid} onPress={() => submitRef.current(vRef.current)} style={{ minHeight: 52, alignSelf: 'stretch' }} />
+      <Button testID="ev-submit" label={submitLabel} disabled={!valid && !untitled} onPress={() => (valid ? submitRef.current(vRef.current) : setTried(true))} style={{ minHeight: 52, alignSelf: 'stretch' }} />
     </>
   );
   const setFooter = useContext(ScreenFooter);
   useEffect(() => {
     if (setFooter) setFooter(footer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- der Fuß hängt nur an diesen Werten, Aufrufe gehen über Refs
-  }, [setFooter, error, blockReason, endError, untilError, opensError, valid, submitLabel, t]);
+  }, [setFooter, error, tried, untitled, blockReason, endError, untilError, opensError, valid, submitLabel, t]);
   useEffect(() => (setFooter ? () => setFooter(null) : undefined), [setFooter]);
 
   // Ganze Tage in Minuten Wandzeit; gerundet, weil ein Tag mit Zeitumstellung 23 oder 25 Stunden hat
@@ -873,7 +876,7 @@ export function EventForm({
           {dayStrip.map((d) => {
             const on = v.date === d;
             return (
-              <Pick key={d} testID={`ev-daychip-${d}`} selected={on} a11yLabel={fmtDateValue(d, dl)} onPress={() => setDate(d)} style={{ minWidth: 52, minHeight: 58, flexDirection: 'column', gap: 2, paddingHorizontal: 4 }}>
+              <Pick key={d} testID={`ev-daychip-${d}`} selected={on} a11yLabel={fmtDateValue(d, dl)} onPress={() => setDate(d)} style={{ minWidth: 52, minHeight: 58, borderRadius: 10, flexDirection: 'column', gap: 2, paddingHorizontal: 4 }}>
                 <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm - 1, fontWeight: '500', color: choice(on).ink }}>{weekdayLabel(d, dl)}</Text>
                 <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: 22, lineHeight: 24, color: choice(on).ink }}>{Number(d.slice(8, 10))}</Text>
               </Pick>

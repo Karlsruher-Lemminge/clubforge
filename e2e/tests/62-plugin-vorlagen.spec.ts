@@ -251,7 +251,7 @@ test('Vorlage web-app: eintragen, eigene Einträge löschen; Menüpunkt als Link
   await row.locator('[data-testid^="link-url-"]').fill(new URL(`/plugin/${slug}/start`, ada.page.url()).href);
   await ada.page.getByTestId('info-save').click();
   await expect(ada.page.getByText('Links gespeichert.')).toBeVisible();
-  await ole.page.goto('/profile');
+  await ole.page.goto('/club');
   await expect(ole.page.getByText('Brett im Test')).toBeVisible({ timeout: 60_000 });
   const popup = ole.page.waitForEvent('popup', { timeout: 10_000 }).catch(() => null);
   await ole.page.getByText('Brett im Test').click();

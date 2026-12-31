@@ -651,7 +651,9 @@
     "blockConfirm": "{name} sperren",
     "revokeAsk": "{name} das Recht als Vereins-Admin entziehen? Die Person kommt dann nicht mehr in die Verwaltung.",
     "revokeSelf": "Dir selbst das Recht als Vereins-Admin entziehen? Du kommst dann nicht mehr in die Verwaltung. Zurückgeben kann es dir nur ein anderer Admin.",
-    "revokeYes": "Recht entziehen"
+    "revokeYes": "Recht entziehen",
+    "choose": "Auswählen",
+    "chooseEnd": "Auswahl beenden"
   },
   "search": {
     "synonyms": "Synonyme",
@@ -2357,7 +2359,9 @@
     "appointAsk": "{name} zum Vereins-Admin ernennen? Die Person kommt damit in die ganze Verwaltung und sieht auch E-Mail-Adressen und Meldungen.",
     "other": "Andere Person",
     "appointed": "{name} ist jetzt Vereins-Admin.",
-    "revoke": "Das Recht entziehst du unter „{members}“ bei der Person."
+    "revoke": "Das Recht entziehst du unter „{members}“ bei der Person.",
+    "orderChange": "Reihenfolge ändern",
+    "orderDone": "Fertig"
   },
   "webcal": {
     "intro": "Zeigt kommende {events} auf eurer Website. Du kopierst dafür ein Stück Code und fügst es dort ein.",

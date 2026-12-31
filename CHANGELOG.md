@@ -18,6 +18,23 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Pläne als PDF** sind neu gestaltet, in der Farbe des Vereins und mit „Seite 1 von 3“. Plugins können oben einen Ergebnissatz zeigen und Plätze
   als vergeben, vorläufig oder frei kennzeichnen ([Rezept](docs/plugins/rezepte/plan-als-pdf.md)).
 
+### Geändert
+
+- **Heute:** Einzelne Termine für den ganzen Verein, etwa eine Versammlung, stehen dort, bis du geantwortet hast. Dasselbe gilt für Programme,
+  die deine offenen Antworten lesen.
+- **Kanal einer Gruppe:** Neuigkeit und nächster Termin stehen zusammen in einem Kasten, klar getrennt von den Nachrichten.
+- **Verein:** Die ersten sechs deiner Gruppen, darunter alle anderen. Kontakt und Infos stehen am Ende und unter „Ich“ nicht noch einmal.
+- **Personen ohne Foto** haben in Listen einen ruhigen Ton in der Farbe des Vereins. In Chats bleiben die Farben.
+- **Termin:** Datum und Uhrzeit sind besser zu lesen, und bei Serien steht der Wochentag, zum Beispiel „Jeden Samstag“. Beim Anlegen kommt der
+  Hinweis auf den fehlenden Titel erst, wenn du auf „Anlegen“ tippst.
+- **Kalender:** Mehrere Absagen an einem Tag stehen in einer Zeile, ein Tipp klappt sie auf. Hattest du zugesagt, bleibt die Absage einzeln
+  stehen.
+- **Mitglieder verwalten:** Volle Namen und am Handy kurze Zeilen; Gruppen und Rollen nach dem Aufklappen, Kästchen nach „Auswählen“.
+- **Mitgliedsseite:** „Person blockieren“ und „Profil melden“ stehen im Menü mit den drei Punkten.
+- **Mein Profil:** Der Nachweis deiner Freigaben hat eine eigene Seite.
+- **Kleinigkeiten:** gleiche Knöpfe für gleiche Auswahl, ruhigere Suchergebnisse, Vorschau von Neuigkeiten ohne angehängte Listen, Rollen sortieren
+  erst nach „Reihenfolge ändern“.
+
 ## [0.9.2] - 2026-12-31
 
 ### Neu

@@ -24,7 +24,7 @@ import { useMe } from '../session';
 import { Photo } from './image-viewer';
 import { FS } from './fonts';
 import { type IconType, MessageCircle, Newspaper, X } from './icons';
-import { Button, EmptyState, IconButton, Section, Text, useTextScale } from './kit';
+import { Button, CONTROL_TEXT_MAX, EmptyState, IconButton, Section, Text, useTextScale } from './kit';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, useTheme } from './theme';
 
 const Pin = L.Pin as unknown as IconType;
@@ -117,10 +117,17 @@ export function BlockedNews({ onShow, testID }: { onShow: () => void; testID?: s
   );
 }
 
+/** Anfang des Textes bis zur ersten Liste oder Überschrift: In einer Zeile liefen deren Punkte ineinander. */
+function newsPreview(body: string): string {
+  const parts = body.trim().split(/\n\s*\n/);
+  const end = parts.findIndex((p) => /^\s*(#|[-*•]\s|\d+\.\s)/.test(p));
+  return markdownToPlain((end > 0 ? parts.slice(0, end) : parts).join('\n\n'));
+}
+
 export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
-  const preview = useMemo(() => markdownToPlain(n.body), [n.body]);
+  const preview = useMemo(() => newsPreview(n.body), [n.body]);
   const thumb = useNewsThumb(n.id);
   const whereColor = useWhereColor(n);
   const where = newsWhere(n, locale);
@@ -243,56 +250,49 @@ const CHANNEL_CARD_DAYS = 14;
 const CHANNEL_CARD_MIN_HEIGHT = 560;
 
 /**
- * Kanal einer Gruppe (F-RUD-02 AK3): die angeheftete oder neueste Neuigkeit an die Gruppe der letzten 14 Tage als
- * schmale Karte über dem Chat, nicht bei wenig Höhe. Wegklicken gilt je Neuigkeit und nur auf dem Gerät (`dismissed_banner`).
+ * Kanal einer Gruppe (F-RUD-02 AK3): die angeheftete oder neueste Neuigkeit an die Gruppe der letzten 14 Tage als Zeile
+ * über dem Chat, nicht bei wenig Höhe. Wegklicken gilt je Neuigkeit und nur auf dem Gerät (`dismissed_banner`).
  */
-export function ChannelNews({ rudelId }: { rudelId: string }) {
+export function useChannelNews(rudelId: string): { n: NewsRow; count: number } | null {
+  const { data } = useNewsFeed(rudelId);
+  const dismissed = useDismissed();
+  const since = Date.now() - CHANNEL_CARD_DAYS * 86_400_000;
+  const n = data.find((x) => !x.blocked && (x.pinned || Date.parse(x.published_at ?? '') >= since) && !dismissed.has(`news:${x.id}`));
+  const low = useWindowDimensions().height / Math.max(1, useTextScale()) < CHANNEL_CARD_MIN_HEIGHT;
+  // Bei wenig Höhe oder großer Schrift hat der Kanal Vorrang; die Neuigkeit steht weiter unter „Neuigkeiten“ der Gruppe
+  return n && !low ? { n, count: data.length } : null;
+}
+
+export function ChannelNewsRow({ n, count, rudelId }: { n: NewsRow; count: number; rudelId: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const db = usePowerSync();
-  const { data } = useNewsFeed(rudelId);
-  const dismissed = useDismissed();
-  const since = Date.now() - CHANNEL_CARD_DAYS * 86_400_000;
-  const recent = data.filter((n) => !n.blocked).filter((n) => n.pinned || Date.parse(n.published_at ?? '') >= since);
-  const n = recent.find((x) => !dismissed.has(`news:${x.id}`));
-  const low = useWindowDimensions().height / Math.max(1, useTextScale()) < CHANNEL_CARD_MIN_HEIGHT;
-  // Bei wenig Höhe oder großer Schrift hat der Kanal Vorrang; die Neuigkeit steht weiter unter „Neuigkeiten“ der Gruppe
-  if (!n || low) return null;
-  const preview = markdownToPlain(n.body);
-  const hide = () => void dismissBanner(db, `news:${n.id}`);
   return (
-    <View testID="channel-news" style={[styles.channel, { backgroundColor: t.surface, borderColor: n.important_now ? t.signal : t.divider }]}>
+    <View testID="channel-news" style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 12, paddingRight: 2 }}>
       <Pressable
         testID={`channel-news-${n.id}`}
         accessibilityRole="button"
         onPress={() => router.push(`/news/${n.id}`)}
-        style={(s) => [{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 10 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
+        style={(s) => [{ flex: 1, minWidth: 0, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
       >
-        <Newspaper size={18} color={n.important_now ? t.signal : t.text} strokeWidth={2} />
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
-            {n.pinned ? `${tr('news.pinned')}, ` : ''}
-            {fmtTerms(tr('news.channelCard'), g)} · {fmtNear(n.published_at ?? n.created_at, dateLocale(locale))}
-          </Text>
-          <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+        <Newspaper size={20} color={n.important_now ? t.signal : t.text} strokeWidth={2} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
             {n.title}
           </Text>
-          {preview ? (
-            <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
-              {preview}
-            </Text>
-          ) : null}
+          <Text numberOfLines={1} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, color: t.muted }}>
+            {n.important_now ? `${tr('news.important')}, ` : n.pinned ? `${tr('news.pinned')}, ` : ''}
+            {fmtTerms(tr('news.channelCard'), g)} · {fmtNear(n.published_at ?? n.created_at, dateLocale(locale))}
+          </Text>
         </View>
       </Pressable>
-      <View style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <IconButton testID="channel-news-hide" icon={X} size={18} label={tr('news.channelHide')} onPress={hide} />
-        {data.length > 1 ? (
-          <Pressable testID="channel-news-all" accessibilityRole="link" onPress={() => router.push(`/news?group=${rudelId}`)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' }}>
-            <Text style={{ fontSize: FS.sm, fontWeight: '700', color: accentText(t) }}>{tr('news.channelMore', { count: data.length })}</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      {count > 1 ? (
+        <Pressable testID="channel-news-all" accessibilityRole="link" onPress={() => router.push(`/news?group=${rudelId}`)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}>
+          <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, fontWeight: '700', color: accentText(t) }}>{tr('news.channelMore', { count })}</Text>
+        </Pressable>
+      ) : null}
+      <IconButton testID="channel-news-hide" icon={X} size={18} label={tr('news.channelHide')} onPress={() => void dismissBanner(db, `news:${n.id}`)} />
     </View>
   );
 }
@@ -377,6 +377,5 @@ const styles = StyleSheet.create({
   foot: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   draft: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderStyle: 'dashed' },
-  channel: { flexDirection: 'row', gap: 10, marginHorizontal: 12, marginTop: 10, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1 },
   reaction: { minHeight: 44, minWidth: 52, paddingHorizontal: 12, borderRadius: INPUT_RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

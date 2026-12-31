@@ -15,12 +15,13 @@ import { useMyBlocks, useMyRudel, useProfile, useReportedTargets } from '../../s
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
-import { Contact, Flag, MessageCircle } from '../../src/ui/icons';
+import { Ban, Contact, Flag, MessageCircle, MoreHorizontal } from '../../src/ui/icons';
 import { GroupAvatar } from '../../src/ui/group-icon';
-import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Tag, Text } from '../../src/ui/kit';
+import { Avatar, Button, EmptyState, Group, IconButton, ListRow, Loading, NavyHeader, Screen, Tag, Text } from '../../src/ui/kit';
 import { useDetailWidth } from '../../src/ui/split';
 import { LAST_OPENED, useStored } from '../../src/ui/remember';
 import { BlockDialog } from '../../src/ui/block';
+import { Sheet } from '../../src/ui/sheet';
 import { ReportDialog } from '../../src/ui/report';
 import { ProfileRoles } from '../../src/ui/roles';
 import { accentText, FONT, useTheme } from '../../src/ui/theme';
@@ -60,7 +61,7 @@ function linkOf(field: ProfileField, v: ProfileValues): string | null {
 function Label({ children }: { children: string }) {
   const t = useTheme();
   return (
-    <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '500', color: t.muted }}>
+    <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
       {children}
     </Text>
   );
@@ -97,6 +98,7 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
   const columns = useDetailWidth() >= DESKTOP_MIN;
   const [reporting, setReporting] = useState(false);
   const [blocking, setBlocking] = useState(false);
+  const [menu, setMenu] = useState(false);
   const blocked = useMyBlocks().data.some((b) => b.member_id === id);
   const reported = useReportedTargets('member_profile').has(id);
 
@@ -134,7 +136,7 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
 
   return (
     <View testID="member-profile" style={{ flex: 1, backgroundColor: t.bg }}>
-      <NavyHeader onBack={back} />
+      <NavyHeader onBack={back} actions={<IconButton testID="profile-menu" icon={MoreHorizontal} label={tr('chat.menu.more')} onNavy onPress={() => setMenu(true)} />} />
       <Screen>
         <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: 32, maxWidth: 1080 } : { gap: 20 }}>
           <View style={columns ? { width: 320, gap: 20 } : { gap: 20 }}>
@@ -228,28 +230,18 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
             <Text style={{ fontSize: FS.sm, lineHeight: 20, color: t.muted }}>{tr('directory.fieldsHint', { name: row.display_name, members: terms.member.other })}</Text>
           </View>
 
-          {/* F-CHAT-08 AK1: Profile lassen sich melden (Foto und freie Texte) */}
-          <View style={{ alignItems: 'flex-start', gap: 4 }}>
-            <Button
-              testID="profile-block"
-              kind="ghost"
-              color={blocked ? t.muted : t.danger}
-              label={blocked ? tr('chat.menu.unblock') : tr('content.block.person')}
-              onPress={() => (blocked ? void unblockMember(db, me, id) : setBlocking(true))}
-            />
-            <Button
-              testID="profile-report"
-              kind="ghost"
-              color={t.muted}
-              icon={Flag}
-              label={reported ? tr('directory.reported') : tr('directory.report')}
-              disabled={reported}
-              onPress={() => setReporting(true)}
-            />
-          </View>
           </View>
         </View>
       </Screen>
+      {/* F-CHAT-08 AK1: Profile lassen sich melden (Foto und freie Texte) */}
+      {menu ? (
+        <Sheet testID="profile-menu-sheet" title={row.display_name} onClose={() => setMenu(false)} background={t.bg}>
+          <Group>
+            <ListRow testID="profile-report" icon={Flag} title={reported ? tr('directory.reported') : tr('directory.report')} chevron={false} onPress={reported ? undefined : () => (setMenu(false), setReporting(true))} />
+            <ListRow testID="profile-block" icon={Ban} title={blocked ? tr('chat.menu.unblock') : tr('content.block.person')} chevron={false} onPress={() => (setMenu(false), blocked ? void unblockMember(db, me, id) : setBlocking(true))} />
+          </Group>
+        </Sheet>
+      ) : null}
       {blocking ? (
         <BlockDialog
           request={{ memberId: id, name: row.display_name, target: { type: 'member_profile', id, label: tr('directory.reportLabel', { name: row.display_name }) } }}

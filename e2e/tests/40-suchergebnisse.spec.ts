@@ -13,7 +13,7 @@ test('Suche: bester Treffer, Nachrichten mit Person und Kanal, „Alle N“', as
   const best = page.getByTestId('search-best');
   await expect(best).toBeVisible({ timeout: 30_000 });
   await expect(best.getByTestId('search-hit')).toContainText('Schwimmtraining');
-  await expect(best.getByRole('group').getByTestId('rsvp-going')).toBeVisible();
+  await expect(best.getByTestId('rsvp-going')).toHaveCount(0); // geantwortet wird auf der Terminseite
   // Der beste Treffer steht nicht noch einmal in der Liste darunter
   await expect(page.getByTestId('search-best')).toHaveCount(1);
   // Jeder Treffer führt irgendwohin (bis 0.2.4 waren Termine und Nachrichten nicht antippbar)

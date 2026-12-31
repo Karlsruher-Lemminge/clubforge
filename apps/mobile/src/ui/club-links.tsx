@@ -56,10 +56,10 @@ export function ClubLinks({ variant }: { variant: 'sidebar' | 'profile' }) {
   ];
   if (variant === 'profile')
     return (
-      <Section title={tr('profile.clubSection')} testID="club-links">
+      <Section title={tr('home.club.info')} testID="club-links">
         <Group>
           {items.map((x) => (
-            <ListRow key={x.key} testID={x.key} icon={x.icon} title={x.title} subtitle={x.sub} onPress={x.onPress} />
+            <ListRow key={x.key} testID={x.key} icon={x.icon} title={x.title} titleStyle={{ fontWeight: '400' }} subtitle={x.sub} onPress={x.onPress} />
           ))}
         </Group>
       </Section>

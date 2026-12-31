@@ -8,7 +8,7 @@ import type { NextStart, RudelRow } from '../data';
 import { useDisplay } from '../display';
 import { useI18n } from '../i18n';
 import { ArrowUpDown } from './icons';
-import { Button, Group, Text } from './kit';
+import { Button, Group, IconButton, Text } from './kit';
 import { SortSheet } from './sort-sheet';
 import { useTheme } from './theme';
 
@@ -40,7 +40,7 @@ export function SubHeading({ children }: { children: string }) {
 }
 
 /** Reihenfolge wählen (gilt für dieses Gerät); bei wenigen Gruppen lohnt sich der Knopf nicht. */
-export function SortButton({ rows, testID = 'rudel-sort' }: { rows: ListedGroup[]; testID?: string }) {
+export function SortButton({ rows, testID = 'rudel-sort', compact }: { rows: ListedGroup[]; testID?: string; /** nur das Symbol, neben einer Überschrift */ compact?: boolean }) {
   const { t: tr } = useI18n();
   const { department: D, event: E } = useAllTerms();
   const { prefs, set } = useDisplay();
@@ -50,7 +50,11 @@ export function SortButton({ rows, testID = 'rudel-sort' }: { rows: ListedGroup[
   const label = (s: GroupSort) => tr(`rudel.sort.${s}`, { department: D.one, events: E.other });
   return (
     <View style={{ alignSelf: 'flex-start' }}>
-      <Button testID={testID} kind="ghost" icon={ArrowUpDown} label={tr('rudel.sort.by', { sort: label(sort) })} onPress={() => setOpen(true)} />
+      {compact ? (
+        <IconButton testID={testID} icon={ArrowUpDown} size={20} label={tr('rudel.sort.by', { sort: label(sort) })} onPress={() => setOpen(true)} />
+      ) : (
+        <Button testID={testID} kind="ghost" icon={ArrowUpDown} label={tr('rudel.sort.by', { sort: label(sort) })} onPress={() => setOpen(true)} />
+      )}
       {open ? (
         <SortSheet testID={testID} title={tr('rudel.sort.title')} options={groupSorts(rows)} value={sort} label={label} onPick={(s) => set({ groupSort: s })} onClose={() => setOpen(false)} />
       ) : null}
@@ -59,18 +63,27 @@ export function SortButton({ rows, testID = 'rudel-sort' }: { rows: ListedGroup[
 }
 
 /** Gruppen in der gewählten Reihenfolge; nur nach Abteilung stehen Überschriften darüber. */
-export function Groups({ rows, render }: { rows: ListedGroup[]; render: (r: ListedGroup) => ReactNode }) {
+export function Groups({ rows, render, limit = Infinity, footer }: { rows: ListedGroup[]; render: (r: ListedGroup) => ReactNode; /** nur die ersten in der gewählten Reihenfolge */ limit?: number; /** letzte Zeile der letzten Fläche */ footer?: ReactNode }) {
   const { locale } = useI18n();
   const sort = groupSortFor(rows, useDisplay().prefs.groupSort);
-  const groups = useMemo(() => group(sort === 'department' ? rows : []), [rows, sort]);
+  const groups = useMemo(() => {
+    let left = limit;
+    return group(sort === 'department' ? rows : [])
+      .map(([name, items]): [string, ListedGroup[]] => {
+        const some = sortGroups(items, 'name', dateLocale(locale)).slice(0, Math.max(0, left));
+        left -= some.length;
+        return [name, some];
+      })
+      .filter(([, items]) => items.length);
+  }, [rows, sort, limit, locale]);
   const none = forAll(useAllTerms().department);
-  if (sort !== 'department') return rows.length ? <Group>{sortGroups(rows, sort, dateLocale(locale)).map(render)}</Group> : null;
+  if (sort !== 'department') return rows.length ? <Group>{sortGroups(rows, sort, dateLocale(locale)).slice(0, limit).map(render)}{footer}</Group> : null;
   return (
     <>
-      {groups.map(([name, items]) => (
+      {groups.map(([name, items], i) => (
         <View key={name || 'none'} style={{ gap: 6 }}>
           <SubHeading>{name || none}</SubHeading>
-          <Group>{sortGroups(items, 'name', dateLocale(locale)).map(render)}</Group>
+          <Group>{items.map(render)}{i === groups.length - 1 ? footer : null}</Group>
         </View>
       ))}
     </>

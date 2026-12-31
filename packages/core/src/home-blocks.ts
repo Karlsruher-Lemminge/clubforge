@@ -29,8 +29,8 @@ export const CLUB_BLOCKS = [
   { id: 'news' },
   { id: 'groups', required: true },
   { id: 'apps' },
-  { id: 'pages', required: true },
   { id: 'admin', required: true },
+  { id: 'pages', required: true },
 ] as const satisfies readonly LayoutBlock[];
 
 export type HomeBlock = (typeof HOME_BLOCKS)[number]['id'];

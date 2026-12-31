@@ -1587,11 +1587,11 @@ export function GroupChips({ groups, onNavy, testID }: { groups: { id: string; n
 }
 
 /**
- * Profilbild, wenn das Mitglied eines hat (Variante 128, ab 64 px 512), sonst Initialen auf der gespeicherten Farbe; ohne
- * sie leitet sich die Farbe aus der ID ab (F-MEM-04 AK2). Auch bei fehlender oder fehlerhafter Datei bleiben die Initialen.
+ * Profilbild, wenn das Mitglied eines hat (Variante 128, ab 64 px 512), sonst Initialen im Ton des Vereins, mit
+ * `vivid` auf der gespeicherten Farbe oder der aus der ID (F-MEM-04 AK2). Auch bei fehlender oder fehlerhafter Datei bleiben die Initialen.
  * Personen sind rund. Eckig (`square`) sind Gruppen, von selbst alles mit Icon (Termin, Neuigkeit, Programm).
  */
-export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5, square = !!Icon, imageId, imageUri }: {
+export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5, square = !!Icon, vivid, imageId, imageUri }: {
   name?: string | null;
   color?: string | null;
   size?: number;
@@ -1599,6 +1599,8 @@ export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5
   icon?: IconType;
   iconScale?: number;
   square?: boolean;
+  /** Person in kräftiger Farbe: nur in Unterhaltungen, wo die Farbe zeigt, wer schreibt */
+  vivid?: boolean;
   /** Anhang-ID eines eigenen Bildes (Gruppe), auch über einem Icon; `null`: keines */
   imageId?: string | null;
   /** Bild auf dem Gerät, noch nicht gespeichert */
@@ -1618,9 +1620,12 @@ export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5
     .slice(0, 2)
     .join('')
     .toUpperCase();
-  const bg = id || color ? avatarColor(id, color) : t.divider;
+  // In Listen tragen nur Gruppen (Quadrat) kräftige Farben; Personen ohne Foto stehen ruhig im Ton des Vereins
+  const person = !square && !Icon && !vivid;
+  const bg = person ? mixHex(t.surface, t.primary, t.dark ? 0.42 : 0.24) : id || color ? avatarColor(id, color) : t.divider;
+  const ink = person ? ensureContrast(t.dark ? '#ffffff' : t.primary, bg, 4.5) : readableOn(bg, t);
   // Selbst gewählte Farben können dem Seitenhintergrund gleichen: dann trägt das Quadrat einen Rahmen
-  const framed = contrast(bg, t.bg) < 1.4;
+  const framed = !person && contrast(bg, t.bg) < 1.4;
   return (
     <View
       accessibilityElementsHidden
@@ -1640,7 +1645,7 @@ export function Avatar({ name, color, size = 32, id, icon: Icon, iconScale = 0.5
         <Icon size={size * iconScale} color={readableOn(bg, t)} strokeWidth={2} />
       ) : (
         // Initialen wachsen mit dem Quadrat, nicht mit der Systemschrift
-        <Text maxFontSizeMultiplier={1} style={{ fontFamily: FAMILY.display, color: readableOn(bg, t), fontSize: size * 0.42, lineHeight: size * 0.5 }}>{initials || '?'}</Text>
+        <Text maxFontSizeMultiplier={1} style={{ fontFamily: FAMILY.display, color: ink, fontSize: size * 0.42, lineHeight: size * 0.5 }}>{initials || '?'}</Text>
       )}
       {url && broken !== url ? (
         <Image testID="avatar-photo" source={{ uri: url }} onLoad={() => setReady(url)} onError={() => setBroken(url)} style={{ position: 'absolute', width: size, height: size }} resizeMode="cover" alt="" />

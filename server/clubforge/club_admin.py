@@ -482,6 +482,7 @@ def access_count(body: access.Access, p: CurrentPrincipal) -> dict[str, int]:
 class AdminMember(BaseModel):
     id: str
     display_name: str
+    full_name: str
     email: str | None
     status: str
     is_club_admin: bool
@@ -537,7 +538,9 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
             FROM member m""")).mappings().one()
         rows = conn.execute(
             text(f"""{cte}
-                    SELECT m.id, m.display_name, pv.email, m.status, m.is_club_admin, m.app_blocked_at,
+                    SELECT m.id, m.display_name,
+                           concat_ws(' ', nullif(m.first_name, ''), nullif(m.last_name, '')) AS full_name,
+                           pv.email, m.status, m.is_club_admin, m.app_blocked_at,
                            m.app_deletion_at,
                            m.first_login_at, m.listed,
                            pv.app_blocked_reason,

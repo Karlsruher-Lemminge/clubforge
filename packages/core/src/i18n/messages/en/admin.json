@@ -651,7 +651,9 @@
     "blockConfirm": "Block {name}",
     "revokeAsk": "Remove club admin rights from {name}? They will no longer have access to the administration.",
     "revokeSelf": "Remove your own club admin rights? You will no longer have access to the administration. Only another admin can give them back.",
-    "revokeYes": "Remove rights"
+    "revokeYes": "Remove rights",
+    "choose": "Select",
+    "chooseEnd": "Stop selecting"
   },
   "search": {
     "synonyms": "Synonyms",
@@ -2357,7 +2359,9 @@
     "appointAsk": "Appoint {name} as club admin? They get access to the entire admin area, including email addresses and reports.",
     "other": "Someone else",
     "appointed": "{name} is a club admin now.",
-    "revoke": "You remove the permission under “{members}”, in the person’s entry."
+    "revoke": "You remove the permission under “{members}”, in the person’s entry.",
+    "orderChange": "Change order",
+    "orderDone": "Done"
   },
   "webcal": {
     "intro": "Shows upcoming {events} on your website. You copy a piece of code and paste it there.",

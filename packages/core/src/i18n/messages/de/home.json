@@ -77,7 +77,12 @@
     "unread": "{count} ungelesen",
     "lastNews": "zuletzt: {day}",
     "noNews": "noch keine",
-    "next": "Nächster Termin: {when}"
+    "next": "Nächster Termin: {when}",
+    "moreMine": {
+      "one": "Noch {count} von dir und alle anderen",
+      "other": "Noch {count} von dir und alle anderen"
+    },
+    "info": "Kontakt und Infos"
   },
   "hello": "Hallo {name}",
   "live": {

@@ -33,20 +33,21 @@ import {
   type GroupTerms,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
+import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Pressable, type TextInputProps, View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
-import { type MyFieldRow, useMyConsentLog, useMyProfileFields, useProfile } from '../../src/data';
+import { type MyFieldRow, useMyProfileFields, useProfile } from '../../src/data';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { useLeaveGuard } from '../../src/ui/back';
 import { FS } from '../../src/ui/fonts';
-import { ChevronUp, type IconType, Pencil } from '../../src/ui/icons';
+import { ChevronUp, History, type IconType, Pencil } from '../../src/ui/icons';
 import { DateField } from '../../src/ui/date-field';
-import { Button, Chip, DetailScreen, Group, Section, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
+import { Button, Chip, DetailScreen, Group, ListRow, Section, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
 import { ProfilePhoto } from '../../src/ui/profile-photo';
 import { ChoiceGrid, Panel } from '../../src/ui/profile-kit';
 import { focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
@@ -81,12 +82,12 @@ const emptyAddress = { street: '', zip: '', city: '', country: '' };
 
 const emptyBirthday = { day: '', month: '', year: '', onlyDayMonth: true };
 
-function fieldLabel(tr: Tr, field: string, own: readonly OwnField[]): string {
+export function fieldLabel(tr: Tr, field: string, own: readonly OwnField[]): string {
   if (isOwn(field)) return own.find((f) => ownKey(f) === field)?.label ?? tr('profile.edit.removedField');
   return tr(`profile.field.${field}`, undefined, field);
 }
 
-function visibilityLabel(tr: Tr, visibility: string, g: GroupTerms): string {
+export function visibilityLabel(tr: Tr, visibility: string, g: GroupTerms): string {
   return fmtTerms(tr(`profile.visibility.${visibility}`, undefined, visibility), g);
 }
 
@@ -391,7 +392,6 @@ export default function EditProfile() {
   const me = useMe();
   const { row } = useProfile(me);
   const fields = useMyProfileFields();
-  const log = useMyConsentLog();
   // angebotene Felder des Vereins; ohne Sportarten keine „Disziplinen“ (Vereinskonfiguration)
   const cfg = useClubConfig();
   const offered = profileFieldsOf(cfg, PROFILE_FIELDS);
@@ -424,7 +424,7 @@ export default function EditProfile() {
 
   return (
     <DetailScreen testID="profile-edit" title={tr('profile.edit.title')} back="/profile">
-      <View style={{ maxWidth: 800, width: '100%', gap: 18 }}>
+      <View style={{ maxWidth: 800, width: '100%', gap: 24 }}>
         <ProfilePhoto name={row?.display_name} color={row?.avatar_color} />
 
         <Section title={tr('profile.edit.share')}>
@@ -477,21 +477,9 @@ export default function EditProfile() {
           <Text testID="profile-ev-hint" style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.sourceHint')}</Text>
         </Panel>
 
-        <View testID="consent-log" style={{ gap: 6, borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 12 }}>
-          <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
-            {tr('profile.edit.consent')}
-          </Text>
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.consentHint')}</Text>
-          {log.data.length === 0 ? <Text testID="consent-empty" style={{ fontSize: FS.md - 1, color: t.muted }}>{tr('profile.edit.consentEmpty')}</Text> : null}
-          {log.data.slice(0, 10).map((e) => (
-            <View key={e.id} testID="consent-entry" style={{ paddingVertical: 4 }}>
-              <Text style={{ fontSize: FS.sm, color: t.text }}>
-                {`${fieldLabel(tr, e.field, own)}: ${visibilityLabel(tr, e.old_visibility, g)} → ${visibilityLabel(tr, e.new_visibility, g)}`}
-              </Text>
-              <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{fmtWhen(e.at, dl)}</Text>
-            </View>
-          ))}
-        </View>
+        <Group>
+          <ListRow testID="consent-open" icon={History} title={tr('profile.edit.consent')} onPress={() => router.push('/profile/consents' as never)} />
+        </Group>
       </View>
     </DetailScreen>
   );

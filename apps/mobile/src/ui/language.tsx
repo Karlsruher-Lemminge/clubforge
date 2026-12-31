@@ -6,8 +6,8 @@ import { View } from 'react-native';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import type { IconType } from './icons';
-import { Segmented, Text } from './kit';
-import { IconTile } from './profile-kit';
+import { Text } from './kit';
+import { ChoiceGrid, IconTile } from './profile-kit';
 import { useTheme } from './theme';
 
 const Languages = L.Languages as unknown as IconType;
@@ -22,7 +22,8 @@ export function LanguageSwitch() {
     >
       <IconTile icon={Languages} />
       <Text style={{ flexGrow: 1, fontSize: FS.lg - 1, fontWeight: '700', color: theme.text }}>{tr('language.title')}</Text>
-      <Segmented<Locale>
+      <ChoiceGrid<Locale>
+        label={tr('language.title')}
         value={locale}
         onChange={chooseLocale}
         options={[
