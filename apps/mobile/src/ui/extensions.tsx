@@ -19,6 +19,7 @@ import { useMyApps } from '../my-apps';
 import { usePluginsOff } from '../plugins-off';
 import { useMe } from '../session';
 import { leave } from './back';
+import { SidebarText } from './club-links';
 import { FAMILY, FS } from './fonts';
 import { AppWindow, CalendarDays, ChartColumn, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Clock, FileText, Flag, type IconType, ImageIcon, Info, KeyRound, ListIcon, Mail, MapPin, MessageCircle, Plug, Receipt, Settings, Shield, Users, Wrench } from './icons';
 import { Button, Card, Group, ListRow, Section, Text } from './kit';
@@ -384,15 +385,14 @@ export function SidebarApps() {
           accessibilityRole="link"
           onPress={m.open}
           style={(s) => [
-            { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 44, borderRadius: RADIUS },
+            { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 6, minHeight: 44, borderRadius: RADIUS },
             (s as { focused?: boolean }).focused && focusRing(t, true),
             s.pressed && { opacity: 0.7 },
           ]}
         >
           <m.icon size={20} color={t.mutedOnNavy} strokeWidth={1.8} />
-          <Text numberOfLines={1} style={{ flex: 1, color: t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>
-            {m.title}
-          </Text>
+          {/* Für wen die App da ist, steht unter „Ich“ und „Verein“ */}
+          <SidebarText title={m.title} sub={m.subtitle?.split('\n')[0]} size={FS.md} />
         </Pressable>
       ))}
     </View>

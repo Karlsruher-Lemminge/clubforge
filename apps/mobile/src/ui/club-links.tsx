@@ -20,6 +20,23 @@ export const openLink = (url: string) => void Linking.openURL(url);
 export const LINK_ICON: Record<LinkIcon, IconType> = { book: BookOpen, calendar: CalendarDays, heart: Heart, info: Info, mail: Mail, message: MessageCircle, users: Users };
 export const linkIcon = (l: MenuLink): IconType => (l.icon && LINK_ICON[l.icon]) || ExternalLink;
 
+/** Titel mit Untertitel in der Seitenleiste; der Untertitel bricht um, statt mitten im Satz zu enden */
+export function SidebarText({ title, sub, size }: { title: string; sub?: string; size: number }) {
+  const t = useTheme();
+  return (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text numberOfLines={1} style={{ color: t.mutedOnNavy, fontSize: size, fontWeight: '700' }}>
+        {title}
+      </Text>
+      {sub ? (
+        <Text numberOfLines={2} style={{ color: t.mutedOnNavy, fontSize: FS.xs }}>
+          {sub}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 export function ClubLinks({ variant }: { variant: 'sidebar' | 'profile' }) {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -62,9 +79,7 @@ export function ClubLinks({ variant }: { variant: 'sidebar' | 'profile' }) {
           ]}
         >
           <x.icon size={16} color={t.mutedOnNavy} strokeWidth={1.8} />
-          <Text numberOfLines={1} style={{ flex: 1, color: t.mutedOnNavy, fontSize: FS.sm, fontWeight: '700' }}>
-            {x.title}
-          </Text>
+          <SidebarText title={x.title} sub={x.sub} size={FS.sm} />
         </Pressable>
       ))}
     </View>
