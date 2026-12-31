@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.9.4",
+    "de": [
+      "Neben deiner letzten Nachricht stehen ein Doppelhaken und die Namen derer, die sie gelesen haben.",
+      "„Mein Profil“ zeigt neben jeder Angabe, wer sie sieht: nur du, deine Gruppen oder alle Mitglieder.",
+      "Von deinem Profil kommst du direkt zur Mitgliederverwaltung, wenn der Verein den Weg dorthin hinterlegt hat."
+    ],
+    "en": [
+      "Next to your latest message you see a double tick and the names of those who have read it.",
+      "“My profile” shows next to each detail who can see it: only you, your groups or all members.",
+      "Your profile links straight to the membership office if your club has set this up."
+    ]
+  },
+  {
     "version": "0.9.3",
     "de": [
       "„Heute“ zeigt mit „Aus dem Verein“, was sich in deinen Gruppen tut, und fragt auch bei Terminen für den ganzen Verein nach deiner Antwort.",
