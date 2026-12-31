@@ -79,6 +79,7 @@ export const File = i(L.File);
 export const Table = i(L.Table2);
 export const Presentation = i(L.Presentation);
 export const BookOpen = i(L.BookOpen);
+export const Heart = i(L.Heart);
 export const ChartColumn = i(L.ChartColumn);
 export const Globe = i(L.Globe);
 export const Dumbbell = i(L.Dumbbell);

@@ -404,6 +404,7 @@ class Slot(_Strict):
     page: Id | None = None
     block: Id | None = None
     icon: Id | None = None
+    hint: Text | None = None
     visible_to: Annotated[list[RoleRef], AfterValidator(_unique)] | None = Field(default=None, min_length=1,
                                                                                 max_length=20)
 
@@ -866,6 +867,8 @@ def _cross(m: Manifest) -> list[Issue]:
         if s.block is None or s.page is not None:
             bad(path, "Diese Stelle nimmt einen Block auf (block)")
             continue
+        if s.hint is not None:
+            bad(f"{path}/hint", "Einen Untertitel (hint) hat nur ein Eintrag mit Seite")
         block = blocks.get(s.block)
         if block is None:
             bad(f"{path}/block", "Diesen Block gibt es im Manifest nicht")

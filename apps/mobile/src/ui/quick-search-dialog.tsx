@@ -105,8 +105,8 @@ function useEntries(): Entry[] {
       out.push({ key: `page-${p.id}`, kind: 'page', title: p.term ? terms[p.term].other : tr(p.label!), words: p.hint ? tr(p.hint) : undefined, href: p.href });
   if (modules.integrations)
     for (const m of extMenus(ext)) out.push({ key: `app-${m.id}`, kind: 'app', title: m.title, words: m.source, sub: tr('quick.external', { host: hostOf(m.url) }), url: m.url });
-  for (const p of cfg.info_pages?.pages ?? []) out.push({ key: `info-${p.id}`, kind: 'club', title: p.title, href: `/info/${p.id}` });
-  (cfg.menu_links?.links ?? []).forEach((l, i) => out.push({ key: `link-${i}`, kind: 'club', title: l.title, sub: tr('quick.external', { host: hostOf(l.url) }), url: l.url }));
+  for (const p of cfg.info_pages?.pages ?? []) out.push({ key: `info-${p.id}`, kind: 'club', title: p.title, words: p.hint ?? undefined, href: `/info/${p.id}` });
+  (cfg.menu_links?.links ?? []).forEach((l, i) => out.push({ key: `link-${i}`, kind: 'club', title: l.title, words: l.hint ?? undefined, sub: tr('quick.external', { host: hostOf(l.url) }), url: l.url }));
   if (admin) {
     const label = tr('quick.kind.admin');
     out.push({ key: 'admin-home', kind: 'admin', title: label, href: '/admin' });

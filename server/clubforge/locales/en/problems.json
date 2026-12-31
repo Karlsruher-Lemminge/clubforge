@@ -400,6 +400,7 @@
   "Dieses Ereignis gibt es nicht": "This event type does not exist",
   "Offline verfügbar geht nur mit read: viewers": "Offline availability requires read: viewers",
   "Diese Stelle nimmt einen Block auf (block)": "This slot takes a block (block)",
+  "Einen Untertitel (hint) hat nur ein Eintrag mit Seite": "Only an entry with a page has a subtitle (hint)",
   "Diesen Block gibt es im Manifest nicht": "This block does not exist in the manifest",
   "Dieses Feld steht nicht im Schema der Sammlung": "This field is not in the collection's schema",
   "Der eigene Namespace braucht kein Recht, ein fremder ist nicht erlaubt": "Your own namespace needs no permission, another one is not allowed",

@@ -58,11 +58,15 @@ export function ClubPage() {
       <Tile testID="club-news" icon={Newspaper} title={tr('home.club.news')} subtitle={counts ? news : ' '} onPress={() => router.navigate('/news')} />
     ) : null,
     apps:
-      modules.integrations && apps ? (
+      apps ? (
         <Section testID="club-apps" title={tr('home.apps.title')}>
           <ExtMenu />
-          <ExtCards />
-          <HomeBlocks />
+          {modules.integrations ? (
+            <>
+              <ExtCards />
+              <HomeBlocks />
+            </>
+          ) : null}
         </Section>
       ) : null,
     pages: <ClubLinks variant="profile" />,

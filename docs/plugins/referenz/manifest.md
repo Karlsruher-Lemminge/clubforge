@@ -201,6 +201,7 @@ Genau eines von `page` und `block`. Welche Stelle wo erscheint und was `visible_
 | `page` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Seite aus `pages`, statt `block` |
 | `block` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Block aus `blocks`, statt `page` |
 | `icon` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Symbol am Menüeintrag, siehe [Symbole](stellen-und-bloecke.md#symbole); andere Namen zeigen das allgemeine |
+| `hint` | nein | [Text](manifest.md#text), höchstens 80 Zeichen | Untertitel am Menüeintrag, ein kurzer Satz, was die Seite tut; nur mit `page` |
 | `visible_to` | nein | Liste aus Text, Muster `^[a-z][a-z0-9_-]{0,39}$`, 1 bis 20 | Nur für diese Rollen zeigen |
 <!-- Ende erzeugt -->
 

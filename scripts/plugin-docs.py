@@ -119,6 +119,7 @@ MANIFEST = {
     "Slot.page": "Seite aus `pages`, statt `block`",
     "Slot.block": "Block aus `blocks`, statt `page`",
     "Slot.icon": "Symbol am Menüeintrag, siehe [Symbole](stellen-und-bloecke.md#symbole); andere Namen zeigen das allgemeine",
+    "Slot.hint": "Untertitel am Menüeintrag, ein kurzer Satz, was die Seite tut; nur mit `page`",
     "Slot.visible_to": "Nur für diese Rollen zeigen",
     "Stats.visible_to": "Rollen, die Statistik im Web-Paket sehen",
     "Service.mode": "`external`: eigener Server. `proxied`: [Container neben clubforge](../betrieb.md#dienst-neben-clubforge)",
