@@ -47,11 +47,36 @@
   <div class="wrap">
     <h1>Versionen</h1>
     <p class="lead">Was sich mit jeder Version geändert hat, aus Sicht der Mitglieder und Admins. Hinweise für die Server-Betreuung stehen bei jedem Update in der Betriebsanleitung; welche App zu welchem Server passt, steht unter <a href="../betrieb/#versionen">Betrieb</a>.</p>
-    <p class="meta-row"><a href="#v0.9.2">0.9.2</a> · <a href="#v0.9.1">0.9.1</a> · <a href="#v0.9.0">0.9.0</a> · <a href="#v0.8.19">0.8.19</a> · <a href="#v0.8.18">0.8.18</a> · <a href="#v0.8.17">0.8.17</a> · <a href="#v0.8.16">0.8.16</a> · <a href="#v0.8.15">0.8.15</a> · <a href="#v0.8.14">0.8.14</a> · <a href="#v0.8.13">0.8.13</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
+    <p class="meta-row"><a href="#v0.9.3">0.9.3</a> · <a href="#v0.9.2">0.9.2</a> · <a href="#v0.9.1">0.9.1</a> · <a href="#v0.9.0">0.9.0</a> · <a href="#v0.8.19">0.8.19</a> · <a href="#v0.8.18">0.8.18</a> · <a href="#v0.8.17">0.8.17</a> · <a href="#v0.8.16">0.8.16</a> · <a href="#v0.8.15">0.8.15</a> · <a href="#v0.8.14">0.8.14</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
   </div>
 </section>
 <section class="prose-sec">
   <div class="wrap prose">
+<article class="release" id="v0.9.3">
+<h2>Version 0.9.3 <small>31.12.2026</small></h2>
+<h3>Neu</h3>
+<ul>
+<li><strong>Aus dem Verein:</strong> „Heute“ zeigt neue Termine deiner Gruppen, Gespräche an Terminen und Neuigkeiten zusammen, „Alle“ die letzten 30 Tage samt Umfragen. Private Nachrichten, Gruppenchats und einzelne Zusagen stehen dort nie. Termine anderer Gruppen lassen sich einschalten.</li>
+<li><strong>Apps in einer Liste:</strong> Unter „Ich“ und „Verein“ stehen alle Apps zusammen, jede mit einem Satz dazu und, wenn sie nur für bestimmte Rollen da ist, für wen. „Apps mit Vereinskonto“ erscheint nur, wenn für dich eine freigegeben ist.</li>
+<li><strong>Untertitel in der Seitenleiste:</strong> Am Rechner stehen die Sätze zu Apps, Info-Seiten und Links jetzt auch im Menü.</li>
+<li><strong>Info-Seiten und Links</strong> können einen Untertitel haben, Links auch ein Symbol (Verwaltung › Info-Seiten und Links).</li>
+<li><strong>Plugins:</strong> Menüeinträge nehmen im Manifest einen Untertitel (<code>hint</code>).</li>
+<li><strong>Pläne als PDF</strong> sind neu gestaltet, in der Farbe des Vereins und mit „Seite 1 von 3“. Plugins können oben einen Ergebnissatz zeigen und Plätze als vergeben, vorläufig oder frei kennzeichnen (Rezept).</li>
+</ul>
+<h3>Geändert</h3>
+<ul>
+<li><strong>Heute:</strong> Einzelne Termine für den ganzen Verein, etwa eine Versammlung, stehen dort, bis du geantwortet hast. Dasselbe gilt für Programme, die deine offenen Antworten lesen.</li>
+<li><strong>Kanal einer Gruppe:</strong> Neuigkeit und nächster Termin stehen zusammen in einem Kasten, klar getrennt von den Nachrichten.</li>
+<li><strong>Verein:</strong> Die ersten sechs deiner Gruppen, darunter alle anderen. Kontakt und Infos stehen am Ende und unter „Ich“ nicht noch einmal.</li>
+<li><strong>Personen ohne Foto</strong> haben in Listen einen ruhigen Ton in der Farbe des Vereins. In Chats bleiben die Farben.</li>
+<li><strong>Termin:</strong> Datum und Uhrzeit sind besser zu lesen, und bei Serien steht der Wochentag, zum Beispiel „Jeden Samstag“. Beim Anlegen kommt der Hinweis auf den fehlenden Titel erst, wenn du auf „Anlegen“ tippst.</li>
+<li><strong>Kalender:</strong> Mehrere Absagen an einem Tag stehen in einer Zeile, ein Tipp klappt sie auf. Hattest du zugesagt, bleibt die Absage einzeln stehen.</li>
+<li><strong>Mitglieder verwalten:</strong> Volle Namen und am Handy kurze Zeilen; Gruppen und Rollen nach dem Aufklappen, Kästchen nach „Auswählen“.</li>
+<li><strong>Mitgliedsseite:</strong> „Person blockieren“ und „Profil melden“ stehen im Menü mit den drei Punkten.</li>
+<li><strong>Mein Profil:</strong> Der Nachweis deiner Freigaben hat eine eigene Seite.</li>
+<li><strong>Kleinigkeiten:</strong> gleiche Knöpfe für gleiche Auswahl, ruhigere Suchergebnisse, Vorschau von Neuigkeiten ohne angehängte Listen, Rollen sortieren erst nach „Reihenfolge ändern“.</li>
+</ul>
+</article>
 <article class="release" id="v0.9.2">
 <h2>Version 0.9.2 <small>31.12.2026</small></h2>
 <h3>Neu</h3>
@@ -340,35 +365,6 @@
 <h3>Behoben</h3>
 <ul>
 <li><strong>Mitgliederquelle wechseln:</strong> Wer nach einem früheren Abgleich neu auf eine CSV-Datei umstellte, landete nach dem ersten Schritt nicht bei den Spalten, sondern in der fertigen Ansicht.</li>
-</ul>
-</article>
-<article class="release" id="v0.8.13">
-<h2>Version 0.8.13 <small>27.12.2026</small></h2>
-<h3>Neu</h3>
-<ul>
-<li><strong>Zurückwischen am iPhone und iPad:</strong> Vom linken Rand nach rechts wischen führt zurück, wie der Pfeil oben links.</li>
-<li><strong>Blätter herunterziehen:</strong> Vereinswechsel, Melden, Mitfahrt, Datum und die anderen Blätter von unten schließen in der App auch durch Herunterziehen. Jedes hat jetzt oben rechts „Schließen“.</li>
-<li><strong>Bilder in der App vergrößern:</strong> In der Großansicht vergrößern Kneifen und Doppeltippen, ein Finger verschiebt das Bild. Herunterziehen schließt.</li>
-<li><strong>Nachricht kopieren:</strong> Wer eine Nachricht antippt oder lange drückt, kann ihren Text kopieren.</li>
-<li><strong>Termin in den eigenen Kalender (App):</strong> „Teilen“ am Termin öffnet den Dialog des Systems mit Zeit, Ort und Beschreibung, du tippst nur noch auf Hinzufügen.</li>
-</ul>
-<h3>Behoben</h3>
-<ul>
-<li><strong>Angefangene Formulare:</strong> Wer „Neuer Termin“, eine Neuigkeit oder eine Umfrage mit Eingaben verlässt oder das Bearbeiten abbricht, wird erst gefragt, ob der Entwurf weg soll. Vorher ging er beim Tippen auf die untere Leiste verloren.</li>
-<li><strong>iPad drehen, Fenster breiter ziehen:</strong> Angefangene Eingaben und geöffnete Bilder bleiben stehen. Vorher baute sich die Seite neu auf, und ein halb ausgefülltes Formular war leer.</li>
-<li><strong>Wochenansicht in schmalen Spalten:</strong> Lange Titel werden an Silben getrennt, nicht mehr mitten im Wort.</li>
-<li><strong>Chats, Gruppen und Mitglieder:</strong> Nach „Zurück“ steht die Liste wieder an derselben Stelle, mit derselben Auswahl und Suche.</li>
-<li><strong>Terminserie bearbeiten:</strong> „Zurück“ auf der Seite mit den Folgen behält die Eingaben.</li>
-<li><strong>Kleine iPhones:</strong> Die Kalenderwoche im Kopf des Kalenders steht wieder in einer Zeile.</li>
-<li><strong>iPhone quer:</strong> Dialoge und Blätter liegen nicht mehr um 90° gedreht.</li>
-<li><strong>Bilder und Dateien sichern (iPhone, iPad):</strong> Statt Safari öffnet sich das Teilen-Blatt mit „Bild sichern“ und „In Dateien sichern“.</li>
-<li><strong>Teilnehmerliste und Termin-Link teilen (iPhone, iPad):</strong> Die Liste kommt als CSV-Datei statt als langer Text an, der Link steht nur noch einmal da.</li>
-<li><strong>Eingabezeile im Chat (iPhone, iPad):</strong> Nach dem Senden eines langen Textes ist sie sofort wieder eine Zeile hoch.</li>
-<li><strong>Mehrzeilige Felder (iPhone, iPad):</strong> Beim Schreiben bleibt die Zeile mit dem Cursor über der Tastatur.</li>
-<li><strong>Bilder in Nachrichten:</strong> Mehrere Bilder stehen als Raster nebeneinander, ein einzelnes ist größer. Vor dem Senden zeigt auch die App eine kleine Vorschau.</li>
-<li><strong>Terminformular in der App:</strong> Ein aufgeklappter Abschnitt rückt ganz ins Bild, statt halb hinter der Leiste mit „Anlegen“ zu liegen.</li>
-<li><strong>Kamera nicht erlaubt:</strong> Unter dem Hinweis führt ein Knopf direkt in die Einstellungen.</li>
-<li><strong>„Person blockieren“</strong> an einer Nachricht ist kein großer roter Knopf mehr.</li>
 </ul>
 </article>
   </div>

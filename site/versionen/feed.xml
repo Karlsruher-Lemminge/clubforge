@@ -8,6 +8,34 @@
   <updated>2026-12-31T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
+    <title>clubforge 0.9.3</title>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.9.3</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.9.3"/>
+    <updated>2026-12-31T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Aus dem Verein:&lt;/strong&gt; „Heute“ zeigt neue Termine deiner Gruppen, Gespräche an Terminen und Neuigkeiten zusammen, „Alle“ die letzten 30 Tage samt Umfragen. Private Nachrichten, Gruppenchats und einzelne Zusagen stehen dort nie. Termine anderer Gruppen lassen sich einschalten.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Apps in einer Liste:&lt;/strong&gt; Unter „Ich“ und „Verein“ stehen alle Apps zusammen, jede mit einem Satz dazu und, wenn sie nur für bestimmte Rollen da ist, für wen. „Apps mit Vereinskonto“ erscheint nur, wenn für dich eine freigegeben ist.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Untertitel in der Seitenleiste:&lt;/strong&gt; Am Rechner stehen die Sätze zu Apps, Info-Seiten und Links jetzt auch im Menü.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Info-Seiten und Links&lt;/strong&gt; können einen Untertitel haben, Links auch ein Symbol (Verwaltung › Info-Seiten und Links).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Plugins:&lt;/strong&gt; Menüeinträge nehmen im Manifest einen Untertitel (&lt;code&gt;hint&lt;/code&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Pläne als PDF&lt;/strong&gt; sind neu gestaltet, in der Farbe des Vereins und mit „Seite 1 von 3“. Plugins können oben einen Ergebnissatz zeigen und Plätze als vergeben, vorläufig oder frei kennzeichnen (Rezept).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Geändert&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Heute:&lt;/strong&gt; Einzelne Termine für den ganzen Verein, etwa eine Versammlung, stehen dort, bis du geantwortet hast. Dasselbe gilt für Programme, die deine offenen Antworten lesen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Kanal einer Gruppe:&lt;/strong&gt; Neuigkeit und nächster Termin stehen zusammen in einem Kasten, klar getrennt von den Nachrichten.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Verein:&lt;/strong&gt; Die ersten sechs deiner Gruppen, darunter alle anderen. Kontakt und Infos stehen am Ende und unter „Ich“ nicht noch einmal.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Personen ohne Foto&lt;/strong&gt; haben in Listen einen ruhigen Ton in der Farbe des Vereins. In Chats bleiben die Farben.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Termin:&lt;/strong&gt; Datum und Uhrzeit sind besser zu lesen, und bei Serien steht der Wochentag, zum Beispiel „Jeden Samstag“. Beim Anlegen kommt der Hinweis auf den fehlenden Titel erst, wenn du auf „Anlegen“ tippst.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Kalender:&lt;/strong&gt; Mehrere Absagen an einem Tag stehen in einer Zeile, ein Tipp klappt sie auf. Hattest du zugesagt, bleibt die Absage einzeln stehen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Mitglieder verwalten:&lt;/strong&gt; Volle Namen und am Handy kurze Zeilen; Gruppen und Rollen nach dem Aufklappen, Kästchen nach „Auswählen“.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Mitgliedsseite:&lt;/strong&gt; „Person blockieren“ und „Profil melden“ stehen im Menü mit den drei Punkten.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Mein Profil:&lt;/strong&gt; Der Nachweis deiner Freigaben hat eine eigene Seite.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Kleinigkeiten:&lt;/strong&gt; gleiche Knöpfe für gleiche Auswahl, ruhigere Suchergebnisse, Vorschau von Neuigkeiten ohne angehängte Listen, Rollen sortieren erst nach „Reihenfolge ändern“.&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
     <title>clubforge 0.9.2</title>
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.9.2</id>
     <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.9.2"/>
@@ -322,38 +350,6 @@
 &lt;h2&gt;Behoben&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Mitgliederquelle wechseln:&lt;/strong&gt; Wer nach einem früheren Abgleich neu auf eine CSV-Datei umstellte, landete nach dem ersten Schritt nicht bei den Spalten, sondern in der fertigen Ansicht.&lt;/li&gt;
-&lt;/ul&gt;</content>
-  </entry>
-  <entry>
-    <title>clubforge 0.8.13</title>
-    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.13</id>
-    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.13"/>
-    <updated>2026-12-27T12:00:00Z</updated>
-    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Zurückwischen am iPhone und iPad:&lt;/strong&gt; Vom linken Rand nach rechts wischen führt zurück, wie der Pfeil oben links.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Blätter herunterziehen:&lt;/strong&gt; Vereinswechsel, Melden, Mitfahrt, Datum und die anderen Blätter von unten schließen in der App auch durch Herunterziehen. Jedes hat jetzt oben rechts „Schließen“.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Bilder in der App vergrößern:&lt;/strong&gt; In der Großansicht vergrößern Kneifen und Doppeltippen, ein Finger verschiebt das Bild. Herunterziehen schließt.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Nachricht kopieren:&lt;/strong&gt; Wer eine Nachricht antippt oder lange drückt, kann ihren Text kopieren.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Termin in den eigenen Kalender (App):&lt;/strong&gt; „Teilen“ am Termin öffnet den Dialog des Systems mit Zeit, Ort und Beschreibung, du tippst nur noch auf Hinzufügen.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2&gt;Behoben&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Angefangene Formulare:&lt;/strong&gt; Wer „Neuer Termin“, eine Neuigkeit oder eine Umfrage mit Eingaben verlässt oder das Bearbeiten abbricht, wird erst gefragt, ob der Entwurf weg soll. Vorher ging er beim Tippen auf die untere Leiste verloren.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;iPad drehen, Fenster breiter ziehen:&lt;/strong&gt; Angefangene Eingaben und geöffnete Bilder bleiben stehen. Vorher baute sich die Seite neu auf, und ein halb ausgefülltes Formular war leer.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Wochenansicht in schmalen Spalten:&lt;/strong&gt; Lange Titel werden an Silben getrennt, nicht mehr mitten im Wort.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Chats, Gruppen und Mitglieder:&lt;/strong&gt; Nach „Zurück“ steht die Liste wieder an derselben Stelle, mit derselben Auswahl und Suche.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Terminserie bearbeiten:&lt;/strong&gt; „Zurück“ auf der Seite mit den Folgen behält die Eingaben.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Kleine iPhones:&lt;/strong&gt; Die Kalenderwoche im Kopf des Kalenders steht wieder in einer Zeile.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;iPhone quer:&lt;/strong&gt; Dialoge und Blätter liegen nicht mehr um 90° gedreht.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Bilder und Dateien sichern (iPhone, iPad):&lt;/strong&gt; Statt Safari öffnet sich das Teilen-Blatt mit „Bild sichern“ und „In Dateien sichern“.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Teilnehmerliste und Termin-Link teilen (iPhone, iPad):&lt;/strong&gt; Die Liste kommt als CSV-Datei statt als langer Text an, der Link steht nur noch einmal da.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Eingabezeile im Chat (iPhone, iPad):&lt;/strong&gt; Nach dem Senden eines langen Textes ist sie sofort wieder eine Zeile hoch.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Mehrzeilige Felder (iPhone, iPad):&lt;/strong&gt; Beim Schreiben bleibt die Zeile mit dem Cursor über der Tastatur.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Bilder in Nachrichten:&lt;/strong&gt; Mehrere Bilder stehen als Raster nebeneinander, ein einzelnes ist größer. Vor dem Senden zeigt auch die App eine kleine Vorschau.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Terminformular in der App:&lt;/strong&gt; Ein aufgeklappter Abschnitt rückt ganz ins Bild, statt halb hinter der Leiste mit „Anlegen“ zu liegen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Kamera nicht erlaubt:&lt;/strong&gt; Unter dem Hinweis führt ein Knopf direkt in die Einstellungen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;„Person blockieren“&lt;/strong&gt; an einer Nachricht ist kein großer roter Knopf mehr.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
 </feed>

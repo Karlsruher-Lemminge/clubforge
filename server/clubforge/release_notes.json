@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.9.3",
+    "de": [
+      "„Heute“ zeigt mit „Aus dem Verein“, was sich in deinen Gruppen tut, und fragt auch bei Terminen für den ganzen Verein nach deiner Antwort.",
+      "Im Kanal einer Gruppe stehen Neuigkeit und nächster Termin klar getrennt vom Chat.",
+      "„Verein“ ist kürzer: erst deine Gruppen, dann alle anderen, Kontakt und Infos am Ende."
+    ],
+    "en": [
+      "“Today” shows what is happening in your groups and also asks for your answer to events for the whole club.",
+      "In a group channel, news and the next event are clearly separate from the chat.",
+      "“Club” is shorter: your groups first, then all others, contact and info at the end."
+    ]
+  },
+  {
     "version": "0.9.2",
     "de": [
       "Termine bearbeitest du auf einer Seite, und bei einer Serie lässt sich auch nur ein einzelner Termin ändern.",
