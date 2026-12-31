@@ -118,7 +118,7 @@ def put(conn: Connection, u: PluginUser, kind: str, key: str, body: DocumentIn) 
 
 def _swap(node: Any, ids: dict[str, str]) -> None:
     """Kennungen des Plugins durch Mitglieds-IDs ersetzen; unbekannte werden zur leeren ID"""
-    if isinstance(node, dict) and set(node) == {"person"}:
+    if isinstance(node, dict) and "person" in node:
         node["person"] = ids[node["person"]]
     for x in node.values() if isinstance(node, dict) else node if isinstance(node, list) else ():
         _swap(x, ids)
@@ -150,7 +150,8 @@ def _builder(conn: Connection, row: Any) -> Callable[[], bytes]:
     cfg = club_config.load(conn)
     return lambda: document_pdf.build(
         row.title, content, club=(cfg.get("brand") or {}).get("name") or settings.club_name,
-        stand=f"{day(row.changed_at)}, {clock(row.changed_at)}", names=names, logo=webapp.icon(cfg, "any", 96)[0])
+        stand=f"{day(row.changed_at)}, {clock(row.changed_at)}", names=names, logo=webapp.icon(cfg, "any", 96)[0],
+        color=(cfg.get("brand") or {}).get("primary"))
 
 
 # ---------------------------------------------------------------- Ablage im Worker

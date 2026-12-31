@@ -15,6 +15,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Untertitel in der Seitenleiste:** Am Rechner stehen die Sätze zu Apps, Info-Seiten und Links jetzt auch im Menü.
 - **Info-Seiten und Links** können einen Untertitel haben, Links auch ein Symbol (Verwaltung › Info-Seiten und Links).
 - **Plugins:** Menüeinträge nehmen im Manifest einen Untertitel (`hint`).
+- **Pläne als PDF** sind neu gestaltet, in der Farbe des Vereins und mit „Seite 1 von 3“. Plugins können oben einen Ergebnissatz zeigen und Plätze
+  als vergeben, vorläufig oder frei kennzeichnen ([Rezept](docs/plugins/rezepte/plan-als-pdf.md)).
 
 ## [0.9.2] - 2026-12-31
 
