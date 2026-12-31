@@ -1194,6 +1194,18 @@ def config_backup_failing(ctx: Ctx) -> Iterable[Notice]:
                         when=_when(datetime.fromisoformat(ctx.payload["since"]), loc)), "/admin/config-history")
 
 
+def plugin_review(ctx: Ctx) -> Iterable[Notice]:
+    """Wer Plugins nur betreut, hat eine Fassung hochgeladen, die neu ist oder mehr darf: an alle, die freigeben."""
+    p = ctx.payload
+    for m in ctx.conn.execute(text("""SELECT id FROM member WHERE status = 'active' AND is_club_admin
+                                      ORDER BY id""")).scalars():
+        loc = _loc(ctx, m)
+        name = (p["name"].get("en") if loc == "en" else None) or p["name"]["de"]
+        yield Notice(m, _L(loc, "notify.plugin_review", "Plugin {name} wartet auf Freigabe", name=name),
+                     _L(loc, "notify.plugin_review_body", "Bitte Fassung {version} in der Verwaltung ansehen.",
+                        version=p["version"]), "/admin/plugins")
+
+
 def plugin_submission(ctx: Ctx) -> Iterable[Notice]:
     """Einsendung aus einem öffentlichen Formular (plugins/public_form.py): an alle, die sie prüfen. Der Text nennt nur
     das Plugin, nie den Inhalt: Den schreibt irgendwer aus dem Netz."""

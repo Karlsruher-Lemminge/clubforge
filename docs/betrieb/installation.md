@@ -1,6 +1,6 @@
 # Installation
 
-Es gibt drei Wege, alle führen zum selben Ergebnis. Vorher erledigt sein müssen die [Voraussetzungen](voraussetzungen.md)
+Es gibt vier Wege, alle führen zum selben Ergebnis. Vorher erledigt sein müssen die [Voraussetzungen](voraussetzungen.md)
 und der [DNS](dns.md)-Teil: Server gemietet, die Namen zeigen auf seine IP.
 
 | Weg | Wann |
@@ -17,7 +17,7 @@ Der Server **baut nichts und braucht kein Git**. Der Installer holt ein fertiges
 Betriebsdateien nach `/opt/clubforge/deploy`. Es braucht keinen Zugang zum GitHub-Repository.
 
 Versionen sind Image-Tags (`0.1.0`, `0.2.0`, ...). Ohne `--version` nimmt der Installer die neueste (`latest`) und trägt die
-**konkrete Nummer** in die `.env` ein, nie „latest“. Für den Vereinsbetrieb die Version festlegen: `--version 0.2.1`.
+**konkrete Nummer** in die `.env` ein, nie „latest“. Für den Vereinsbetrieb die Version festlegen: `--version 0.9.2`.
 Verfügbare Versionen: <https://hub.docker.com/r/clubforgeapp/clubforge/tags>.
 
 Das **Installationsskript** selbst liegt auf der Projektseite (und hängt am GitHub-Release). Erst laden und prüfen, dann
@@ -54,13 +54,14 @@ Per SSH als root (oder mit `sudo`) auf dem frischen Server, nachdem `install.sh`
 ```bash
 sudo bash install.sh \
   --app app.mein-verein.example --sync sync.mein-verein.example \
-  --email vorstand@mein-verein.example --club "Mein Verein" --smtp-host smtp.example.org --version 0.8.0
+  --email vorstand@mein-verein.example --club "Mein Verein" --smtp-host smtp.example.org --version 0.9.2
 ```
 
 Angemeldet wird ab Werk per **Link aus der Mail** (dafür `--smtp-host` und die übrigen `--smtp-*`, siehe [Mail](mail.md));
 Google & Co. richten Vereins-Admins danach in der Verwaltung ein ([Anmeldung](anmeldung.md)). `--login login.mein-verein.example`
 installiert zusätzlich **Zitadel** als eigenen Anmeldedienst unter diesem Namen (Passwort, Passkey); dann braucht es
-drei DNS-Namen, und die Namen lassen sich später nicht mehr ändern.
+drei DNS-Namen. Ein späterer Wechsel der Namen meldet alle Geräte ab
+([Fehlerbehebung](fehlerbehebung.md#hostnamen-nachträglich-ändern)).
 
 **Ohne Angaben** (`sudo bash install.sh`) fragt der Installer im Terminal alles Nötige ab: Domain (mit Vorschlag für die
 Namen und sofortiger DNS-Prüfung; Zitadel nur auf Nachfrage), Verein, Version, Logo und Farben, Begriff für Gruppen, erste Admin-Person, Mail und Anhänge
@@ -138,7 +139,7 @@ Dienst `pdfrender` (ohne Netz, ohne Zugangsdaten, schreibgeschützt, eigener Ben
 | Videos im Chat | – | `./videos.sh` ([Anhänge](anhaenge.md#videos-im-chat-dienst-video)), dann Verwaltung › Module | Object Storage; Image rund 450 MB, bis zwei Kerne und 2 GB Arbeitsspeicher |
 | Karten | – | `./maps.sh --region bw` ([Karten](karten.md)) | Platte: etwa 1 GB (Baden-Württemberg) bis 10 GB (Deutschland mit Alpenraum), Volume `maps-data` als `basemap-<Build>.pmtiles`; `maps.sh` trägt `CF_MAPS_*` selbst ein |
 | Semantische Suche | – | `./embeddings.sh` ([Suche](suche.md)) | Arbeitsspeicher: rund 550 MB beim Nachrechnen (Grenze 1 GB); Platte: Modell 130 MB, Vektoren etwa 3 KB je Inhalt |
-| Mitgliederquelle | – | in der Web-App ([Mitgliederquelle](mitgliederquelle.md)) | API-Schlüssel von easyVerein oder eine CSV-Datei; SMTP für die Einladungs-Mails |
+| Mitgliederquelle | – | in der Web-App ([Mitgliederquelle](mitgliederquelle.md)) | API-Schlüssel von easyVerein, eine CSV-Datei oder ein eigener Dienst |
 | Google-Kalender | – | in der Web-App ([Google-Kalender](google-kalender.md)) | Google Workspace mit einem Service Account |
 | Integrationen | – | in der Web-App ([Integrationen](../api/integration.md)) | ein eigener Dienst des Vereins außerhalb des Servers |
 
@@ -176,8 +177,8 @@ feste IP und die cloud-init-Einrichtung anlegen und am Ende IP-Adresse und näch
 | AWS (EC2) | [deploy/cloud/aws](../../deploy/cloud/aws/README.md) |
 | Google Cloud (Compute Engine) | [deploy/cloud/gcp](../../deploy/cloud/gcp/README.md) |
 
-Die Vorlagen enthalten keine Zugangsdaten. Sie sind mit `tofu validate` geprüft, wurden aber nicht gegen echte Konten
-ausgeführt: den ersten `tofu plan` also in Ruhe lesen.
+Die Vorlagen enthalten keine Zugangsdaten. Die für Hetzner ist auf echter Hardware erprobt ([Erprobt](erprobt.md)), die für
+AWS und Google Cloud sind nur mit `tofu validate` geprüft: dort den ersten `tofu plan` besonders genau lesen.
 
 ## D. Manuell
 
@@ -185,12 +186,12 @@ Wer Docker schon hat oder jeden Schritt selbst machen will (Docker Compose **ab 
 
 ```bash
 # Docker Engine mit Compose-Plugin: https://docs.docker.com/engine/install/
-docker pull docker.io/clubforgeapp/clubforge:0.2.1
-cid=$(docker create docker.io/clubforgeapp/clubforge:0.2.1)
+docker pull docker.io/clubforgeapp/clubforge:0.9.2
+cid=$(docker create docker.io/clubforgeapp/clubforge:0.9.2)
 mkdir -p /opt/clubforge && docker cp "$cid:/opt/clubforge/deploy" /opt/clubforge/deploy && docker rm "$cid"
 
 cd /opt/clubforge/deploy
-CLUBFORGE_VERSION=0.2.1 ./gen-env.sh --public --app app.mein-verein.example --sync sync.mein-verein.example \
+CLUBFORGE_VERSION=0.9.2 ./gen-env.sh --public --app app.mein-verein.example --sync sync.mein-verein.example \
   --email vorstand@mein-verein.example --club "Mein Verein" --age-recipient age1...      # mit Zitadel: --login login.mein-verein.example
 docker compose up -d                   # liest COMPOSE_FILE=compose.yaml:compose.public.yaml:compose.registry.yaml aus .env
 ./check.sh --wait 600
@@ -198,11 +199,11 @@ docker compose up -d                   # liest COMPOSE_FILE=compose.yaml:compose
 ```
 
 Für Entwickler (Image aus dem Quelltext bauen): Repository klonen, Tag auswählen und
-ohne `CLUBFORGE_VERSION` arbeiten; Compose baut dann das Image selbst. `install.sh --ref v0.2.1 [--repo URL]` macht das
+ohne `CLUBFORGE_VERSION` arbeiten; Compose baut dann das Image selbst. `install.sh --ref v0.9.2 [--repo URL]` macht das
 auf einem frischen Server.
 
 ```bash
-git clone https://github.com/Karlsruher-Lemminge/clubforge.git /opt/clubforge && cd /opt/clubforge && git checkout v0.2.1
+git clone https://github.com/Karlsruher-Lemminge/clubforge.git /opt/clubforge && cd /opt/clubforge && git checkout v0.9.2
 deploy/gen-env.sh --public --app app.mein-verein.example --sync sync.mein-verein.example \
   --email vorstand@mein-verein.example --club "Mein Verein" --age-recipient age1...
 cd deploy && docker compose up -d --build

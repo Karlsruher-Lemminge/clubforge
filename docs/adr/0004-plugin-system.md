@@ -2,7 +2,7 @@
 
 - Status: **angenommen**
 - Datum: 2026-12-22
-- Bezug: Entwurf Plugin-System vom 2026-12-22 (nicht im Repo), ersetzt
+- Bezug: Entwurf Plugin-System vom 2026-12-22 (internes Planungsdokument), ersetzt
   [SPEC-plattform § 4](../spec/docs/SPEC-plattform.md) in der Fassung 0.7
 
 ## Kontext

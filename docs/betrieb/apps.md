@@ -18,7 +18,7 @@ Das Modul **Apps** ist am Anfang aus.
    | Name | meist nötig |
    | E-Mail-Adresse | geht nur hinaus, wenn sie bestätigt ist und niemand anderes sie nutzt. Bestätigt ist sie, sobald sich die Person damit angemeldet hat |
    | Rollen in dieser App | für Rechte wie „Kasse“ |
-   | Gruppen | ohne private und archivierte |
+   | Gruppen | ohne private, archivierte und „Alle Mitglieder“ |
    | Mitglieds-ID | verbindet die App mit eurer Mitgliederverwaltung. Nur für Apps, die damit abgleichen |
 
 4. **Geheimnis kopieren** und dem Betreiber der App sicher übergeben. Es ist nur einmal zu sehen. Geht es verloren oder
@@ -27,7 +27,8 @@ Das Modul **Apps** ist am Anfang aus.
    hinein.
 6. Bei Bedarf **Rollen** anlegen und festlegen, wer sie hat. Den Schlüssel, z. B. `kasse`, gibt die App vor.
 
-Freigegebene Apps finden Mitglieder unter **Ich › Apps** und am Computer in der Seitenleiste. Sie öffnen sich im Browser. Vom
+Freigegebene Apps finden Mitglieder unter **Ich › Apps › Apps mit Vereinskonto** und am Computer in der Seitenleiste. Ist für jemanden keine
+freigegeben, fehlt der Eintrag. Sie öffnen sich im Browser. Vom
 Handy aus meldet man sich dort beim ersten Mal noch einmal an, denn der Browser kennt die Sitzung der App nicht. Beim
 ersten Öffnen sieht jede Person, was hinausgeht, und erneut, wenn eine Angabe dazukommt.
 

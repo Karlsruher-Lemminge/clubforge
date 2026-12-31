@@ -2,7 +2,7 @@
  * „Wer darf es nutzen?“ (Entwurf 0.9 § 2): alle oder eine Auswahl aus Vereins-Admins, Vereinsrollen, Gruppen und Personen.
  * Für Plugins und für persönliche Keys und MCP. Gespeichert und geprüft wird auf dem Server (`clubforge/access.py`).
  */
-import { type Access, accessSummary, cap } from '@clubforge/core';
+import { type Access, accessSummary, cap, type PluginManagers } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -113,6 +113,36 @@ export function AccessDraft({ title, help, value, onChange, testID, children }: 
       {help ? <Hint>{help}</Hint> : null}
       <AccessPicker testID={`${testID}-picker`} value={value} onChange={onChange} />
       {children ? <View style={styles.row}>{children}</View> : null}
+    </Topic>
+  );
+}
+
+/** Wer Plugins betreut: nur Vereinsrollen und Personen. In Gruppen nehmen auch andere Leute auf, der Server lehnt sie ab. */
+export function ManagersTopic({ title, help, stored, busy, onSave, testID }: { title: string; help: string; stored: PluginManagers; busy: boolean; onSave: (v: PluginManagers) => Promise<boolean>; testID: string }) {
+  const { t: tr, locale } = useI18n();
+  const roles = useQuery<Row>('SELECT id, name FROM club_role ORDER BY sort, name');
+  const people = useQuery<Row>('SELECT id, display_name AS name FROM member WHERE id IN (SELECT value FROM json_each(?)) ORDER BY display_name', [JSON.stringify(stored.member_ids)]);
+  const [draft, setDraft] = useState(stored);
+  const [open, setOpen] = useState(false);
+  useEffect(() => setDraft(stored), [stored]);
+  const nobody = !stored.club_roles.length && !stored.member_ids.length;
+  const names = accessSummary({ everyone: false, club_admins: false, rudel_ids: [], ...stored }, { club_roles: roles.data, rudel_ids: [], member_ids: people.data }, locale);
+  const summary = nobody ? tr('admin.plugins.managersNobody') : roles.isLoading || people.isLoading ? ' ' : tr('admin.access.manageSummary', { names });
+  const flip = (id: string) => setDraft({ ...draft, club_roles: draft.club_roles.includes(id) ? draft.club_roles.filter((x) => x !== id) : [...draft.club_roles, id] });
+  return (
+    <Topic testID={testID} title={title} sub={open ? undefined : summary} open={open} onToggle={() => (setDraft(stored), setOpen(!open))}>
+      <Hint>{help}</Hint>
+      {roles.data.length ? (
+        <View style={styles.row}>
+          {roles.data.map((r) => (
+            <Chip key={r.id} testID={`${testID}-role-${r.id}`} label={r.name} selected={draft.club_roles.includes(r.id)} onPress={() => flip(r.id)} />
+          ))}
+        </View>
+      ) : null}
+      <MemberPicker testID={`${testID}-people`} label={tr('admin.access.people')} selected={draft.member_ids} onChange={(member_ids) => setDraft({ ...draft, member_ids })} />
+      <View style={styles.row}>
+        <Button testID={`${testID}-save`} label={tr('common.save')} disabled={busy || draft === stored} onPress={() => void onSave(draft).then((ok) => ok && setOpen(false))} />
+      </View>
     </Topic>
   );
 }

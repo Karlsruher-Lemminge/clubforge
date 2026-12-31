@@ -139,6 +139,7 @@ API_MAY_EXECUTE = {
     # Sammlungen der Plugins (0054)
     "cf_ext_forget(uuid,text,uuid)", "cf_ext_gone(uuid,text,uuid)", "cf_plugin_known_member(uuid,uuid)",
     "cf_plugin_synced(uuid)",
+    "cf_manages_plugins()", "cf_manages_plugin(uuid)", "cf_manages_any_plugin()", "cf_manages_account(uuid)",  # 0118
     "cf_plugin_acted(uuid)", "cf_plugin_forget_me(uuid)",
     "cf_plugins_off()", "cf_plugins_barred()", "cf_plugin_groups(uuid)", "cf_plugin_entries(uuid)",
     "cf_ext_submit(uuid,text,uuid,text,uuid,jsonb,integer,boolean)",

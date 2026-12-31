@@ -254,6 +254,17 @@ def test_everything_answers_404_while_off(client, owner, config, site, paula):
     finally:
         set_modules(owner, before)
     assert names(client, raw) == READ  # geruht, nicht beendet
+    # Beenden geht auch, solange das Modul aus ist
+    try:
+        set_modules(owner, {**before, "personal_api": False})
+        mine = app(client, paula, "GET", ME).json()
+        assert mine["enabled"] is False and mine["mcp_url"] is None and mine["connections"]
+        for c in mine["connections"]:
+            assert app(client, paula, "DELETE", f"{ME}/connections/{c['id']}").status_code == 204
+        assert app(client, paula, "GET", ME).json()["connections"] == []
+    finally:
+        set_modules(owner, before)
+    assert post(client, raw, "tools/list").status_code == 401
     r = client.get("/.well-known/openid-configuration")
     assert r.status_code == 404 and "json" in r.headers["content-type"]
 

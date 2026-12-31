@@ -16,7 +16,7 @@ Der Dienst schreibt sie mit [`PUT /ext/<id>/<Baustein>/<Schlüssel>`](dienst.md#
 |---|---|
 | `ui.card` | unter **Verein › Apps**. Auf „Heute“ nur mit Knopf oder wenn die Karte einer Person gehört, höchstens drei |
 | `ui.section` | im Termin |
-| `ui.menu` | als Menüeintrag unter **Verein › Apps**, der einen Link im Browser öffnet |
+| `ui.menu` | als Menüeintrag unter **Apps** wie eine [Seite im Menü](#was-stellen-heute-bewirken); er öffnet einen Link im Browser |
 
 Eine Karte liegt auf den Geräten aller, die ihren Besitzer sehen. Wer das Plugin nicht nutzen darf, sieht sie nicht: Die App blendet sie aus, ebenso bei allen, wenn das Plugin abgeschaltet ist. Das schützt nichts Vertrauliches. Hängt sie an einer Person (`member`), sieht nur diese sie.
 
@@ -169,7 +169,7 @@ Legt einen Datensatz in einer Sammlung an.
 
 ### Tabelle: `ui.table`
 
-Zeigt Datensätze einer Sammlung, soweit die Person sie lesen darf.
+Zeigt Datensätze einer Sammlung, soweit die Person sie lesen darf. Mit `sync: false` lädt die App höchstens die neuesten 1.000 und sagt, wenn es mehr gibt.
 
 <!-- erzeugt: manifest TableBlock -->
 | Feld | Pflicht | Wert | Bedeutung |

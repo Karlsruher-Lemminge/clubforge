@@ -47,6 +47,11 @@ describe('Einträge eines Plugins', () => {
     ]);
   });
 
+  it('Untertitel und Rollen kommen mit, Unverständliches fällt weg', () => {
+    const slots = [{ slot: 'nav.more', page: 'start', hint: { de: 'Belege einreichen' }, for_roles: [{ de: 'Kasse' }, 'x'] }, { slot: 'nav.more', page: 'hilfe', hint: 'roh' }];
+    expect(pluginEntries([plugin({ slots })]).entries.map((e) => [e.hint, e.forRoles])).toEqual([[{ de: 'Belege einreichen' }, [{ de: 'Kasse' }]], [null, []]]);
+  });
+
   it('Karten: nur feste, der Link nur auf eine Seite, die die Person sieht', () => {
     const { cards } = pluginEntries([plugin({ group_ids: ['g1'], identity: 'none' })]);
     expect(cards.map((c) => [c.slot, c.block, c.link?.page ?? null, c.link?.url ?? null])).toEqual([

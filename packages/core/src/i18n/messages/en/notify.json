@@ -52,7 +52,8 @@
     "rudel_join_request": "{count} join requests",
     "deletion_request": "{count} deletion requests",
     "sync_conflict": "{count} member sync notices",
-    "plugin_token_expiring": "{count} plugin tokens expiring"
+    "plugin_token_expiring": "{count} plugin tokens expiring",
+    "plugin_review": "{count} plugins waiting for approval"
   },
   "task": {
     "report_new": "Review reports",
@@ -60,7 +61,8 @@
     "rudel_join_request": "Answer join requests",
     "deletion_request": "Handle deletion requests",
     "sync_conflict": "Check member sync notices",
-    "plugin_token_expiring": "Plugin tokens expiring"
+    "plugin_token_expiring": "Plugin tokens expiring",
+    "plugin_review": "Approve plugins"
   },
   "level": {
     "title": "How much should notify you?",
@@ -191,6 +193,7 @@
   "service_events_blocked": "A program changed too many events (club admins)",
   "config_backup_failing": "The copy of the settings is failing (club admins)",
   "plugin_token_expiring": "Plugin access is about to expire (club admins)",
+  "plugin_review": "A plugin version is waiting for approval (club admins)",
   "plugin_submission": "Submission from a public form that I should review",
   "assistant_connected": "New assistant or app with access",
   "pushHere": {

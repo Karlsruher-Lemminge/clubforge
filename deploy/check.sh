@@ -191,7 +191,7 @@ if [ -n "$login" ]; then
 	if probe "OIDC-Konfiguration" "$login/.well-known/openid-configuration" '200'; then
 		iss="$(sed -n 's/.*"issuer"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$body" | head -n 1)"
 		if [ "${iss%/}" = "${login%/}" ]; then ok "Aussteller (issuer) stimmt: $iss"
-		else bad "Aussteller $iss weicht von $login ab (Zitadel-Domain wird bei der ersten Initialisierung festgelegt)"; fi
+		else bad "Aussteller $iss weicht von $login ab (nach einem Wechsel des Hostnamens: docker compose up -d, siehe docs/betrieb/fehlerbehebung.md)"; fi
 	fi
 fi
 # Anmeldewege der Instanz (SPEC-anmeldung): ohne einen nutzbaren Weg kommt niemand hinein

@@ -40,8 +40,9 @@ IGNORED_COLUMNS = {
     "meet_account": ("client_id", "client_secret_enc", "connected_at", "connected_by", "email", "last_error",
                      "refresh_token_enc"),
     "member_source": ("config_changed_at", "secret_refreshed_at"),
-    "plugin": ("account_id", "installed_by", "previous_version", "scopes_ever", "update_checked_at",
-        "update_error", "update_found"),
+    # `disabled_by_admin` folgt aus dem Status, den der Verlauf kennt
+    "plugin": ("account_id", "disabled_by_admin", "installed_by", "previous_version", "scopes_ever",
+        "update_checked_at", "update_error", "update_found"),
     "plugin_version": ("plugin_id", "sha256", "uploaded_by"),
     "rudel": ("member_count", "slug"),
     "rudel_folder": ("access", "access_at"),

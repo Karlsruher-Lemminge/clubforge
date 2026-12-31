@@ -1519,6 +1519,17 @@
           "default": null,
           "title": "Icon"
         },
+        "hint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "visible_to": {
           "anyOf": [
             {

@@ -219,6 +219,26 @@ def test_pdf_zeigt_text_statt_auszeichnung():
         assert expected in out, out
 
 
+def test_pdf_zeigt_ergebnissatz_und_plaetze():
+    mia = uuid4()
+    cells = [{"person": str(mia), "look": "full"}, {"text": "Gast & Co", "look": "light"},
+             {"text": "frei", "look": "open"}, "Rest"]
+    content = {"headline": "Zwei Plätze sind <noch> frei", "sections": [{"table": {"head": ["Tag", "Start"], "rows": [
+        ["1. Mai", cells], ["2. Mai", {"text": "offen", "look": "open"}]]}}]}
+    for color in (None, "#0b3d91", "#ffff00"):
+        out = words(build(content, names={mia: "Mia <M>"}, title="Liga-Plan", color=color))
+        for expected in ("Zwei Plätze sind <noch> frei", "Liga-Plan", "Mia <M>", "Gast & Co", "frei", "Rest", "offen",
+                         "Seite 1 von 1"):
+            assert expected in out, out
+    assert document_pdf.people(Content.model_validate(content)) == {mia}
+    assert "Seite 2 von " in words(build({"sections": [{"table": {"head": ["A"], "rows": [[cells * 12]] * 9}}]}))
+
+
+@pytest.mark.parametrize("color, dark", [(None, "#17324d"), ("#0b3d91", "#0b3d91"), ("#ffff00", "#17324d")])
+def test_weisse_schrift_bleibt_lesbar(color, dark):
+    assert document_pdf._dark(color).hexval() == dark.replace("#", "0x")
+
+
 def test_pdf_haelt_sehr_volle_und_leere_tabellen_aus():
     """Eine Zelle höher als die Seite und Wörter ohne Umbruch dürfen den Bau nicht abbrechen"""
     full = [[*["W" * 500] * 11, ["lang " * 39] * 50]] * 3
@@ -229,7 +249,8 @@ def test_pdf_haelt_sehr_volle_und_leere_tabellen_aus():
 
 @pytest.mark.parametrize("content", [
     {"sections": []}, {"sections": [{"html": "<b>"}]}, {"sections": [{"table": {"head": ["A"], "rows": [["1", "2"]]}}]},
-    {"sections": [{"table": {"head": ["A"], "rows": [], "widths": [1, 2]}}]}, {"sections": [{"text": "x" * 4001}]}])
+    {"sections": [{"table": {"head": ["A"], "rows": [], "widths": [1, 2]}}]}, {"sections": [{"text": "x" * 4001}]},
+    {"sections": [{"items": [{"text": "x", "look": "bunt"}]}]}, {"sections": [{"items": [{"text": "x"}]}]}])
 def test_was_nicht_passt_wird_abgelehnt(content):
     with pytest.raises(ValueError):
         Content.model_validate(content)
@@ -270,7 +291,7 @@ def test_ohne_google_gibt_es_das_pdf_trotzdem(api, plugin, google, owner):  # no
         person = str(c.execute(text("SELECT cf_plugin_subject(:p, :m, false)"), {"p": plugin.id, "m": MIA}).scalar())
         name = c.execute(text("SELECT display_name FROM member WHERE id = :m"), {"m": MIA}).scalar()
     assert code(api("GET", "/documents/plan/2027/pdf")) == (404, "document_not_found")
-    assert put(api, plan(["1. Mai", [{"person": person}, "Gast"]]))["state"] == "off"
+    assert put(api, plan(["1. Mai", [{"person": person, "look": "full"}, "Gast"]]))["state"] == "off"
     r = api("GET", "/documents/plan/2027/pdf", OLE)  # lesen dürfen alle, die das Plugin nutzen
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
     assert "attachment" in r.headers["content-disposition"] and "no-store" in r.headers["cache-control"]
@@ -445,7 +466,7 @@ def test_name_verschwindet_mit_der_person(api, plugin, google, owner):  # noqa: 
     with owner.begin() as c:
         c.execute(text("""UPDATE document SET content = replace(content::text, '"b"', :x)::jsonb
                           WHERE plugin_id = :p"""),
-                  {"x": json.dumps({"person": str(member)}), "p": plugin.id})
+                  {"x": json.dumps({"person": str(member), "look": "light"}), "p": plugin.id})
     documents.store_once(later())
     assert "Erika Beispielhaft" in words(google.files()[0]["data"])
     with owner.begin() as c:

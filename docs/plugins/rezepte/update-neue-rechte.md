@@ -44,7 +44,7 @@ Fassung 1.1.0 möchte zusätzlich Mitteilungen senden:
 
 Ohne Rückfrage sofort aktiv wird eine Fassung, die nichts ausweitet, etwa eine reine Fehlerbehebung in deinen Dateien. Was als Ausweitung zählt:
 neue Rechte oder Ereignisse, ein größerer Kreis in `read` oder `write`, eine neue Sammlung, neue Hosts, ein neuer, verlegter oder entfernter Dienst, ein
-anderer Name oder Herausgeber, die ersten eigenen Seiten, ein neues oder geändertes Werkzeug für Assistenten. Alle Fälle:
+anderer Name oder Herausgeber, die ersten eigenen Seiten, ein neues oder geändertes Werkzeug für Assistenten und einiges mehr. Alle Fälle:
 [Fassungen und Updates](../konzepte.md#fassungen-und-updates).
 
 ## Was du beachten musst
@@ -53,6 +53,6 @@ anderer Name oder Herausgeber, die ersten eigenen Seiten, ein neues oder geände
   `optional_scopes` darf er ablehnen. Dein Dienst muss dann damit leben: `GET /plugin` nennt unter `scopes`, was gilt; ein Aufruf ohne Recht
   antwortet mit `403 missing_scope`.
 - **Dein Dienst bedient eine Weile beide Fassungen.** Du weißt nicht, wann der Verein zustimmt. `GET /plugin` nennt unter `version` die aktive.
-- **Verlangt die neue Fassung mehr über die Person** (`identity:name`, `identity:roles`, `members:read`, `members:external_id`), kann clubforge beim nächsten
-  `identity.token` die Mitglieder erneut fragen.
+- **Verlangt die neue Fassung mehr über die Person** (`identity:name`, `identity:roles`, `members:read`, `members:external_id`, `members:checks`), kann clubforge beim
+  nächsten `identity.token` die Mitglieder erneut fragen.
 - Zurück geht es mit **Zurück zu 1.0.0**. Darf die alte Fassung mehr als die aktive, wartet auch sie erst auf eine Freigabe.

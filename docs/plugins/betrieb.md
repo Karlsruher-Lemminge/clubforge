@@ -1,6 +1,6 @@
 # Plugins betreiben
 
-Für Vereins-Admins: Plugins hochladen, prüfen, freigeben, aktualisieren und entfernen. Am Ende steht, was du brauchst, wenn du selbst den Dienst eines
+Für Vereins-Admins und alle, die Plugins betreuen: hochladen, prüfen, freigeben, aktualisieren und entfernen. Am Ende steht, was du brauchst, wenn du selbst den Dienst eines
 Plugins betreibst.
 
 Alles hier findest du im Browser unter **Verwaltung › Plugins**. Ein installiertes Plugin ist dort eine Zeile; tippe darauf, dann klappen seine Einstellungen und Knöpfe auf. Hochladen sowie Daten sichern und einlesen gehen nur dort, alles andere auch in der Handy-App. Fehlt der Punkt, schalte
@@ -26,6 +26,7 @@ Bis du es freigibst, läuft nichts.
 | Abschnitt | Worauf du achtest |
 |---|---|
 | **Was das Plugin tut** | Erkennt es Mitglieder? Schickt es Daten nach draußen? Was speichert es, und wer liest das? |
+| **Für wen ist es?** | nur bei einem Plugin für eine einzelne Gruppe: Wähle sie. Nur ihre Mitglieder sehen es. Private Gruppen stehen zur Wahl, wenn du selbst Mitglied bist. Wechseln geht nur, solange das Plugin keine Daten hat |
 | **Wer darf es nutzen?** | **Alle** oder **Auswahl**: Vereins-Admins, Vereinsrollen, Gruppen, einzelne Personen |
 | **Rechte** | **Pflicht** gehört dazu, sonst läuft es nicht. **Freiwillig** ist bei der ersten Freigabe nicht angehakt: Hake an, was du erlauben willst, oder ergänze es später. Was es lesen darf, kann es auch weitergeben |
 | **Nur für ausgewählte Gruppen** oder **Im ganzen Verein** | siehe unten. Ohne Wahl bleibt der Knopf gesperrt |
@@ -43,8 +44,8 @@ Die Wahl begrenzt, wo das Plugin etwas **anlegt oder ändert**. Heißen Gruppen 
 - **Im ganzen Verein:** überall. Nötig, wenn Einträge oder Karten am Verein selbst hängen, etwa ein Schwarzes Brett.
 - **Nur für ausgewählte Gruppen:** nur dort und an deren Terminen. Ohne ausgewählte Gruppe nirgends.
 
-Beim **Lesen** hilft die Auswahl kaum: Termine und Mitglieder, für die es ein Recht hat, sieht das Plugin im ganzen Verein. Private Gruppen und Termine nur für sie sieht
-es nie.
+Beim **Lesen** hilft die Auswahl kaum: Termine und Mitglieder, für die es ein Recht hat, sieht das Plugin im ganzen Verein. Nur für ausgewählte Gruppen liest es, wer
+zusagt und wer da war. Private Gruppen und Termine nur für sie sieht es nie, außer es gehört zu genau dieser Gruppe (**Für wen ist es?**).
 
 Sieh dir nach der Freigabe die Karten und Mitteilungen des Plugins an: Steht auf einer Karte für alle ein Termin, der nur für eine Gruppe gedacht ist, melde es den Autor:innen und schalte
 das Plugin so lange ab. clubforge kann das nicht verhindern ([Regel](datenschutz.md#nicht-mehr-zeigen-als-die-app)).
@@ -64,15 +65,50 @@ Hand ändert, bleibt. Trägt es Verantwortliche ein, dürfen diese den Termin be
 Mit dem Recht „In Kanälen schreiben“ schreibt ein Plugin unter seinem Namen in die Kanäle der Gruppen, die ihr auswählt, nie in Direktnachrichten. Darf es auch Nachrichten lesen, die es ansprechen,
 antwortet es auf `@Name`. Den übrigen Verlauf sieht es nicht. Seine Nachrichten lassen sich melden und entfernen wie alle anderen.
 
+### Dokumente
+
+Mit dem Recht „Dokumente ablegen“ baut clubforge aus den Angaben des Plugins PDFs. In einem Ordner landen sie erst, wenn du unter **Verwaltung › Google Drive** einen
+wählst. Wer den Ordner öffnen kann, liest sie, auch ohne das Plugin nutzen zu dürfen. Einrichten: [Google Drive](../betrieb/google-drive.md).
+
+### Alter und Geschlecht prüfen
+
+Fragt ein Plugin, ob jemand eine Bedingung erfüllt (etwa für eine Frauenliga), kommt immer „unbekannt“, solange unter **Verwaltung › Mitgliederquelle** nicht **Jahrgang und Geschlecht übernehmen**
+an ist. Jedes Mitglied muss außerdem selbst zustimmen.
+
 ### Wer darf es nutzen?
 
 Wer nicht dazugehört, kann keine Seite des Plugins öffnen und liest „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“
 Eine Ausnahme: Karten und offline verfügbare Daten liegen auf den Geräten **aller** Mitglieder, die App blendet sie nur aus.
 
+## Wer darf Plugins betreuen?
+
+Wer sich mit Technik auskennt, kann Plugins pflegen, ohne Vereins-Admin zu sein. Das vergibst du an Vereinsrollen oder einzelne Personen:
+
+- **Ein Plugin:** am Plugin unter **Wer darf es betreuen?**
+- **Alle Plugins:** unter der Liste bei **Wer darf Plugins betreuen?** Das gilt auch für künftige, und nur damit lassen sich neue hochladen.
+
+| | Betreuer | Vereins-Admin |
+|---|---|---|
+| Neue Fassung ohne zusätzliche Rechte | sofort aktiv | sofort aktiv |
+| Neue Fassung, die mehr darf, oder neues Plugin | lädt hoch, dann wartet sie | gibt frei |
+| Zurückdrehen, abschalten, Einstellungen, nach Updates suchen | ja | ja |
+| Wieder einschalten | nur, was kein Vereins-Admin abgeschaltet hat | ja |
+| Rechte, Freigabe, Gruppen, Rollen, Ziele, öffentlich | nein | ja |
+| Token, Webhook-Geheimnis, Daten sichern, entfernen | nein | ja |
+
+Hat ein Vereins-Admin ein Plugin abgeschaltet, bleibt es für Betreuer aus, auch nach einer neuen Fassung oder dem Zurückdrehen. Was vor dem Update auf diese Version schon
+abgeschaltet war, gilt als von einem Vereins-Admin abgeschaltet.
+
+Betreuer finden die Seite unter **Verein › Plugins betreuen**, am Rechner in der Seitenleiste. Sie sehen nur ihre Plugins und sonst nichts von der Verwaltung. Wartet eine
+Fassung, bekommen alle Vereins-Admins eine Benachrichtigung. Was Betreuer tun, steht unter ihrem Namen im Protokoll.
+
+Eine neue Fassung ändert den Code, der bei allen läuft, die das Plugin nutzen, und zwar mit den Rechten, die es schon hat. Vergib die Betreuung deshalb nur an Leute, denen du das zutraust. Sie brauchen wie
+Vereins-Admins einen [zweiten Schritt beim Anmelden](../betrieb/anmeldung.md#zweiter-schritt-passkey-oder-code).
+
 ## Mitgliedern den Weg zeigen
 
 Bringt ein Plugin Menüeinträge mit, stehen seine Seiten unter **Apps**: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und
-im Profil. Manche Plugins zeigen dazu eine Karte unter „Verein“ oder im Termin. Zu sehen bekommt das nur, wer die Seite öffnen darf.
+unter **Ich › Dein Verein**. Manche Plugins zeigen dazu eine Karte unter „Verein“ oder im Termin. Zu sehen bekommt das nur, wer die Seite öffnen darf.
 
 Stört ein Eintrag, schalte am Plugin **Einträge in der App zeigen** aus. Die Seiten bleiben über ihre Adresse erreichbar. Karten, die der Dienst des
 Plugins schreibt, sind davon nicht betroffen.
@@ -82,7 +118,7 @@ Ohne Menüeintrag führst du über die Adresse zur Seite:
 `https://app.example.org/plugin/<plugin>/<seite>`
 
 `<plugin>` und `<seite>` nennt der Herausgeber; im Manifest sind es die `id` und die `id` unter `pages`. Trage sie unter **Verwaltung › Info-Seiten und Links** mit
-**Link hinzufügen** ein und wähle **Links speichern**. Der Link steht dann bei allen unter **Ich** und in der Seitenleiste, auch bei Personen, die das Plugin nicht
+**Link hinzufügen** ein und wähle **Links speichern**. Der Link steht dann bei allen unter **Ich › Dein Verein** und in der Seitenleiste, auch bei Personen, die das Plugin nicht
 nutzen dürfen. Alternativ setzt du ihn in eine Neuigkeit. Hat das
 Plugin einen Dienst, kann er selbst einen [Menüpunkt](referenz/stellen-und-bloecke.md#uimenu) oder eine Karte mit Link anlegen.
 

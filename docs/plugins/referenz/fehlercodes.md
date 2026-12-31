@@ -64,6 +64,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `rules_not_accepted` | 403 | `rejected` mit `details.problem` | „Bitte bestätige zuerst die Verhaltensregeln“ |
 | `stats_forbidden` | 403 | `forbidden` | „Diese Statistik sehen nur bestimmte Rollen des Plugins“ |
 | `collection_not_found` | 404 | `not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
+| `document_not_found` | 404 | `not_found` | „Diese Art von Dokument gibt es im Plugin nicht“, „Dieses Dokument gibt es noch nicht“ |
 | `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“, „Datei nicht gefunden“ |
 | `notice_not_found` | 404 | `not_found` | „Diese Vorlage gibt es im Plugin nicht“ |
 | `page_not_found` | 404 | `unavailable` | „Diese Seite gibt es im Plugin nicht“ |
@@ -75,8 +76,10 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `no_subject` | 409 | `conflict` | „Für diese Person gibt es bei diesem Plugin keine Kennung“ |
 | `record_id_taken` | 409 | `rejected` mit `details.problem` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
+| `too_many_documents` | 409 | `rejected` mit `details.problem` | „Ein Plugin hat höchstens … Dokumente“ |
 | `version_conflict` | 409 | `conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | `code_expired` | 410 | `rejected` mit `details.problem` | „Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte öffne die Seite noch einmal aus der App“ |
+| `document_too_large` | 413 | `rejected` mit `details.problem` | „Das Dokument ist zu groß“ |
 | `too_large` | 413 | `rejected` mit `details.problem` | „Hier sind Dateien bis … MB erlaubt“, „Bilder dürfen höchstens 10 MB groß sein“, „Dateien dürfen höchstens 20 MB groß sein“ |
 | `unsupported_type` | 415 | `rejected` mit `details.problem` | „Hier gehen nur: …“, „HEIC-Bilder werden nicht angenommen, bitte als JPEG hochladen“, „Erlaubt sind Bilder, PDF, Office-Dateien, ZIP und GPX“ |
 | `blocked_word` | 422 | `rejected` mit `details.problem` | „Der Text enthält ein Wort, das hier nicht erlaubt ist“ |
@@ -166,7 +169,7 @@ Passt eine Anfrage schon in der Form nicht, etwa bei einer kaputten UUID, kommt 
 { "status": 422, "code": "invalid_record", "detail": "Der Baustein passt nicht zu seinem Schema", "issues": [{ "path": "/title", "message": "Dieses Feld ist Pflicht" }] }
 ```
 
-Im [Chat](dienst.md#im-kanal-einer-gruppe-schreiben) kommt außerdem `429 chat_limit`, wenn das Kontingent erschöpft ist.
+Im [Chat](dienst.md#im-kanal-einer-gruppe-schreiben) kommt außerdem `429 chat_limit`, wenn das Kontingent erschöpft ist, und `422 blocked_word`, wenn der Wortfilter anschlägt. `GET /attendance` und `GET /news` antworten mit `403 module_disabled`, wenn ihr Modul aus ist.
 
 Wiederhole nur bei `429` (nach `Retry-After`) und bei `5xx`; alles andere scheitert beim nächsten Mal genauso.
 
@@ -190,6 +193,8 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen. Beim Hole
 <!-- erzeugt: fehler verwaltung -->
 | Status | Code | Text |
 | --- | --- | --- |
+| 403 | `disabled_by_admin` | „Ein Vereins-Admin hat dieses Plugin abgeschaltet. Nur Vereins-Admins schalten es wieder ein“ |
+| 403 | `forbidden` | „Das dürfen nur Vereins-Admins“, „Dieses Plugin darfst du nicht verwalten“ |
 | 404 | `plugin_not_found` | „Dieses Plugin ist nicht installiert“ |
 | 409 | `namespace_taken` | „Dieser Name gehört schon einem Dienstkonto“, „Unter diesem Namen liegen noch Daten einer früheren Integration“ |
 | 409 | `no_previous` | „Es gibt keine vorherige Fassung“ |

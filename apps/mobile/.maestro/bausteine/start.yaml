@@ -1,0 +1,11 @@
+# App öffnen, wo sie war, und warten, bis jemand angemeldet ist
+appId: ${APP_ID || "org.clubforge.app"}
+---
+- launchApp
+- extendedWaitUntil:
+    visible: {id: nav-heute}
+    timeout: 60000
+# Ein Hinweis aus einem früheren Ablauf bliebe über der Seite stehen
+- runFlow:
+    when: {visible: {id: toast-close}}
+    commands: [{tapOn: {id: toast-close}}]

@@ -29,13 +29,13 @@ ONLINE_BYTES = 65_536  # plugin_record
 
 TYPES = ("object", "array", "string", "number", "integer", "boolean")
 FORMATS = ("date", "date-time", "uuid", "uri", "file")  # uri: nur https; file: Kennung einer hochgeladenen Datei
-_COMMON = {"type", "title", "description", "enum"}
+_COMMON = {"type", "title", "description"}
 _KEYWORDS = {
     "object": _COMMON | {"properties", "required", "additionalProperties"},
     "array": _COMMON | {"items", "minItems", "maxItems"},
-    "string": _COMMON | {"minLength", "maxLength", "format"},
-    "number": _COMMON | {"minimum", "maximum"},
-    "integer": _COMMON | {"minimum", "maximum"},
+    "string": _COMMON | {"enum", "minLength", "maxLength", "format"},
+    "number": _COMMON | {"enum", "minimum", "maximum"},
+    "integer": _COMMON | {"enum", "minimum", "maximum"},
     "boolean": _COMMON,
 }
 
@@ -103,6 +103,8 @@ def _check(schema: object, path: str, depth: int, props: list[int]) -> None:
     kind, _ = split_type(schema)
     if kind is None:
         raise SchemaError(Issue(f"{path}/type", "Unbekannter Typ"))
+    if "enum" in schema and "enum" not in _KEYWORDS[kind]:
+        raise SchemaError(Issue(f"{path}/enum", "Eine Auswahl gibt es nur für Texte und Zahlen"))
     if unknown := sorted(set(schema) - _KEYWORDS[kind]):
         raise SchemaError(Issue(f"{path}/{unknown[0]}", "Dieses Schlüsselwort gibt es hier nicht"))
     for k in ("title", "description"):
@@ -146,8 +148,6 @@ def _check(schema: object, path: str, depth: int, props: list[int]) -> None:
             _check(sub, f"{path}/properties/{name}", depth + 1, props)
     if "enum" in schema:  # zuletzt: `_value` rechnet mit den Grenzen und dem Format, die eben geprüft sind
         values = schema["enum"]
-        if kind not in ("string", "number", "integer"):
-            raise SchemaError(Issue(f"{path}/enum", "Eine Auswahl gibt es nur für Texte und Zahlen"))
         if not isinstance(values, list) or not 1 <= len(values) <= MAX_ENUM:
             raise SchemaError(Issue(f"{path}/enum", "Die Auswahl ist leer oder zu lang"))
         rest = {k: v for k, v in schema.items() if k != "enum"} | {"type": kind}

@@ -1,7 +1,12 @@
 """Verwaltung der Plugins (Schnittstellen § 4): installieren, freigeben, aktualisieren, zurückdrehen, abschalten,
 entfernen.
 
-Nur Vereins-Admins, nur online, nie als Command: Token, Webhook-Geheimnis und geheime Einstellungen stünden sonst in
+Vereins-Admins und, mit engeren Rechten, wer Plugins betreut (Migration 0118). Betreuer aktualisieren ein Plugin,
+schalten es ab und stellen es ein. Hat ein Vereins-Admin abgeschaltet, bleibt es für sie aus. Was es darf, wer es
+nutzt, sein Dienst und das Entfernen bleiben bei den Vereins-Admins. Policies und Trigger in der Datenbank sichern das
+ein zweites Mal.
+
+Nur online, nie als Command: Token, Webhook-Geheimnis und geheime Einstellungen stünden sonst in
 `command_log`. Geheimnisse zeigt die Antwort genau einmal; Audit und Ereignisse nennen nur, dass sich etwas änderte.
 
 Der Admin stimmt einer bestimmten Fassung zu. Was danach mehr darf oder ein nicht erteiltes Pflichtrecht braucht, wartet
@@ -24,10 +29,11 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
 
-from .. import access, audit, club_config, service_events, webhooks
+from .. import access, audit, authz, club_config, service_events, webhooks
 from ..access import Access
 from ..auth import CurrentPrincipal
 from ..config import SERVER_VERSION, plugin_internal_hosts, settings
+from ..db import tx
 from ..errors import Problem, current_locale, phrase, say, say_group
 from ..ids import uuid7
 from ..integrations import admin_tx, new_token, no_store
@@ -62,6 +68,26 @@ def _open(p, slug: str) -> Iterator[tuple[Connection, Any]]:
     """Transaktion als Vereins-Admin mit gesperrtem Plugin: Zwei Vorgänge am selben Plugin laufen nacheinander."""
     with admin_tx(p) as conn:
         yield conn, _row(conn, slug)
+
+
+@contextmanager
+def _manage_tx(p) -> Iterator[tuple[Connection, bool]]:
+    """Transaktion für Vereins-Admins und alle, die mindestens ein Plugin betreuen; dazu, ob es ein Vereins-Admin ist"""
+    with tx(p.member_id) as conn:
+        full = authz.db_is_club_admin(conn, p.member_id)
+        if not full and not conn.execute(text("SELECT cf_manages_any_plugin()")).scalar_one():
+            raise Problem(403, "forbidden", "Das dürfen nur Vereins-Admins")
+        yield conn, full
+
+
+@contextmanager
+def _open_managed(p, slug: str) -> Iterator[tuple[Connection, Any, bool]]:
+    """Wie `_open`, auch für Betreuer dieses Plugins. Ob es ein fremdes gibt, erfahren sie nicht."""
+    with _manage_tx(p) as (conn, full):
+        if not full and not conn.execute(text("""SELECT 1 FROM plugin WHERE slug = :s AND status <> 'removing'
+                                                   AND cf_manages_plugin(id)"""), {"s": slug}).first():
+            raise Problem(403, "forbidden", "Dieses Plugin darfst du nicht verwalten")
+        yield conn, _row(conn, slug), full
 
 
 def _row(conn: Connection, slug: str) -> Any:
@@ -128,13 +154,13 @@ async def upload(request: Request, p: CurrentPrincipal) -> dict:
     kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if kind not in LIMITS:
         raise Problem(415, "unsupported_type", "Bitte das Manifest als JSON-Datei oder das Paket als ZIP hochladen")
-    await run_in_threadpool(_check_admin, p)  # vor dem Lesen: Wer nicht darf, lässt hier keine 12 MB entpacken
+    await run_in_threadpool(_check_manager, p)  # vor dem Lesen: Wer nicht darf, lässt hier keine 12 MB entpacken
     raw = await _body(request, LIMITS[kind])
     return await run_in_threadpool(_upload, p, raw, kind == "application/zip")
 
 
-def _check_admin(p) -> None:
-    with admin_tx(p):
+def _check_manager(p) -> None:
+    with _manage_tx(p):
         pass
 
 
@@ -161,12 +187,14 @@ def _upload(p, raw: bytes, zipped: bool, slug: str | None = None) -> dict:
         raise Problem(422, "package_required",
                       "Dieses Plugin hat eigene Seiten und muss als ZIP-Datei hochgeladen werden")
     digest = hashlib.sha256(raw).hexdigest()
-    with admin_tx(p) as conn:
+    with _manage_tx(p) as (conn, full):
         # Namen von Plugins, Konten und Namespaces vergibt immer nur einer zugleich
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('cf_plugin_install', 0))"))
         row = conn.execute(text("SELECT * FROM plugin WHERE slug = :s FOR UPDATE"), {"s": m.id}).one_or_none()
         if row is None:
-            _install(conn, p.member_id, m)
+            if not full and not conn.execute(text("SELECT cf_manages_plugins()")).scalar_one():
+                raise Problem(403, "forbidden", "Dieses Plugin darfst du nicht verwalten")
+            _install(conn, p.member_id, m, full)
             row = _row(conn, m.id)
         known = conn.execute(text("SELECT id, sha256 FROM plugin_version WHERE plugin_id = :p AND version = :v"),
                              {"p": row.id, "v": m.version}).one_or_none()
@@ -186,7 +214,7 @@ def _upload(p, raw: bytes, zipped: bool, slug: str | None = None) -> dict:
             "manifest": _public(m), "widened": wider}
 
 
-def _install(conn: Connection, actor: UUID, m: Manifest) -> None:
+def _install(conn: Connection, actor: UUID, m: Manifest, full: bool) -> None:
     owner = conn.execute(text("SELECT account_id FROM service_namespace WHERE namespace = :n"), {"n": m.id}).scalar()
     if owner is not None:
         raise Problem(409, "namespace_taken", "Dieser Name gehört schon einem Dienstkonto")
@@ -202,7 +230,8 @@ def _install(conn: Connection, actor: UUID, m: Manifest) -> None:
                      {"n": m.id, "a": aid})
     conn.execute(text("INSERT INTO plugin (id, slug, account_id, installed_by) VALUES (:i, :s, :a, :by)"),
                  {"i": pid, "s": m.id, "a": aid, "by": actor})
-    access.write(conn, actor, access.PLUGIN, access.EVERYONE, pid)  # ohne Eintrag dürfte es niemand nutzen
+    if full:  # ohne Eintrag dürfte es niemand nutzen; bei Betreuern trägt ihn die erste Freigabe nach
+        access.write(conn, actor, access.PLUGIN, access.EVERYONE, pid)
 
 
 def _account_name(conn: Connection, m: Manifest, account: UUID) -> str:
@@ -241,6 +270,9 @@ def _propose(conn: Connection, actor: UUID, row, vid: UUID, m: Manifest) -> tupl
         conn.execute(text("UPDATE plugin SET pending_version = :v, updated_at = now() WHERE id = :p"),
                      {"v": vid, "p": row.id})
         _prune(conn, row.id)
+        if row.pending_version != vid and not authz.db_is_club_admin(conn, actor):
+            emit(conn, "PluginReviewWaiting", "plugin", row.id, actor,
+                 {"slug": row.slug, "name": m.name.model_dump(exclude_none=True), "version": m.version})
         return "review", wider
     _activate(conn, actor, row, vid, m)
     return "active", []
@@ -413,6 +445,10 @@ class PatchIn(BaseModel):
     assistant: bool | None = None
     public_forms: list[Key] | None = Field(default=None, max_length=10)  # alle, die offen sein sollen
     access: Access | None = None
+
+
+# Was Betreuer ändern dürfen; alles andere entscheidet ein Vereins-Admin
+MANAGER_FIELDS = {"updated_at", "status", "update_check"}
 
 
 def _check_seen(row, seen: str | None) -> None:
@@ -645,7 +681,10 @@ def approve(slug: str, body: ApproveIn, p: CurrentPrincipal) -> dict:
             _set_groups(conn, row.id, body.group_ids)
         _set_private(conn, row.id, m, body.private_group)
         _set_bound(conn, row.id, body, effective_scopes(body.scopes, m))
-        _set_access(conn, p.member_id, row.id, body.access, m)
+        wanted = body.access
+        if old is None and wanted is None and access.read(conn, access.PLUGIN, row.id) == access.NOBODY:
+            wanted = access.EVERYONE
+        _set_access(conn, p.member_id, row.id, wanted, m)
         audit.write(conn, p.member_id, "plugin.approve", "plugin", row.id, note=slug, before=before,
                     after={**_snapshot(conn, row.id), "version": m.version})
         created = _activate(conn, p.member_id, row, row.pending_version, m, issue=True)
@@ -656,7 +695,7 @@ def approve(slug: str, body: ApproveIn, p: CurrentPrincipal) -> dict:
 def reject(slug: str, p: CurrentPrincipal, version: str | None = None) -> dict:
     """Die wartende Fassung nicht übernehmen; die aktive läuft weiter. Eine nie freigegebene Installation hat keine
     andere Fassung und lässt sich nur entfernen."""
-    with _open(p, slug) as (conn, row):
+    with _open_managed(p, slug) as (conn, row, _):
         _active(conn, row)
         if row.pending_version is None:
             raise Problem(409, "nothing_to_approve", "Es wartet keine Fassung auf eine Freigabe")
@@ -672,7 +711,12 @@ def reject(slug: str, p: CurrentPrincipal, version: str | None = None) -> dict:
 @router.patch("/{slug}")
 def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
     """Zieht der Dienst auf einen anderen Host, stehen neues Token und Geheimnis einmalig in der Antwort."""
-    with _open(p, slug) as (conn, row):
+    with _open_managed(p, slug) as (conn, row, full):
+        if not full and body.model_fields_set - MANAGER_FIELDS:
+            raise Problem(403, "forbidden", "Das dürfen nur Vereins-Admins")
+        if not full and row.disabled_by_admin and body.status == "enabled":
+            raise Problem(403, "disabled_by_admin",
+                          "Ein Vereins-Admin hat dieses Plugin abgeschaltet. Nur Vereins-Admins schalten es wieder ein")
         m = _active(conn, row)
         _check_seen(row, body.updated_at)
         before = _snapshot(conn, row.id)
@@ -690,7 +734,8 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
             _set_roles(conn, row.id, m, body.roles)
         if body.group_ids is not None:
             _set_groups(conn, row.id, body.group_ids)
-        _set_private(conn, row.id, m, body.private_group)
+        if full:
+            _set_private(conn, row.id, m, body.private_group)
         _set_bound(conn, row.id, body, effective_scopes(row.scopes if body.scopes is None else body.scopes, m))
         if body.public is not None and body.public != row.public:
             if body.public and m.identity != "none":
@@ -698,7 +743,8 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
             conn.execute(text("UPDATE plugin SET public = :v WHERE id = :p"), {"v": body.public, "p": row.id})
             audit.write(conn, p.member_id, "plugin.public", "plugin", row.id, note=slug,
                         before={"public": row.public}, after={"public": body.public})
-        _set_access(conn, p.member_id, row.id, body.access, m)
+        if full:
+            _set_access(conn, p.member_id, row.id, body.access, m)
         if body.show_entries is not None:
             conn.execute(text("UPDATE plugin SET show_entries = :v WHERE id = :p"),
                          {"v": body.show_entries, "p": row.id})
@@ -711,8 +757,11 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
             conn.execute(text("UPDATE plugin SET assistant = :v WHERE id = :p"), {"v": body.assistant, "p": row.id})
         if body.public_forms is not None:
             _open_forms(conn, row.id, m, set(body.public_forms))
-        if body.status is not None and body.status != row.status:
-            conn.execute(text("UPDATE plugin SET status = :s WHERE id = :p"), {"s": body.status, "p": row.id})
+        # Schaltet ein Vereins-Admin ab, was ein Betreuer schon abgeschaltet hat, gilt ab dann die Sperre
+        locked = body.status == "disabled" and (full or row.disabled_by_admin)
+        if body.status is not None and (body.status, locked) != (row.status, row.disabled_by_admin):
+            conn.execute(text("UPDATE plugin SET status = :s, disabled_by_admin = :l WHERE id = :p"),
+                         {"s": body.status, "l": locked, "p": row.id})
             audit.write(conn, p.member_id, f"plugin.{'enable' if body.status == 'enabled' else 'disable'}", "plugin",
                         row.id, note=slug)
         conn.execute(text("UPDATE plugin SET updated_at = now() WHERE id = :p"), {"p": row.id})
@@ -725,7 +774,7 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
 
 
 def _update_url(p, slug: str) -> tuple[UUID, str, str]:
-    with _open(p, slug) as (conn, row):
+    with _open_managed(p, slug) as (conn, row, _):
         m = _active(conn, row)
         if m.update_url is None:
             raise Problem(409, "no_update_url", "Dieses Plugin nennt keine Adresse für Updates")
@@ -737,7 +786,7 @@ def check_update(slug: str, p: CurrentPrincipal) -> dict:
     """Jetzt nach einer neuen Fassung suchen. Installiert nichts."""
     plugin, url, version = _update_url(p, slug)
     result = updates.look(url, version)
-    with admin_tx(p) as conn:
+    with _open_managed(p, slug) as (conn, _, _):
         updates.note(conn, plugin, url, result)
     return {"found": result["found"], "error": result["error"] and phrase(result["error"])}
 
@@ -758,7 +807,7 @@ def update(slug: str, body: UpdateIn, p: CurrentPrincipal) -> dict:
 @router.post("/{slug}/rollback")
 def rollback(slug: str, p: CurrentPrincipal) -> dict:
     """Zur vorherigen Fassung. Darf sie mehr als die aktive, wartet auch sie auf die Freigabe."""
-    with _open(p, slug) as (conn, row):
+    with _open_managed(p, slug) as (conn, row, _):
         if row.previous_version is None:
             raise Problem(409, "no_previous", "Es gibt keine vorherige Fassung")
         m = _manifest(conn, row.previous_version)
@@ -831,7 +880,7 @@ def rotate_secret(slug: str, p: CurrentPrincipal) -> dict:
 
 @router.post("/{slug}/webhook/enable")
 def enable_webhook(slug: str, p: CurrentPrincipal) -> dict:
-    with _open(p, slug) as (conn, row):
+    with _open_managed(p, slug) as (conn, row, _):
         _need_service(conn, row)
         conn.execute(text("""UPDATE webhook_subscription SET disabled_at = NULL, disabled_reason = NULL, failures = 0,
                                updated_at = now() WHERE account_id = :a"""), {"a": row.account_id})
@@ -873,14 +922,14 @@ def _settings(conn: Connection, plugin: UUID, m: Manifest) -> list[dict]:
 @router.get("/{slug}/settings")
 def get_settings(slug: str, p: CurrentPrincipal) -> dict:
     """Werte; von einem Geheimnis nur, ob es gesetzt ist"""
-    with _open(p, slug) as (conn, row):
+    with _open_managed(p, slug) as (conn, row, _):
         return {"settings": _settings(conn, row.id, _active(conn, row))}
 
 
 @router.put("/{slug}/settings")
 def put_settings(slug: str, body: SettingsIn, p: CurrentPrincipal) -> dict:
     """Nur die genannten Schlüssel ändern sich."""
-    with _open(p, slug) as (conn, row):
+    with _open_managed(p, slug) as (conn, row, _):
         m = _active(conn, row)
         kinds = {s.key: s for s in m.settings}
         for key, v in body.values.items():
@@ -911,7 +960,8 @@ def put_settings(slug: str, body: SettingsIn, p: CurrentPrincipal) -> dict:
 
 @router.get("")
 def overview(p: CurrentPrincipal) -> dict:
-    with admin_tx(p) as conn:
+    """Vereins-Admins sehen alle, Betreuer ihre. `all`: darf auch neue hochladen"""
+    with _manage_tx(p) as (conn, full):
         rows = conn.execute(text("""
             SELECT p.*, a.name AS account_name, a.events_blocked_at, pv.version AS previous,
               (SELECT count(*) FROM event_source s WHERE s.account_id = a.id AND s.withdrawn_at IS NULL) AS own_events,
@@ -930,11 +980,52 @@ def overview(p: CurrentPrincipal) -> dict:
             ORDER BY lower(a.name)"""), {"del": sorted(webhooks.DELETIONS)}).all()
         roles = _roles_of(conn, [r.id for r in rows])
         plugins = [_out(conn, r, roles.get(r.id, {})) for r in rows if r.status != "removing"]
-    return {"plugins": plugins,
+        rights: dict = {"admin": full, "all": full or conn.execute(text("SELECT cf_manages_plugins()")).scalar_one()}
+        if full:
+            rights["managers"] = _managers(conn, access.PLUGINS_MANAGE)
+            for x in plugins:
+                x["managers"] = _managers(conn, access.PLUGIN_MANAGE, UUID(x["id"]))
+    return {**rights, "plugins": plugins,
             "removing": [{"id": str(r.id), "name": r.account_name, "since": _iso(r.updated_at)}
                          for r in rows if r.status == "removing"],
             "scopes": _scope_texts(), "events": _event_texts(),
             "own_hosts": sorted(own_hosts(settings.public_url, settings.sync_url))}
+
+
+def _access_of(conn: Connection, r) -> Access:
+    """Vor der ersten Freigabe gilt als Vorschlag „Alle“, auch wenn ein Betreuer das Plugin hochgeladen hat."""
+    found = access.read(conn, access.PLUGIN, r.id)
+    return access.EVERYONE if r.active_version is None and found == access.NOBODY else found
+
+
+def _managers(conn: Connection, target: str, plugin: UUID | None = None) -> dict:
+    return access.read(conn, target, plugin).model_dump(mode="json", include={"club_roles", "member_ids"})
+
+
+class ManagersIn(BaseModel):
+    """Vereinsrollen und Personen, die Plugins betreuen; Gruppen nicht, denn dort nehmen andere Leute auf"""
+
+    model_config = ConfigDict(extra="forbid")
+    club_roles: list[UUID] = Field(max_length=50)
+    member_ids: list[UUID] = Field(max_length=200)
+
+    def access(self) -> Access:
+        return access.NOBODY.model_copy(update={"club_roles": self.club_roles, "member_ids": self.member_ids})
+
+
+@router.put("/managers")
+def set_managers(body: ManagersIn, p: CurrentPrincipal) -> dict:
+    """Wer alle Plugins betreut und neue hochlädt"""
+    with admin_tx(p) as conn:
+        access.write(conn, p.member_id, access.PLUGINS_MANAGE, body.access())
+        return _managers(conn, access.PLUGINS_MANAGE)
+
+
+@router.put("/{slug}/managers")
+def set_plugin_managers(slug: str, body: ManagersIn, p: CurrentPrincipal) -> dict:
+    with _open(p, slug) as (conn, row):
+        access.write(conn, p.member_id, access.PLUGIN_MANAGE, body.access(), row.id)
+        return _managers(conn, access.PLUGIN_MANAGE, row.id)
 
 
 def _container(slug: str, m: Manifest | None) -> str | None:
@@ -953,6 +1044,7 @@ def _out(conn: Connection, r, roles: dict) -> dict:
     service = active is not None and active.service is not None
     return {
         "id": str(r.id), "slug": r.slug, "name": m.name.model_dump(exclude_none=True), "status": r.status,
+        "disabled_by_admin": r.disabled_by_admin,
         "version": active.version if active else None, "previous_version": r.previous,
         "manifest": _public(active) if active else None,
         "pending": {"version": pending.version, "manifest": _public(pending),
@@ -969,7 +1061,7 @@ def _out(conn: Connection, r, roles: dict) -> dict:
         if active and active.update_url else None,
         "roles": roles, "group_ids": [str(g) for g in r.group_ids],
         "groups_bound": r.groups_bound, "private_group": r.private_group and str(r.private_group),
-        "access": access.read(conn, access.PLUGIN, r.id).model_dump(mode="json"),
+        "access": _access_of(conn, r).model_dump(mode="json"),
         "settings_missing": [s["key"] for s in _settings(conn, r.id, active) if s.get("required") and not s["set"]]
         if active else [],
         "token": {"expires_at": _iso(r.token_expires_at), "last_used_at": _iso(r.token_used_at),

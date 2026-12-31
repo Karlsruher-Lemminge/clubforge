@@ -19,6 +19,7 @@ import { useClubs } from '../clubs/context';
 import { useConnected } from '../connection';
 import { useAllTerms, useModules } from '../club-config';
 import { useI18n } from '../i18n';
+import { useManagesPlugins } from '../plugins-off';
 import { useIsClubAdmin, useUnreadNotifications, useUnreadTotal } from '../data';
 import { holdUpdate, setAppBadge } from '../pwa';
 import { useSession } from '../session';
@@ -28,7 +29,7 @@ import { Logo, LogoTile } from './brand';
 import { ClubLinks } from './club-links';
 import { ClubSwitcher } from './club-switcher';
 import { NoticeBanners, useMaintenance } from './banners';
-import { Bell, Building, CalendarDays, ChevronDown, Contact, House, type IconType, Info, LogOut, MessageCircle, Search, Settings, User, Users, WifiOff, X } from './icons';
+import { Bell, Building, CalendarDays, ChevronDown, Contact, House, type IconType, Info, LogOut, MessageCircle, Plug, Search, Settings, User, Users, WifiOff, X } from './icons';
 import { SidebarApps } from './extensions';
 import { FAMILY, FS } from './fonts';
 import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, HeaderSearch, HeaderSync, IconButton, KeyboardRoom, Text } from './kit';
@@ -42,7 +43,7 @@ import { CARD_RADIUS, focusRing, INPUT_RADIUS, navBg, RADIUS, type Theme, useThe
 import { useToastSpace } from './toast-space';
 
 interface NavItem {
-  href: '/' | '/calendar' | '/chats' | '/club' | '/groups' | '/members' | '/profile' | '/admin';
+  href: '/' | '/calendar' | '/chats' | '/club' | '/groups' | '/members' | '/profile' | '/admin' | '/admin/plugins';
   label: string;
   icon: IconType;
   /** Fest, nicht aus dem Label abgeleitet: E2E-Tests und Lesezeichen hängen daran. */
@@ -62,6 +63,7 @@ const PROFILE: NavItem = { href: '/profile', label: 'Profil', icon: User, testID
 const SEARCH = { href: '/search' as const, label: 'Suche', icon: Search, testID: 'nav-suche', match: (p: string) => p.startsWith('/search') };
 const BELL = { href: '/notifications' as const, label: 'Benachrichtigungen', icon: Bell, testID: 'nav-glocke', match: (p: string) => p.startsWith('/notifications') };
 /** Verwaltung (F-ADM): nur Vereins-Admins, in der Seitenleiste; am Handy über „Verein“ */
+const PLUGINS: NavItem = { href: '/admin/plugins', label: 'Plugins betreuen', icon: Plug, testID: 'nav-plugins', match: (p) => p.startsWith('/admin/plugins') };
 const ADMIN: NavItem = { href: '/admin', label: 'Verwaltung', icon: Settings, testID: 'nav-admin', match: (p) => p.startsWith('/admin') };
 
 /** Hier darf die Karte „Neue Version“ stehen; auf anderen Seiten läge sie über Knöpfen und Eingaben */
@@ -108,6 +110,7 @@ function Frame({ children }: { children: ReactNode }) {
   const terms = useAllTerms();
   const modules = useModules();
   const admin = useIsClubAdmin();
+  const manages = useManagesPlugins();
 
   // Begriffe des Vereins für Gruppen und Mitglieder; ohne Verzeichnis (Modul aus) kein Eintrag dafür
   const main: (NavItem | typeof SEARCH | typeof BELL)[] = [
@@ -119,7 +122,7 @@ function Frame({ children }: { children: ReactNode }) {
     { ...SEARCH, label: tr('nav.search') },
     { ...BELL, label: tr('nav.notifications') },
   ];
-  const own: NavItem[] = [...(admin ? [{ ...ADMIN, label: tr('nav.admin') }] : []), { ...PROFILE, label: tr('nav.me') }];
+  const own: NavItem[] = [...(admin ? [{ ...ADMIN, label: tr('nav.admin') }] : manages ? [{ ...PLUGINS, label: tr('admin.plugins.manage') }] : []), { ...PROFILE, label: tr('nav.me') }];
   const side = (e: (typeof main)[number]) => (
     <SideItem key={e.testID} item={e} active={e.match(path)} t={t} count={e.testID === 'nav-chats' ? unread : e.testID === 'nav-glocke' ? bell : 0} />
   );
@@ -147,7 +150,7 @@ function Frame({ children }: { children: ReactNode }) {
           <SideScroll t={t}>
             <View accessibilityRole="menu" style={{ gap: 2, paddingHorizontal: 12 }}>
               {main.map(side)}
-              {modules.integrations ? <SidebarApps /> : null}
+              <SidebarApps />
               <View style={{ height: 10 }} />
               {own.map(side)}
             </View>

@@ -16,8 +16,8 @@ werden beim nächsten Abgleich überschrieben.
 | Termin einer Gruppe „auf Anfrage“ oder einer privaten Gruppe | **nie** |
 | privater Termin | **nie** |
 
-Übertragen werden Titel (bei Absage mit „ABGESAGT: “ davor), Beginn und Ende mit Zeitzone (ganztägige Termine als
-ganze Tage), Ort, eine gekürzte Beschreibung, ein Link zum Termin in der App und der Hinweis:
+Übertragen werden Titel (bei Absage mit „ABGESAGT: “ davor, dazu der Grund der Absage), Beginn und
+Ende mit Zeitzone (ganztägige Termine als ganze Tage), Ort, eine gekürzte Beschreibung, ein Link zum Termin in der App und der Hinweis:
 
 > Wird automatisch aus der Vereins-App übertragen; Änderungen hier werden beim nächsten Abgleich überschrieben.
 
@@ -100,7 +100,7 @@ aus `deploy/.env`, genau wie die Zugangsschlüssel der Kalender-Abos. Gründe:
   nicht dieselbe Person wie die, die den Server betreibt.
 - Ohne `CF_SECRET_KEY` ist der Schlüssel wertlos, auch in einem Datenbank-Dump. Die Backups sind zusätzlich
   verschlüsselt (siehe [Backups](backups.md)).
-- Die API gibt den Schlüssel nie heraus; das Audit-Log vermerkt Änderungen ohne den Schlüssel.
+- Die API gibt den Schlüssel nie heraus; das Protokoll vermerkt Änderungen ohne den Schlüssel.
 
 Wer `CF_SECRET_KEY` wechselt, muss den Schlüssel danach in der App neu hinterlegen.
 

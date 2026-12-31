@@ -36,7 +36,7 @@ python3 scripts/plugin.py serve mein-plugin
 
 - eine von drei erfundenen Personen (Vereins-Admin, Mitglied mit allen Rollen, Mitglied ohne Rolle), ihre Rollen und ihre Zustimmung,
 - dunkel oder hell, schmal oder breit, Deutsch oder Englisch,
-- freiwillige Rechte, die Beschränkung auf eine Gruppe und Einstellungen mit `page: true`,
+- freiwillige Rechte, die Beschränkung auf eine Gruppe und Einstellungen, die die Seite bekommt (`page: true`) oder die eine Grenze nennt,
 - einen Fehler für den nächsten Aufruf, etwa `offline`, `timeout` oder `conflict`.
 
 Darunter steht jeder Aufruf mit seinem Ergebnis. Bei `invalid_record` nennt die Liste auch das Feld. Änderungen an Dateien und Manifest wirken nach dem Neuladen.
@@ -65,6 +65,9 @@ Die Felder heißen wie bei [`events.list`](#eventslist), Pflicht sind `title`, `
 | `events.list` liefert höchstens 3 Termine je Seite, damit fehlendes Blättern auffällt | höchstens 500 |
 | `sync: true` verhält sich wie der Zugriff über die Brücke | Datensätze liegen auch auf den Geräten |
 | Mit [`private_group`](../konzepte.md#plugin-für-eine-einzelne-gruppe) ist es immer die Gruppe Schwimmen: Ada leitet, Otto gehört dazu, Mia nicht. Verknüpfte Datensätze bekommen einen erfundenen Pfad | die gewählte Gruppe, mit echten Terminen und Zusagen |
+| `documents.put` legt nichts ab: `state` ist immer `off`, `documents.read` liefert ein leeres PDF, den Aufbau von `content` prüft `serve` nur grob | echtes PDF und Ablage im gewählten Ordner |
+| Bilder bleiben, wie sie sind, auch bei `preview` | als WebP, mit kleiner Fassung |
+| Zahlen aus `stats.series` und `stats.commitments` sind erfunden | aus den Zu- und Absagen des Vereins |
 | Freigabe für einzelne Personen, private Gruppen und Updates fehlen | siehe [Konzepte](../konzepte.md) |
 | Das Manifest prüft nur `--quick` | voller Prüfer |
 
@@ -135,6 +138,7 @@ Diese kennt das SDK schon, der Host antwortet aber mit `unavailable` (noch nicht
 ## `context.get`
 
 Sagt der Seite, in welcher Umgebung sie läuft: Sprache, Farben, Einstellungen. Rufe es als Erstes auf.
+Bei `identity: none` kommen nur `plugin`, `locale`, `theme` und `settings`: Schon `page` oder `target` könnten verraten, wer schreibt.
 
 <!-- erzeugt: methode context.get -->
 Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
@@ -178,7 +182,7 @@ weiß die Seite, was „meins“ ist.
 Das Token gilt fünf Minuten. Hole es vor jeder Anfrage an den Dienst neu, statt es aufzuheben; nach der Zustimmung kommt es ohne Dialog.
 
 <!-- erzeugt: methode identity.token -->
-Recht: keines. Bei `identity: none`: nein. Dialog der App: ja, der Aufruf wartet ohne Frist.
+Recht: keines. Bei `identity: none`: nein. Dialog der App: beim ersten Mal, dann wartet der Aufruf bis zu 10 Minuten, sonst 15 Sekunden; danach kommt `timeout`.
 
 **Parameter**: keine, übergib `{}`.
 
@@ -190,7 +194,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: ja, der Aufruf wartet
 | `expires_at` | ja | Zeitpunkt mit Zeitzone | Ablauf |
 <!-- Ende erzeugt -->
 
-Besondere Fehler: `consent_denied` (Nein; bis zum Neuladen fragt die App nicht wieder), `busy` (ein Dialog ist schon offen).
+Besondere Fehler: `consent_denied` (Nein; bis zum Neuladen fragt die App nicht wieder), `busy` (ein Dialog ist schon offen), `timeout`.
 
 ```js
 const { token } = await bridge.call('identity.token', {});
@@ -270,7 +274,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `records[].files[].size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
 | `records[].files[].width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
 | `records[].files[].height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
-| `records[].name` | nein | Text, höchstens 200 Zeichen | Name |
+| `records[].name` | nein | Text, höchstens 200 Zeichen | Wer eingetragen ist; nur in Sammlungen mit `link.kind` = `signup` |
 | `records[].event` | nein | Objekt | Termin zur Veranstaltung, sobald ihr Tag feststeht; nur mit `link.kind` = `event` |
 | `records[].event.path` | ja | Text, höchstens 200 Zeichen | Für `ui.navigate` |
 | `records[].event.cancelled` | ja | `true` \| `false` | Der Termin ist abgesagt |
@@ -325,7 +329,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `files[].size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
 | `files[].width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
 | `files[].height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
-| `name` | nein | Text, höchstens 200 Zeichen | Name |
+| `name` | nein | Text, höchstens 200 Zeichen | Wer eingetragen ist; nur in Sammlungen mit `link.kind` = `signup` |
 | `event` | nein | Objekt | Termin zur Veranstaltung, sobald ihr Tag feststeht; nur mit `link.kind` = `event` |
 | `event.path` | ja | Text, höchstens 200 Zeichen | Für `ui.navigate` |
 | `event.cancelled` | ja | `true` \| `false` | Der Termin ist abgesagt |
@@ -398,11 +402,14 @@ Besondere Fehler:
 | Code | Bedeutung |
 |---|---|
 | `conflict` | inzwischen geändert: neu lesen, zusammenführen, noch einmal speichern |
-| `consent_required` | „an mir selbst“ ohne Zustimmung |
+| `consent_required` | „an mir selbst“ ohne Zustimmung, oder die Sammlung hat eine Grenze mit `author: true` |
 | `forbidden` | die Person darf hier nicht schreiben |
 | `quota_exceeded` | [Speichergrenze](grenzwerte.md) erreicht |
 | `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): mit demselben `key` wiederholen |
 | `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
+| `rejected`, `invalid_owner` | diesen Besitzer gibt es nicht, oder er ist hier nicht erlaubt |
+| `rejected`, `unknown_person` | ein [Personenfeld](sammlungen.md#schema) nennt eine Kennung, die das Plugin nicht kennt |
+| `rejected`, `unknown_event`, `invalid_period` | nur bei [verknüpften Sammlungen](sammlungen.md#verknüpfte-sammlungen): Veranstaltung weg, oder Tag und Uhrzeit passen nicht zusammen |
 | `rejected`, `unknown_file` | eine [Datei](sammlungen.md#dateien) ist abgelaufen, hängt an einem anderen Datensatz oder jemand anders hat sie hochgeladen. Gespeichert ist nichts |
 | `rejected`, `limit_reached` | eine [Grenze](sammlungen.md#wenn-nichts-mehr-frei-ist) der Sammlung ist erreicht; `details.limit` nennt sie |
 | `rejected`, `record_id_taken` | bei einer Wiederholung ohne Zustimmung oder ohne Leserecht: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
@@ -438,7 +445,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 **Ergebnis**: `{}`.
 <!-- Ende erzeugt -->
 
-Besondere Fehler: `not_found`, `forbidden`, `conflict`.
+Besondere Fehler: `not_found`, `forbidden`, `conflict`; `rejected` mit `decline_closed` bei einer [Eintragung](sammlungen.md#eintragung) nach der Frist, `details.days` nennt ihre Tage (ab 0.9.2).
 
 ```js
 await bridge.call('records.delete', { collection: 'antworten', id: '01990000-0000-7000-8000-000000000001' });
@@ -659,7 +666,7 @@ Recht: `members:checks`. Bei `identity: none`: nein. Dialog der App: nein.
 | Feld | Immer da | Wert | Bedeutung |
 | --- | --- | --- | --- |
 | `people` | ja | Liste, höchstens 200 | Je Kennung ein Eintrag, in der gefragten Reihenfolge |
-| `people[].person` | ja | UUID | Kennung; `null`, solange die gefundene Person nicht zugestimmt hat |
+| `people[].person` | ja | UUID | Die gefragte Kennung |
 | `people[].fits` | ja | Liste aus Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$`, höchstens 5 | `id` der erfüllten Bedingungen |
 | `people[].fails` | ja | Liste aus Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$`, höchstens 5 | `id` der nicht erfüllten; was in keiner Liste steht, ist unbekannt |
 <!-- Ende erzeugt -->
@@ -891,7 +898,7 @@ Recht: `documents:write`. Bei `identity: none`: nein. Dialog der App: nein.
 | `state` | ja | `off` \| `none` \| `waiting` \| `stored` \| `failed` | `off`: wird nicht abgelegt, `none`: noch nichts übergeben, `waiting`: Ablage steht aus, `stored`: abgelegt, `failed`: gescheitert, clubforge versucht es weiter |
 | `changed_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Letzte Änderung |
 | `stored_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Zuletzt abgelegt |
-| `url` | ja | Text, höchstens 500 Zeichen oder `null` | Vollständige Adresse mit `https` |
+| `url` | ja | Text, höchstens 500 Zeichen oder `null` | Link zur Datei im Speicher des Vereins |
 | `folder` | ja | Text, höchstens 300 Zeichen oder `null` | Name des Ordners |
 | `access` | ja | Objekt oder `null` | Wer den Ordner öffnen kann; `null`: unbekannt |
 | `access.anyone` | ja | `true` \| `false` | Alle mit dem Link |
@@ -908,11 +915,13 @@ const { state, url } = await bridge.call('documents.put', {
 ```
 
 - **Schick immer das Ganze,** nach jeder Änderung und beim Öffnen der Seite. Unverändert geschieht nichts.
+- **Abgelegt wird zehn Minuten nach der letzten Änderung,** spätestens nach einer Stunde, mit `final: true` sofort. Scheitert es, versucht clubforge es nach fünf Minuten wieder, danach in wachsenden Abständen bis zu sechs Stunden.
+- **`off` heißt:** Das Modul Google Drive ist aus, oder der Admin hat kein Konto verbunden oder keinen Ordner gewählt. `url`, `folder` und `access` sind dann `null`. [`documents.read`](#documentsread) geht trotzdem.
 - **Den Ordner bestimmt nie das Plugin.** Es erfährt seinen Namen, den Link und wer ihn öffnen kann, aber keine Adressen.
 - Mitglieder nennst du als `{ person }` mit der Kennung aus deinem Plugin, den Namen setzt clubforge ein. Aufbau und Grenzen: [Plan als PDF ablegen](../rezepte/plan-als-pdf.md).
 - Ältere clubforge kennen die Methode nicht (`unknown_method`) und lehnen ein Manifest mit `documents` ab. Setze `min_clubforge` auf `0.9.2`.
 
-Besondere Fehler: `not_found`, wenn die Art nicht unter `documents` steht; `forbidden`, wenn die Person sie nicht schreiben darf; `rejected` mit `document_too_large` und `too_many_documents`.
+Besondere Fehler: `not_found`, wenn die Art nicht unter `documents` steht; `forbidden`, wenn die Person sie nicht schreiben darf; `rejected` mit `document_too_large` (über 300.000 Bytes als JSON) und `too_many_documents` (über 200 je Plugin).
 
 ## `documents.status`
 
@@ -935,7 +944,7 @@ Recht: `documents:write`. Bei `identity: none`: nein. Dialog der App: nein.
 | `state` | ja | `off` \| `none` \| `waiting` \| `stored` \| `failed` | `off`: wird nicht abgelegt, `none`: noch nichts übergeben, `waiting`: Ablage steht aus, `stored`: abgelegt, `failed`: gescheitert, clubforge versucht es weiter |
 | `changed_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Letzte Änderung |
 | `stored_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Zuletzt abgelegt |
-| `url` | ja | Text, höchstens 500 Zeichen oder `null` | Vollständige Adresse mit `https` |
+| `url` | ja | Text, höchstens 500 Zeichen oder `null` | Link zur Datei im Speicher des Vereins |
 | `folder` | ja | Text, höchstens 300 Zeichen oder `null` | Name des Ordners |
 | `access` | ja | Objekt oder `null` | Wer den Ordner öffnen kann; `null`: unbekannt |
 | `access.anyone` | ja | `true` \| `false` | Alle mit dem Link |
@@ -948,7 +957,7 @@ Recht: `documents:write`. Bei `identity: none`: nein. Dialog der App: nein.
 const { state, folder } = await bridge.call('documents.status', { kind: 'plan', key: 'plan-2027' });
 ```
 
-Lesen dürfen es die Rollen unter `read` und `write`. `failed` ist kein Grund für eine Meldung an alle: clubforge versucht es weiter, und Vereins-Admins sehen den Grund in der Verwaltung.
+Lesen darf es, wer unter `read` oder `write` steht, sonst kommt `forbidden`. `failed` ist kein Grund für eine Meldung an alle: clubforge versucht es weiter, und Vereins-Admins sehen den Grund in der Verwaltung.
 
 ## `documents.read`
 
@@ -977,7 +986,7 @@ const { data, mime } = await bridge.call('documents.read', { kind: 'plan', key: 
 const address = URL.createObjectURL(new Blob([data], { type: mime }));
 ```
 
-Besondere Fehler: `not_found`, solange noch nichts übergeben wurde.
+Besondere Fehler: `not_found`, solange noch nichts übergeben wurde; `forbidden` wie bei `documents.status`.
 
 ## `ui.toast`
 
@@ -1011,7 +1020,7 @@ Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
-| `path` | ja | Text, 1 bis 200 Zeichen, Pfad | Pfad in der App, etwa `/calendar`; nicht unter `/plugins` und `/api` |
+| `path` | ja | Text, 1 bis 200 Zeichen, Pfad | Pfad in der App, etwa `/calendar`; nicht unter `/plugins`, `/api` und `/join` |
 
 **Ergebnis**: `{}`.
 <!-- Ende erzeugt -->
@@ -1031,7 +1040,7 @@ Diese Adressen gibt es:
 | `/profile`, `/profile/plugins` | eigenes Profil; dort widerruft die Person ihre Zustimmung |
 | `/plugin/<plugin>/<seite>` | Seite eines Plugins, mit `?target=…` für etwas Bestimmtes |
 
-Ob die Person dort etwas sehen darf und das Modul eingeschaltet ist, erfährt deine Seite nicht.
+Ob die Person dort etwas sehen darf und das Modul eingeschaltet ist, erfährt deine Seite nicht. Läuft sie im [Browser des Geräts](../README.md#am-handy), öffnen sich nur Seiten deines Plugins; bei allen anderen sagt ein Hinweis, dass es das nur in der App gibt. Die Antwort ist auch dann `{}`.
 
 ```js
 await bridge.call('ui.navigate', { path: '/plugin/beispiel/auswertung?target=mai' });

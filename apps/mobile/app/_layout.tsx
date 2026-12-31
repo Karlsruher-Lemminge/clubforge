@@ -25,7 +25,7 @@ import { postponeSecondStep, secondStepPostponed } from '../src/second-step-late
 import { SessionProvider, useSession } from '../src/session';
 import { leftSharePage } from '../src/share';
 import { listenForShare } from '../src/share-inbox';
-import { leave } from '../src/ui/back';
+import { leave, useBackKey } from '../src/ui/back';
 import { EdgeBack } from '../src/ui/edge-back';
 import { ConnectClubScreen } from '../src/ui/connect-club';
 import { CrashBoundary } from '../src/ui/crash';
@@ -61,6 +61,13 @@ function ShareListener() {
   const path = usePathname();
   useEffect(() => listenForShare((id) => leave(() => router.navigate(`${SHARE_PATH}?id=${id}` as never))), []);
   useEffect(() => leftSharePage(path), [path]);
+  return null;
+}
+
+const hasHistory = () => router.canGoBack();
+
+function BackKey() {
+  useBackKey(hasHistory);
   return null;
 }
 
@@ -141,6 +148,7 @@ function Gate() {
           <DesktopSession />
           <PushNavigation />
           <ShareListener />
+          <BackKey />
           <SplitFrame lists={SPLIT_LISTS}>
             <EdgeBack>
               <Slot />

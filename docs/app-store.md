@@ -37,17 +37,17 @@ Vereins liegen und nicht beim Herausgeber, ändert daran nichts.
 | `PhysicalAddress` | Physical Address | Adresse im Profil (nur, wenn der Verein sie anbietet), selbst eingetragen oder aus der Mitgliederverwaltung |
 | `OtherUserContactInfo` | Other User Contact Info | Strava- und Instagram-Profil (freiwillig) |
 | `EmailsOrTextMessages` | Emails or Text Messages | Nachrichten in Chats und Direktnachrichten |
-| `PhotosorVideos` | Photos or Videos | Profilbild, Bilder an Nachrichten und Terminen |
+| `PhotosorVideos` | Photos or Videos | Profilbild, Bilder an Nachrichten, Terminen und Neuigkeiten, Videos im Chat (Modul, standardmäßig aus) |
 | `OtherUserContent` | Other User Content | Termine, Zusagen, Kommentare, Umfragen, Dokumente, GPX-Strecken, Text „Über mich“ |
 | `PreciseLocation` | Precise Location | Live-Standort im Chat, nur während die Person teilt und die App offen ist (Modul, standardmäßig aus); nur der letzte Punkt, auf rund 11 m gerundet |
 | `CustomerSupport` | Customer Support | „Fehler melden“, Meldungen an die Moderation |
-| `SearchHistory` | Search History | Suchbegriffe stehen mit der IP-Adresse im Zugriffslog des Servers (rund 14 Tage) |
+| `SearchHistory` | Search History | Suchbegriffe stehen mit der IP-Adresse im Zugriffslog des Servers (keine feste Frist, die letzten 50 MB je Dienst) |
 | `UserID` | User ID | Mitglieds-ID, Kennung beim Anmeldedienst |
 | `DeviceID` | Device ID | Gerätetoken für Mitteilungen (Push-Token) |
 | `ProductInteraction` | Product Interaction | Lesestand von Nachrichten, letzte Nutzung der Sitzung |
 | `CrashData` | Crash Data | Absturz-Eintrag in einem Fehlerbericht, nur wenn die Person ihn sendet |
 | `OtherDiagnosticData` | Other Diagnostic Data | App-Version und Betriebssystem je Sitzung, technische Angaben im Fehlerbericht |
-| `OtherDataTypes` | Other Data Types | Geburtstag und Wohnort im Profil (freiwillig) |
+| `OtherDataTypes` | Other Data Types | Geburtstag, Wohnort und eigene Profilfelder des Vereins (freiwillig) |
 
 **Nicht** anzugeben: Standort im Hintergrund (gibt es nicht; eine hochgeladene Strecke ist ein Inhalt der Person und trägt keine
 Zeiten mehr), Kalender (die App liest ihn nicht; einen Termin trägt die Person im Dialog des Systems selbst ein, nur iOS 16 fragt

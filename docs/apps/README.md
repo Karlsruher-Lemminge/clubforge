@@ -14,7 +14,7 @@ Was der Verein einstellt, steht in [Apps verwalten](../betrieb/apps.md). Zwei vo
 
 1. **Modul einschalten.** Ein Vereins-Admin schaltet unter Verwaltung › Module „Apps“ ein.
 2. **App eintragen** unter Verwaltung › Apps. Zum Entwickeln gehen auch Adressen wie `http://localhost:8000/…`, sonst nur
-   `https://`.
+   `https://`. Jede Adresse braucht einen Pfad, mindestens `/`; die Abmeldeadresse muss immer im Internet erreichbar sein.
 
    | Feld | Beispiel |
    |---|---|
@@ -68,9 +68,9 @@ Die Rückleitung muss **zeichengleich** mit der eingetragenen sein, auch beim Sc
 | `sid` | Kennung dieser Anmeldung, für die Abmeldung | immer, im ID-Token |
 | `auth_time` | wann die Person sich zuletzt wirklich angemeldet hat | immer, im ID-Token |
 | `name` | Name wie im Verein angezeigt | eingeschaltet und Scope `profile` |
-| `email`, `email_verified` | bestätigte Adresse, die keine andere aktive Person nutzt | eingeschaltet und Scope `email` |
+| `email`, `email_verified` | bestätigte Adresse, die keine andere aktive Person nutzt. Lässt der Verein „Auch unbestätigte Adressen“ zu, kann `email_verified` `false` sein | eingeschaltet und Scope `email` |
 | `roles` | Liste der Rollen in **deiner** App, z. B. `["kasse"]` | eingeschaltet |
-| `groups` | IDs der Gruppen, ohne private und archivierte | eingeschaltet |
+| `groups` | IDs der Gruppen, ohne private, archivierte und „Alle Mitglieder“ | eingeschaltet |
 | `external_id` | Kennung aus der Mitgliederverwaltung | eingeschaltet |
 
 - **Erkenne Personen an `sub`**, nie an Name oder E-Mail. Familien teilen sich Adressen, Namen ändern sich, und jede Angabe
@@ -91,7 +91,8 @@ im Trainingsplan zeigen. Dafür müssen zwei zustimmen:
 
 1. **Der Verein** legt unter Verwaltung › Apps fest, was die App höchstens darf. Standard ist nichts. Außerdem muss das Modul
    „Zugriff für Programme“ eingeschaltet sein.
-2. **Die Person** erlaubt es bei der Anmeldung auf einer eigenen Seite. Sie kann sich auch nur anmelden, ohne etwas zu erlauben.
+2. **Die Person** erlaubt es bei der Anmeldung auf einer eigenen Seite. Ist ihre Anmeldung bei clubforge älter als 10 Minuten, meldet sie
+   sich dafür neu an. Sie kann sich auch nur anmelden, ohne etwas zu erlauben.
 
 | Scope | Damit geht |
 |---|---|
@@ -121,12 +122,14 @@ curl https://verein.example.org/api/v1/oidc/token -u "$CLIENT_ID:$CLIENT_SECRET"
 - Jedes Erneuerungstoken gilt **einmal**. Speichere das neue, bevor du weiterarbeitest, und erneuere nie zweimal gleichzeitig: Ein
   zweiter Gebrauch gilt als Diebstahl und beendet den Zugriff. Nur wenn die Antwort verloren ging, darfst du es binnen
   30 Sekunden ein einziges Mal wiederholen, solange vom neuen Paar nichts benutzt ist.
+- `503 temporarily_unavailable` heißt: Der Verein hat ein Modul ausgeschaltet, der Zugriff ruht nur. Behalte das Token und warte
+  `Retry-After` ab.
 - `invalid_grant` heißt: Der Zugriff ist vorbei. Schicke die Person neu zur Anmeldung.
 - Bewahre beide Token nur auf deinem Server auf, nie im Browser.
 - `userinfo` nimmt nur das erste Zugangstoken, und nur 5 Minuten lang.
 
 **Wann der Zugriff endet:** wenn die Person ihn unter Ich › Apps beendet, sich bei clubforge oder über deine App abmeldet, austritt oder
-die Freigabe verliert, wenn der Verein der App ein Recht nimmt, und in jedem Fall 30 Tage nach der Anmeldung. Für Abläufe, die
+die Freigabe verliert, wenn der Verein der App ein Recht nimmt oder sie ausschaltet, und in jedem Fall 30 Tage nach der Anmeldung. Für Abläufe, die
 ohne angemeldete Person weiterlaufen, etwa einen Abgleich in der Nacht, nimm ein [Dienstkonto](../api/anmeldung.md#dienstkonto-und-token).
 
 ## Sitzungen und Abmelden
@@ -136,7 +139,7 @@ Nach der Anmeldung führt deine App ihre eigene Sitzung. Zwei Dinge sind wichtig
 1. **Höchstens 12 Stunden.** Danach schickst du die Person wieder zu `/login`. Ist sie bei clubforge noch angemeldet, merkt
    sie davon nichts.
 2. **Abmeldeadresse einbauen** (Back-Channel Logout). clubforge meldet dort innerhalb von Sekunden, wenn eine Anmeldung nicht
-   mehr gilt: Austritt, App-Sperre, gelöschtes Konto, Freigabe oder Rolle entzogen, bei clubforge abgemeldet. Ohne sie bleibt
+   mehr gilt: Austritt, App-Sperre, gelöschtes Konto, Freigabe oder Rolle entzogen, App ausgeschaltet, bei clubforge abgemeldet. Ohne sie bleibt
    jemand nach dem Austritt in deiner App, bis die Sitzung endet.
 
 **Rechte in deiner App:** Benutze dafür die Rollen der App (`roles`), nicht `groups`. Verliert jemand eine Rolle
@@ -192,7 +195,7 @@ aufbewahren musst, bei Belegen etwa die gesetzliche Frist.
 | `consent_required`, `login_required` bei `prompt=none` | die Person muss erst sichtbar durch die Anmeldung |
 | Name fehlt | Angabe nicht eingeschaltet oder Scope `profile` fehlt |
 | E-Mail fehlt | nicht bestätigt oder von mehreren Personen genutzt |
-| `404` bei der Discovery | das Modul „Apps“ ist aus |
+| `404` bei der Discovery, `503 temporarily_unavailable` an `token` und `userinfo` | das Modul „Apps“ ist aus, beim Erneuern auch „Zugriff für Programme“ |
 
 ## Grenzen
 

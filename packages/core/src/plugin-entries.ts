@@ -27,6 +27,9 @@ export interface PluginEntry {
   icon: PluginIcon | null;
   /** Bei einer Seite `kind: link`: öffnet außerhalb der App */
   url: string | null;
+  /** Untertitel aus dem Manifest und die Rollen, für die der Eintrag da ist; fehlt in Auszügen von vor 0.9.3 */
+  hint?: ManifestText | null;
+  forRoles?: ManifestText[];
   /** Führt zu den Einsendungen aus öffentlichen Formularen, `page` ist dann leer */
   submissions?: true;
 }
@@ -124,7 +127,7 @@ export function pluginEntries(answer: unknown): PluginEntries {
       const known = page && pages.get(page);
       if (page && known && MENU.includes(s.slot as string) && !placed.has(page)) {
         placed.add(page);
-        out.entries.push({ slug, name, page, ...known, icon: icon(s.icon) });
+        out.entries.push({ slug, name, page, ...known, icon: icon(s.icon), hint: text(s.hint), forRoles: list(s.for_roles).flatMap((r) => text(r) ?? []) });
       }
       const slot = BLOCK_SLOTS.find((x) => x === s.slot);
       const fixed = slot && card(s.block, slot);

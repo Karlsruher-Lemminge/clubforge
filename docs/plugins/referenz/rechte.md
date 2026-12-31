@@ -71,6 +71,8 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `identity:name` | – | – | `name` |
 | `identity:roles` | – | – | `roles`, `groups` |
 
+`members:checks` braucht außerdem `checks` im Manifest, `documents:write` braucht `documents`, und ein Recht `stats:…` braucht bei einem Web-Paket [`stats.visible_to`](manifest.md#stats).
+
 Wie eine Seite Namen zeigt, steht im Rezept [Namen anzeigen](../rezepte/namen-anzeigen.md).
 
 Was ins Plugin-Token kommt, erfährt nur dein Dienst sicher: Die Seite kann das Token lesen, aber nur der Dienst prüft die Unterschrift. Jede dieser Angaben nennt der Dialog, dem die Person zustimmt.

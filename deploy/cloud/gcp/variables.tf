@@ -64,7 +64,7 @@ variable "ssh_allowed_cidrs" {
 }
 
 variable "machine_type" {
-  description = "Maschinentyp. e2-medium (2 vCPU geteilt, 4 GB) ist der Standard. e2-small (2 GB) reicht für den Bau der Web-App nur mit Swap und ist nicht empfohlen."
+  description = "Maschinentyp. e2-medium (2 vCPU geteilt, 4 GB) ist der Standard. e2-small hat nur 2 GB und reicht für den Betrieb nicht."
   type        = string
   default     = "e2-medium"
 }
@@ -98,7 +98,7 @@ variable "clubforge_image" {
 }
 
 variable "install_url" {
-  description = "Adresse des Installationsskripts. Es kommt von der Projektwebseite, nicht aus dem (privaten) Git-Repository."
+  description = "Adresse des Installationsskripts. Es kommt von der Projektwebseite, nicht aus dem Git-Repository."
   type        = string
   default     = "https://karlsruher-lemminge.github.io/clubforge-site/install.sh"
 }

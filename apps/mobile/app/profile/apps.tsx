@@ -2,17 +2,17 @@
  * Apps des Vereins, bei denen man sich mit clubforge anmeldet (Server `clubforge/oidc`): was für die Person freigegeben ist
  * und was die App über sie erfährt. Geöffnet wird im Browser, dort ist man angemeldet. Nur online.
  */
-import type { MyApp } from '@clubforge/core';
+import { MY_APPS, type MyApp, storeMyApps } from '@clubforge/core';
+import type { AbstractPowerSyncDatabase } from '@powersync/common';
+import { usePowerSync } from '@powersync/react';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { APP_ICON } from '../../src/ui/app-icons';
 import { openLink } from '../../src/ui/club-links';
-import { MenuItems, useMenuItems } from '../../src/ui/extensions';
 import { FS } from '../../src/ui/fonts';
 import { AppWindow } from '../../src/ui/icons';
 import { whenText } from '../../src/ui/integrations-admin';
@@ -29,17 +29,17 @@ export default function Apps() {
   const [apps, setApps] = useState<MyApp[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  // Was die Seitenleiste unter „Apps“ zeigt, steht auch hier: Seiten von Plugins und Links aus Integrationen
-  const menu = useMenuItems();
-  const items = useModule('integrations') ? menu.items : [];
+  const db = usePowerSync() as AbstractPowerSyncDatabase;
   const load = useCallback(async () => {
     try {
-      setApps(await auth.apiGet<MyApp[]>('/api/v1/me/apps'));
+      const mine = await auth.apiGet<MyApp[]>(MY_APPS);
+      setApps(mine);
+      await storeMyApps(db, mine); // das Menü soll dasselbe wissen
       setError(null);
     } catch (e) {
       setError(e);
     }
-  }, [auth]);
+  }, [auth, db]);
   const end = async (id: string) => {
     setBusy(true);
     try {
@@ -57,7 +57,7 @@ export default function Apps() {
 
   const muted = { fontSize: FS.sm, color: t.muted, lineHeight: 20 };
   return (
-    <DetailScreen testID="apps" title={tr('apps.title')} subtitle={tr('apps.subtitle')} back="/profile">
+    <DetailScreen testID="apps" title={tr('apps.accountTitle')} subtitle={tr('apps.subtitle')} back="/profile">
       <View style={{ maxWidth: 800, width: '100%', gap: 16 }}>
         {error ? (
           <>
@@ -70,8 +70,7 @@ export default function Apps() {
           </>
         ) : null}
         {!apps && !error ? <Loading /> : null}
-        <MenuItems items={items} />
-        {apps && !apps.length && !items.length && !menu.isLoading ? <EmptyState testID="apps-none" icon={AppWindow} title={tr('apps.none')} /> : null}
+        {apps && !apps.length ? <EmptyState testID="apps-none" icon={AppWindow} title={tr('apps.none')} /> : null}
         {(apps ?? []).map((a) => (
           <Panel key={a.id} testID={`app-${a.id}`}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

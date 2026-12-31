@@ -52,7 +52,8 @@
     "rudel_join_request": "{count} Beitrittsanfragen",
     "deletion_request": "{count} Löschanfragen",
     "sync_conflict": "{count} Hinweise zum Abgleich",
-    "plugin_token_expiring": "{count} Plugin-Zugänge laufen ab"
+    "plugin_token_expiring": "{count} Plugin-Zugänge laufen ab",
+    "plugin_review": "{count} Plugins warten auf Freigabe"
   },
   "task": {
     "report_new": "Meldungen prüfen",
@@ -60,7 +61,8 @@
     "rudel_join_request": "Beitrittsanfragen beantworten",
     "deletion_request": "Löschanfragen bearbeiten",
     "sync_conflict": "Hinweise zum Abgleich prüfen",
-    "plugin_token_expiring": "Plugin-Zugänge laufen ab"
+    "plugin_token_expiring": "Plugin-Zugänge laufen ab",
+    "plugin_review": "Plugins freigeben"
   },
   "level": {
     "title": "Wie viel soll sich melden?",
@@ -191,6 +193,7 @@
   "service_events_blocked": "Programm hat zu viele Termine geändert (Vereins-Admins)",
   "config_backup_failing": "Kopie der Einstellungen gelingt nicht (Vereins-Admins)",
   "plugin_token_expiring": "Zugang eines Plugins läuft ab (Vereins-Admins)",
+  "plugin_review": "Fassung eines Plugins wartet auf Freigabe (Vereins-Admins)",
   "plugin_submission": "Einsendung aus einem öffentlichen Formular, die ich prüfen soll",
   "assistant_connected": "Neuer Assistent oder neue App mit Zugriff",
   "pushHere": {

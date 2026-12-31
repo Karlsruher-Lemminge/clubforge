@@ -1,0 +1,20 @@
+# Ersten Termin mit dem Titel TERMIN über die Suche öffnen; endet auf seiner Seite
+appId: ${APP_ID || "org.clubforge.app"}
+---
+- runFlow: {file: oeffnen.yaml, env: {LINK: "org.clubforge.app://search"}}
+- extendedWaitUntil:
+    visible: {id: search-input}
+    timeout: 15000
+- tapOn: {id: search-input}
+- inputText: ${TERMIN}
+- extendedWaitUntil:
+    visible: {id: search-hit}
+    timeout: 20000
+- tapOn: {id: search-hit, index: 0}
+# Tablet quer: Der Treffer steht erst als Vorschau daneben
+- runFlow:
+    when: {visible: {id: search-preview-open}}
+    commands: [{tapOn: {id: search-preview-open}}]
+- extendedWaitUntil:
+    visible: {id: occurrence}
+    timeout: 15000

@@ -1,4 +1,7 @@
 {
+  "Ein Vereins-Admin hat dieses Plugin abgeschaltet. Nur Vereins-Admins schalten es wieder ein": "A club admin turned this plugin off. Only club admins can turn it back on",
+  "Dieses Plugin darfst du nicht verwalten": "You are not allowed to manage this plugin",
+  "Plugins betreuen nur Vereinsrollen und einzelne Personen": "Only club roles and individual people can manage plugins",
   "Diese Vereinsrolle hat schon eine Google-Gruppe": "This club role already has a Google group",
   "Der Schlüssel lässt sich nicht lesen. Bitte neu hinterlegen.": "The key cannot be read. Please add it again.",
   "Diese Vereinsrolle kommt aus einer Google-Gruppe des Vereins. Ändern lässt sie sich nur dort.": "This club role comes from one of the club's Google groups. It can only be changed there.",
@@ -397,6 +400,7 @@
   "Dieses Ereignis gibt es nicht": "This event type does not exist",
   "Offline verfügbar geht nur mit read: viewers": "Offline availability requires read: viewers",
   "Diese Stelle nimmt einen Block auf (block)": "This slot takes a block (block)",
+  "Einen Untertitel (hint) hat nur ein Eintrag mit Seite": "Only an entry with a page has a subtitle (hint)",
   "Diesen Block gibt es im Manifest nicht": "This block does not exist in the manifest",
   "Dieses Feld steht nicht im Schema der Sammlung": "This field is not in the collection's schema",
   "Der eigene Namespace braucht kein Recht, ein fremder ist nicht erlaubt": "Your own namespace needs no permission, another one is not allowed",

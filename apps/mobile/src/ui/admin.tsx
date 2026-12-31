@@ -377,6 +377,7 @@ export function AdminPage({
   action,
   actions,
   back = '/admin',
+  also = false,
   children,
 }: {
   testID: string;
@@ -387,6 +388,8 @@ export function AdminPage({
   actions?: ReactNode;
   /** Seite darüber, wenn es kein Zurück gibt */
   back?: string;
+  /** Darf die Seite auch ohne Vereins-Admin-Recht öffnen; die übrige Verwaltung bleibt verborgen */
+  also?: boolean;
   children: ReactNode;
 }) {
   const t = useTheme();
@@ -407,15 +410,15 @@ export function AdminPage({
     </View>
   );
   return (
-    <DetailScreen testID={testID} title={title} subtitle={subtitle} back={back} actions={admin ? actions : undefined}>
+    <DetailScreen testID={testID} title={title} subtitle={subtitle} back={admin || !also ? back : '/club'} actions={admin ? actions : undefined}>
       {admin === null ? (
         <Skeleton />
-      ) : !admin ? (
+      ) : !admin && !also ? (
         <EmptyState icon={Lock}>{tr('admin.adminsOnly')}</EmptyState>
       ) : (
         // Schmal und breit derselbe Baum, sonst verlöre das Drehen des iPads die Eingaben
         <View style={{ flexDirection: 'row', gap: 28, alignItems: 'flex-start' }}>
-          {wide ? <AdminNav /> : null}
+          {wide && admin ? <AdminNav /> : null}
           {body}
         </View>
       )}

@@ -12,8 +12,8 @@
 | **Speicher für Backups** | Optional: S3-kompatibler Objektspeicher (Hetzner, AWS, Google) für Kopien außerhalb des Servers. Ohne ihn liegen Backups nur auf dem Server selbst. |
 | **Object Storage für Anhänge** | Optional: S3-kompatibler Speicher (Hetzner, AWS, Google) für Fotos, Dokumente und GPX-Strecken. Ohne ihn läuft alles, nur ohne Anhänge. Eigener Bucket, getrennt von den Backups. Siehe [Anhänge](anhaenge.md). |
 | **Platz für Karten** | Optional: Die Kartenkacheln der Region liegen auf dem Server (etwa 1 GB für Baden-Württemberg, 7,4 GB für Deutschland). Ohne sie zeigt die App Strecken als Linie ohne Karte. Siehe [Karten](karten.md). |
-| **Mitgliederverwaltung** | Optional: ein API-Schlüssel für easyVerein oder eine CSV-Datei aus eurer Mitgliederverwaltung. Ohne legt ihr Mitglieder von Hand an. Siehe [Mitgliederquelle](mitgliederquelle.md). |
-| **Google Workspace** | Optional: nur, wenn Termine automatisch in Google-Kalender des Vereins sollen. Siehe [Google-Kalender](google-kalender.md). |
+| **Mitgliederverwaltung** | Optional: ein API-Schlüssel für easyVerein, eine CSV-Datei aus eurer Mitgliederverwaltung oder ein eigener Dienst. Ohne legt ihr Mitglieder von Hand an. Siehe [Mitgliederquelle](mitgliederquelle.md). |
+| **Google Workspace** | Optional: für [Google-Kalender](google-kalender.md), [Google-Gruppen](google-gruppen.md), [Google Drive](google-drive.md) und [Google Meet](videotreffen.md). |
 | **Zugang zur Image-Registry** | Docker Hub (`docker.io/clubforgeapp/clubforge`) oder GHCR (`ghcr.io/karlsruher-lemminge/clubforge`) müssen vom Server erreichbar sein. Die Images sind öffentlich, ein Konto braucht es nicht. |
 | **Passwortmanager** | Für den Backup-Schlüssel und die `.env`, mit Zugriff für **zwei** Personen. |
 | **Zeit** | Etwa 1 Stunde, davon einige Minuten Wartezeit beim ersten Start (Image laden, Zertifikat). |
@@ -28,13 +28,13 @@ hier sind Größenordnungen, keine Zusagen.
 
 | Posten | Richtwert |
 |---|---|
-| **Hetzner Cloud** CAX11 (arm64, 2 vCPU, 4 GB) oder CX22 (x86, 2 vCPU, 4 GB) | ca. 4 bis 6 € im Monat |
+| **Hetzner Cloud** CAX11 (arm64, 2 vCPU, 4 GB) oder CX23 (x86, 2 vCPU, 4 GB) | ca. 7 bis 8 € im Monat |
 | Hetzner: Server-Backups (optional, +20 %) | ca. 1 € im Monat |
-| Hetzner Object Storage für Backup-Kopien (optional) | ab ca. 5 € im Monat (Grundpreis) |
+| Hetzner Object Storage für Backup-Kopien (optional) | ab ca. 8 € im Monat (Grundpreis) |
 | Hetzner Object Storage für Anhänge (optional) | Grundpreis wie oben, Speicher und Datenverkehr nach Verbrauch (Preisliste des Anbieters) |
-| **AWS** EC2 t4g.medium mit Elastic IP und 40 GB Platte | ca. 25 bis 35 € im Monat |
-| **Google Cloud** e2-medium mit statischer IP und 40 GB Platte | ca. 25 bis 35 € im Monat |
-| Domain | ca. 10 bis 15 € im Jahr |
+| **AWS** EC2 t4g.medium mit Elastic IP und 40 GB Platte | ca. 35 bis 45 € im Monat |
+| **Google Cloud** e2-medium mit statischer IP und 40 GB Platte | ca. 35 bis 45 € im Monat |
+| Domain | ca. 5 bis 16 € im Jahr |
 | Zertifikat (Let's Encrypt) | 0 € |
 | Software (clubforge, Zitadel, PostgreSQL, Caddy) | 0 € (Open Source) |
 

@@ -119,6 +119,7 @@ MANIFEST = {
     "Slot.page": "Seite aus `pages`, statt `block`",
     "Slot.block": "Block aus `blocks`, statt `page`",
     "Slot.icon": "Symbol am Menüeintrag, siehe [Symbole](stellen-und-bloecke.md#symbole); andere Namen zeigen das allgemeine",
+    "Slot.hint": "Untertitel am Menüeintrag, ein kurzer Satz, was die Seite tut; nur mit `page`",
     "Slot.visible_to": "Nur für diese Rollen zeigen",
     "Stats.visible_to": "Rollen, die Statistik im Web-Paket sehen",
     "Service.mode": "`external`: eigener Server. `proxied`: [Container neben clubforge](../betrieb.md#dienst-neben-clubforge)",
@@ -141,7 +142,8 @@ BRIDGE = {
     "group.id": "Für `owner: { type: 'rudel', id }`",
     "group.name": "Name der Gruppe",
     "group.admin": "Die Person ist Admin der Gruppe oder des Vereins",
-    "name": "Wer eingetragen ist; nur in Sammlungen mit `link.kind` = `signup`",
+    "records.name": "Wer eingetragen ist; nur in Sammlungen mit `link.kind` = `signup`",
+    "records.get=name": "Wer eingetragen ist; nur in Sammlungen mit `link.kind` = `signup`",
     "event": "Termin zur Veranstaltung, sobald ihr Tag feststeht; nur mit `link.kind` = `event`",
     "event.path": "Für `ui.navigate`",
     "event.cancelled": "Der Termin ist abgesagt",
@@ -159,6 +161,7 @@ BRIDGE = {
     "limit": "Höchstzahl; Vorgabe 50",
     "members.check:people": "Kennungen, etwa `author` aus Datensätzen",
     "members.check:year": "Laufendes oder nächstes Jahr; danach richtet sich das Alter",
+    "people.person": "Die gefragte Kennung",
     "members.check=people": "Je Kennung ein Eintrag, in der gefragten Reihenfolge",
     "fits": "`id` der erfüllten Bedingungen",
     "fails": "`id` der nicht erfüllten; was in keiner Liste steht, ist unbekannt",
@@ -247,7 +250,8 @@ BRIDGE = {
     "`failed`: gescheitert, clubforge versucht es weiter",
     "changed_at": "Letzte Änderung",
     "stored_at": "Zuletzt abgelegt",
-    "url": "Link zur Datei im Speicher des Vereins",
+    "documents.put=url": "Link zur Datei im Speicher des Vereins",
+    "documents.status=url": "Link zur Datei im Speicher des Vereins",
     "folder": "Name des Ordners",
     "access": "Wer den Ordner öffnen kann; `null`: unbekannt",
     "anyone": "Alle mit dem Link",
@@ -281,7 +285,7 @@ BRIDGE = {
     "ui.share:text": "Vorschlag für die Nachricht in einer Zeile; der Link kommt darunter",
     "ui.share:target": "Landet als `?target=` im Link auf die Seite",
     "ui.resize:height": "Höhe in Pixeln",
-    "path": "Pfad in der App, etwa `/calendar`; nicht unter `/plugins` und `/api`",
+    "path": "Pfad in der App, etwa `/calendar`; nicht unter `/plugins`, `/api` und `/join`",
     "url": "Vollständige Adresse mit `https`",
 }
 
@@ -591,6 +595,12 @@ class Blocks:
         same = name != "records.get" and m["result"] == self._method("records.get")["result"]
         out = f"Recht: {'`' + m['scope'] + '`' if m['scope'] else 'keines'}. Bei `identity: none`: "
         dialog = "ja, der Aufruf wartet ohne Frist" if m["interactive"] else "nein"
+        if name == "identity.token":  # nur hier setzt der Host eine Frist (host.ts, `limit`)
+            n = self.bridge["limits"]
+            dialog = (
+                f"beim ersten Mal, dann wartet der Aufruf bis zu {n['CONSENT_TIMEOUT_MS'] // 60000} Minuten, "
+                f"sonst {n['TOKEN_TIMEOUT_MS'] // 1000} Sekunden; danach kommt `timeout`"
+            )
         out += f"{self._nameless(m)}. Dialog der App: {dialog}.\n"
         out += "\n**Parameter**" + (
             ":\n\n" + table(["Feld", "Pflicht", "Wert", "Bedeutung"], p) if p else ": keine, übergib `{}`.\n"
@@ -651,7 +661,7 @@ class Blocks:
                 [
                     e["method"],
                     f"`{e['path']}`",
-                    re.sub(r"\(([a-z]+:[a-z]+(?::<\w+>)?)\)", r"(`\1`)", e["summary"]),
+                    re.sub(r"\(([a-z]+:[a-z]+(?::(?:<\w+>|[a-z]+))?)\)", r"(`\1`)", e["summary"]),
                     ", ".join(f"`{q['name']}`" for q in e["query"]) or "–",
                 ]
                 for e in self.facts["endpoints"]

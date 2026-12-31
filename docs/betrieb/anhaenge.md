@@ -134,8 +134,8 @@ stehen; im Log steht „Datei … nicht gelöscht“.
   einschaltet (Chat, Neuigkeiten, Termine), legt zusätzlich die volle Auflösung ab, bis rund 10 MB je Bild; sie zählt mit.
 - Der Typ wird am Inhalt erkannt, die Endung des Dateinamens passt der Server an. GPX-Dateien werden immer neu geschrieben;
   was kein GPX ist oder mehr als 100.000 Punkte hat, lehnt er ab.
-- Ausgeliefert werden nur die verkleinerten Bilder (WebP) zum Anzeigen, alles andere, auch Originale, als Download mit dem
-  erkannten Typ. Reicht
+- Zum Anzeigen ausgeliefert werden nur die verkleinerten Bilder (WebP) und umgewandelte Videos (MP4), alles andere, auch
+  Originale, als Download mit dem erkannten Typ. Reicht
   die API die Dateien durch (`CF_S3_PRESIGN=false`), sendet sie zusätzlich `X-Content-Type-Options: nosniff` und eine
   Content-Security-Policy ohne Skripte; bei vorsignierten Adressen sind Typ und Download in der Signatur festgelegt.
 - Videos: siehe [unten](#videos-im-chat-dienst-video).

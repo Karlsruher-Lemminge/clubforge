@@ -1,0 +1,101 @@
+# Direktnachricht an PERSON: senden, antworten, reagieren, Bild anhängen und ansehen, Umfrage anlegen und abstimmen.
+# Nach kern.yaml. Alles bei offener Tastatur: Weder Eingabefeld noch Knopf dürfen darunter liegen.
+appId: ${APP_ID || "org.clubforge.app"}
+env:
+  # Mia hat im frischen Testverein nur mit Ole eine Direktnachricht
+  PERSON: ${PERSON || "Ole"}
+---
+- runFlow: bausteine/start.yaml
+- evalScript: ${output.id = Date.now()}
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://chats"}}
+# Die Unterhaltung steht weit oben: erst auf die Liste warten, sonst wird sie überscrollt
+- extendedWaitUntil:
+    visible: {id: chat-title}
+    timeout: 20000
+- scrollUntilVisible: {element: {id: chat-title, text: "${PERSON}"}, centerElement: true, timeout: 40000}
+- tapOn: {id: chat-title, text: "${PERSON}"}
+- extendedWaitUntil:
+    visible: {id: composer}
+    timeout: 20000
+- tapOn: {id: composer}
+- inputText: Frage ${output.id}
+- tapOn: {id: send}
+- extendedWaitUntil:
+    visible: {id: message, text: "Frage ${output.id}.*"}
+    timeout: 20000
+
+# Antworten über das Menü der Nachricht. Android: bei offener Tastatur, der erste Griff muss schon wirken
+- runFlow:
+    when: {platform: iOS}
+    commands: [hideKeyboard]
+- longPressOn: {id: message, text: "Frage ${output.id}.*"}
+- extendedWaitUntil:
+    visible: {id: msg-sheet}
+    timeout: 5000
+- tapOn: {id: msg-reply}
+- extendedWaitUntil:
+    visible: {id: reply-bar}
+    timeout: 5000
+- tapOn: {id: composer}
+- inputText: Antwort ${output.id}
+- tapOn: {id: send}
+- extendedWaitUntil:
+    visible: {id: reply-quote}
+    timeout: 20000
+- assertNotVisible: {id: reply-bar}
+- hideKeyboard
+
+# Reagieren und die Reaktion wieder nehmen
+- longPressOn: {id: message, text: ".*Antwort ${output.id}.*"}
+- tapOn: {id: "react-🎉"}
+- extendedWaitUntil:
+    visible: {id: "reaction-🎉"}
+    timeout: 10000
+- takeScreenshot: antwort
+- tapOn: {id: "reaction-🎉"}
+- extendedWaitUntil:
+    notVisible: {id: "reaction-🎉"}
+    timeout: 10000
+
+- runFlow: bausteine/bild-anhaengen.yaml
+- tapOn: {id: send}
+- extendedWaitUntil:
+    notVisible: {id: chat-staged}
+    timeout: 30000
+- extendedWaitUntil:
+    visible: {id: msg-image}
+    timeout: 20000
+- tapOn: {id: msg-image, index: 0}
+- extendedWaitUntil:
+    visible: {id: image-viewer}
+    timeout: 10000
+- takeScreenshot: bild
+- tapOn: {id: image-viewer-close}
+
+- tapOn: {id: poll-new-btn}
+- extendedWaitUntil:
+    visible: {id: poll-new-question}
+    timeout: 10000
+- tapOn: {id: poll-new-question}
+- inputText: Umfrage ${output.id}
+# Auf dem Tablet quer bleibt über der Tastatur nur Platz für ein Feld
+- runFlow:
+    when: {notVisible: {id: poll-new-option-0}}
+    commands: [hideKeyboard]
+- tapOn: {id: poll-new-option-0}
+- inputText: Ja
+- runFlow:
+    when: {notVisible: {id: poll-new-option-1}}
+    commands: [hideKeyboard]
+- tapOn: {id: poll-new-option-1}
+- inputText: Nein
+- takeScreenshot: umfrage-formular
+- tapOn: {id: poll-new-submit}
+- extendedWaitUntil:
+    visible: {text: ".*Umfrage ${output.id}.*"}
+    timeout: 20000
+- tapOn: {id: poll-option-0}
+- extendedWaitUntil:
+    visible: {id: poll-count-0, text: "1.*"}
+    timeout: 20000
+- takeScreenshot: umfrage

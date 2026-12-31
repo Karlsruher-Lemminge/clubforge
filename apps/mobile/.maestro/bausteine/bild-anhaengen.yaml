@@ -1,0 +1,30 @@
+# Testbild in die Galerie legen und in der offenen Unterhaltung anhängen, ohne zu senden. Die Auswahl zeigt das System
+appId: ${APP_ID || "org.clubforge.app"}
+---
+- addMedia: [bild.png]
+- tapOn: {id: chat-attach}
+- tapOn: "Aus der Mediathek|Photo library|AUS DER MEDIATHEK|PHOTO LIBRARY"
+- runFlow:
+    when: {platform: Android}
+    commands:
+      # Frisches Gerät: Die Auswahl kennt das Bild manchmal erst beim zweiten Öffnen
+      - waitForAnimationToEnd
+      - runFlow:
+          when: {visible: {text: "Keine Fotos.*|No photos.*"}}
+          commands:
+            - back
+            - tapOn: {id: chat-attach}
+            - tapOn: "Aus der Mediathek|Photo library|AUS DER MEDIATHEK|PHOTO LIBRARY"
+      - extendedWaitUntil:
+          visible: {text: "Photo taken.*|Foto aufgenommen.*|.*(Foto|Photo).* 20\\d\\d.*"}
+          timeout: 15000
+      - tapOn: {text: "Photo taken.*|Foto aufgenommen.*|.*(Foto|Photo).* 20\\d\\d.*", index: 0}
+      - tapOn: {id: ".*button_add"}
+- runFlow:
+    when: {platform: iOS}
+    commands:
+      - tapOn: {text: "Foto,.*|Photo,.*", index: 0}
+      - tapOn: "Hinzufügen|Add|Fertig|Done"
+- extendedWaitUntil:
+    visible: {id: staged-preview}
+    timeout: 20000

@@ -40,6 +40,10 @@ Mit `members:sync` **liefert** ein Dienst die Mitgliederliste, gelesen wird dami
 **Benachrichtigungen:** Einzelne Personen erreicht ein Plugin nur nach ihrer Zustimmung, eine Rolle auch ohne. Wer etwas bekommen hat, erfährt es nicht. Jede Person kann ein
 Plugin unter „Ich › Plugins“ stummschalten; auch das erfährt es nicht. Wen ein Plugin benachrichtigt hat, merkt sich clubforge zwei Tage lang, um die Grenzen zu zählen.
 
+**Dokumente:** Mit `documents:write` übergibt ein Plugin Pläne und Listen, auch mit Namen. Wählt ein Vereins-Admin dafür einen Ordner im Google Drive, liegt dort eine Kopie: Google verarbeitet sie, und
+lesen kann sie, wer den Ordner öffnen kann. Wer anonymisiert wird, verschwindet beim nächsten Ablegen aus dem PDF. Dateien mit Datum und ältere Fassungen bei Google löscht der Verein selbst
+([Google Drive](../betrieb/google-drive.md#was-dabei-gilt)).
+
 Die Kennung ist ein **Pseudonym**, keine Anonymität: Sie bleibt gleich, und mit einem weiteren Recht oder aus dem Inhalt eines Formulars lässt sie sich oft einer Person zuordnen. Auch ohne
 Kennung kann jemand erkennbar sein, etwa an einer seltenen Rolle.
 
@@ -119,7 +123,7 @@ Unter **Ich › Plugins** sieht jede Person, was sie freigegeben hat, und kann
 | Datei gestrichen oder ihr Eintrag gelöscht | die Datei sofort, aus dem Objektspeicher binnen einer Stunde | je nach Plugin |
 | Einsendung abgelehnt oder nicht geprüft | sofort, sonst nach `keep_days` Tagen | erfährt nichts davon |
 | Termin oder Gruppe gelöscht | Einträge, die daran hängen | je nach Plugin |
-| Plugin entfernt | alles sofort | Hinweis `PluginUninstalled`, er muss löschen |
+| Plugin entfernt | alles sofort; abgelegte PDFs bleiben im Google Drive | Hinweis `PluginUninstalled`, er muss löschen |
 
 Ist der Dienst nicht erreichbar, versucht es clubforge rund sieben Tage. Danach steht am Plugin, dass ein Löschhinweis nicht ankam. Sicherungen von clubforge enthalten gelöschte Daten noch bis zu 30 Tage.
 

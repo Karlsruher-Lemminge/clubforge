@@ -37,8 +37,8 @@ auf iPhone und iPad Push-Benachrichtigungen (ab iOS/iPadOS 16.4).
 
 ## Gut zu wissen
 
-- **Updates**: Nach einem Update des Servers zeigt die App oben „Eine neue Version der App ist da“ mit **Neu laden**. Bis
-  dahin läuft die bisherige Fassung weiter; sind alle Fenster der App geschlossen, startet die neue von selbst.
+- **Updates**: Nach einem Update des Servers aktualisiert sich die App beim Öffnen und nach längerer Pause selbst. Sonst
+  zeigt sie eine Karte „Version … ist bereit“ mit **Aktualisieren** und **Später**; bis dahin läuft die bisherige Fassung.
 - **Ohne Netz** startet die App mit dem letzten Stand, Zusagen und Nachrichten gehen raus, sobald wieder eine Verbindung
   besteht. Dateien, Bilder und Karten, die noch nicht geladen waren, fehlen dann.
 - **Name und Symbol** kommen aus der Vereinsmarke (siehe [Vereinsmarke](vereinsmarke.md#web-app-zum-installieren)).

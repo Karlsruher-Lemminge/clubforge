@@ -1,0 +1,47 @@
+# Neuer Termin: Die Eingaben überleben, wenn das System die App beendet; nach „Neu beginnen“ und „Verwerfen“ sind sie weg.
+# Nach kern.yaml, als Person, die Termine anlegen darf. Legt nichts an.
+appId: ${APP_ID || "org.clubforge.app"}
+---
+- runFlow: bausteine/start.yaml
+- evalScript: ${output.titel = 'Entwurf ' + Date.now()}
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://events/new"}}
+- extendedWaitUntil:
+    visible: {id: ev-title}
+    timeout: 20000
+# Übrig aus einem abgebrochenen Lauf
+- runFlow:
+    when: {visible: {id: ev-draft-restart}}
+    commands: [{tapOn: {id: ev-draft-restart}}]
+- tapOn: {id: ev-title}
+- inputText: ${output.titel}
+- hideKeyboard
+- stopApp
+- runFlow: bausteine/start.yaml
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://events/new"}}
+- extendedWaitUntil:
+    visible: {id: ev-draft}
+    timeout: 20000
+- assertVisible: {id: ev-title, text: "${output.titel}"}
+- takeScreenshot: entwurf
+
+- tapOn: {id: ev-draft-restart}
+- extendedWaitUntil:
+    notVisible: {id: ev-draft}
+    timeout: 5000
+- assertNotVisible: {text: "${output.titel}"}
+
+# Verwerfen beim Verlassen
+- tapOn: {id: ev-title}
+- inputText: ${output.titel}
+- hideKeyboard
+- tapOn: {id: back}
+- extendedWaitUntil:
+    visible: {id: leave-discard}
+    timeout: 5000
+- tapOn: {id: leave-discard}
+- runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://events/new"}}
+- extendedWaitUntil:
+    visible: {id: ev-title}
+    timeout: 20000
+- assertNotVisible: {id: ev-draft}
+- assertNotVisible: {text: "${output.titel}"}

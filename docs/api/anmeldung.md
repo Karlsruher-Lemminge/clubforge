@@ -13,19 +13,21 @@ Am Anfang erkennst du die Art. Keine gilt an der Stelle einer anderen.
 | Persönlicher Key | `cfk_` | `/api/v1/personal/…` und `/mcp` | jedes Mitglied für sich, wenn der Verein es freigibt |
 | Token eines Assistenten | `cfo_` | nur `/mcp` | die Anmeldeseite, siehe [Protokoll](../mcp/protokoll.md) |
 | Token einer App | `cfa_` | `/api/v1/personal/…`, wenn die Person es erlaubt hat | die Anmeldung bei der App, siehe [Apps](../apps/README.md#im-namen-der-person-handeln) |
+| Geheimnis einer App | `cfs_` | nur am Token-Endpunkt der [App-Anmeldung](../apps/README.md) | Vereins-Admins |
 | Token eines Dienstkontos | `cfi_` | `/api/v1/integration/…` | Vereins-Admins |
 | Webhook-Geheimnis | `whsec_` | zum Prüfen der [Signatur](webhooks.md#signatur-prüfen), nicht zum Anmelden | Vereins-Admins |
 
 Das Cookie der Web-App zählt an keiner dieser Schnittstellen. Behandle alle wie ein Passwort: nicht in Quelltext,
 Chats, Bildschirmfotos oder Adressen, sondern in einer Umgebungsvariable oder einem Geheimnisspeicher. clubforge speichert
-Keys und Token nur als Hash. Verlorene kann niemand wieder anzeigen, nur widerrufen und neu anlegen.
+Keys und Token nur als Hash, das Webhook-Geheimnis verschlüsselt. Verlorene kann niemand wieder anzeigen, nur widerrufen und neu
+anlegen.
 
 ## Persönlicher Key
 
 Das Programm handelt **im Namen der Person**: Es sieht und darf nie mehr als sie, und nie etwas aus privaten Bereichen.
 
-**Anlegen** unter **Ich › Zugriff für Programme**: Name, Rechte und Gültigkeit (30, 90 oder 365 Tage) wählen. Der Key
-erscheint genau einmal. Über jeden neuen Key kommen eine Mail und ein Eintrag in der Glocke; wer keine Mailadresse hinterlegt
+**Anlegen** unter **Ich › Zugriff für Programme** (die App nennt ihn dort „Schlüssel“): Name, Rechte und Gültigkeit (30, 90 oder
+365 Tage) wählen. Den Eintrag gibt es, solange das Modul an ist oder du noch Keys oder Verbindungen hast: Ist es aus, ruhen sie, und du kannst sie nur beenden. Der Key erscheint genau einmal. Über jeden neuen Key kommen eine Mail und ein Eintrag in der Glocke; wer keine Mailadresse hinterlegt
 hat, bekommt nur die Glocke. Jede Person hat höchstens 10 gültige Keys. Nimm für jedes Programm einen eigenen, dann kannst du
 ihn einzeln widerrufen.
 
@@ -97,7 +99,7 @@ Integrationen** an: Name, Rechte und auf Wunsch die Beschränkung auf eine Grupp
 | Recht | Erlaubt |
 |---|---|
 | `events:read` | Termine an den Verein und an nicht private Gruppen lesen; Webhooks zu Terminen und Zusagen |
-| `members:read` | Mitglieder lesen, nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; Webhooks zu Gruppen-Mitgliedschaften |
+| `members:read` | Mitglieder lesen, nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; Webhooks zu Gruppen-Mitgliedschaften und dazu, wer in der Mitgliederliste erscheint oder verschwindet |
 | `groups:read` | Namen und IDs der nicht privaten Gruppen; mit `members:read` auch, wer dazugehört |
 | `news:read` | Webhook, dass eine Neuigkeit veröffentlicht wurde, ohne ihren Text |
 | `news:read:text` | Veröffentlichte Neuigkeiten an den Verein und an nicht private Gruppen mit Text lesen |
@@ -129,8 +131,8 @@ nicht beschränken. Wird die Gruppe eines beschränkten Kontos später privat, s
 
 ### Was im Protokoll steht
 
-Anlegen, Ändern und Löschen von Konten, Token und Abos, jedes Schreiben und Löschen von Erweiterungsdaten und jede
-Benachrichtigung stehen im Audit-Log. Lesende Anfragen zählen nur bei „zuletzt benutzt“ mit.
+Anlegen, Ändern und Löschen von Konten, Token und Abos, jedes Schreiben und Löschen von Erweiterungsdaten, jede Änderung an
+eigenen Terminen und jede Benachrichtigung stehen unter **Verwaltung › Protokoll**. Lesende Anfragen zählen nur bei „zuletzt benutzt“ mit.
 
 ## Plugins
 

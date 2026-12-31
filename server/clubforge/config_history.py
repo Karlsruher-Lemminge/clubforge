@@ -1,4 +1,4 @@
-"""Verlauf der Einstellungen: täglicher Stand, Vergleich, Zurücknehmen und verschlüsselte Kopie (Migration 0119).
+"""Verlauf der Einstellungen: täglicher Stand, Vergleich, Zurücknehmen und verschlüsselte Kopie (Migration 0120).
 
 - `SECTIONS` nennt, was zu den Einstellungen zählt. Personen stehen darin nur als ID, private Gruppen ohne Namen,
   Geheimnisse nur als „gesetzt“ mit Prüfmarke. `tests/test_config_history.py` verlangt für jede Tabelle eine Zuordnung.

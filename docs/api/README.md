@@ -1,6 +1,6 @@
 # Schnittstellen von clubforge
 
-Programme, Skripte, Assistenten und Dienste können mit einem Verein auf clubforge arbeiten. Dafür gibt es fünf Wege. Diese
+Programme, Skripte, Assistenten und Dienste können mit einem Verein auf clubforge arbeiten. Dafür gibt es sechs Wege. Diese
 Seite hilft bei der Wahl, die übrigen beschreiben jeden Weg mit echten Beispielen.
 
 ## Welcher Weg passt?
@@ -11,6 +11,7 @@ Seite hilft bei der Wahl, die übrigen beschreiben jeden Weg mit echten Beispiel
 | einen Assistenten wie Claude mit dem Verein sprechen lassen | [MCP-Server](../mcp/README.md) | du selbst | Anmeldeseite oder Key |
 | ein Werkzeug des Vereins anbinden, das niemandem persönlich gehört (Hallenplan, Kasse, Anzeige im Vereinsheim) | [Integrations-API](integration.md) | Dienstkonto | Token `cfi_…` |
 | sofort erfahren, wenn sich etwas ändert | [Webhooks](webhooks.md) | Dienstkonto | Geheimnis `whsec_…` |
+| Mitglieder in einer eigenen App mit dem Vereinskonto anmelden, auf Wunsch mit Zugriff in ihrem Namen | [App](../apps/README.md) | die angemeldete Person | Client-ID und Geheimnis `cfs_…` |
 | eigene Seiten, Formulare oder Daten in der App zeigen | [Plugin](../plugins/README.md), auf Wunsch mit eigenem Dienst | Plugin | Manifest, für den Dienst Token und Geheimnis |
 
 Kurz gefragt:
@@ -24,7 +25,8 @@ Kurz gefragt:
    Integrations-API.
 
 Alle Wege sind am Anfang **ausgeschaltet**. Vereins-Admins schalten sie unter **Verwaltung › Module** ein: **Zugriff für
-Programme** für persönliche API und MCP, **Integrationen** für Dienstkonten und Webhooks.
+Programme** für persönliche API und MCP, **Integrationen** für Dienstkonten, Webhooks und Plugins, **Apps** für die Anmeldung bei
+eigenen Apps.
 
 ## Adressen
 
@@ -36,6 +38,7 @@ Programme** für persönliche API und MCP, **Integrationen** für Dienstkonten u
 | Integrations-API | `/api/v1/integration/…` | `/api/v1/integration/openapi.json` |
 | MCP | `/mcp` | `tools/list` am Server selbst |
 | Anmeldung von Assistenten | `/api/v1/oauth/…` | `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server` |
+| Anmeldung bei eigenen Apps | `/api/v1/oidc/…` | `/api/v1/oidc/.well-known/openid-configuration` |
 
 Die OpenAPI-Beschreibungen brauchen keinen Zugang. Lade sie herunter und öffne sie in einem Programm, das OpenAPI kennt. Die der Integrations-API gibt es auch, wenn das Modul aus ist, die
 Aufrufe selbst dann nicht.
@@ -54,6 +57,7 @@ jeder Version ändern**. Baue nichts darauf. Fehlt dir etwas in den Schnittstell
 - [Integrations-API](integration.md): jeder Endpunkt, Erweiterungsdaten und Anzeige-Bausteine
 - [Webhooks](webhooks.md): Katalog, Signatur prüfen, Wiederholung
 - [MCP-Server](../mcp/README.md): für Mitglieder, Vereins-Admins und Entwickelnde
+- [Eigene Apps](../apps/README.md): Anmeldung mit dem Vereinskonto über OpenID Connect
 
 ## Beispielprogramme
 

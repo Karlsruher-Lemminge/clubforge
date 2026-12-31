@@ -87,6 +87,44 @@ test('Vereinsort: Ein anderer Ort ersetzt den Namen, eigener Text bleibt', async
   await ctx.close();
 });
 
+test('Neuer Termin: Die Eingaben überleben ein Neuladen, „Neu beginnen“ und „Verwerfen“ löschen sie', async ({ browser }) => {
+  const { ctx, page: t } = await openApp(browser, 'tom');
+  const title = `E2E Entwurf ${RUN} Rest`;
+  const field = t.getByTestId('ev-title');
+  const reopen = async () => {
+    await gotoCalendar(t);
+    await t.getByTestId('event-new-btn').click();
+    await expect(field).toBeVisible();
+  };
+  await newEvent(t, title, inDays(40));
+  await t.waitForTimeout(1000); // gesichert wird mit kleiner Verzögerung
+  await t.reload();
+  await expect(field).toHaveValue(title, { timeout: 60_000 });
+  await expect(t.getByTestId('ev-date')).toHaveValue(inDays(40));
+  await expect(t.getByTestId('ev-draft')).toBeVisible();
+  await expectLayout(t, 'Entwurf eines Termins');
+
+  await t.getByTestId('ev-draft-restart').click();
+  await expect(field).toHaveValue('');
+  await expect(t.getByTestId('ev-draft')).toHaveCount(0);
+
+  await field.fill(title);
+  await t.waitForTimeout(1000);
+  await t.getByTestId('back').first().click();
+  await t.getByTestId('leave-discard').click();
+  await expect(t.getByTestId('calendar')).toBeVisible();
+  await reopen();
+  await expect(field).toHaveValue('');
+
+  // Nach dem Anlegen ist der Entwurf ebenfalls weg
+  await field.fill(title);
+  await t.waitForTimeout(1000);
+  await create(t);
+  await reopen();
+  await expect(field).toHaveValue('');
+  await ctx.close();
+});
+
 test('Vorlage: fragt nach, bevor sie Ausgefülltes ersetzt', async ({ browser }) => {
   const { ctx, page: t } = await openApp(browser, 'tom');
   const title = `E2E Entwurf ${RUN} Vorlage`;

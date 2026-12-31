@@ -1,6 +1,6 @@
 /** Rückfrage „Entwurf verwerfen?“, wenn jemand ein Formular mit ungespeicherten Eingaben verlässt (`leave` in back.ts). */
 import { useI18n } from '../i18n';
-import { usePendingLeave } from './back';
+import { discardDrafts, usePendingLeave } from './back';
 import { DiscardDialog } from './confirm';
 
 export function LeaveGuard() {
@@ -17,6 +17,7 @@ export function LeaveGuard() {
         testID: 'leave-discard',
         label: tr('nav.leave.discard'),
         onPress: () => {
+          discardDrafts();
           stay();
           go();
         },

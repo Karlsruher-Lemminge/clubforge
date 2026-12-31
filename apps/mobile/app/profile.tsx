@@ -21,18 +21,16 @@ import { useMyPlugins } from '../src/plugins/data';
 import { pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
 import { LogoImage } from '../src/ui/brand';
-import { openLink } from '../src/ui/club-links';
+import { linkIcon, openLink } from '../src/ui/club-links';
 import { DiscardDialog } from '../src/ui/confirm';
 import { ClubSwitcher } from '../src/ui/club-switcher';
 import { ProfilePlugins, useMenuItems } from '../src/ui/extensions';
 import { FAMILY, FS } from '../src/ui/fonts';
 import {
-  AppWindow,
   Bell,
   CalendarDays,
   ChevronRight,
   Download,
-  ExternalLink,
   FileText,
   Flag,
   Info,
@@ -51,6 +49,7 @@ import { LanguageSwitch } from '../src/ui/language';
 import { PhotoHint } from '../src/ui/photo-hint';
 import { MyReceiptsRow } from '../src/ui/receipts';
 import { MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
+import { ProfileRoles } from '../src/ui/roles';
 import { focusRing, RADIUS, useTheme } from '../src/ui/theme';
 
 const ArrowLeftRight = L.ArrowLeftRight as unknown as IconType;
@@ -67,7 +66,7 @@ interface MemberRow {
 /** Bis zu so vielen Gruppen stehen mit Namen da, sonst zwei und „… weitere“ */
 const NAMED = 3;
 
-/** Kopf des Profils: Avatar, Name, Abteilungen, eine Zeile zu den eigenen Gruppen und „Profil bearbeiten“ als Hauptaktion. */
+/** Kopf des Profils: Avatar, Name, Abteilungen, Rollen, eine Zeile zu den eigenen Gruppen und „Profil bearbeiten“ als Hauptaktion. */
 function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<typeof useProfile> }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -94,6 +93,7 @@ function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<t
           ) : null}
         </View>
       </View>
+      <ProfileRoles testID="my" row={row} />
       {mine.length ? (
         <Pressable
           testID="profile-my-rudel"
@@ -119,7 +119,7 @@ function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<t
   );
 }
 
-/** Alles vom Verein in einer Fläche: wer er ist, dann Apps, Einträge von Plugins, Info-Seiten und Links. */
+/** Erst alle Apps, dann der Verein: wer er ist, Info-Seiten und Links. */
 function ClubSection({ menu }: { menu: ReturnType<typeof useMenuItems>['items'] }) {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -128,33 +128,33 @@ function ClubSection({ menu }: { menu: ReturnType<typeof useMenuItems>['items'] 
   const cfg = useClubConfig();
   const pages = cfg.info_pages?.pages ?? [];
   const links = cfg.menu_links?.links ?? [];
-  const apps = useModule('apps');
   return (
-    <MenuSection title={tr('profile.yourClub')} testID="club-links">
-      <View testID="profile-club-head" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.divider }}>
-        <View style={{ width: 44, height: 44, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-          {brand.logo ? <LogoImage uri={brand.logo} size={38} /> : <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.onNavy }}>{brand.name.slice(0, 1)}</Text>}
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{brand.name}</Text>
-          {active?.host ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{active.host}</Text> : null}
-        </View>
-      </View>
-      {apps ? <MenuRow testID="profile-apps-open" icon={AppWindow} title={tr('apps.title')} hint={tr('apps.hint')} onPress={() => router.push('/profile/apps' as never)} /> : null}
+    <>
       {menu.length ? (
-        <View testID="ext-menu">
+        <MenuSection title={tr('apps.title')} testID="ext-menu">
           {menu.map((m) => (
             <MenuRow key={m.key} testID={`ext-menu-${m.key}`} icon={m.icon} title={m.title} hint={m.subtitle} onPress={m.open} />
           ))}
-        </View>
+        </MenuSection>
       ) : null}
-      {pages.map((p) => (
-        <MenuRow key={`info-${p.id}`} testID={`info-${p.id}`} icon={FileText} title={p.title} onPress={() => router.navigate(`/info/${p.id}` as never)} />
-      ))}
-      {links.map((l, i) => (
-        <MenuRow key={`link-${i}`} testID={`link-${i}`} icon={ExternalLink} title={l.title} onPress={() => openLink(l.url)} />
-      ))}
-    </MenuSection>
+      <MenuSection title={tr('profile.yourClub')} testID="club-links">
+        <View testID="profile-club-head" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.divider }}>
+          <View style={{ width: 44, height: 44, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+            {brand.logo ? <LogoImage uri={brand.logo} size={38} /> : <Text style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.onNavy }}>{brand.name.slice(0, 1)}</Text>}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{brand.name}</Text>
+            {active?.host ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{active.host}</Text> : null}
+          </View>
+        </View>
+        {pages.map((p) => (
+          <MenuRow key={`info-${p.id}`} testID={`info-${p.id}`} icon={FileText} title={p.title} hint={p.hint ?? undefined} onPress={() => router.navigate(`/info/${p.id}` as never)} />
+        ))}
+        {links.map((l, i) => (
+          <MenuRow key={`link-${i}`} testID={`link-${i}`} icon={linkIcon(l)} title={l.title} hint={l.hint ?? undefined} onPress={() => openLink(l.url)} />
+        ))}
+      </MenuSection>
+    </>
   );
 }
 
@@ -196,6 +196,35 @@ const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 /** So lange wartet die Seite höchstens auf lokale Datenbank und Plugins. Danach zeigt sie, was da ist: „Abmelden“ ist dann der Ausweg. */
 const DB_WAIT_MS = 2500;
 
+/** Hat die Person Schlüssel oder verbundene Assistenten? Wie `hasPlugins`. */
+const hasKeys = new Map<string, boolean>();
+
+/** Ist „Zugriff für Programme“ aus, ruhen Schlüssel und Verbindungen nur. Wer welche hat, muss sie weiter beenden können;
+ * das weiß nur der Server. `undefined`: noch offen */
+function useKeysLeft(me: string, off: boolean): boolean | undefined {
+  const { auth } = useSession();
+  const [left, setLeft] = useState(() => hasKeys.get(me));
+  useEffect(() => {
+    if (!off) return;
+    let gone = false;
+    auth
+      .apiGet<{ keys: unknown[]; connections: unknown[] }>('/api/v1/me/personal-keys')
+      .then((d) => d.keys.length + d.connections.length > 0)
+      .then(
+        (any) => {
+          hasKeys.set(me, any);
+          // Eine schon gezeigte Zeile bleibt bis zum nächsten Öffnen, wie bei den Plugins
+          if (!gone) setLeft((was) => was || any);
+        },
+        () => !gone && setLeft((was) => was ?? false), // ohne Verbindung lässt sich ohnehin nichts beenden
+      );
+    return () => {
+      gone = true;
+    };
+  }, [auth, me, off]);
+  return left;
+}
+
 /** Hat die Person Plugins? Je Person bis zum Neustart gemerkt: Beim nächsten Öffnen wartet die Seite nicht mehr darauf. */
 const hasPlugins = new Map<string, boolean>();
 
@@ -220,7 +249,9 @@ export default function Profile() {
   const ical = useModule('ical');
   const terms = useAllTerms();
   const integrations = useModule('integrations');
-  const programs = useModule('personal_api');
+  const programsOn = useModule('personal_api');
+  const keysLeft = useKeysLeft(me, !programsOn);
+  const programs = programsOn || keysLeft;
   const { active } = useClubs();
   const privacyUrl = active?.manifest?.legal?.privacy ?? null;
   const brand = useBranding();
@@ -246,7 +277,7 @@ export default function Profile() {
 
   // Erst zeigen, wenn alles da ist: Kämen Gruppen, Menü oder „Plugins“ nach, rutschte eine Zeile zwischen Drücken und
   // Loslassen unter dem Finger weg, und der Browser meldet dann keinen Klick auf ihr
-  if (!waited && (member.isLoading || profile.isLoading || menu.isLoading || notifications.isLoading || pluginsPending))
+  if (!waited && (member.isLoading || profile.isLoading || menu.isLoading || notifications.isLoading || pluginsPending || (!programsOn && keysLeft === undefined)))
     return (
       <Screen testID="profile">
         <ScreenHeader title={tr('nav.me')} />
@@ -254,7 +285,7 @@ export default function Profile() {
       </Screen>
     );
 
-  const club = <ClubSection menu={integrations ? menu.items : []} />;
+  const club = <ClubSection menu={menu.items} />;
   return (
     <Screen testID="profile">
       <ScreenHeader title={tr('nav.me')} />

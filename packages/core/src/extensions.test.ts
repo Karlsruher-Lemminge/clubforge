@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { extBlocks, extCardsNow, extHttpsUrl, extMenus, extRecordId, parseExtBlock, parseExtMenu, storePluginsOff, type ExtRecordRow } from './extensions';
+import { extBlocks, extCardsNow, extHttpsUrl, extMenus, extRecordId, parseExtBlock, parseExtMenu, Q_MANAGES_PLUGINS, storePluginsOff, type ExtRecordRow } from './extensions';
 import { Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS } from './queries';
 import { testDb } from './test-db';
 
@@ -131,6 +131,13 @@ describe('Anzeige-Bausteine', () => {
     for (const broken of [null, {}, { slugs: 'aus' }, { slugs: [1] }]) await storePluginsOff(db, broken);
     expect(shown()[0]).toEqual(['an', 'dienst']);
     await storePluginsOff(db, { slugs: [] });
+    expect(all(Q_MANAGES_PLUGINS, [])).toHaveLength(0);
+    await storePluginsOff(db, { slugs: [], manages: true });
+    expect(all(Q_MANAGES_PLUGINS, [])).toHaveLength(1);
+    await storePluginsOff(db, null); // unverständlich: der letzte Stand bleibt
+    expect(all(Q_MANAGES_PLUGINS, [])).toHaveLength(1);
+    await storePluginsOff(db, { slugs: [], manages: false });
+    expect(all(Q_MANAGES_PLUGINS, [])).toHaveLength(0);
     expect(shown()).toEqual([every, every, every]);
   });
 

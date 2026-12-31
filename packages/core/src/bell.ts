@@ -28,6 +28,7 @@ export const BELL_DECISIONS: Record<string, { hours?: number }> = {
   deletion_request: {},
   sync_conflict: {},
   plugin_token_expiring: {},
+  plugin_review: {},
   config_backup_failing: {},
   plugin_submission: {},
   news_not_published: {},
@@ -61,6 +62,7 @@ export const BELL_BUNDLES: Record<string, 'type' | 'target'> = {
   deletion_request: 'type',
   sync_conflict: 'type',
   plugin_token_expiring: 'type',
+  plugin_review: 'type',
 };
 
 /** Gemeinsame Übersicht für Einträge mit je eigenem Ziel; nur Vereins-Admins dürfen sie öffnen. */

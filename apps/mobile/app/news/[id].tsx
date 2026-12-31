@@ -45,7 +45,7 @@ export default function NewsDetail() {
   const [reporting, setReporting] = useState(false);
   const reported = useReportedTargets('news_post').has(id);
   const loc = dateLocale(locale);
-  // Gelesen: „Wichtig“ steht auf „Heute“ dann nicht mehr oben, sondern unter „Neu im Verein“
+  // Gelesen: „Wichtig“ steht auf „Heute“ dann nicht mehr oben, sondern unter „Aus dem Verein“
   const db = usePowerSync();
   const read = !!post?.important && !!post.published && (!post.blocked || revealed);
   useEffect(() => {

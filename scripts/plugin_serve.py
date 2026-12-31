@@ -598,7 +598,8 @@ class Club:
             day, days = target and target["data"].get(other["start_date"]), other.get("decline_until_days")
             if day and days is not None and not self.group(me)["admin"] and (
                     datetime.now().date() > datetime.fromisoformat(day).date() - timedelta(days=days)):
-                raise rejected("decline_closed", f"Austragen geht nur bis {days} Tage vorher")
+                raise Fail("rejected", {"problem": "decline_closed", "days": days},
+                           f"Austragen geht nur bis {days} Tage vorher")
 
     def by_subject(self, v) -> str | None:
         return next((p for p in PEOPLE if self.subject(p) == v), None)

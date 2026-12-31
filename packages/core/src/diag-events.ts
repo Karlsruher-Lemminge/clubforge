@@ -117,7 +117,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   // Plugins
   'access_required', 'app_required', 'clubforge_too_old', 'collection_not_found', 'consent_required', 'foreign_context', 'foreign_return', 'identity_none',
   'identity_required', 'invalid_cursor', 'field_invalid', 'invalid_form', 'invalid_group', 'form_restricted', 'submission_not_found', 'invalid_import', 'invalid_restriction', 'invalid_role', 'invalid_scope', 'invalid_setting', 'limit_reached', 'namespace_taken',
-  'no_files', 'no_previous', 'no_service', 'no_update_url', 'update_mismatch', 'update_unreachable', 'no_subject', 'not_approved', 'nothing_to_approve', 'online_only', 'own_host', 'package_required',
+  'disabled_by_admin', 'no_files', 'no_previous', 'no_service', 'no_update_url', 'update_mismatch', 'update_unreachable', 'no_subject', 'not_approved', 'nothing_to_approve', 'online_only', 'own_host', 'package_required',
   'page_not_found', 'plugin_account', 'plugin_disabled', 'plugin_forbidden', 'plugin_not_found', 'public_restricted', 'quota_exceeded', 'record_id_taken', 'record_key_used', 'restriction_choice',
   'restriction_required', 'scope_conflict', 'scope_required', 'service_url_choice', 'service_url_required', 'setting_required', 'stale', 'stats_forbidden', 'period_open',
   'sync_fixed', 'unknown_file', 'unknown_person', 'use_records', 'version_changed', 'version_conflict', 'version_exists',
@@ -125,7 +125,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
 
 /** Routen als Vorlage, nie mit IDs (`/events/[id]`); diag-log.test.ts vergleicht sie mit den Dateien unter app/. */
 export const ROUTES: ReadonlySet<string> = new Set([
-  '/', '/admin', '/admin/sign-in', '/admin/privacy', '/admin/problem-reports', '/admin/google-calendar', '/admin/google-groups', '/admin/content',
+  '/', '/activity', '/admin', '/admin/sign-in', '/admin/privacy', '/admin/problem-reports', '/admin/google-calendar', '/admin/google-groups', '/admin/content',
   '/admin/integrations', '/admin/deletion-requests', '/admin/reports', '/admin/members', '/admin/member-source', '/admin/modules',
   '/admin/screens', '/admin/places', '/admin/plugins', '/admin/profile', '/admin/apps', '/admin/programs', '/admin/audit-log', '/admin/config-history', '/admin/roles', '/admin/roles/[id]', '/admin/roles/club-admin', '/admin/defaults', '/admin/structure', '/admin/search', '/admin/system', '/admin/video-meetings', '/admin/drive',
   '/admin/club', '/admin/maintenance', '/admin/web-calendar', '/login', '/chats', '/chats/[id]', '/chats/archive', '/chats/new', '/chats/poll', '/chats/polls', '/contacts', '/submissions/[slug]', '/plugin/[slug]/[seite]', '/notifications', '/info/[id]',
