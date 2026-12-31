@@ -6,6 +6,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **Lesebestätigung:** Am Rechner öffnet sich die Liste klein direkt an der Nachricht. Steht schon alles in der Zeile, gibt es kein Fenster mehr.
+
 ## [0.9.4] - 2026-12-31
 
 ### Neu

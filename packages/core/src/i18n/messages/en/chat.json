@@ -285,7 +285,7 @@
   },
   "receipts": {
     "read": "Read",
-    "readBy": "Read by {count}",
+    "readBy": "Read by {names}",
     "two": "{first} and {second}",
     "more": "{first}, {second} +{count}",
     "title": "Read receipts",
