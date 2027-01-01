@@ -134,6 +134,63 @@ test('Heute: ein Tag der Reihe nach, alle Antwortknöpfe klein und an derselben 
   }
 });
 
+test('Voller Tag: „Heute“ klappt den Rest auf, der Kalender nennt die Anzahl', async ({ browser }) => {
+  // Übermorgen, damit weder Mitternacht noch Termine des Testvereins von heute mitspielen
+  const noon = new Date(Date.now() + 2 * 86_400_000);
+  noon.setUTCHours(10, 0, 0, 0);
+  const minutes = (noon.getTime() - Date.now()) / 60_000;
+  const all: Fixture[] = [];
+  for (let i = 0; i < 9; i++) all.push(await makeEvent(minutes + i * 10));
+  const last = all[8];
+  const day = noon.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    // Der Kalender zählt jeden Termin, auch ohne Antwort
+    const cell = page.getByTestId(`week-day-${day}`);
+    if (!(await cell.isVisible())) await page.getByTestId('week-next').click();
+    await expect(cell).toHaveAttribute('aria-label', /, (9|[1-9]\d) /, { timeout: 60_000 });
+    await expect(cell).toHaveText(/\D(9|\d{2,})$/);
+    await gotoHome(page);
+    const section = page.getByTestId(`home-day-${day}`);
+    const rest = page.getByTestId(`home-rest-${day}`);
+    await expect(rest).toHaveAttribute('aria-expanded', 'false', { timeout: 60_000 });
+    await expect(section.getByTestId(`home-occ-${last.occ}`)).toHaveCount(0);
+    await rest.click();
+    await expect(section.getByTestId(`home-occ-${last.occ}`)).toBeVisible();
+    await rest.click();
+    await expect(section.getByTestId(`home-occ-${last.occ}`)).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Monat am Handy: der Tipp auf einen Tag hinter einem vollen Montag zeigt diesen Tag', async ({ browser }) => {
+  // Nächste Woche, unabhängig vom Wochentag des Testlaufs
+  const monday = new Date();
+  monday.setUTCDate(monday.getUTCDate() + 7 - ((monday.getUTCDay() + 6) % 7));
+  monday.setUTCHours(8, 0, 0, 0);
+  for (let i = 0; i < 9; i++) await makeEvent((monday.getTime() - Date.now()) / 60_000 + i * 20);
+  const key = (days: number) => new Date(monday.getTime() + days * 86_400_000).toISOString().slice(0, 10);
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    await page.goto('/calendar');
+    await page.getByTestId('mode-month').click();
+    const cell = (k: string) => page.getByTestId(`month-day-${k}`);
+    if (!(await cell(key(4)).isVisible())) await page.getByTestId('month-next').click();
+    await expect(cell(key(0))).toHaveText(/\D?(9|\d{2,})$/, { timeout: 60_000 });
+    const heading = (k: string) => page.getByTestId('month-day-list').getByTestId(`day-${k}`).getByRole('heading');
+    await cell(key(4)).click();
+    await expect(page.getByTestId('month-fold')).toHaveAttribute('aria-expanded', 'false');
+    await expect(heading(key(4))).toBeInViewport();
+    // Der Montag selbst steht gleich unter der Wochenzeile, sie bleibt im Bild
+    await cell(key(0)).click();
+    await expect(heading(key(0))).toBeInViewport();
+    await expect(cell(key(0))).toBeInViewport();
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('Heute: voller Termin mit Warteliste, der Knopf setzt auf die Warteliste', async ({ browser }) => {
   const f = await makeEvent();
   await ownerSql('UPDATE event SET capacity = 1, waitlist = true WHERE id = $1', [f.event]);

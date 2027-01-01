@@ -8,6 +8,12 @@
       "one": "{count} more in the calendar",
       "other": "{count} more in the calendar"
     },
+    "rest": {
+      "today": "{count} more today",
+      "tomorrow": "{count} more tomorrow",
+      "date": "{count} more that day"
+    },
+    "less": "Show less",
     "answerFor": "Your reply: {title}",
     "fullWait": "All places taken, waiting list open"
   },

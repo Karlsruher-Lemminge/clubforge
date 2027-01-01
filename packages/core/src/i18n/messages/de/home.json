@@ -8,6 +8,12 @@
       "one": "{count} weiterer im Kalender",
       "other": "{count} weitere im Kalender"
     },
+    "rest": {
+      "today": "{count} weitere heute",
+      "tomorrow": "{count} weitere morgen",
+      "date": "{count} weitere an diesem Tag"
+    },
+    "less": "Weniger anzeigen",
     "answerFor": "Deine Antwort: {title}",
     "fullWait": "Alle Plätze belegt, Warteliste möglich"
   },

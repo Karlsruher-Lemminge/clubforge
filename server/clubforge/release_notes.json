@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.9.5",
+    "de": [
+      "An vollen Tagen zeigt „Heute“ die ersten fünf Termine, der Rest klappt mit einem Tipp auf.",
+      "Im Kalender am Handy siehst du unter jedem Tag, wie viele Termine anstehen; ein Tipp im Monat führt direkt zu diesem Tag.",
+      "In der Woche am Rechner passen auch volle Tage auf den Bildschirm."
+    ],
+    "en": [
+      "On busy days, “Today” shows the first five events; one tap opens the rest.",
+      "The calendar on your phone shows how many events each day has; a tap in the month takes you straight to that day.",
+      "In the week view on your computer, busy days fit on the screen too."
+    ]
+  },
+  {
     "version": "0.9.4",
     "de": [
       "Neben deiner letzten Nachricht stehen ein Doppelhaken und die Namen derer, die sie gelesen haben.",

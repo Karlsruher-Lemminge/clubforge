@@ -28,7 +28,7 @@ import { useRemembered } from '../remember';
 import { useCompactPane, useInListPane, useSelectedOccurrence } from '../split';
 import { useTabAgain } from '../tab-again';
 import { ACTION_RADIUS, useTheme } from '../theme';
-import { dayStartIso, JumpSheet, weekBounds, weekMonday, weekMonth, WeekStrip } from '../week-nav';
+import { dayStartIso, JumpSheet, shownMonth, weekBounds, weekMonday, WeekStrip } from '../week-nav';
 import { ListView } from './list';
 import { useCalendarMode } from './mode';
 import { MonthView, useMonthState } from './month';
@@ -182,7 +182,7 @@ export function CalendarScreen() {
   const toggleMonth = () => {
     titleHint.done();
     if (month) return changeMode('list');
-    months.setYm(offset === 0 ? range.today.slice(0, 7) : weekMonth(monday));
+    months.setYm(shownMonth(range.today, monday));
     months.setSelected(offset === 0 ? range.today : monday);
     months.setFolded(false);
     changeMode('month');
@@ -236,7 +236,7 @@ export function CalendarScreen() {
   // Der Titel sagt, was man sieht: am Handy den Monat, am Rechner den Zeitraum der Woche bzw. den Monat
   const header: ComponentProps<typeof ScreenHeader> = !wide
     ? {
-        title: monthName(month ? months.ym : weekMonth(monday)),
+        title: monthName(month ? months.ym : shownMonth(range.today, monday)),
         testID: month ? 'month-title' : 'week-title',
         subtitle: month ? months.ym.slice(0, 4) : kwLong(monday),
       }
