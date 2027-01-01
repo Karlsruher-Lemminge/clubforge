@@ -9,6 +9,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Geändert
 
 - **Lesebestätigung:** Am Rechner öffnet sich die Liste klein direkt an der Nachricht. Steht schon alles in der Zeile, gibt es kein Fenster mehr.
+- **Viele Termine an einem Tag:** „Heute“ zeigt je Tag die ersten fünf, „5 weitere heute“ klappt den Rest auf. Was du zugesagt hast, bleibt für
+  heute und morgen immer zu sehen. Im Kalender am Handy steht unter dem Tag ein Punkt je Termin, ab fünf die Anzahl. In der Woche am
+  Rechner werden die Kacheln an vollen Tagen flacher.
+- **Monat am Handy:** Tippst du auf einen Tag, rollt die Liste darunter zu ihm, auch wenn davor volle Tage stehen.
+
+### Behoben
+
+- **Kalender am Handy:** Über der laufenden Woche steht der Monat von heute, am 1. Januar also nicht mehr „Dezember“.
 
 ## [0.9.4] - 2026-12-31
 
