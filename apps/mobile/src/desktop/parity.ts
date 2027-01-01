@@ -14,12 +14,14 @@ import * as openDesktop from '../plugins/open-browser.desktop';
 import type * as openWeb from '../plugins/open-browser';
 import * as shellDesktop from '../desktop-shell.desktop';
 import type * as shellWeb from '../desktop-shell.web';
+import * as printDesktop from '../print.desktop';
+import type * as printWeb from '../print.web';
 import * as pushDesktop from '../push.desktop';
 import type * as pushWeb from '../push.web';
 import * as pwaDesktop from '../pwa.desktop';
 import type * as pwaWeb from '../pwa.web';
 
-export const parity: [typeof authWeb, typeof storeWeb, typeof dbWeb, typeof pushWeb, typeof pwaWeb, typeof pluginWeb, typeof openWeb] = [
+export const parity: [typeof authWeb, typeof storeWeb, typeof dbWeb, typeof pushWeb, typeof pwaWeb, typeof pluginWeb, typeof openWeb, typeof printWeb] = [
   authDesktop,
   storeDesktop,
   dbDesktop,
@@ -27,6 +29,7 @@ export const parity: [typeof authWeb, typeof storeWeb, typeof dbWeb, typeof push
   pwaDesktop,
   pluginDesktop,
   openDesktop,
+  printDesktop,
 ];
 // Die Desktop-Bausteine liefern Inhalt, die leeren Fassungen nur `null`: gleiche Namen genügen
 export const shellNames: (keyof typeof shellWeb)[] = Object.keys(shellDesktop) as (keyof typeof shellDesktop)[];

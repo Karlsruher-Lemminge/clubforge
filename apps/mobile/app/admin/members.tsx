@@ -5,6 +5,7 @@
  */
 import { cap, dateLocale, fmtDay, fmtNear, hiddenUntilLogin } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 
@@ -185,6 +186,7 @@ export default function AdminMembers() {
     <AdminPage testID="admin-members" title={cap(terms.member.other)} subtitle={tr('admin.members.subtitle')} action={{ error: a.error ?? loading.error, done: a.done }}>
       <SingleAdminWarning activeAdmins={list?.active_admins} />
       <View style={{ gap: 8 }}>
+        <Button testID="members-club-code" kind="secondary" style={{ alignSelf: 'flex-start' }} label={tr('admin.clubCode.open')} onPress={() => leave(() => router.push('/admin/club-code' as never))} />
         <Tabs
           label={cap(terms.member.other)}
           value={query ? null : (tab ?? 'ungrouped')}
