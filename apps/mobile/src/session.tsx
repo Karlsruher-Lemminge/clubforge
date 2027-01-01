@@ -20,6 +20,7 @@ import { watchSync } from './diagnostics';
 import { forgetLost, noteLost, noteReportDropped, wasLost } from './lost';
 import { leavePush } from './push';
 import { claimShares, clearShares, keepSharesFor } from './share-inbox';
+import { clearTempFiles } from './temp-files';
 
 type State =
   | { status: 'loading' }
@@ -139,7 +140,10 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     confirmedRef.current = false;
     unwatchRef.current();
     if (!db || !file) return Promise.resolve();
-    if (how === 'clear' || how === 'drop') wipes.mark(file); // gleich, auch falls die App jetzt endet
+    if (how === 'clear' || how === 'drop') {
+      wipes.mark(file); // gleich, auch falls die App jetzt endet
+      clearTempFiles();
+    }
     // Synchron eintragen: ein sofort folgendes Öffnen derselben Datei sieht den Eintrag
     const done = (async () => {
       if (how === 'drop' && me && (await unsentCount(db).catch(() => 0))) noteLost(me);

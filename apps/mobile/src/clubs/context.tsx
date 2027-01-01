@@ -29,6 +29,7 @@ import { APP_VERSION, MULTI_CLUB, SAME_ORIGIN } from '../config';
 import { keepFromBackup } from '../db/files';
 import { wipes } from '../db/wipes';
 import { useI18n } from '../i18n';
+import { clearTempFiles } from '../temp-files';
 import { type Branding, BrandingContext, brandingOf, clubforgeBranding, DEFAULT_BRANDING } from './branding';
 import { forgetClub, launchColor, loadClubs, saveClubs } from './store';
 import { useWebHead } from './web-head';
@@ -106,6 +107,7 @@ export function ClubProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     keepFromBackup();
+    clearTempFiles();
     void wipes.sweep(); // was beim letzten Abmelden liegen blieb, gleich von welchem Verein
     void loadClubs()
       .then(setList)
