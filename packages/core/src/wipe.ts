@@ -26,6 +26,8 @@ export class Wipes<D extends WipeDb> {
     private readonly marks: WipeMarks,
     private readonly open: (file: string) => D,
     private readonly lock: FileLock = (_file, fn) => fn(),
+    /** Datei samt `-wal` und `-shm` vom Gerät nehmen: Geleert stünde Gelöschtes noch in freien Seiten. Erst nach dem Schließen. */
+    private readonly unlink?: (file: string) => void,
   ) {}
 
   /** Beim Abmelden sofort, vor allem, was hängen kann. */
@@ -44,6 +46,9 @@ export class Wipes<D extends WipeDb> {
   clear(file: string, db: D): Promise<boolean> {
     return this.erase(file, async () => {
       await db.disconnectAndClear();
+      if (!this.unlink) return;
+      await db.close();
+      this.unlink(file);
     });
   }
 
@@ -61,6 +66,7 @@ export class Wipes<D extends WipeDb> {
       } finally {
         await db.close().catch(() => undefined);
       }
+      this.unlink?.(file);
     }).finally(() => this.running.delete(file));
     this.running.set(file, run);
     return run;

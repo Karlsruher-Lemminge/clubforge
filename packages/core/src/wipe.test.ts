@@ -87,6 +87,24 @@ describe('Wipes', () => {
     expect(d.files.get(F)).toEqual(['neu']);
   });
 
+  it('nimmt die Datei erst nach dem Schließen vom Gerät; scheitert das, bleibt sie vorgemerkt', async () => {
+    const d = device();
+    const log: string[] = [];
+    let fail = true;
+    const open = (f: string): WipeDb => ({ ...d.open(f), close: async () => void log.push('zu') });
+    const w = new Wipes({ add: (f) => void d.marks.add(f), remove: (f) => void d.marks.delete(f), list: () => [...d.marks] }, open, undefined, (f) => {
+      log.push(`weg ${f}`);
+      if (fail) throw new Error('belegt');
+    });
+    w.mark(F);
+    expect(await w.clear(F, open(F))).toBe(false);
+    expect([...d.marks]).toEqual([F]);
+    fail = false;
+    expect(await w.resume(F)).toBe(true);
+    expect(log).toEqual(['zu', `weg ${F}`, 'zu', `weg ${F}`]);
+    expect(d.marks.size).toBe(0);
+  });
+
   it('löscht nicht mehr, wenn ein anderer Tab es inzwischen getan hat', async () => {
     const d = device();
     d.marks.add(F);
