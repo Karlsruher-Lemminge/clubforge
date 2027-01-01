@@ -18,7 +18,7 @@ gebaut. Verträgliche Updates (kleine Version) sind rückwärtskompatibel zur vo
 ```bash
 cd /opt/clubforge/deploy
 sudo -u clubforge ./update.sh                    # auf die neueste Version
-sudo -u clubforge ./update.sh --version 0.9.4    # auf eine bestimmte Version
+sudo -u clubforge ./update.sh --version 0.9.5    # auf eine bestimmte Version
 ```
 
 Was `update.sh` tut:
