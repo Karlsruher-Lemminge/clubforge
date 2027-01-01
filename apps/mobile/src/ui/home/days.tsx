@@ -9,6 +9,7 @@ import {
   dateLocale,
   type DayItem,
   type DayList,
+  type DaySection,
   type DaySectionKind,
   fmtDay,
   fmtDayLong,
@@ -36,6 +37,7 @@ import { useI18n } from '../../i18n';
 import { DAY, pressed } from '../calendar/parts';
 import { dayParts } from '../dates';
 import { FAMILY, FS } from '../fonts';
+import { ChevronDown, ChevronUp } from '../icons';
 import { openLink } from '../club-links';
 import { AnswerBar, AnswerMark, Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, Group, Section, Tag, Text, useTextScale } from '../kit';
 import { useRowGestures } from '../row-answers';
@@ -79,13 +81,7 @@ export function HomeDays({ list, held, nowIso }: { list: DayList<UpcomingRow>; h
   return (
     <View testID="home-days" style={{ gap: 20 }}>
       {list.sections.map((s, i) => (
-        <Section key={s.day} testID={`home-day-${s.day}`} title={title(s.kind, s.day)} action={i === 0 ? all : undefined}>
-          <Group>
-            {s.items.map((item) => (
-              <DayRowItem key={item.row.id} item={item} kind={s.kind} held={held.get(item.row.id)} nowIso={nowIso} />
-            ))}
-          </Group>
-        </Section>
+        <Day key={s.day} section={s} title={title(s.kind, s.day)} action={i === 0 ? all : undefined} held={held} nowIso={nowIso} />
       ))}
       {list.more ? (
         <View style={{ flexDirection: 'row' }}>
@@ -93,6 +89,42 @@ export function HomeDays({ list, held, nowIso }: { list: DayList<UpcomingRow>; h
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** Ein Tag; was über die ersten Termine hinausgeht, klappt an Ort und Stelle auf, mit Uhrzeit und Titel als Vorgeschmack. */
+function Day({ section: s, title, action, held, nowIso }: { section: DaySection<UpcomingRow>; title: string; action: ReactNode; held: Held; nowIso: string }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const [open, setOpen] = useState(false);
+  const rest = s.items.filter((i) => i.folded);
+  const rows = open ? s.items : s.items.filter((i) => !i.folded);
+  return (
+    <Section testID={`home-day-${s.day}`} title={title} action={action}>
+      <Group>
+        {rows.map((item) => (
+          <DayRowItem key={item.row.id} item={item} kind={s.kind} held={held.get(item.row.id)} nowIso={nowIso} />
+        ))}
+        {rest.length ? (
+          <Pressable
+            testID={`home-rest-${s.day}`}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            aria-expanded={open}
+            onPress={() => setOpen(!open)}
+            style={(st) => [styles.rest, ...pressed(t)(st as never)]}
+          >
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>{open ? tr('home.days.less') : tr(`home.days.rest.${s.kind}`, { count: rest.length })}</Text>
+              {open ? null : (
+                <Text numberOfLines={1} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, color: t.muted }}>{rest.map((i) => `${fmtTime(i.row.start_at, dateLocale(locale))} ${i.row.title}`).join(', ')}</Text>
+              )}
+            </View>
+            {open ? <ChevronUp size={18} color={t.muted} /> : <ChevronDown size={18} color={t.muted} />}
+          </Pressable>
+        ) : null}
+      </Group>
+    </Section>
   );
 }
 
@@ -241,6 +273,7 @@ function Mark({ item }: { item: Item }): ReactNode {
 
 const styles = StyleSheet.create({
   box: { paddingVertical: 10, paddingHorizontal: 14, gap: 10, outlineStyle: 'none' as never },
+  rest: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   main: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
   // Mit großer Schrift steht die Antwort unter dem Text

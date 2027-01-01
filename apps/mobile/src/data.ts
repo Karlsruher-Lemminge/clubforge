@@ -192,15 +192,6 @@ export function occurrenceColors(o: { groups: string | null; color: string | nul
   return HEX_COLOR.test(o.color ?? '') ? [o.color as string] : [];
 }
 
-/** Punkte eines Tages: die Farben aller Termine, jede einmal, höchstens `max`. */
-export function dayColors(rows: { groups: string | null; color: string | null }[], tone: ToneOf, fallback: string, max: number): string[] {
-  const all = rows.flatMap((o) => {
-    const c = occurrenceColors(o, tone);
-    return c.length ? c : [fallback];
-  });
-  return [...new Set(all)].slice(0, max);
-}
-
 export interface OccurrenceRow extends UpcomingRow {
   all_day: number | null;
   description: string | null;

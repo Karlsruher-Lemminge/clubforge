@@ -10,6 +10,8 @@ import { notYetOpen } from './rsvp-opens';
 
 /** So viele Termine stehen auf „Heute“; eigene von heute und morgen immer, auch wenn es mehr sind. */
 export const DAY_LIST_MAX = 8;
+/** So viele davon je Tag; die übrigen klappt der Tag selbst auf, damit ein voller Tag den nächsten nicht verdrängt. */
+export const DAY_ROWS = 5;
 /** Endet die Anmeldung so bald, geht der offene Termin beim Kürzen vor. */
 const URGENT_MS = 3 * 86_400_000;
 
@@ -31,6 +33,8 @@ export interface DayItem<T> {
   /** Der nächste Beginn (höchstens einer) */
   next: boolean;
   running: boolean;
+  /** Erst nach dem Aufklappen des Tags zu sehen */
+  folded: boolean;
   /** Letzter Kalendertag, wenn der Termin über Mitternacht hinausgeht */
   lastDay: string | null;
 }
@@ -49,7 +53,7 @@ export interface DayList<T> {
   sections: DaySection<T>[];
   /** Offene Antworten insgesamt, auch die nicht gezeigten */
   open: number;
-  /** Nicht gezeigte Termine im Zeitraum */
+  /** Termine an Tagen, die ganz fehlen; was an einem gezeigten Tag fehlt, steht dort eingeklappt */
   more: number;
 }
 
@@ -84,30 +88,39 @@ export function dayList<T extends DayRow>(rows: readonly T[], c: DayListContext,
   const own = nextMine && !near.includes(nextMine) ? [...near, nextMine] : near;
   const open = live.filter((o) => asked.has(o.id));
 
+  const all = [...own, ...open].sort((a, b) => cmp(a.start_at, b.start_at) || cmp(a.id, b.id));
+  // Ein Lager über mehrere Tage nimmt dem nächsten Beginn nicht den Platz
+  const upcoming = all.filter((o) => !o.cancelled_at);
+  const next = upcoming.find((o) => o.start_at > now) ?? upcoming[0];
+
   const tomorrow = addDays(today, 1);
-  const must = [...own.filter((o) => localDate(o.start_at) <= tomorrow || o === nextMine), ...open.filter((o) => c.held?.has(o.id))];
+  const must = [...(next ? [next] : []), ...own.filter((o) => localDate(o.start_at) <= tomorrow || o === nextMine), ...open.filter((o) => c.held?.has(o.id))];
   const urgent = open
     .filter((o) => Date.parse(answerDeadline(o)) - Date.parse(now) < URGENT_MS)
     .sort((a, b) => cmp(answerDeadline(a), answerDeadline(b)) || cmp(a.start_at, b.start_at));
-  const all = [...own, ...open].sort((a, b) => cmp(a.start_at, b.start_at) || cmp(a.id, b.id));
+  const dayOf = (o: T) => {
+    const start = localDate(o.start_at);
+    return start < today ? today : start;
+  };
   const picked = new Set<T>(must);
+  const count = (day: string) => [...picked].filter((o) => dayOf(o) === day).length;
   for (const o of [...urgent, ...all]) {
     if (picked.size >= max) break;
-    picked.add(o);
+    if (count(dayOf(o)) < DAY_ROWS) picked.add(o);
   }
-  const shown = all.filter((o) => picked.has(o));
-
-  const running = (o: T) => o.start_at <= now;
-  const upcoming = shown.filter((o) => !o.cancelled_at);
-  // Ein Lager über mehrere Tage nimmt dem nächsten Beginn nicht den Platz
-  const next = upcoming.find((o) => !running(o)) ?? upcoming[0];
+  const days = new Set([...picked].map(dayOf));
+  const shown = all.filter((o) => days.has(dayOf(o)));
+  // Statt „1 weiterer“ gleich den Termin
+  for (const day of days) {
+    const rest = shown.filter((o) => dayOf(o) === day && !picked.has(o));
+    if (rest.length === 1) picked.add(rest[0]);
+  }
   const sections: DaySection<T>[] = [];
   for (const o of shown) {
-    const start = localDate(o.start_at);
-    const day = start < today ? today : start;
+    const day = dayOf(o);
     if (sections[sections.length - 1]?.day !== day) sections.push({ kind: daySection(day, today), day, items: [] });
     const mark: DayMark = o.cancelled_at ? 'cancelled' : asked.has(o.id) ? (c.held?.has(o.id) ? 'held' : 'open') : (o.my_status as DayMark);
-    sections[sections.length - 1].items.push({ row: o, mark, next: o === next, running: running(o), lastDay: lastDayOf(o) });
+    sections[sections.length - 1].items.push({ row: o, mark, next: o === next, running: o.start_at <= now, folded: !picked.has(o), lastDay: lastDayOf(o) });
   }
   return { sections, open: open.length, more: all.length - shown.length };
 }

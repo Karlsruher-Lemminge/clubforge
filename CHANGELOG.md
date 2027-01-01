@@ -6,9 +6,19 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.9.5] - 2027-01-01
+
 ### Geändert
 
 - **Lesebestätigung:** Am Rechner öffnet sich die Liste klein direkt an der Nachricht. Steht schon alles in der Zeile, gibt es kein Fenster mehr.
+- **Viele Termine an einem Tag:** „Heute“ zeigt je Tag die ersten fünf, „5 weitere heute“ klappt den Rest auf. Was du zugesagt hast, bleibt für
+  heute und morgen immer zu sehen. Im Kalender am Handy steht unter dem Tag ein Punkt je Termin, ab fünf die Anzahl. In der Woche am
+  Rechner werden die Kacheln an vollen Tagen flacher.
+- **Monat am Handy:** Tippst du auf einen Tag, rollt die Liste darunter zu ihm, auch wenn davor volle Tage stehen.
+
+### Behoben
+
+- **Kalender am Handy:** Über der laufenden Woche steht der Monat von heute, am 1. Januar also nicht mehr „Dezember“.
 
 ## [0.9.4] - 2026-12-31
 
@@ -1902,7 +1912,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.4...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.5...HEAD
+[0.9.5]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.1...v0.9.2

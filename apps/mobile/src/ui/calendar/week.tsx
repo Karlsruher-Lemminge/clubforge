@@ -21,6 +21,8 @@ import { ArchiveNote, MyStatus, type OccurrenceFilter, pressed } from './parts';
 
 /** Ab dieser Spaltenbreite passt der Ort lesbar unter den Titel */
 const WEEK_PLACE_MIN = 130;
+/** Über so vielen Terminen am Tag werden die Kacheln flach: Uhrzeit und Antwort in einer Zeile, ohne Ort */
+const WEEK_FULL = 5;
 /** Ab dieser Länge bekommt ein Wort in der schmalen Spalte Trennstellen */
 const WEEK_WORD = 8;
 
@@ -167,6 +169,7 @@ function DayColumn({ day, todayKey, now, items, previews, focused, roomy }: { da
   const today = day === todayKey;
   const past = day < todayKey;
   const weekend = isWeekend(day);
+  const entries = dayEntries(items, previews);
   return (
     <View
       testID={`week-col-${day}`}
@@ -195,29 +198,38 @@ function DayColumn({ day, todayKey, now, items, previews, focused, roomy }: { da
           {softHyphens(holiday, WEEK_WORD)}
         </Text>
       ) : null}
-      {dayEntries(items, previews).map((e) => (e.kind === 'occurrence' ? <Tile key={e.row.id} o={e.row} now={now} roomy={roomy} raised={weekend && !holiday && !t.dark} /> : <PreviewTile key={e.row.id} p={e.row} />))}
+      {entries.map((e) => (e.kind === 'occurrence' ? <Tile key={e.row.id} o={e.row} now={now} roomy={roomy} flat={entries.length > WEEK_FULL} raised={weekend && !holiday && !t.dark} /> : <PreviewTile key={e.row.id} p={e.row} />))}
     </View>
   );
 }
 
 /** `roomy`: Spalte breit genug für den Ort; sonst steht er nur im Termin. `raised`: weiß statt im Grund des hellen Wochenendes. */
-function Tile({ o: row, now, roomy, raised }: { o: UpcomingRow; now: string; roomy: boolean; raised: boolean }) {
+function Tile({ o: row, now, roomy, flat, raised }: { o: UpcomingRow; now: string; roomy: boolean; flat: boolean; raised: boolean }) {
   const { shown: o, press } = useRowGestures(row, now);
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const tone = useGroupTone();
-  const place = roomy ? placeLabel(o, tr('calendar.video.name')) : null;
+  const place = roomy && !flat ? placeLabel(o, tr('calendar.video.name')) : null;
   const cancelled = !!o.cancelled_at;
+  const time = <Text style={{ fontFamily: FAMILY.display, fontSize: FS.md, lineHeight: 20, color: cancelled ? t.muted : t.text }}>{fmtTime(o.start_at, dateLocale(locale))}</Text>;
+  const answer = <MyStatus o={o} now={now} size={FS.xs + 1} />;
   return (
     <Pressable
       testID={`week-item-${o.id}`}
       accessibilityRole="button"
       {...press}
       onPress={() => router.push(`/events/${o.id}`)}
-      style={(s) => [styles.weekItem, { backgroundColor: raised ? t.surface : t.surface2, borderLeftColor: occurrenceColors(o, tone)[0] ?? t.muted }, ...pressed(t)(s as never)]}
+      style={(s) => [styles.weekItem, flat && styles.weekFlat, { backgroundColor: raised ? t.surface : t.surface2, borderLeftColor: occurrenceColors(o, tone)[0] ?? t.muted }, ...pressed(t)(s as never)]}
     >
-      <Text style={{ fontFamily: FAMILY.display, fontSize: FS.md, lineHeight: 20, color: cancelled ? t.muted : t.text }}>{fmtTime(o.start_at, dateLocale(locale))}</Text>
-      <Text numberOfLines={4} style={{ color: cancelled ? t.muted : t.text, fontSize: FS.sm - 1, lineHeight: 17, fontWeight: '700', textDecorationLine: cancelled ? 'line-through' : 'none' }}>
+      {flat ? (
+        <View style={styles.weekLine}>
+          {time}
+          {answer}
+        </View>
+      ) : (
+        time
+      )}
+      <Text numberOfLines={flat ? 2 : 4} style={{ color: cancelled ? t.muted : t.text, fontSize: FS.sm - 1, lineHeight: 17, fontWeight: '700', textDecorationLine: cancelled ? 'line-through' : 'none' }}>
         {softHyphens(o.title, WEEK_WORD)}
       </Text>
       {place ? (
@@ -225,7 +237,7 @@ function Tile({ o: row, now, roomy, raised }: { o: UpcomingRow; now: string; roo
           {place}
         </Text>
       ) : null}
-      <MyStatus o={o} now={now} size={FS.xs + 1} />
+      {flat ? null : answer}
     </Pressable>
   );
 }
@@ -261,5 +273,8 @@ const styles = StyleSheet.create({
   dayMarked: { borderWidth: 2, padding: 5 },
   weekHead: { flexDirection: 'row', alignItems: 'baseline', gap: 5, paddingLeft: 2 },
   weekItem: { minHeight: 44, borderRadius: RADIUS, borderLeftWidth: 4, paddingVertical: 8, paddingHorizontal: 6, gap: 3 },
+  weekFlat: { paddingVertical: 4, gap: 0 },
+  // Mit großer Schrift rutscht die Antwort unter die Uhrzeit
+  weekLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 6 },
   weekPreview: { borderLeftWidth: 1, borderWidth: 1, borderStyle: 'dashed' },
 });

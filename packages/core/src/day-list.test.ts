@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { answerState, DAY_LIST_MAX, dayList, type DayListContext, type DayRow, daySection, lastDayOf } from './day-list';
+import { answerState, DAY_LIST_MAX, DAY_ROWS, dayList, type DayListContext, type DayRow, daySection, lastDayOf } from './day-list';
 import { berlinToIso } from './rides';
 
 // Mittwoch, 10. Juni 2026, 12:00 in Berlin
@@ -18,6 +18,7 @@ const going = { my_status: 'going' };
 /** Kurzform: Tag → IDs */
 const shape = (l: ReturnType<typeof dayList<DayRow>>) => l.sections.map((s) => [s.kind === 'date' ? s.day.slice(5) : s.kind, s.items.map((i) => i.row.id).join(' ')]);
 const items = (l: ReturnType<typeof dayList<DayRow>>) => l.sections.flatMap((s) => s.items);
+const visible = (l: ReturnType<typeof dayList<DayRow>>) => items(l).filter((i) => !i.folded).map((i) => i.row.id);
 const item = (l: ReturnType<typeof dayList<DayRow>>, id: string) => items(l).find((i) => i.row.id === id)!;
 
 describe('Tagesliste auf „Heute“', () => {
@@ -123,14 +124,37 @@ describe('Umfang', () => {
   const many = (n: number, day: string, o: Partial<DayRow> = {}, name = 'x') => Array.from({ length: n }, (_, i) => row(`${name}${i}`, plus(berlin(day, '13:00'), i / 4), o));
 
   it('kürzt auf die Höchstzahl und nennt den Rest', () => {
-    const l = dayList(many(12, '2026-06-12'), ctx());
-    expect(items(l)).toHaveLength(DAY_LIST_MAX);
+    const l = dayList([...many(4, '2026-06-12', {}, 'a'), ...many(4, '2026-06-13', {}, 'b'), ...many(4, '2026-06-14', {}, 'c')], ctx());
+    expect(visible(l)).toHaveLength(DAY_LIST_MAX);
     expect(l).toMatchObject({ open: 12, more: 4 });
+  });
+
+  it('ein voller Tag zeigt fünf, klappt den Rest ein und lässt dem nächsten Tag Platz', () => {
+    const l = dayList([...many(10, '2026-06-10', {}, 'h'), ...many(5, '2026-06-11', {}, 'm')], ctx());
+    expect(l.sections.map((s) => [s.kind, s.items.filter((i) => !i.folded).length, s.items.length])).toEqual([['today', DAY_ROWS, 10], ['tomorrow', 3, 5]]);
+    expect(visible(l).slice(0, 5)).toEqual(['h0', 'h1', 'h2', 'h3', 'h4']);
+    expect(l).toMatchObject({ open: 15, more: 0 });
+  });
+
+  it('bleibt genau einer übrig, steht er gleich da', () => {
+    expect(visible(dayList(many(6, '2026-06-10'), ctx()))).toHaveLength(6);
+    expect(visible(dayList(many(7, '2026-06-10'), ctx()))).toHaveLength(DAY_ROWS);
+  });
+
+  it('eigene Zusage, bald endende Anmeldung und der nächste Beginn sind nie eingeklappt', () => {
+    const rows = many(10, '2026-06-10', { rsvp_deadline_min: 0 });
+    rows[9] = { ...rows[9], ...going };
+    expect(visible(dayList(rows, ctx()))).toContain('x9');
+    // Fünf Termine am Abend mit naher Frist, davor einer ohne: Er ist der nächste und bleibt zu sehen
+    const first = row('erster', berlin('2026-06-20', '08:00'));
+    const late = many(7, '2026-06-20', { rsvp_deadline_min: 9 * 24 * 60 });
+    const l = dayList([first, ...late], ctx());
+    expect(item(l, 'erster')).toMatchObject({ next: true, folded: false });
   });
 
   it('eigene Termine von heute und morgen fallen nie weg', () => {
     const l = dayList([...many(5, '2026-06-10', going, 'h'), ...many(5, '2026-06-11', going, 'm'), ...many(3, '2026-06-12', {}, 'o')], ctx());
-    expect(items(l).filter((i) => i.mark === 'going')).toHaveLength(10);
+    expect(items(l).filter((i) => i.mark === 'going' && !i.folded)).toHaveLength(10);
     expect(l).toMatchObject({ open: 3, more: 3 });
   });
 
@@ -138,7 +162,8 @@ describe('Umfang', () => {
     const urgent = row('frist', berlin('2026-06-20', '09:00'), { rsvp_deadline_min: 9 * 24 * 60 });
     const l = dayList([...many(10, '2026-06-15', going), urgent], ctx());
     expect(item(l, 'frist')).toMatchObject({ mark: 'open' });
-    expect(items(l)).toHaveLength(DAY_LIST_MAX);
+    expect(item(l, 'frist').folded).toBe(false);
+    expect(visible(l)).toHaveLength(DAY_ROWS + 1);
   });
 
   it('nach 14 Tagen nur noch die nächste Zusage, wenn sonst keine da ist', () => {

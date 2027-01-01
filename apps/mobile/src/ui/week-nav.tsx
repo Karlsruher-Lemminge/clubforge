@@ -11,7 +11,8 @@ import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'r
 
 import { useAllTerms } from '../club-config';
 import { useCalendarRange, useEarliestDay } from '../archive';
-import { dayColors, type UpcomingRow } from '../data';
+import { type UpcomingRow } from '../data';
+import { DayMarks } from './calendar/day-marks';
 import { useGroupTone } from '../group-tones';
 import { useHoliday } from '../holidays';
 import { useI18n } from '../i18n';
@@ -50,6 +51,9 @@ export const dayStartIso = (key: string) => new Date(`${key}T00:00:00`).toISOStr
 
 /** Monat einer Woche nach ISO: der des Donnerstags („Oktober KW 44“ auch für 26. Oktober – 1. November). */
 export const weekMonth = (monday: string) => addDays(monday, 3).slice(0, 7);
+
+/** Monat über der Woche: in der laufenden der von heute, am 1. Januar also nie „Dezember“. */
+export const shownMonth = (todayKey: string, monday: string) => (monday === mondayOf(todayKey) ? todayKey.slice(0, 7) : weekMonth(monday));
 
 function byDay(rows: UpcomingRow[]): Map<string, UpcomingRow[]> {
   const map = new Map<string, UpcomingRow[]>();
@@ -94,7 +98,6 @@ export function WeekStrip({
   filter?: ReactNode;
 }) {
   const t = useTheme();
-  const tone = useGroupTone();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const E = useAllTerms().event;
@@ -141,7 +144,7 @@ export function WeekStrip({
   );
 
   const kw = isoWeek(monday).week;
-  const title = dayParts(`${weekMonth(monday)}-15T12:00:00.000Z`, fmtLocale).month;
+  const title = dayParts(`${shownMonth(todayKey, monday)}-15T12:00:00.000Z`, fmtLocale).month;
   const week = (o: number) => {
     const m = weekMonday(todayKey, o);
     return (
@@ -153,7 +156,6 @@ export function WeekStrip({
           const past = o === 0 && key < todayKey;
           const active = selected === key;
           const items = days.get(key) ?? [];
-          const colors = dayColors(items, tone, t.muted, 4);
           const holiday = holidayOn(key);
           // Heute dunkel statt in der Vereinsfarbe: die gehört den Aktionen
           const fg = today ? t.bg : past ? t.faint : holiday ? t.onHoliday : t.text;
@@ -183,11 +185,7 @@ export function WeekStrip({
               {/* Feste Höhe und ein Siebtel der Breite: große Schrift nur begrenzt (der Tag steht ganz im Screenreader-Text) */}
               <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm - 1, fontWeight: '500', color: fg }}>{p.weekdayShort}</Text>
               <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
-              <View style={styles.dots}>
-                {colors.map((c) => (
-                  <View key={c} style={[styles.dot, { backgroundColor: today ? t.bg : c }]} />
-                ))}
-              </View>
+              <DayMarks items={items} ink={today ? t.bg : undefined} />
             </Pressable>
           );
         })}
@@ -291,7 +289,6 @@ function MonthSheetGrid({
   compact?: boolean;
 }) {
   const t = useTheme();
-  const tone = useGroupTone();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   // Immer sechs Wochen: sonst ändert sich beim Blättern die Höhe, und im Blatt rutschen die Pfeile weg
@@ -334,7 +331,6 @@ function MonthSheetGrid({
           const today = key === todayKey;
           const off = key < first || key > last;
           const items = days.get(key) ?? [];
-          const colors = dayColors(items, tone, t.muted, 3);
           const fg = today ? t.bg : off ? t.faint : inMonth ? t.text : t.muted;
           const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
           const body = (
@@ -342,11 +338,7 @@ function MonthSheetGrid({
               <View style={[styles.num, { width: num, height: compact ? 22 : 28 }, today && { backgroundColor: t.text }]}>
                 <Text style={{ fontSize: compact ? FS.sm - 1 : FS.md - 1, fontWeight: today ? '700' : '500', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
               </View>
-              <View style={styles.dots}>
-                {colors.map((c) => (
-                  <View key={c} style={[styles.dotSmall, { backgroundColor: c }]} />
-                ))}
-              </View>
+              <DayMarks items={items} small />
             </>
           );
           if (!onPickDay)
@@ -600,9 +592,6 @@ const styles = StyleSheet.create({
   // Abstand 3: bei 360 px Breite bleibt jeder Tag mindestens 44 px breit
   stripWeek: { flexDirection: 'row', gap: 3 },
   stripDay: { flex: 1, minWidth: 0, minHeight: 64, borderRadius: ACTION_RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  dots: { flexDirection: 'row', gap: 3, height: 6, justifyContent: 'center' },
-  dot: { width: 6, height: 6, borderRadius: 1 },
-  dotSmall: { width: 4, height: 4, borderRadius: 1 },
   gridRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   weekRow: { borderRadius: RADIUS, borderWidth: 1, borderColor: 'transparent' },
   kwHead: { width: 26, textAlign: 'center', fontSize: FS.xs, fontVariant: ['tabular-nums'] },

@@ -2,11 +2,11 @@
 import { addDays, addMonths, dateLocale, dayActions, dayEntries, fmtDayLong, fmtTime, isoWeek, isWeekend, localDate, LONG_PRESS_MS, monthGrid, monthsBetween } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useCalendarRange, useEarliestDay } from '../../archive';
 import { useAllTerms } from '../../club-config';
-import { dayColors, occurrenceColors, type UpcomingRow, useCanCreateEvent, useNowIso } from '../../data';
+import { occurrenceColors, type UpcomingRow, useCanCreateEvent, useNowIso } from '../../data';
 import { useGroupTone } from '../../group-tones';
 import { useHoliday } from '../../holidays';
 import { useI18n } from '../../i18n';
@@ -20,6 +20,7 @@ import { useRemembered } from '../remember';
 import { Sheet } from '../sheet';
 import { RADIUS, useTheme } from '../theme';
 import { calendarStart, StepNav, weekMonday } from '../week-nav';
+import { DayMarks } from './day-marks';
 import { DaySection } from './list';
 import { MonthSwipe } from './month-swipe';
 import { ArchiveNote, DAY, type OccurrenceFilter, pressed } from './parts';
@@ -103,14 +104,24 @@ export function MonthView({
     setSelected(k);
     setYm(k.slice(0, 7));
   };
-  // Nach dem Zuklappen den Kopf des Monats nach oben holen, wenn er schon aus dem Bild gescrollt war
+  // Nach dem Zuklappen: Stehen volle Tage davor, rollt die Liste zum angetippten Tag. Sonst bleibt die Wochenzeile stehen, und
+  // der Kopf des Monats kommt nach oben, wenn er schon aus dem Bild gescrollt war
   const top = useRef<View>(null);
+  const picked = useRef<View>(null);
+  const { height } = useWindowDimensions();
+  const low = useRef(0);
+  low.current = height * 0.6;
   const [jumped, setJumped] = useState(0);
   useEffect(() => {
     if (!jumped || !top.current) return;
-    const el = top.current as unknown as { getBoundingClientRect?: () => { top: number } };
-    if (el.getBoundingClientRect && el.getBoundingClientRect().top >= 0) return;
-    scrollTo(top.current);
+    const head = () => {
+      const el = top.current as unknown as { getBoundingClientRect?: () => { top: number } } | null;
+      if (el?.getBoundingClientRect && el.getBoundingClientRect().top >= 0) return;
+      scrollTo(top.current);
+    };
+    const day = picked.current;
+    if (!day) return head();
+    day.measureInWindow((_x, y) => (y > low.current ? scrollTo(day) : head()));
   }, [jumped, scrollTo]);
   const pick = (key: string) => {
     setSelected(key);
@@ -147,6 +158,8 @@ export function MonthView({
     const items = (day?.items ?? []).filter((o) => !o.cancelled_at);
     const others = (day?.previews ?? []).filter((p) => !p.cancelled_at);
     const count = items.length + others.length;
+    // „+1 weitere“ nähme denselben Platz wie der Termin
+    const lines = count === 4 ? 4 : 3;
     const holiday = holidayOn(key);
     let label = tr('calendar.home.dayA11y', { weekday: p.weekday, day: p.day, month: p.month });
     if (today) label = tr('calendar.home.dayA11yToday', { label });
@@ -186,7 +199,7 @@ export function MonthView({
             ) : null}
             {/* Die Titel sind kein eigenes Ziel (als 44 px hohe Knöpfe wäre der Monat höher als das Fenster): ein Klick in den
                 Tag öffnet die Woche, dort steht jeder Termin als Knopf */}
-            {[...items, ...others].slice(0, 3).map((o) => {
+            {[...items, ...others].slice(0, lines).map((o) => {
               const own = 'my_status' in o;
               const mark = own ? (occurrenceColors(o, tone)[0] ?? t.muted) : t.muted;
               return (
@@ -196,15 +209,10 @@ export function MonthView({
                 </Text>
               );
             })}
-            {count > 3 ? <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.xs, color: t.muted, paddingHorizontal: 3 }}>{tr('calendar.moreCount', { count: count - 3 })}</Text> : null}
+            {count > lines ? <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.xs, color: t.muted, paddingHorizontal: 3 }}>{tr('calendar.moreCount', { count: count - lines })}</Text> : null}
           </View>
         ) : (
-          <View style={styles.dots}>
-            {dayColors(items, tone, t.muted, others.length ? 3 : 4).map((c) => (
-              <View key={c} style={[styles.dot, { backgroundColor: c }]} />
-            ))}
-            {others.length ? <View style={[styles.dot, { borderWidth: 1, borderColor: t.muted }]} /> : null}
-          </View>
+          <DayMarks items={items} previews={others.length} />
         )}
       </Pressable>
     );
@@ -288,7 +296,7 @@ export function MonthView({
           </Pressable>
           <View testID="month-day-list" style={{ width: '100%' }}>
             {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((k) => (
-              <DaySection key={k} dayKey={k} entries={dayEntries(byDay.get(k)?.items ?? [], byDay.get(k)?.previews ?? [])} now={now} selected={k === sel} />
+              <DaySection key={k} dayKey={k} entries={dayEntries(byDay.get(k)?.items ?? [], byDay.get(k)?.previews ?? [])} now={now} selected={k === sel} onRef={k === sel ? (v) => void (picked.current = v) : undefined} />
             ))}
           </View>
         </>
@@ -326,8 +334,6 @@ function DaySheet({ day, actions, onClose, onWeek }: { day: string; actions: ('c
 }
 
 const styles = StyleSheet.create({
-  dots: { flexDirection: 'row', gap: 3, height: 6 },
-  dot: { width: 6, height: 6, borderRadius: 1 },
   // Abstand 3: bei 360 px Breite bleibt jeder Tag mindestens 44 px breit
   monthRow: { flexDirection: 'row', gap: 3 },
   monthDay: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: RADIUS, padding: 4, gap: 4, alignItems: 'center' },
