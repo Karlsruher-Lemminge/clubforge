@@ -305,16 +305,16 @@ describe('Prüfung', () => {
     expect(await code(b.call('ui.openExternal', { url }))).toBe('ok');
   });
   it('nur ein Dialog zugleich, danach wieder frei', async () => {
-    let finish = () => {};
-    const b = await setup({ handlers: { ...answers, 'ui.openExternal': () => new Promise((r) => (finish = () => r({}))) } }).connect();
+    const open: (() => void)[] = [];
+    const b = await setup({ handlers: { ...answers, 'ui.openExternal': () => new Promise((r) => open.push(() => r({}))) } }).connect();
     const url = 'https://example.org/';
     const first = b.call('ui.openExternal', { url });
     expect(await code(b.call('ui.openExternal', { url }))).toBe('busy');
-    finish();
+    open[0]();
     await first;
     const again = b.call('ui.openExternal', { url });
-    await new Promise((r) => setTimeout(r));
-    finish();
+    await vi.waitFor(() => expect(open).toHaveLength(2)); // erst dann ist der zweite Dialog offen
+    open[1]();
     expect(await code(again)).toBe('ok');
   });
   it('begrenzt gleichzeitige Aufrufe und Aufrufe je Zeit', async () => {
