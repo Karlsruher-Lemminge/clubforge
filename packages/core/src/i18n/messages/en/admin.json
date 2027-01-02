@@ -2711,5 +2711,23 @@
       "windows": "Windows",
       "template": "Template"
     }
+  },
+  "clubCode": {
+    "open": "QR code to connect",
+    "title": "QR code to connect",
+    "sub": "Address of the club to scan",
+    "body": "The code only contains the public address of the club, no secret and no permission. It is the same for everyone, does not expire and may be posted.",
+    "who": "Only people whose address is in the member list and who sign in get in.",
+    "how": "In the clubforge app: “Connect a club”, then “Scan QR code”. With the normal camera the club opens in the browser.",
+    "qr": "QR code with the address {url}",
+    "copy": "Copy address",
+    "copied": "Address copied",
+    "copyFailed": "Copying did not work.",
+    "share": "Share address",
+    "message": "{club} is on clubforge. In the browser, or in the app under “Connect a club”, with this address:\n{url}",
+    "print": "Print",
+    "printFailed": "Printing did not work.",
+    "paperPurpose": "Events, RSVPs and chats of the club: scan the code and sign in with the address the club has for you.",
+    "paperText": "Or enter this address:"
   }
 }

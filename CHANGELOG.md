@@ -6,6 +6,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Verein per QR-Code verbinden:** Unter „Mitglieder“ gibt es einen QR-Code mit der Adresse des Vereins zum Teilen, Drucken und
+  Aushängen. Er enthält nur die öffentliche Adresse. Auf „Verein verbinden“ lässt er sich in der App scannen; die Vorschau bleibt davor.
+
 ### Sicherheit
 
 - **Sicherung des iPhones:** Die lokale Datenbank eines Vereins gehört nicht mehr zur Sicherung auf dem Rechner oder in iCloud. Nach dem

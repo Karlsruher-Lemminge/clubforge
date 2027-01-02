@@ -94,3 +94,4 @@ export * from './google-groups';
 export * from './stream-watchdog';
 export * from './sync-transport';
 export * from './own-links';
+export * from './qr';
