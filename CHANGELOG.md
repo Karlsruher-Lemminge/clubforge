@@ -6,6 +6,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Sicherheit
+
+- **Sicherung des iPhones:** Die lokale Datenbank eines Vereins gehört nicht mehr zur Sicherung auf dem Rechner oder in iCloud. Nach dem
+  Wiederherstellen lädt die App alles neu vom Server; was noch nicht gesendet war, fehlt dann.
+- **Abmelden und Zwischenbilder:** Beim Abmelden löscht die App die lokale Datenbank ganz, statt sie zu leeren. Kopien ausgewählter Fotos und
+  Dokumente räumt sie beim Abmelden und beim nächsten Start weg.
+
 ## [0.9.5] - 2027-01-01
 
 ### Geändert
