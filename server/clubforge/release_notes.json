@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.9.6",
+    "de": [
+      "Neue Mitglieder scannen den QR-Code des Vereins in der App, statt die Adresse einzutippen.",
+      "Admins finden den Code unter „Mitglieder“ zum Teilen, Drucken und Aushängen.",
+      "Beim Abmelden löscht die App die Datenbank des Vereins ganz vom Gerät. In die Sicherung des iPhones kommt sie nicht mehr."
+    ],
+    "en": [
+      "New members scan the club’s QR code in the app instead of typing in the address.",
+      "Admins find the code under “Members”, ready to share, print and put up.",
+      "Signing out removes the club’s database from the device completely. It is no longer part of iPhone backups."
+    ]
+  },
+  {
     "version": "0.9.5",
     "de": [
       "An vollen Tagen zeigt „Heute“ die ersten fünf Termine, der Rest klappt mit einem Tipp auf.",

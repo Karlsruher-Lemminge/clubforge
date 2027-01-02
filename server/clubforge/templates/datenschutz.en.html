@@ -41,6 +41,9 @@ Contact for privacy questions: {% if contact_is_mail %}<a href="mailto:{{ contac
   <li>Push notifications travel through the service of your device or browser (Apple, Google, Microsoft or
     Mozilla){% if push_gateway %}, for the installed app first through {{ push_gateway }}{% endif %}. These services receive your device’s
     address and the time. Our server encrypts the content for your device; they cannot read it.</li>
+  <li>If you scan a QR code in the Android app, a Google library (ML Kit) reads it on your device. Picture and content stay there.
+    According to Google, it receives technical usage data: device model, Android and app version, an identifier of this installation
+    and measurements of the scan. Instead of scanning you can type in the address of the club.</li>
 {% if attendance %}
   <li>Attendance is visible to the people responsible for the event, club admins and you.</li>
 {% endif %}
