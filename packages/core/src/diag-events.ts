@@ -126,7 +126,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
 /** Routen als Vorlage, nie mit IDs (`/events/[id]`); diag-log.test.ts vergleicht sie mit den Dateien unter app/. */
 export const ROUTES: ReadonlySet<string> = new Set([
   '/', '/activity', '/admin', '/admin/sign-in', '/admin/privacy', '/admin/problem-reports', '/admin/google-calendar', '/admin/google-groups', '/admin/content',
-  '/admin/integrations', '/admin/deletion-requests', '/admin/reports', '/admin/members', '/admin/member-source', '/admin/modules',
+  '/admin/integrations', '/admin/club-code', '/admin/deletion-requests', '/admin/reports', '/admin/members', '/admin/member-source', '/admin/modules',
   '/admin/screens', '/admin/places', '/admin/plugins', '/admin/profile', '/admin/apps', '/admin/programs', '/admin/audit-log', '/admin/config-history', '/admin/roles', '/admin/roles/[id]', '/admin/roles/club-admin', '/admin/defaults', '/admin/structure', '/admin/search', '/admin/system', '/admin/video-meetings', '/admin/drive',
   '/admin/club', '/admin/maintenance', '/admin/web-calendar', '/login', '/chats', '/chats/[id]', '/chats/archive', '/chats/new', '/chats/poll', '/chats/polls', '/contacts', '/submissions/[slug]', '/plugin/[slug]/[seite]', '/notifications', '/info/[id]',
   '/join', '/calendar', '/reports/[id]', '/news', '/news/[id]', '/news/edit/[id]', '/news/new', '/profile',

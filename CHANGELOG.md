@@ -6,6 +6,21 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.9.6] - 2027-01-02
+
+### Neu
+
+- **Verein per QR-Code verbinden:** Unter „Mitglieder“ gibt es einen QR-Code mit der Adresse des Vereins zum Teilen, Drucken und
+  Aushängen. Er enthält nur die öffentliche Adresse. Auf „Verein verbinden“ lässt er sich in der App scannen; die Vorschau bleibt davor.
+  Auf Android liest eine Bibliothek von Google den Code auf dem Gerät; was Google dabei erfährt, steht in den Datenschutzhinweisen.
+
+### Sicherheit
+
+- **Sicherung des iPhones:** Die lokale Datenbank eines Vereins gehört nicht mehr zur Sicherung auf dem Rechner oder in iCloud. Nach dem
+  Wiederherstellen lädt die App alles neu vom Server; was noch nicht gesendet war, fehlt dann.
+- **Abmelden und Zwischenbilder:** Beim Abmelden löscht die App die lokale Datenbank ganz, statt sie zu leeren. Kopien ausgewählter Fotos und
+  Dokumente räumt sie beim Abmelden und beim nächsten Start weg.
+
 ## [0.9.5] - 2027-01-01
 
 ### Geändert
@@ -1912,7 +1927,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.5...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.6...HEAD
+[0.9.6]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.9.2...v0.9.3

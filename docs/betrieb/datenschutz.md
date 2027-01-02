@@ -352,6 +352,13 @@ Suchanfrage verlässt den Server; das Modell liegt im Volume `embeddings-model` 
 Die Vektoren liegen in der Datenbank und damit in den Backups. Aus einem Vektor lässt sich der Text nicht wörtlich
 zurückgewinnen, wohl aber ungefähr sein Thema; sie sind deshalb so zu behandeln wie die Inhalte selbst.
 
+## QR-Code scannen auf Android
+
+Die Android-App liest QR-Codes mit ML Kit von Google (über `expo-camera`). Bild und Inhalt bleiben laut Google auf dem Gerät. An Google
+gehen technische Daten: Gerätemodell, Android- und App-Version, eine Kennung je Installation, Dauer und Bildgröße des Scans, Fehlercodes.
+Einen Schalter dagegen beschreibt Google nicht ([Angaben von Google](https://developers.google.com/ml-kit/android-data-disclosure)). Die
+Datenschutzseite des Servers nennt das. Wer nicht scannt, tippt die Adresse des Vereins ein.
+
 ## 6. Dokumentation, die ihr braucht
 
 - **Verzeichnis von Verarbeitungstätigkeiten** (Art. 30): Zweck, Datenarten (Name, E-Mail, Termine, Nachrichten, Profilangaben),

@@ -42,6 +42,9 @@ deinem Gerät.</p>
   <li>Push-Benachrichtigungen laufen über den Dienst deines Geräts oder Browsers (Apple, Google, Microsoft oder
     Mozilla){% if push_gateway %}, bei der installierten App zuvor über {{ push_gateway }}{% endif %}. Diese Dienste erhalten die Adresse
     deines Geräts und den Zeitpunkt. Den Inhalt verschlüsselt unser Server für dein Gerät, sie können ihn nicht lesen.</li>
+  <li>Scannst du in der Android-App einen QR-Code, liest ihn eine Bibliothek von Google (ML Kit) auf deinem Gerät. Bild und Inhalt
+    bleiben dort. Google erhält laut eigenen Angaben technische Daten zur Nutzung: Gerätemodell, Android- und App-Version, eine Kennung
+    dieser Installation und Messwerte zum Scan. Ohne Scan kannst du die Adresse des Vereins eintippen.</li>
 {% if attendance %}
   <li>Die Anwesenheit sehen die Verantwortlichen des Termins, Vereins-Admins und du selbst.</li>
 {% endif %}

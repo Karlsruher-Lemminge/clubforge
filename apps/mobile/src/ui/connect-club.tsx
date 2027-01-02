@@ -2,7 +2,7 @@
  * „Verein verbinden“ (SPEC-plattform § 5.2): Adresse eingeben, Manifest laden und prüfen, Vorschau mit Logo, Farben
  * und Name, dann Anmeldung über einen der Wege des Vereins (SPEC-anmeldung). Ein schon verbundener Verein wird nur aktiviert.
  */
-import { type AccessToken, apiBase, type ClubErrorCode, type ClubManifest, ClubError, diag, findClub, normalizeHost, readableOn } from '@clubforge/core';
+import { type AccessToken, apiBase, type ClubErrorCode, type ClubManifest, ClubError, diag, findClub, normalizeHost, readableOn, scannedClub } from '@clubforge/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from './insets';
@@ -19,6 +19,7 @@ import { Button, KeyboardAction, KeyboardFormScroll, Text, TextInput } from './k
 import { LoginMethods, useLoginMethods } from './login-methods';
 import { ProblemReportForm } from './problem-report';
 import { PublisherLinks } from './publisher';
+import { ScanButton } from './scanner';
 import { useTheme } from './theme';
 
 type Phase = 'input' | 'checking' | 'preview' | 'connecting';
@@ -159,6 +160,21 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
               <KeyboardAction>
                 <Button testID="club-check" label={phase === 'checking' ? tr('auth.connect.checking') : tr('common.next')} disabled={busy} style={{ minHeight: 52 }} onPress={() => void check(input)} />
               </KeyboardAction>
+            )}
+            {/* Gescannt geht es denselben Weg wie eingegeben: erst die Vorschau, verbunden wird nie von selbst */}
+            {showPreview ? null : (
+              <ScanButton<string>
+                testID="club-scan"
+                disabled={busy}
+                read={(data) => {
+                  const found = scannedClub(data);
+                  return found ? { found } : { wrong: tr('auth.scan.notClub') };
+                }}
+                onScan={(h) => {
+                  setInput(h);
+                  void check(h);
+                }}
+              />
             )}
             {DEMO_HOST && !showPreview ? (
               <Button

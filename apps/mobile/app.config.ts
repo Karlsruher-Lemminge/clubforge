@@ -40,7 +40,7 @@ function checkStoreLinks(): void {
 function permissionTexts(app: string): Record<'de' | 'en', Record<string, string>> {
   return {
     de: {
-      NSCameraUsageDescription: `${app} nutzt die Kamera, wenn du ein Foto aufnimmst, um es zu teilen oder als Profilbild zu verwenden.`,
+      NSCameraUsageDescription: `${app} nutzt die Kamera, wenn du ein Foto aufnimmst, um es zu teilen oder als Profilbild zu verwenden, und wenn du einen QR-Code scannst.`,
       NSPhotoLibraryUsageDescription: `${app} greift auf deine Fotos zu, wenn du ein Bild in einer Nachricht, an einem Termin oder als Profilbild teilen möchtest.`,
       NSPhotoLibraryAddUsageDescription: `${app} legt ein Bild oder Video in deinen Fotos ab, wenn du es dort sichern möchtest.`,
       NSCalendarsUsageDescription: `${app} trägt einen Termin in deinen Kalender ein, wenn du das am Termin auswählst.`,
@@ -52,7 +52,7 @@ function permissionTexts(app: string): Record<'de' | 'en', Record<string, string
       NSFaceIDUsageDescription: `${app} fragt Face ID nicht ab. Der sichere Speicher für deine Anmeldung enthält diese Funktion, die App nutzt sie nicht.`,
     },
     en: {
-      NSCameraUsageDescription: `${app} uses the camera when you take a photo to share it or to use it as your profile picture.`,
+      NSCameraUsageDescription: `${app} uses the camera when you take a photo to share it or to use it as your profile picture, and when you scan a QR code.`,
       NSPhotoLibraryUsageDescription: `${app} accesses your photos when you want to share a picture in a message, with an event or as your profile picture.`,
       NSPhotoLibraryAddUsageDescription: `${app} adds a picture or video to your photos when you choose to save it there.`,
       NSCalendarsUsageDescription: `${app} adds an event to your calendar when you choose to do so.`,
@@ -139,6 +139,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       microphonePermission: false,
     },
   ]);
+  // QR-Code eines Vereins scannen, auf dem Gerät
+  plugins.push(['expo-camera', { cameraPermission: texts.de.NSCameraUsageDescription, microphonePermission: false, recordAudioAndroid: false }]);
   // Store-Build: Expo-Module aus den Quellen. Die vorgebauten lassen Privacy Manifests weg, auch das von SDWebImage, das
   // Apple verlangt (Befund am Archiv 0.7.0). Andere Builds bleiben bei den vorgebauten, sie sind deutlich schneller fertig.
   const store = process.env.CF_STORE_BUILD === '1';

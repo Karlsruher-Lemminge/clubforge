@@ -2711,5 +2711,23 @@
       "windows": "Windows",
       "template": "Vorlage"
     }
+  },
+  "clubCode": {
+    "open": "QR-Code zum Verbinden",
+    "title": "QR-Code zum Verbinden",
+    "sub": "Adresse des Vereins zum Scannen",
+    "body": "Der Code enthält nur die öffentliche Adresse des Vereins, kein Geheimnis und kein Recht. Er ist für alle gleich, läuft nicht ab und darf aushängen.",
+    "who": "Hinein kommt nur, wer mit seiner Adresse in der Mitgliederliste steht und sich anmeldet.",
+    "how": "In der App clubforge: „Verein verbinden“, dann „QR-Code scannen“. Mit der normalen Kamera öffnet sich der Verein im Browser.",
+    "qr": "QR-Code mit der Adresse {url}",
+    "copy": "Adresse kopieren",
+    "copied": "Adresse kopiert",
+    "copyFailed": "Das Kopieren hat nicht geklappt.",
+    "share": "Adresse teilen",
+    "message": "{club} ist auf clubforge. Im Browser oder in der App „Verein verbinden“ mit dieser Adresse:\n{url}",
+    "print": "Drucken",
+    "printFailed": "Das Drucken hat nicht geklappt.",
+    "paperPurpose": "Termine, Zusagen und Chats des Vereins: Code scannen und mit der Adresse anmelden, die der Verein von dir hat.",
+    "paperText": "Oder diese Adresse eingeben:"
   }
 }
